@@ -1,0 +1,2135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraform and Alchemy, side by side</title>
+<meta name="description" content="Terraform and Alchemy compared with deployment scripts, side by side, with code you can edit and run against a simulated Cloudflare account.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --js:#d4a106; --py:#3572a5; --effect:#6e56cf; --tf:#7b42bc; --alc:#d4571e;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:72px 0 40px}
+.back{margin:0 0 28px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:60ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-line{font-family:var(--mono);font-size:clamp(15px,1.9vw,26px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
+.sig-line.before{color:var(--faint);margin-bottom:28px}
+.sig-line.after{padding-bottom:40px}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap}
+.sig-line .p.k{--c:var(--tf)} .sig-line .p.i{--c:var(--need)} .sig-line .p.d{--c:var(--ok)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+
+/* ---------- parts and lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:64px 0 16px}
+.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.lesson{padding:48px 0 8px}
+.lesson h3{font-size:25px;margin:0 0 10px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-js{--c:var(--js)} .l-py{--c:var(--py)} .l-effect{--c:var(--effect)} .l-tf{--c:var(--tf)} .l-alc{--c:var(--alc)}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#30394c}
+.btn[aria-disabled="true"],.run[aria-disabled="true"]{opacity:.55;cursor:progress}
+
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.variant{display:inline-flex;border:1px solid var(--rule);border-radius:5px;overflow:hidden}
+.variant button{border:0;background:var(--paper);font-size:12.5px;padding:2px 8px}
+.variant button[aria-pressed="true"]{background:var(--code);font-weight:600}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:#1f2328;pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
+.t-type{color:#953800} .t-fn{color:#8250df} .t-prop{color:#116329}
+.out{border-top:1px solid var(--rule);padding:10px 0;overflow-x:auto;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto}
+.out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre;display:flex;gap:10px;width:max-content;min-width:100%}
+.ln .ts{color:var(--faint);flex:none;width:36px;text-align:right}
+.ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)} .ln-ok{color:var(--ok)}
+.ln-add{color:var(--ok)} .ln-box{color:var(--bad)} .ln-wbox{color:var(--warn)} .ln-del{color:var(--bad)} .ln-chg{color:var(--warn)} .ln-rep{color:#8250df} .ln-bold{font-weight:600}
+
+/* state + account */
+.state{border-top:1px solid var(--rule);padding:10px 16px 12px;font-size:13.5px;color:var(--muted)}
+.state p{margin:0}
+.state summary{cursor:pointer;color:var(--ink);font-family:var(--mono);font-size:12.5px}
+.state pre{margin:8px 0 0;background:var(--code);border-radius:4px;padding:10px 12px;font:11.5px/1.5 var(--mono);color:#1f2328;overflow:auto;max-height:300px}
+.account{margin-top:14px;border:1px solid var(--rule);border-radius:8px;padding:12px 16px}
+.account h4{margin:0 0 6px;font-size:15px;font-weight:600}
+.account p{margin:0;color:var(--muted);font-size:14.5px}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.account table{font-size:14px;width:auto;min-width:min(100%,560px)}
+.account td,.account th{padding:6px 14px 6px 0}
+.account td:first-child{font-family:var(--mono);font-size:13px}
+.good{color:var(--ok)} .meh{color:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
+.two h4{margin:18px 0 6px;font-size:17px}
+.two ul{margin:0;padding-left:20px}
+.two p{margin:0}
+.steps{max-width:68ch;padding-left:22px}
+.steps li{margin:6px 0}
+.steps span{color:var(--muted)}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+.sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .k b{color:var(--tf)} .sig-legend .i b{color:var(--need)} .sig-legend .d b{color:var(--ok)}
+@media (max-width:760px){
+  .sig-line.after{padding-bottom:0;row-gap:14px}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block;margin-top:16px}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+    }
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="back"><a href="./">All explainers</a></p>
+  <h1>Terraform and Alchemy, side by side</h1>
+  <p class="lede">Each lesson does the same cloud task three ways: with a deployment script, with Terraform and with Alchemy. The versions sit next to each other, and all the code is editable and runs on this page against a simulated Cloudflare account.</p>
+
+  <figure class="sig">
+    <div class="sig-line before">POST /r2/buckets {"name": "uploads"}</div>
+    <div class="sig-line after">resource&nbsp;<span class="p k"><b>"cloudflare_r2_bucket"</b><span>what kind of thing</span></span>&nbsp;<span class="p i"><b>"uploads"</b><span>its name in Terraform</span></span>&nbsp;{&nbsp;<span class="p d"><b>name = "uploads"</b><span>how it should look</span></span>&nbsp;}</div>
+    <ul class="sig-legend"><li class="k"><b>"cloudflare_r2_bucket"</b>: what kind of thing</li><li class="i"><b>"uploads"</b>: its name in Terraform</li><li class="d"><b>name = "uploads"</b>: how it should look</li></ul>
+    <figcaption>The first line is an action. Run it twice and the second time fails, because the bucket already exists. The second line is a description. Terraform compares it with what it created last time and only does what's missing.</figcaption>
+  </figure>
+</div></header>
+
+<main>
+<section class="part" id="iac"><div class="wrap">
+  <h2>Describing infrastructure instead of scripting it</h2>
+  <div class="prose">
+    <p>Terraform and Alchemy are infrastructure-as-code tools. Instead of clicking around a cloud dashboard, or writing a script of API calls, you write code that says what should exist, and the tool makes it so.</p>
+    <p><span class="lang l-tf">Terraform</span> is the industry standard. It has its own config language, HCL, and a command-line tool. <span class="lang l-alc">Alchemy</span> is a newer TypeScript library. Your infrastructure is a normal <code>.ts</code> file that exports a stack, and the <code>alchemy</code> command deploys it. The examples use Alchemy v2, which is in beta and is built on <a href="effect.html">Effect</a>; the older async/await version is documented at <a href="https://v1.alchemy.run">v1.alchemy.run</a>.</p>
+    <p>Each lesson has its own simulated Cloudflare account. The table under each lesson shows what exists in that account, and the bottom row of each column shows what that tool remembers, called its state. <code>terraform init</code> has already been run, and the Alchemy command uses <code>--no-input</code>, which prints plain log lines instead of the interactive view.</p>
+  </div>
+
+  <section class="lesson" id="i1">
+    <h3>1. Create a storage bucket</h3>
+    <div class="prose"><p>Make an R2 bucket, Cloudflare's file storage. Run all three twice. The script fails the second time, while Terraform and Alchemy see that the bucket already exists and do nothing.</p></div>
+    <div class="cmp" data-env="cloud">
+      <div class="col" data-label="Script" data-kind="script">
+        <script type="text/plain" data-lang="js" data-file="create-bucket.js">
+          const api = "https://api.cloudflare.com/client/v4"
+            + `/accounts/${ACCOUNT}`
+
+          const res = await fetch(`${api}/r2/buckets`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${TOKEN}` },
+            body: JSON.stringify({ name: "uploads-js" }),
+          })
+          console.log(res.status, await res.json())
+        </script>
+        <script type="text/plain" data-lang="py" data-file="create_bucket.py">
+          import requests
+
+          api = ("https://api.cloudflare.com/client/v4"
+                 f"/accounts/{ACCOUNT}")
+
+          res = requests.post(
+              f"{api}/r2/buckets",
+              headers={"Authorization": f"Bearer {TOKEN}"},
+              json={"name": "uploads-py"},
+          )
+          print(res.status_code, res.json())
+        </script>
+      </div>
+      <div class="col" data-label="Terraform" data-lang="tf" data-file="main.tf"><script type="text/plain">
+        terraform {
+          required_providers {
+            cloudflare = {
+              source  = "cloudflare/cloudflare"
+              version = "~> 5"
+            }
+          }
+        }
+
+        variable "account_id" {
+          default = "demo-account"
+        }
+
+        resource "cloudflare_r2_bucket" "uploads" {
+          account_id = var.account_id
+          name       = "uploads-tf"
+        }
+      </script></div>
+      <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
+        import * as Alchemy from "alchemy"
+        import * as Cloudflare from "@alchemy.run/cloudflare"
+        import * as Effect from "effect/Effect"
+
+        export default Alchemy.Stack(
+          "MyApp",
+          {
+            providers: Cloudflare.providers(),
+            state: Cloudflare.state(),
+          },
+          Effect.gen(function* () {
+            const bucket = yield* Cloudflare.R2.Bucket("Uploads", {
+              name: "uploads-alchemy",
+            })
+            return { bucketName: bucket.bucketName }
+          }),
+        )
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">Scripts</span> mean "do this now". They don't remember anything, so a second run fails.</li>
+      <li><span class="lang l-tf">Terraform</span> and <span class="lang l-alc">Alchemy</span> mean "make sure this exists", so running twice is safe. Open their state to see what they remember.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="i2">
+    <h3>2. Change or delete something</h3>
+    <div class="prose"><p>This account starts with the bucket from lesson 1 already created by each tool. Now rename it. Terraform and Alchemy both print their plan before making changes. In Terraform, also try deleting the whole resource block. In Alchemy, try deleting the bucket's declaration (and the line that returns it). Or keep the name and change the ID <code>"Uploads"</code> to <code>"Files"</code>: first on its own, then with <code>.pipe(Alchemy.renamedFrom("Uploads"))</code> after the declaration.</p></div>
+    <div class="cmp" data-env="cloud" data-seed="renamed">
+      <div class="col" data-label="Script" data-kind="script">
+        <script type="text/plain" data-lang="js" data-file="rename-bucket.js">
+          // Rename uploads-js to uploads-js-v2.
+          // A script must do every step itself.
+          const api = "https://api.cloudflare.com/client/v4"
+            + `/accounts/${ACCOUNT}`
+          const base = `${api}/r2/buckets`
+          const headers = { Authorization: `Bearer ${TOKEN}` }
+
+          // 1. What exists right now?
+          const res = await fetch(base, { headers })
+          const list = (await res.json()).result.buckets
+          const names = list.map((b) => b.name)
+          console.log("existing:", names)
+
+          // 2. Compare with what we want, then act.
+          if (!names.includes("uploads-js-v2")) {
+            await fetch(base, { method: "POST", headers,
+              body: JSON.stringify({ name: "uploads-js-v2" }) })
+            console.log("created uploads-js-v2")
+          }
+          if (names.includes("uploads-js")) {
+            await fetch(`${base}/uploads-js`,
+              { method: "DELETE", headers })
+            console.log("deleted uploads-js")
+          }
+        </script>
+        <script type="text/plain" data-lang="py" data-file="rename_bucket.py">
+          import requests
+
+          # Rename uploads-py to uploads-py-v2.
+          # A script must do every step itself.
+          api = ("https://api.cloudflare.com/client/v4"
+                 f"/accounts/{ACCOUNT}")
+          base = f"{api}/r2/buckets"
+          headers = {"Authorization": f"Bearer {TOKEN}"}
+
+          # 1. What exists right now?
+          res = requests.get(base, headers=headers).json()
+          names = [b["name"] for b in res["result"]["buckets"]]
+          print("existing:", names)
+
+          # 2. Compare with what we want, then act.
+          if "uploads-py-v2" not in names:
+              requests.post(base, headers=headers,
+                            json={"name": "uploads-py-v2"})
+              print("created uploads-py-v2")
+          if "uploads-py" in names:
+              requests.delete(f"{base}/uploads-py",
+                              headers=headers)
+              print("deleted uploads-py")
+        </script>
+      </div>
+      <div class="col" data-label="Terraform" data-lang="tf" data-file="main.tf"><script type="text/plain">
+        terraform {
+          required_providers {
+            cloudflare = {
+              source  = "cloudflare/cloudflare"
+              version = "~> 5"
+            }
+          }
+        }
+
+        variable "account_id" {
+          default = "demo-account"
+        }
+
+        # Same main.tf as lesson 1, with one edit:
+        # the bucket was renamed. Also try deleting
+        # this whole resource block.
+        resource "cloudflare_r2_bucket" "uploads" {
+          account_id = var.account_id
+          name       = "uploads-tf-v2"
+        }
+      </script></div>
+      <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
+        import * as Alchemy from "alchemy"
+        import * as Cloudflare from "@alchemy.run/cloudflare"
+        import * as Effect from "effect/Effect"
+
+        export default Alchemy.Stack(
+          "MyApp",
+          {
+            providers: Cloudflare.providers(),
+            state: Cloudflare.state(),
+          },
+          Effect.gen(function* () {
+            // Same file as lesson 1, with one edit:
+            // the bucket's name changed.
+            const bucket = yield* Cloudflare.R2.Bucket("Uploads", {
+              name: "uploads-alchemy-v2",
+            })
+            return { bucketName: bucket.bucketName }
+          }),
+        )
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">Scripts</span>: you write the "check what exists, compare, create, delete" logic yourself, for every resource.</li>
+      <li><span class="lang l-tf">Terraform</span>: you edit the description, and it prints exactly what will change before changing it. A new bucket name means a new bucket, so the plan says <code>-/+</code>: destroy the old one and create a replacement.</li>
+      <li><span class="lang l-alc">Alchemy</span>: you edit the file and deploy again. Anything no longer declared is deleted, and <code>Alchemy.renamedFrom</code> tells it that a changed ID is a rename, not a new resource.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="i3">
+    <h3>3. Connect two things</h3>
+    <div class="prose"><p>Deploy a Worker (server code) that can read and write the bucket. The bucket has to exist first. In this simulated project, <code>worker.js</code> and <code>src/worker.ts</code> contain <code>export default {}</code>. Try moving the script's step 2 above step 1, the worker block above the bucket block in Terraform, or the Worker's <code>yield*</code> above the bucket's in Alchemy. Then press <em>Start over</em> and run again.</p></div>
+    <div class="cmp" data-env="cloud">
+      <div class="col" data-label="Script" data-kind="script">
+        <script type="text/plain" data-lang="js" data-file="deploy.js">
+          const api = "https://api.cloudflare.com/client/v4"
+            + `/accounts/${ACCOUNT}`
+          const headers = { Authorization: `Bearer ${TOKEN}` }
+
+          // Step 1: the bucket must exist first...
+          const b = await fetch(`${api}/r2/buckets`, {
+            method: "POST", headers,
+            body: JSON.stringify({ name: "uploads-js" }),
+          })
+          console.log("bucket:", b.status)
+
+          // Step 2: ...so the worker can use it.
+          // (The real API takes a multipart upload.)
+          const w = await fetch(`${api}/workers/scripts/api-js`, {
+            method: "PUT", headers,
+            body: JSON.stringify({
+              main: "worker.js",
+              bindings: [{ type: "r2_bucket", name: "UPLOADS",
+                           bucket_name: "uploads-js" }],
+            }),
+          })
+          console.log("worker:", w.status, (await w.json()).success)
+        </script>
+        <script type="text/plain" data-lang="py" data-file="deploy.py">
+          import requests
+
+          api = ("https://api.cloudflare.com/client/v4"
+                 f"/accounts/{ACCOUNT}")
+          headers = {"Authorization": f"Bearer {TOKEN}"}
+
+          # Step 1: the bucket must exist first...
+          b = requests.post(f"{api}/r2/buckets", headers=headers,
+                            json={"name": "uploads-py"})
+          print("bucket:", b.status_code)
+
+          # Step 2: ...so the worker can use it. (Simplified API.)
+          w = requests.put(f"{api}/workers/scripts/api-py",
+              headers=headers, json={
+                  "main": "worker.py",
+                  "bindings": [{"type": "r2_bucket",
+                                "name": "UPLOADS",
+                                "bucket_name": "uploads-py"}],
+              })
+          print("worker:", w.status_code, w.json()["success"])
+        </script>
+      </div>
+      <div class="col" data-label="Terraform" data-lang="tf" data-file="main.tf"><script type="text/plain">
+        terraform {
+          required_providers {
+            cloudflare = {
+              source  = "cloudflare/cloudflare"
+              version = "~> 5"
+            }
+          }
+        }
+
+        variable "account_id" {
+          default = "demo-account"
+        }
+
+        resource "cloudflare_r2_bucket" "uploads" {
+          account_id = var.account_id
+          name       = "uploads-tf"
+        }
+
+        resource "cloudflare_workers_script" "api" {
+          account_id  = var.account_id
+          script_name = "api-tf"
+          content     = file("worker.js")
+
+          bindings = [{
+            type        = "r2_bucket"
+            name        = "UPLOADS"
+            # a reference: Terraform creates the bucket first
+            bucket_name = cloudflare_r2_bucket.uploads.name
+          }]
+        }
+
+        output "worker_id" {
+          value = cloudflare_workers_script.api.id
+        }
+      </script></div>
+      <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
+        import * as Alchemy from "alchemy"
+        import * as Cloudflare from "@alchemy.run/cloudflare"
+        import * as Effect from "effect/Effect"
+
+        export const Uploads = Cloudflare.R2.Bucket("Uploads", {
+          name: "uploads-alchemy",
+        })
+
+        export const Api = Cloudflare.Worker("Api", {
+          name: "api-alchemy",
+          main: "./src/worker.ts",
+          env: { Uploads },  // bind the bucket to the Worker
+        })
+
+        export default Alchemy.Stack(
+          "MyApp",
+          {
+            providers: Cloudflare.providers(),
+            state: Cloudflare.state(),
+          },
+          Effect.gen(function* () {
+            const bucket = yield* Uploads
+            const worker = yield* Api
+            return {
+              bucketName: bucket.bucketName,
+              url: worker.url,
+            }
+          }),
+        )
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">Scripts</span>: you get the order right yourself and pass names between calls.</li>
+      <li><span class="lang l-tf">Terraform</span>: the reference <code>cloudflare_r2_bucket.uploads.name</code> tells it what depends on what, so the order of blocks in the file doesn't matter.</li>
+      <li><span class="lang l-alc">Alchemy</span>: the Worker's <code>env</code> refers to the bucket, so Alchemy creates the bucket first, whatever order the code mentions them in.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="i-how">
+    <h3>How both work</h3>
+    <div class="prose"><p>Terraform and Alchemy run the same loop:</p></div>
+    <ol class="steps">
+      <li>Read your code <span>to learn what should exist.</span></li>
+      <li>Read the state <span>to learn what it created last time.</span></li>
+      <li>Compare the two <span>to get a list of things to create, update and delete.</span></li>
+      <li>Call the cloud's APIs <span>to make those changes.</span></li>
+      <li>Save the new state <span>for next time.</span></li>
+    </ol>
+    <div class="prose">
+      <p>The state is the key piece. It's the tool's memory. Scripts skip steps 2, 3 and 5, which is why they can't tell "create this" from "this already exists".</p>
+      <p><span class="lang l-tf">Terraform</span> plans everything at once and shows you the whole plan: <code>terraform plan</code> only previews, and <code>terraform apply</code> prints the plan and then makes the changes. Its state lives in <code>terraform.tfstate</code>, which teams usually store remotely, for example in S3.</p>
+      <p><span class="lang l-alc">Alchemy</span> also plans everything first: <code>alchemy plan</code> prints the plan without changing anything, and <code>alchemy deploy</code> prints it and then applies it. With <code>Cloudflare.state()</code> its state is kept in your Cloudflare account; <code>State.localState()</code> from <code>alchemy/State</code> keeps it in <code>.alchemy/</code> on disk instead.</p>
+    </div>
+  </section>
+
+  <section class="lesson" id="i-sum">
+    <h3>Summary</h3>
+    <div class="tablewrap"><table>
+      <tr><th></th><th><span class="lang l-js">Scripts</span></th><th><span class="lang l-tf">Terraform</span></th><th><span class="lang l-alc">Alchemy</span></th></tr>
+      <tr><td>Language</td><td>JavaScript, Python</td><td>HCL, its own language</td><td>TypeScript, with Effect</td></tr>
+      <tr><td>Safe to run twice</td><td class="meh">No</td><td class="good">Yes</td><td class="good">Yes</td></tr>
+      <tr><td>Remembers what it made</td><td class="meh">No</td><td class="good">State file</td><td class="good">State store</td></tr>
+      <tr><td>Preview before changes</td><td class="meh">No</td><td class="good"><code>terraform plan</code></td><td class="good"><code>alchemy plan</code></td></tr>
+      <tr><td>Ecosystem</td><td></td><td class="good">Huge, industry standard</td><td>Small and newer; v2 is in beta</td></tr>
+      <tr><td>Custom resources</td><td></td><td>Write a provider in Go</td><td class="good">Write a provider in TypeScript</td></tr>
+    </table></div>
+    <div class="two">
+      <div><h4>Pick Terraform</h4><p>The safe default, especially on AWS, GCP or Azure, or on teams where ops people already know it.</p></div>
+      <div><h4>Pick Alchemy</h4><p>TypeScript projects, especially on Cloudflare, where you want infrastructure in the same language as your app and are comfortable with <a href="effect.html">Effect</a>.</p></div>
+    </div>
+  </section>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  <p>Python runs for real in your browser through Pyodide, and the Alchemy stacks run on the real Effect 4 library from esm.sh, the first time you use them. TypeScript types are removed with sucrase before code runs. The Cloudflare account, its API, Terraform and the Alchemy CLI are simulations that run in this page.</p>
+  <p>Terraform output follows Terraform 1.17 with the cloudflare/cloudflare 5.29 provider, as it looks in an 80-column terminal. When a Worker changes, the real plan also lists values the provider recomputes, such as <code>etag</code>; those are left out here. Alchemy output follows the plain log format of alchemy 2.0.0-beta.87, without its credential messages. Anything the playground doesn't model prints a note starting with "Playground:" and changes nothing. Check the real docs before copying code into a project.</p>
+</div></footer>
+
+<script type="module">
+// ================================================================ helpers
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+const deepEq = (a, b) => {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  const ka = Object.keys(a), kb = Object.keys(b)
+  return ka.length === kb.length && ka.every((k) => deepEq(a[k], b[k]))
+}
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+// Anything the page doesn't model says so instead of guessing.
+class PlaygroundNote extends Error { constructor(msg) { super(msg); this.name = 'Playground' } }
+
+// ================================================================ syntax highlighting
+const KW = {
+  js: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this',
+  py: 'def class async await return if elif else for in while try except finally raise import from as with pass lambda not and or is',
+  tf: 'resource variable output provider terraform locals module data',
+}
+const LIT = { js: 'true false null undefined', py: 'True False None', tf: 'true false null' }
+function rulesFor(L) {
+  const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
+  const base = [['kw', words(KW[L])], ['lit', words(LIT[L])], ['num', /\b\d+(?:\.\d+)?\b/y]]
+  if (L === 'py') return [
+    ['com', /#[^\n]*/y],
+    ['str', /[fFrRbB]?(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')/y],
+    ...base, ['type', /[A-Z]\w*/y], ['fn', /[A-Za-z_]\w*(?=\s*\()/y], ['id', /[A-Za-z_]\w*/y],
+  ]
+  if (L === 'tf') return [
+    ['com', /(?:#|\/\/)[^\n]*|\/\*[\s\S]*?\*\//y], ['str', /"(?:\\.|[^"\\\n])*"/y],
+    ...base, ['prop', /[A-Za-z_][\w-]*(?=\s*=(?!=))/y], ['fn', /[A-Za-z_][\w-]*(?=\s*\()/y], ['id', /[A-Za-z_][\w-]*/y],
+  ]
+  return [
+    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
+    ['str', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+    ...base, ['type', /[A-Z][\w$]*/y], ['fn', /[A-Za-z_$][\w$]*(?=\s*\()/y], ['id', /[A-Za-z_$][\w$]*/y],
+  ]
+}
+const ruleCache = {}
+function hl(code, lang) {
+  const L = lang === 'py' || lang === 'tf' ? lang : 'js'
+  const rules = (ruleCache[L] ||= rulesFor(L))
+  const lead = rules.filter(([c]) => c === 'com' || c === 'str')
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of lead) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    const c = code[i]
+    if (/[\s.,;:(){}\[\]=+\-*\/<>!?&|%^~@]/.test(c)) { out += esc(c); i++; continue }
+    for (const [cls, re] of rules) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(c); i++
+  }
+  return out
+}
+
+// ================================================================ editor
+function makeEditor(code, lang, onRun) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false; ta.wrap = 'off'
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off')
+  inner.append(pre, ta); wrap.append(inner)
+  let curLang = lang
+  const render = () => { pre.innerHTML = hl(ta.value, curLang) + '\n' }
+  ta.addEventListener('input', render)
+  // Tab keeps its normal job (moving focus); Ctrl/Cmd+Enter runs.
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() }
+  })
+  render()
+  return { wrap, ta, get value() { return ta.value }, set(v, l) { if (l) curLang = l; ta.value = v; render() }, label(t) { ta.setAttribute('aria-label', t) } }
+}
+
+// ================================================================ Node-style console formatting (util.inspect defaults)
+const IDENT = /^[A-Za-z_$][\w$]*$/
+function quoteJs(s) {
+  const q = !s.includes("'") ? "'" : !s.includes('"') ? '"' : !s.includes('`') && !s.includes('${') ? '`' : "'"
+  return q + s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\t/g, '\\t').replace(new RegExp(q, 'g'), '\\' + q) + q
+}
+function inspect(v, depth = 0, indent = 0) {
+  if (v === null) return 'null'
+  if (v === undefined) return 'undefined'
+  switch (typeof v) {
+    case 'string': return quoteJs(v)
+    case 'number': return Object.is(v, -0) ? '-0' : String(v)
+    case 'bigint': return v + 'n'
+    case 'boolean': return String(v)
+    case 'symbol': return v.toString()
+    case 'function': return /^class\b/.test(Function.prototype.toString.call(v)) ? `[class ${v.name || '(anonymous)'}]` : `[Function: ${v.name || '(anonymous)'}]`
+  }
+  if (v instanceof Error) return v.stack && v.stack.startsWith(v.name) ? `${v.name}: ${v.message}` : `${v.name}: ${v.message}`
+  if (v instanceof Date) return isNaN(v) ? 'Invalid Date' : v.toISOString()
+  if (v instanceof Promise) return 'Promise { <pending> }'
+  const isArr = Array.isArray(v)
+  if (depth > 2) return isArr ? '[Array]' : '[Object]'
+  const ctor = Object.getPrototypeOf(v)?.constructor?.name
+  const prefix = isArr ? '' : ctor && ctor !== 'Object' ? ctor + ' ' : ''
+  const entries = isArr
+    ? v.map((x) => inspect(x, depth + 1, indent + 2))
+    : Object.keys(v).map((k) => `${IDENT.test(k) ? k : quoteJs(k)}: ${inspect(v[k], depth + 1, indent + 2)}`)
+  const [open, close] = isArr ? ['[', ']'] : ['{', '}']
+  if (!entries.length) return prefix + open + close
+  const levels = (x, d) => x && typeof x === 'object' && !(x instanceof Date) && d <= 2 ? 1 + Math.max(0, ...Object.values(x).map((y) => levels(y, d + 1))) : 0
+  const start = entries.length + indent + open.length + prefix.length + 10
+  const total = entries.reduce((n, e) => n + e.length, 0) + entries.length + start
+  if (levels(v, depth) <= 3 && total + entries.length <= 80 && !entries.some((e) => e.includes('\n')))
+    return `${prefix}${open} ${entries.join(', ')} ${close}`
+  const pad = '\n' + ' '.repeat(indent)
+  return `${prefix}${open}${pad}  ${entries.join(`,${pad}  `)}${pad}${close}`
+}
+const formatArgs = (args) => args.map((a) => typeof a === 'string' ? a : inspect(a)).join(' ')
+
+class Con {
+  constructor(box) {
+    this.box = box
+    const mk = (k) => (...a) => this.out(k, a)
+    this.api = { log: mk('log'), info: mk('log'), warn: mk('err'), error: mk('err'), debug: mk('log'), table: mk('log') }
+  }
+  reset() { this.box.innerHTML = '' }
+  out(kind, args) {
+    for (const line of formatArgs(args).split('\n')) {
+      const row = el('div', 'ln ln-' + kind)
+      const m = el('span'); m.textContent = line
+      row.append(m); this.box.append(row)
+    }
+    this.box.scrollTop = this.box.scrollHeight
+  }
+  log(...a) { this.out('log', a) }
+  err(...a) { this.out('err', a) }
+  raw(text, kind = 'log') { this.out(kind, [String(text)]) }
+  note(text) { this.out('warn', ['Playground: ' + text]) }
+}
+
+// ================================================================ JS runner
+const AsyncFunction = (async function () {}).constructor
+async function runJS(code, globals) {
+  let fn
+  try { fn = new AsyncFunction(...Object.keys(globals), code) }
+  catch (e) { throw Object.assign(new SyntaxError(e.message), { name: 'SyntaxError' }) }
+  return fn(...Object.values(globals))
+}
+
+// ================================================================ Effect, TypeScript stripping and modules (Alchemy needs them)
+let effectP = null
+const loadEffect = () => effectP ||= import('https://esm.sh/effect@4')
+  .catch((e) => { effectP = null; throw new Error('Could not load Effect from esm.sh. Check your connection and run again. ' + e.message) })
+let sucraseP = null
+async function stripTypes(code) {
+  sucraseP ||= import('https://esm.sh/sucrase@3').catch(() => { sucraseP = null; return null })
+  const S = await sucraseP
+  if (!S) throw new Error('Could not load the TypeScript type stripper (sucrase) from esm.sh. Check your connection and run again.')
+  try { return S.transform(code, { transforms: ['typescript'], disableESTransforms: true }).code }
+  catch (e) { throw Object.assign(new SyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, '')), { name: 'SyntaxError' }) }
+}
+// Rewrites `import ... from "x"` into lookups through __mod("x") and
+// `export` statements into plain declarations, keeping line numbers stable.
+function rewriteModules(code) {
+  code = code.replace(/^[ \t]*import\s+([\s\S]*?)\s+from\s+(["'])([^"']+)\2\s*;?/gm, (all, clause, _q, spec) => {
+    const lines = all.split('\n').length - 1
+    const parts = []
+    clause = clause.trim()
+    const ns = /^\*\s+as\s+([A-Za-z_$][\w$]*)$/.exec(clause)
+    if (ns) parts.push(`const ${ns[1]} = __mod(${JSON.stringify(spec)});`)
+    else {
+      const m = /^(?:([A-Za-z_$][\w$]*)\s*,?\s*)?(?:\{([\s\S]*)\})?$/.exec(clause)
+      if (!m) throw new PlaygroundNote(`this import form isn't simulated: import ${clause} from "${spec}"`)
+      if (m[1]) parts.push(`const ${m[1]} = __mod(${JSON.stringify(spec)}).default;`)
+      if (m[2] !== undefined) {
+        const names = m[2].split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+          const r = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(x)
+          if (!r) throw new PlaygroundNote(`this import name isn't simulated: ${x}`)
+          return `${r[2] ?? r[1]} = __named(${JSON.stringify(spec)}, ${JSON.stringify(r[1])})`
+        })
+        if (names.length) parts.push(`const ${names.join(', ')};`)
+      }
+    }
+    return parts.join(' ') + '\n'.repeat(lines)
+  })
+  code = code.replace(/^[ \t]*import\s+(["'])([^"']+)\1\s*;?/gm, (_a, _q, spec) => `__mod(${JSON.stringify(spec)});`)
+  code = code.replace(/^([ \t]*)export\s+default\s+/gm, '$1__exports.default = ')
+  code = code.replace(/^([ \t]*)export\s+(?=(?:const|let|var|function|async\s+function|class)\b)/gm, '$1')
+  code = code.replace(/^[ \t]*export\s*\{[^}]*\}\s*;?[ \t]*$/gm, '')
+  if (/^[ \t]*(?:import|export)\b/m.test(code)) throw new PlaygroundNote('this import/export form isn\'t simulated. Use import * as X from "..." and export default / export const.')
+  return code
+}
+function proxyModule(name, members, supported) {
+  return new Proxy(members, {
+    get(t, k) {
+      if (typeof k === 'symbol' || k === 'then' || k in t) return t[k]
+      throw new PlaygroundNote(`${name}.${String(k)} isn't simulated on this page. It supports ${supported}.`)
+    },
+  })
+}
+
+// ================================================================ Python (Pyodide)
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
+const pyCtx = { account: null }
+let pyP = null, pyQ = Promise.resolve()
+function loadPy() {
+  return pyP ||= (async () => {
+    const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs')
+    const py = await loadPyodide({ indexURL: PYODIDE })
+    py.registerJsModule('_playground', {
+      cloud_request: (m, u, b, h) => pyCtx.account.api(m, u, b ?? null, JSON.parse(h || '{}'), 'Python script'),
+    })
+    return py
+  })().catch((e) => { pyP = null; throw new Error('Could not load Python (Pyodide). Check your connection and run again. ' + e.message) })
+}
+const PY_CLOUD = `
+import json as _json, sys as _sys, types as _types
+from _playground import cloud_request as _cloud_request
+ACCOUNT = "demo-account"
+TOKEN = "demo-token"
+
+class _Response:
+    def __init__(self, status, text):
+        self.status_code = status
+        self.ok = 200 <= status < 300
+        self.text = text
+    def json(self):
+        return _json.loads(self.text)
+    def __getattr__(self, name):
+        raise NotImplementedError(f"Playground: Response.{name} isn't simulated. This page supports status_code, ok, text and json().")
+
+def _request(method, url, **kw):
+    for k in kw:
+        if k not in ("headers", "json", "timeout"):
+            raise NotImplementedError(f"Playground: the requests option {k}= isn't simulated. This page supports headers=, json= and timeout=.")
+    body = kw.get("json")
+    r = _cloud_request(method, str(url), None if body is None else _json.dumps(body), _json.dumps(dict(kw.get("headers") or {})))
+    return _Response(r.status, r.text)
+
+requests = _types.ModuleType("requests")
+requests.get = lambda url, **kw: _request("GET", url, **kw)
+requests.post = lambda url, **kw: _request("POST", url, **kw)
+requests.put = lambda url, **kw: _request("PUT", url, **kw)
+requests.delete = lambda url, **kw: _request("DELETE", url, **kw)
+def _missing(name):
+    raise NotImplementedError(f"Playground: requests.{name} isn't simulated. This page supports requests.get, post, put and delete.")
+requests.__getattr__ = _missing
+_sys.modules["requests"] = requests
+`
+function runPython(code, con, file, setup) {
+  const job = pyQ.then(async () => {
+    if (!pyP) con.raw('Starting Python in your browser. The first run takes a few seconds.', 'info')
+    const py = await loadPy()
+    py.setStdout({ batched: (s) => con.log(s) })
+    py.setStderr({ batched: (s) => con.err(s) })
+    const g = py.globals.get('dict')()
+    setup?.()
+    try {
+      await py.runPythonAsync(PY_CLOUD, { globals: g })
+      try { await py.runPythonAsync(code, { globals: g }) }
+      catch (e) {
+        const lines = String(e.message || e).trim().split('\n')
+        const last = lines.at(-1)
+        const pg = /^NotImplementedError: (Playground: .*)$/.exec(last)
+        if (pg) throw new PlaygroundNote(pg[1].slice('Playground: '.length))
+        const frame = lines.filter((l) => /^\s+File "<exec>", line \d+/.test(l)).at(-1)
+        const out = ['Traceback (most recent call last):']
+        if (frame) {
+          const n = +/line (\d+)/.exec(frame)[1]
+          out.push(frame.replace('"<exec>"', JSON.stringify(file)), '    ' + (code.split('\n')[n - 1] ?? '').trim())
+        }
+        throw Object.assign(new Error(last), { pyLast: [...out, last] })
+      }
+    } finally { g.destroy() }
+  })
+  pyQ = job.catch(() => {})
+  return job
+}
+
+// ================================================================ simulated Cloudflare account and API
+const API_BASE = 'https://api.cloudflare.com/client/v4'
+const STATUS_TEXT = { 200: 'OK', 400: 'Bad Request', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 409: 'Conflict' }
+class CloudError extends Error {
+  constructor(status, code, message, hint) { super(message); this.name = 'Error'; this.status = status; this.code = code; this.hint = hint }
+  body() { return { result: null, success: false, errors: [{ code: this.code, message: this.message }], messages: [] } }
+}
+const byText = (o) => o.endsWith('script') ? 'The ' + o : o
+const hexOf = (seed, n) => { let h = 0x811c9dc5, out = ''; for (let r = 0; out.length < n; r++) { for (const ch of seed + r) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 } out += h.toString(16).padStart(8, '0') } return out.slice(0, n) }
+function makeAccount() {
+  const A = { buckets: new Map(), workers: new Map(), tf: { serial: 0, resources: {}, outputs: {}, lineage: crypto.randomUUID?.() ?? '0b1f0e2a-1111-2222-3333-444455556666' }, alc: { state: new Map(), seq: 0, deployed: false }, onChange: () => {} }
+  A.ops = {
+    listBuckets() { return [...A.buckets.values()].map((b) => ({ name: b.name, creation_date: b.created, location: b.location, storage_class: b.storage_class })) },
+    createBucket(name, by, opts = {}) {
+      if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(name)) throw new CloudError(400, 10005, 'The specified bucket name is not valid.')
+      if (A.buckets.has(name)) {
+        const owner = A.buckets.get(name).by
+        throw new CloudError(409, 10004, 'The bucket you tried to create already exists, and you own it.',
+          owner === by ? undefined : `${byText(owner)} created it. Each tool only knows about what it created itself. Rename yours, or press Start over.`)
+      }
+      const b = { name, by, created: new Date().toISOString(), location: 'WNAM', storage_class: opts.storage_class ?? 'Standard' }
+      A.buckets.set(name, b); A.onChange()
+      return { name, creation_date: b.created, location: b.location, storage_class: b.storage_class }
+    },
+    updateBucket(name, opts) {
+      const b = A.buckets.get(name)
+      if (!b) throw new CloudError(404, 10006, 'The specified bucket does not exist.')
+      Object.assign(b, opts); A.onChange()
+      return { name, creation_date: b.created, location: b.location, storage_class: b.storage_class }
+    },
+    deleteBucket(name) {
+      if (!A.buckets.has(name)) throw new CloudError(404, 10006, 'The specified bucket does not exist.')
+      A.buckets.delete(name); A.onChange()
+    },
+    putWorker(name, cfg, by) {
+      if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(name)) throw new CloudError(400, 10021, 'Playground: Cloudflare rejects this script name; the exact error text here is simplified.')
+      const bindings = Array.isArray(cfg.bindings) ? cfg.bindings : []
+      for (const b of bindings)
+        if (b.type === 'r2_bucket' && !A.buckets.has(b.bucket_name))
+          throw new CloudError(400, 10021, `Playground: Cloudflare rejects binding ${b.name} because bucket "${b.bucket_name}" doesn't exist; the exact error text here is simplified.`)
+      const now = new Date().toISOString()
+      const prev = A.workers.get(name)
+      const w = { name, by: prev?.by ?? by, bindings, main: cfg.main, url: `https://${name}.demo-account.workers.dev`, created: prev?.created ?? now, modified: now, etag: hexOf(name + now, 64) }
+      A.workers.set(name, w); A.onChange()
+      return { id: name, etag: w.etag, handlers: ['fetch'], created_on: w.created, modified_on: w.modified, usage_model: 'standard', has_assets: false, has_modules: false }
+    },
+    deleteWorker(name) {
+      if (!A.workers.has(name)) throw new CloudError(404, 10007, `This Worker does not exist on your account.`)
+      A.workers.delete(name); A.onChange()
+    },
+  }
+  // The REST API the scripts call. Auth: "Authorization: Bearer demo-token".
+  A.api = (method, url, body, headers, actor) => {
+    method = String(method).toUpperCase(); url = String(url)
+    const ok = (result) => ({ status: 200, text: JSON.stringify({ result, success: true, errors: [], messages: [] }) })
+    const bad = (e) => ({ status: e.status, text: JSON.stringify(e.body()) })
+    const hdr = Object.fromEntries(Object.entries(headers ?? {}).map(([k, v]) => [k.toLowerCase(), String(v)]))
+    if (!url.startsWith(API_BASE + '/')) return bad(new CloudError(404, 7003, `Playground: only ${API_BASE}/accounts/{account}/r2/buckets and /workers/scripts/{name} are simulated.`))
+    if (!hdr.authorization) return bad(new CloudError(400, 10001, 'Unable to authenticate request'))
+    if (hdr.authorization !== 'Bearer demo-token') return bad(new CloudError(403, 10000, 'Authentication error'))
+    const m = /^\/accounts\/([^/?]+)(\/[^?]*)?(\?.*)?$/.exec(url.slice(API_BASE.length))
+    if (!m) return bad(new CloudError(404, 7003, `Playground: only ${API_BASE}/accounts/{account}/r2/buckets and /workers/scripts/{name} are simulated.`))
+    if (m[1] !== 'demo-account') return bad(new CloudError(403, 10000, 'Authentication error'))
+    if (m[3]) return bad(new CloudError(400, 7003, 'Playground: query parameters aren\'t simulated on this page.'))
+    const path = (m[2] ?? '').replace(/\/$/, '')
+    let data = {}
+    if (body != null && body !== '') { try { data = JSON.parse(body) } catch { return bad(new CloudError(400, 10002, 'Playground: the request body must be JSON on this page.')) } }
+    let mm
+    try {
+      if (path === '/r2/buckets' && method === 'GET') return ok({ buckets: A.ops.listBuckets() })
+      if (path === '/r2/buckets' && method === 'POST') {
+        const extra = Object.keys(data).filter((k) => k !== 'name')
+        if (extra.length) return bad(new CloudError(400, 10002, `Playground: the bucket option "${extra[0]}" isn't simulated. This page supports "name".`))
+        return ok(A.ops.createBucket(data.name, actor))
+      }
+      if ((mm = /^\/r2\/buckets\/([^/]+)$/.exec(path)) && method === 'GET') {
+        const b = A.buckets.get(decodeURIComponent(mm[1]))
+        if (!b) throw new CloudError(404, 10006, 'The specified bucket does not exist.')
+        return ok({ name: b.name, creation_date: b.created, location: b.location, storage_class: b.storage_class })
+      }
+      if ((mm = /^\/r2\/buckets\/([^/]+)$/.exec(path)) && method === 'DELETE') { A.ops.deleteBucket(decodeURIComponent(mm[1])); return ok({}) }
+      if ((mm = /^\/workers\/scripts\/([^/]+)$/.exec(path)) && method === 'PUT') {
+        const extra = Object.keys(data).filter((k) => !['main', 'bindings'].includes(k))
+        if (extra.length) return bad(new CloudError(400, 10002, `Playground: the Worker option "${extra[0]}" isn't simulated. This page supports "main" and "bindings".`))
+        for (const b of data.bindings ?? []) if (!['r2_bucket', 'plain_text'].includes(b?.type)) return bad(new CloudError(400, 10002, `Playground: binding type "${b?.type}" isn't simulated. This page supports r2_bucket and plain_text.`))
+        return ok(A.ops.putWorker(decodeURIComponent(mm[1]), data, actor))
+      }
+      if ((mm = /^\/workers\/scripts\/([^/]+)$/.exec(path)) && method === 'DELETE') { A.ops.deleteWorker(decodeURIComponent(mm[1])); return ok(null) }
+      return bad(new CloudError(405, 10000, `Playground: ${method} ${path || '/'} isn't simulated on this page.`))
+    } catch (e) {
+      if (e instanceof CloudError) return bad(e)
+      throw e
+    }
+  }
+  return A
+}
+const mkResponse = (status, text) => ({
+  status, statusText: STATUS_TEXT[status] ?? '', ok: status >= 200 && status < 300,
+  json: async () => JSON.parse(text),
+  text: async () => text,
+})
+const FETCH_OPTS = ['method', 'headers', 'body']
+const cloudFetch = (A, actor) => async (url, opts = {}) => {
+  for (const k of Object.keys(opts ?? {})) if (!FETCH_OPTS.includes(k)) throw new PlaygroundNote(`the fetch option "${k}" isn't simulated. This page supports method, headers and body.`)
+  let headers = opts.headers ?? {}
+  if (typeof Headers !== 'undefined' && headers instanceof Headers) headers = Object.fromEntries(headers.entries())
+  await sleep(80)
+  const r = A.api(opts.method || 'GET', url, opts.body === undefined ? null : String(opts.body), headers, actor)
+  return mkResponse(r.status, r.text)
+}
+function seedRenamed(A) {
+  A.ops.createBucket('uploads-js', 'JS script')
+  A.ops.createBucket('uploads-py', 'Python script')
+  const b = A.ops.createBucket('uploads-tf', 'Terraform')
+  A.tf.resources['cloudflare_r2_bucket.uploads'] = { type: 'cloudflare_r2_bucket', name: 'uploads', line: 14,
+    attrs: { account_id: 'demo-account', creation_date: b.creation_date, id: 'uploads-tf', jurisdiction: 'default', location: 'WNAM', name: 'uploads-tf', storage_class: 'Standard' } }
+  A.tf.serial = 1
+  A.ops.createBucket('uploads-alchemy', 'Alchemy')
+  A.alc.state.set('MyApp/Uploads', { stack: 'MyApp', id: 'Uploads', kind: 'bucket', props: { name: 'uploads-alchemy' }, output: { bucketName: 'uploads-alchemy' }, store: 'cloudflare', seq: ++A.alc.seq })
+  A.alc.deployed = true
+}
+
+// ================================================================ Terraform: HCL subset, diagnostics, plan and apply
+const TF_VERSION = '1.17.3', CF_VERSION = '5.29.0'
+const UNKNOWN = Symbol('(known after apply)')
+class TfDiag extends Error {
+  constructor(summary, detail, line, ctx, extra = {}) { super(summary); this.summary = summary; this.detail = detail; this.line = line; this.ctx = ctx; Object.assign(this, extra) }
+}
+// Real provider schema (cloudflare/cloudflare 5.29.0): which arguments exist, which this page simulates.
+const TF_TYPES = {
+  cloudflare_r2_bucket: {
+    kind: 'bucket', required: ['account_id', 'name'],
+    simulated: ['account_id', 'name', 'storage_class'],
+    optional: ['jurisdiction', 'location', 'storage_class'],
+    computedOnly: ['creation_date', 'id'],
+    forceNew: ['account_id', 'name'], context: ['id', 'name'],
+  },
+  cloudflare_workers_script: {
+    kind: 'worker', required: ['account_id', 'script_name'],
+    simulated: ['account_id', 'script_name', 'content', 'bindings', 'compatibility_date', 'logpush', 'usage_model'],
+    optional: ['annotations', 'assets', 'bindings', 'bindings_inherit', 'body_part', 'cache_options', 'code_update_strategy', 'compatibility_date', 'compatibility_flags', 'content', 'content_file', 'content_sha256', 'content_type', 'exports', 'files', 'force', 'keep_assets', 'keep_bindings', 'limits', 'logpush', 'main_module', 'migrations', 'observability', 'package_dependencies', 'placement', 'tail_consumers', 'usage_model'],
+    computedOnly: ['created_on', 'etag', 'handlers', 'has_assets', 'has_modules', 'id', 'last_deployed_from', 'migration_tag', 'modified_on', 'named_handlers', 'placement_mode', 'placement_status', 'startup_time_ms'],
+    forceNew: ['account_id', 'script_name'], context: ['id'],
+  },
+}
+const allAttrs = (spec) => [...spec.required, ...spec.optional, ...spec.computedOnly]
+// What `terraform plan` shows for a new resource: configured values, provider defaults, and values only known after apply.
+const CREATE_TEMPLATE = {
+  bucket: { creation_date: UNKNOWN, id: UNKNOWN, jurisdiction: 'default', location: UNKNOWN, storage_class: 'Standard' },
+  worker: Object.fromEntries([...['annotations', 'body_part', 'compatibility_flags', 'created_on', 'etag', 'handlers', 'has_assets', 'has_modules', 'id', 'last_deployed_from', 'migration_tag', 'modified_on', 'named_handlers', 'placement', 'placement_mode', 'placement_status', 'startup_time_ms', 'tail_consumers'].map((k) => [k, UNKNOWN]), ['compatibility_date', ''], ['logpush', false], ['usage_model', 'standard']]),
+}
+const SIM_FILES = { 'worker.js': 'export default {}\n' }
+const META_ARGS = ['count', 'for_each', 'depends_on', 'provider']
+
+// ---------- lexer
+function hclLex(src, from = 0, to = src.length, line0 = 1, col0 = 1) {
+  const toks = []
+  let i = from, line = line0, col = col0
+  const adv = (n = 1) => { for (let k = 0; k < n; k++) { if (src[i] === '\n') { line++; col = 1 } else col++; i++ } }
+  while (i < to) {
+    const c = src[i]
+    if (c === '\n' || c === ' ' || c === '\t' || c === '\r') { adv(); continue }
+    if (c === '#' || (c === '/' && src[i + 1] === '/')) { while (i < to && src[i] !== '\n') adv(); continue }
+    if (c === '/' && src[i + 1] === '*') {
+      const j = src.indexOf('*/', i + 2)
+      if (j < 0 || j >= to) throw new TfDiag('Unterminated comment', 'There is no closing marker for this comment.', line)
+      adv(j + 2 - i); continue
+    }
+    const at = { line, col }
+    if (c === '"') { toks.push({ t: 'str', parts: lexTemplate(), ...at, endCol: col }); continue }
+    if (c === '<' && src[i + 1] === '<') throw new PlaygroundNote('heredoc strings (<<EOT) aren\'t simulated. Use a quoted string.')
+    let m
+    if ((m = /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(src.slice(i, to)))) { toks.push({ t: 'num', v: Number(m[0]), ...at }); adv(m[0].length); continue }
+    if ((m = /^[A-Za-z_][A-Za-z0-9_-]*/.exec(src.slice(i, to)))) { toks.push({ t: 'id', v: m[0], ...at, endCol: col + m[0].length }); adv(m[0].length); continue }
+    const two = src.slice(i, i + 3) === '...' ? '...' : src.slice(i, i + 2)
+    if (['==', '!=', '<=', '>=', '&&', '||', '=>', '...'].includes(two)) { toks.push({ t: 'op', v: two, ...at }); adv(two.length); continue }
+    if ('{}[]()=,.:'.includes(c)) { toks.push({ t: c, v: c, ...at }); adv(); continue }
+    if ('?+-*/%<>!'.includes(c)) { toks.push({ t: 'op', v: c, ...at }); adv(); continue }
+    throw new TfDiag('Invalid character', 'This character is not used within the language.', line)
+  }
+  toks.push({ t: 'eof', v: '', line, col })
+  return toks
+
+  function lexTemplate() {
+    const startLine = line
+    adv() // opening quote
+    const parts = []; let buf = ''
+    for (;;) {
+      if (i >= to) throw new TfDiag('Unterminated template string', 'No closing marker was found for the string.', startLine)
+      const ch = src[i]
+      if (ch === '"') { adv(); break }
+      if (ch === '\n') throw new TfDiag('Invalid multi-line string', 'Quoted strings may not be split over multiple lines. To produce a multi-line string, either use the \\n escape to represent a newline character or use the "heredoc" multi-line template syntax.', startLine)
+      if (ch === '\\') {
+        const e = src[i + 1]
+        const map = { n: '\n', t: '\t', r: '\r', '"': '"', '\\': '\\' }
+        if (e in map) { buf += map[e]; adv(2); continue }
+        if (e === 'u' && /^[0-9a-fA-F]{4}$/.test(src.slice(i + 2, i + 6))) { buf += String.fromCharCode(parseInt(src.slice(i + 2, i + 6), 16)); adv(6); continue }
+        throw new TfDiag('Invalid escape sequence', `The symbol "${e}" is not a valid escape sequence selector.`, line)
+      }
+      if (ch === '$' && src[i + 1] === '$' && src[i + 2] === '{') { buf += '${'; adv(3); continue }
+      if (ch === '%' && src[i + 1] === '%' && src[i + 2] === '{') { buf += '%{'; adv(3); continue }
+      if (ch === '%' && src[i + 1] === '{') throw new PlaygroundNote('template directives (%{ if }, %{ for }) aren\'t simulated. Use a plain value.')
+      if (ch === '$' && src[i + 1] === '{') {
+        if (buf) parts.push(buf); buf = ''
+        let j = i + 2, depth = 0
+        for (; j < to; j++) {
+          const cj = src[j]
+          if (cj === '"') { j++; while (j < to && src[j] !== '"') { if (src[j] === '\\') j++; j++ } continue }
+          if (cj === '{') depth++
+          else if (cj === '}') { if (depth === 0) break; depth-- }
+          else if (cj === '\n') break
+        }
+        if (j >= to || src[j] !== '}') throw new TfDiag('Unterminated template string', 'No closing marker was found for the string.', startLine)
+        const inner = hclLex(src, i + 2, j, line, col + 2)
+        const p = makeParser(inner)
+        const expr = p.expr()
+        if (p.peek().t !== 'eof') throw new TfDiag('Extra characters after interpolation expression', 'Expected a closing brace to end the interpolation expression, but found extra characters.', line)
+        parts.push({ expr })
+        adv(j + 1 - i); continue
+      }
+      buf += ch; adv()
+    }
+    if (buf || !parts.length) parts.push(buf)
+    return parts
+  }
+}
+
+// ---------- parser
+function makeParser(toks) {
+  let p = 0
+  const peek = () => toks[p], next = () => toks[p++]
+  const opNote = (t) => new PlaygroundNote(`operators and conditional expressions (here "${t.v}") aren't simulated. Use a plain value instead.`)
+  function expr() {
+    let e = primary()
+    for (;;) {
+      const t = peek()
+      if (t.t === '.') {
+        next(); const n = next()
+        if (n.t === 'op' && n.v === '*') throw new PlaygroundNote('splat expressions (.*) aren\'t simulated.')
+        if (n.t !== 'id' && n.t !== 'num') throw new TfDiag('Invalid attribute name', 'An attribute name is required after a dot.', n.line)
+        if (e.k !== 'ref') throw new PlaygroundNote('attribute access on this kind of value isn\'t simulated.')
+        e.parts.push(String(n.v)); continue
+      }
+      if (t.t === '[' && e.k === 'ref') {
+        next()
+        if (peek().t === 'op' && peek().v === '*') throw new PlaygroundNote('splat expressions ([*]) aren\'t simulated.')
+        const ix = next()
+        if (ix.t !== 'num' || next().t !== ']') throw new PlaygroundNote('only numeric indexes like [0] are simulated.')
+        e.parts.push(ix.v); continue
+      }
+      break
+    }
+    if (peek().t === 'op') throw opNote(peek())
+    return e
+  }
+  function primary() {
+    const t = next()
+    if (t.t === 'str') return { k: 'tmpl', parts: t.parts, line: t.line }
+    if (t.t === 'num') return { k: 'lit', v: t.v }
+    if (t.t === 'op' && t.v === '-' && peek().t === 'num') return { k: 'lit', v: -next().v }
+    if (t.t === 'op') throw opNote(t)
+    if (t.t === '(') { const e = expr(); if (next().t !== ')') throw new TfDiag('Missing close parenthesis', 'Expected a closing parenthesis to terminate the expression.', t.line); return e }
+    if (t.t === '[') {
+      if (peek().t === 'id' && peek().v === 'for') throw new PlaygroundNote('for expressions aren\'t simulated.')
+      const items = []
+      while (peek().t !== ']') {
+        if (peek().t === 'eof') throw new TfDiag('Missing item separator', 'Expected a comma to mark the beginning of the next item.', t.line)
+        items.push(expr())
+        if (peek().t === ',') next()
+        else if (peek().t !== ']') throw new TfDiag('Missing item separator', 'Expected a comma to mark the beginning of the next item.', peek().line)
+      }
+      next(); return { k: 'list', items, line: t.line }
+    }
+    if (t.t === '{') {
+      if (peek().t === 'id' && peek().v === 'for') throw new PlaygroundNote('for expressions aren\'t simulated.')
+      const fields = []; let lastLine = t.line
+      while (peek().t !== '}') {
+        const kt = next()
+        if (kt.t === 'eof') throw new TfDiag('Missing attribute separator', 'Expected a newline or comma to mark the beginning of the next attribute.', lastLine)
+        let key
+        if (kt.t === 'id') key = kt.v
+        else if (kt.t === 'str' && kt.parts.every((x) => typeof x === 'string')) key = kt.parts.join('')
+        else throw new PlaygroundNote('computed object keys aren\'t simulated.')
+        const sep = next()
+        if (sep.t !== '=' && sep.t !== ':') throw new TfDiag('Missing key/value separator', 'Expected an equals sign ("=") to mark the beginning of the attribute value.', kt.line)
+        fields.push({ key, value: expr(), line: kt.line })
+        lastLine = toks[p - 1].line
+        if (peek().t === ',') next()
+        else if (peek().t !== '}' && peek().line === lastLine) throw new TfDiag('Missing attribute separator', 'Expected a newline or comma to mark the beginning of the next attribute.', lastLine)
+      }
+      next(); return { k: 'obj', fields, line: t.line }
+    }
+    if (t.t === 'id') {
+      if (t.v === 'true' || t.v === 'false') return { k: 'lit', v: t.v === 'true' }
+      if (t.v === 'null') return { k: 'lit', v: null }
+      if (peek().t === '(') {
+        next(); const args = []
+        while (peek().t !== ')') {
+          if (peek().t === 'eof') throw new TfDiag('Missing close parenthesis', 'Expected a closing parenthesis to terminate the function call.', t.line)
+          args.push(expr())
+          if (peek().t === ',') next()
+          else if (peek().t !== ')') throw new TfDiag('Missing argument separator', 'A comma is required to separate each function argument from the next.', peek().line)
+        }
+        next(); return { k: 'call', name: t.v, args, line: t.line }
+      }
+      return { k: 'ref', parts: [t.v], line: t.line }
+    }
+    throw new TfDiag('Invalid expression', 'Expected the start of an expression, but found an invalid expression token.', t.line)
+  }
+  // body := (attribute | block)*
+  function body(endType, ctxOf) {
+    const attrs = {}, attrPos = {}, blocks = []
+    while (peek().t !== endType) {
+      const k = next()
+      if (k.t === 'eof') throw new TfDiag('Unclosed configuration block', 'There is no closing brace for this block before the end of the file. This may be caused by incorrect brace nesting elsewhere in this file.', null)
+      if (k.t !== 'id') throw new TfDiag('Argument or block definition required', 'An argument or block definition is required here.', k.line, ctxOf)
+      if (peek().t === '=') {
+        next()
+        if (attrs[k.v] !== undefined) {
+          const was = attrPos[k.v]
+          throw new TfDiag('Attribute redefined', `The argument "${k.v}" was already set at main.tf:${was.line},${was.col}-${was.endCol}. Each argument may be set only once.`, k.line, ctxOf)
+        }
+        attrPos[k.v] = k
+        attrs[k.v] = expr()
+        attrs[k.v].line = k.line
+        const after = peek()
+        if (after.t !== endType && after.t !== 'eof' && after.line === toks[p - 1].line) throw new TfDiag('Missing newline after argument', 'An argument definition must end with a newline.', k.line, ctxOf)
+        continue
+      }
+      const labels = []
+      while (peek().t === 'str' || peek().t === 'id') {
+        const l = next()
+        if (l.t === 'str') {
+          if (!l.parts.every((x) => typeof x === 'string')) throw new TfDiag('Invalid block label', 'Block labels may not contain template interpolations.', l.line, ctxOf)
+          labels.push(l.parts.join(''))
+        } else labels.push(l.v)
+      }
+      const open = next()
+      if (open.t !== '{') throw new TfDiag('Invalid block definition', 'Either a quoted string block label or an opening brace ("{") is expected here.', open.line, ctxOf)
+      const ctx = ctxOf ?? blockCtx(k.v, labels)
+      const start = p
+      let inner
+      try { inner = body('}', ctx) }
+      catch (e) { if (e instanceof TfDiag && e.summary === 'Unclosed configuration block' && e.line == null) { e.line = k.line; e.ctx = ctx } throw e }
+      next()
+      blocks.push({ type: k.v, labels, ...inner, line: k.line, ctx })
+    }
+    return { attrs, blocks }
+  }
+  return { expr, peek, body }
+}
+const blockCtx = (type, labels) => [type, ...labels.map((l) => JSON.stringify(l))].join(' ')
+function parseHCL(src) {
+  let toks
+  try { toks = hclLex(src) }
+  catch (e) {
+    if (e instanceof TfDiag && e.line && !e.ctx) {
+      e.ctx = ctxAtLine(src, e.line)
+      if (e.summary === 'Invalid character' && /=\s*\S/.test(src.split('\n')[e.line - 1] ?? ''))
+        e.more = [new TfDiag('Missing newline after argument', 'An argument definition must end with a newline.', e.line, e.ctx)]
+    }
+    throw e
+  }
+  return makeParser(toks).body('eof', null)
+}
+// The enclosing top-level block of a line, found by counting braces outside strings and comments.
+function ctxAtLine(src, line) {
+  let depth = 0, ctx = null
+  const lines = src.split('\n')
+  for (let n = 0; n < line - 1 && n < lines.length; n++) {
+    const text = lines[n].replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/(#|\/\/).*$/, '')
+    if (depth === 0) { const m = /^\s*([A-Za-z_][\w-]*)((?:\s+"[^"]*")*)\s*\{/.exec(lines[n]); if (m) ctx = blockCtx(m[1], [...m[2].matchAll(/"([^"]*)"/g)].map((x) => x[1])) }
+    for (const ch of text) { if (ch === '{') depth++; else if (ch === '}') depth-- }
+    if (depth <= 0) { depth = 0; if (n < line - 1 && !/\{/.test(text)) ctx = null }
+  }
+  return depth > 0 ? ctx : null
+}
+
+// ---------- versions
+const verParts = (v) => v.split('.').map((x) => parseInt(x, 10) || 0)
+function verCmp(a, b) { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0) } return 0 }
+function satisfies(version, constraint) {
+  return constraint.split(',').map((c) => c.trim()).filter(Boolean).every((c) => {
+    const m = /^(=|!=|>=|<=|>|<|~>)?\s*v?(\d+(?:\.\d+){0,2})(-[\w.]+)?$/.exec(c)
+    if (!m) throw new PlaygroundNote(`this version constraint isn't understood here: "${c}".`)
+    const [, op = '=', v] = m, cmp = verCmp(version, v)
+    switch (op) {
+      case '=': return cmp === 0
+      case '!=': return cmp !== 0
+      case '>': return cmp > 0
+      case '>=': return cmp >= 0
+      case '<': return cmp < 0
+      case '<=': return cmp <= 0
+      case '~>': {
+        if (cmp < 0) return false
+        const parts = verParts(v), n = v.split('.').length
+        const upper = n === 1 ? [parts[0] + 1, 0, 0] : n === 2 ? [parts[0] + 1, 0, 0] : [parts[0], parts[1] + 1, 0]
+        return verCmp(version, upper.join('.')) < 0
+      }
+    }
+  })
+}
+
+// ---------- configuration loading and validation (nothing changes until all of this passes)
+function tfLoad(src) {
+  const ast = parseHCL(src)
+  for (const [k, ex] of Object.entries(ast.attrs)) throw new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.`, ex.line, null)
+  const cfg = { vars: {}, res: {}, outputs: {}, order: [], hasRequiredProviders: false }
+  const unsupportedArg = (k, ex, ctx) => new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.`, ex.line, ctx)
+  for (const b of ast.blocks) {
+    if (b.type === 'terraform') {
+      for (const [k, ex] of Object.entries(b.attrs)) {
+        if (k === 'required_version') {
+          const v = staticString(ex, b.ctx)
+          if (!satisfies(TF_VERSION, v)) throw new TfDiag('Unsupported Terraform Core version', `This configuration does not support Terraform version ${TF_VERSION}. To proceed, either choose another supported Terraform version or update this version constraint. Version constraints are normally set for good reason, so updating the constraint may lead to other errors or unexpected behavior.`, ex.line, b.ctx)
+        } else if (k === 'experiments') throw new PlaygroundNote('Terraform experiments aren\'t simulated.')
+        else throw unsupportedArg(k, ex, b.ctx)
+      }
+      for (const nb of b.blocks) {
+        if (nb.type === 'required_providers') {
+          for (const [name, ex] of Object.entries(nb.attrs)) {
+            if (name !== 'cloudflare') throw new PlaygroundNote(`only the cloudflare provider is simulated on this page, not "${name}".`)
+            if (ex.k !== 'obj') throw new PlaygroundNote('write the provider requirement as { source = "cloudflare/cloudflare", version = "~> 5" }.')
+            const f = Object.fromEntries(ex.fields.map((x) => [x.key, x.value]))
+            for (const key of Object.keys(f)) if (!['source', 'version'].includes(key)) throw new PlaygroundNote(`"${key}" in required_providers isn't simulated.`)
+            const source = f.source ? staticString(f.source, b.ctx) : 'hashicorp/cloudflare'
+            if (source.replace(/^registry\.terraform\.io\//, '') !== 'cloudflare/cloudflare') throw new PlaygroundNote(`the provider source "${source}" isn't simulated. Cloudflare's provider is "cloudflare/cloudflare".`)
+            if (f.version && !satisfies(CF_VERSION, staticString(f.version, b.ctx))) throw new PlaygroundNote(`this page simulates cloudflare/cloudflare ${CF_VERSION}, which doesn't match "${staticString(f.version, b.ctx)}". A real terraform init would install a matching version instead.`)
+            cfg.hasRequiredProviders = true
+          }
+        } else if (['backend', 'cloud'].includes(nb.type)) throw new PlaygroundNote(`a "${nb.type}" block isn't simulated; state stays in this page.`)
+        else throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+      }
+    } else if (b.type === 'provider') {
+      if (b.labels[0] !== 'cloudflare') throw new PlaygroundNote(`only the cloudflare provider is simulated on this page, not "${b.labels[0]}".`)
+      for (const [k, ex] of Object.entries(b.attrs)) {
+        if (k === 'alias') throw new PlaygroundNote('provider aliases aren\'t simulated.')
+        if (k === 'base_url') throw new PlaygroundNote('a custom base_url isn\'t simulated; this page always talks to its own simulated API.')
+        if (!['api_key', 'api_token', 'api_user_service_key', 'email', 'user_agent_operator_suffix'].includes(k)) throw unsupportedArg(k, ex, b.ctx)
+      }
+      for (const nb of b.blocks) throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+    } else if (b.type === 'variable') {
+      if (b.labels.length !== 1) throw new TfDiag('Missing name for variable', 'All variable blocks must have 1 labels (name).', b.line, null)
+      const name = b.labels[0]
+      for (const [k, ex] of Object.entries(b.attrs)) if (!['default', 'type', 'description', 'sensitive', 'nullable', 'ephemeral'].includes(k)) throw unsupportedArg(k, ex, b.ctx)
+      for (const nb of b.blocks) {
+        if (nb.type === 'validation') throw new PlaygroundNote('variable validation blocks aren\'t simulated.')
+        throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+      }
+      if (!('default' in b.attrs)) throw new PlaygroundNote(`var.${name} has no default, so Terraform would stop and ask you to type a value. Give it a default to run this demo.`)
+      let value = evalExpr(b.attrs.default, () => { throw new TfDiag('Variables not allowed', 'Variables may not be used here.', b.attrs.default.line, b.ctx) })
+      if (b.attrs.type) value = convertType(value, typeName(b.attrs.type), b)
+      cfg.vars[name] = value
+    } else if (b.type === 'resource') {
+      if (b.labels.length !== 2) throw new TfDiag('Missing name for resource', 'All resource blocks must have 2 labels (type, name).', b.line, null)
+      const [type, name] = b.labels
+      const spec = TF_TYPES[type]
+      if (!spec) throw new TfDiag('Invalid resource type', `The provider cloudflare/cloudflare does not support resource type "${type}".`, b.line, b.ctx)
+      const addr = `${type}.${name}`
+      if (cfg.res[addr]) throw new TfDiag('Duplicate resource "' + type + '" configuration', `A ${type} resource named "${name}" was already declared at main.tf:${cfg.res[addr].line}. Resource names must be unique per type in each module.`, b.line, b.ctx)
+      for (const nb of b.blocks) {
+        if (['lifecycle', 'provisioner', 'connection', 'dynamic'].includes(nb.type)) throw new PlaygroundNote(`"${nb.type}" blocks aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`)
+        throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+      }
+      for (const [k, ex] of Object.entries(b.attrs)) {
+        if (META_ARGS.includes(k)) throw new PlaygroundNote(`the "${k}" meta-argument isn't simulated, so nothing was planned. Remove it to run this demo (${addr}).`)
+        if (spec.computedOnly.includes(k)) throw new TfDiag('Invalid Configuration for Read-Only Attribute', `Cannot set value for this attribute as the provider has marked it as read-only. Remove the configuration line setting the value.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable and read-only attributes that are supported.`, ex.line, b.ctx, { withAddr: addr })
+        if (!allAttrs(spec).includes(k)) throw unsupportedArg(k, ex, b.ctx)
+        if (!spec.simulated.includes(k)) throw new PlaygroundNote(`the ${type} argument "${k}" isn't simulated, so nothing was planned. This page simulates: ${spec.simulated.join(', ')}.`)
+      }
+      for (const r of spec.required) if (!(r in b.attrs)) throw new TfDiag('Missing required argument', `The argument "${r}" is required, but no definition was found.`, b.line, b.ctx)
+      if (spec.kind === 'worker' && !('content' in b.attrs)) throw new PlaygroundNote(`a Worker without "content" isn't simulated (${addr}).`)
+      cfg.res[addr] = { addr, type, name, spec, exprs: b.attrs, line: b.line, ctx: b.ctx, deps: new Set() }
+    } else if (b.type === 'output') {
+      if (b.labels.length !== 1) throw new TfDiag('Missing name for output', 'All output blocks must have 1 labels (name).', b.line, null)
+      for (const [k, ex] of Object.entries(b.attrs)) {
+        if (k === 'depends_on') throw new PlaygroundNote('depends_on on outputs isn\'t simulated.')
+        if (!['value', 'description', 'sensitive', 'ephemeral'].includes(k)) throw unsupportedArg(k, ex, b.ctx)
+      }
+      for (const nb of b.blocks) {
+        if (nb.type === 'precondition') throw new PlaygroundNote('output preconditions aren\'t simulated.')
+        throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+      }
+      if (!b.attrs.value) throw new TfDiag('Missing required argument', 'The argument "value" is required, but no definition was found.', b.line, b.ctx)
+      if (b.attrs.sensitive) throw new PlaygroundNote('sensitive outputs aren\'t simulated.')
+      cfg.outputs[b.labels[0]] = { expr: b.attrs.value, line: b.line, ctx: b.ctx }
+    } else if (['data', 'module', 'locals', 'moved', 'import', 'removed', 'check', 'ephemeral', 'action', 'list'].includes(b.type)) {
+      throw new PlaygroundNote(`"${b.type}" blocks aren't simulated on this page, so nothing was planned.`)
+    } else throw new TfDiag('Unsupported block type', `Blocks of type "${b.type}" are not expected here.`, b.line, null)
+  }
+  if (!cfg.hasRequiredProviders && Object.keys(cfg.res).length) throw new PlaygroundNote('without a required_providers entry for cloudflare/cloudflare, Terraform looks for "hashicorp/cloudflare", which doesn\'t exist, so terraform init fails. Keep the terraform { required_providers { ... } } block.')
+  // references: every one must point at something declared, and at an attribute that exists
+  const check = (owner, ctx) => (ref) => {
+    const [root, a, b] = ref.parts
+    if (root === 'var') {
+      if (a === undefined) throw new TfDiag('Invalid reference', 'The "var" object cannot be accessed directly. Instead, access one of its attributes.', ref.line, ctx)
+      if (!(a in cfg.vars)) throw new TfDiag('Reference to undeclared input variable', `An input variable with the name "${a}" has not been declared. This variable can be declared with a variable "${a}" {} block.`, ref.line, ctx)
+      if (ref.parts.length > 2) throw new PlaygroundNote('attribute access on a variable value isn\'t simulated.')
+      return
+    }
+    if (['local', 'data', 'module', 'path', 'terraform', 'count', 'each', 'self'].includes(root)) throw new PlaygroundNote(`"${root}." references aren't simulated on this page.`)
+    if (a === undefined) throw new TfDiag('Invalid reference', 'A reference to a resource type must be followed by at least one attribute access, specifying the resource name.', ref.line, ctx)
+    const addr = `${root}.${a}`
+    const r = cfg.res[addr]
+    if (!r) throw new TfDiag('Reference to undeclared resource', `A managed resource "${root}" "${a}" has not been declared in the root module.`, ref.line, ctx)
+    if (b === undefined) throw new PlaygroundNote(`referring to a whole resource (${addr}) isn't simulated; refer to one attribute, such as ${addr}.id.`)
+    if (!allAttrs(r.spec).includes(b)) throw new TfDiag('Unsupported attribute', `This object has no argument, nested block, or exported attribute named "${b}".`, ref.line, ctx)
+    if (ref.parts.length > 3) throw new PlaygroundNote('nested attribute access on a resource isn\'t simulated.')
+    if (owner) {
+      if (addr === owner.addr) throw new TfDiag('Self-referential block', `Configuration for ${addr} may not refer to itself.`, ref.line, ctx)
+      owner.deps.add(addr)
+    }
+  }
+  for (const r of Object.values(cfg.res)) Object.values(r.exprs).forEach((ex) => walkExpr(ex, check(r, r.ctx), r.ctx))
+  for (const o of Object.values(cfg.outputs)) walkExpr(o.expr, check(null, o.ctx), o.ctx)
+  // order resources so dependencies come first
+  const seen = {}
+  const visit = (a, path) => {
+    if (seen[a] === 2) return
+    if (seen[a] === 1) { const cyc = path.slice(path.indexOf(a)).sort(); throw new TfDiag(['Cycle:', ...cyc.map((x) => '  ' + x)].join('\n'), '', null, null, { blanks: 2 }) }
+    seen[a] = 1; for (const d of cfg.res[a].deps) visit(d, [...path, a]); seen[a] = 2; cfg.order.push(a)
+  }
+  Object.keys(cfg.res).sort().forEach((a) => visit(a, []))
+  return cfg
+}
+function walkExpr(ex, onRef, ctx) {
+  if (!ex) return
+  if (ex.k === 'ref') onRef(ex)
+  else if (ex.k === 'list') ex.items.forEach((i) => walkExpr(i, onRef, ctx))
+  else if (ex.k === 'obj') ex.fields.forEach((f) => walkExpr(f.value, onRef, ctx))
+  else if (ex.k === 'tmpl') ex.parts.forEach((x) => typeof x === 'object' && walkExpr(x.expr, onRef, ctx))
+  else if (ex.k === 'call') {
+    if (ex.name !== 'file') throw new PlaygroundNote(`the function ${ex.name}() isn't simulated on this page; only file() is.`)
+    if (ex.args.length !== 1) throw new TfDiag('Not enough function arguments', `Function "file" expects 1 argument(s). Missing value for "path".`, ex.line, ctx)
+    ex.args.forEach((a) => walkExpr(a, onRef, ctx))
+  }
+}
+function staticString(ex, ctx) {
+  const v = evalExpr(ex, () => { throw new TfDiag('Variables not allowed', 'Variables may not be used here.', ex.line, ctx) })
+  if (typeof v !== 'string') throw new TfDiag('Invalid string', 'A string value is required here.', ex.line, ctx)
+  return v
+}
+function typeName(ex) {
+  if (ex.k === 'ref' && ex.parts.length === 1 && ['string', 'number', 'bool', 'any'].includes(ex.parts[0])) return ex.parts[0]
+  throw new PlaygroundNote('only the variable types string, number, bool and any are simulated.')
+}
+function convertType(v, type, b) {
+  const bad = (what) => new TfDiag('Invalid default value for variable', `This default value is not compatible with the variable's type constraint: ${what} required.`, b.attrs.default.line, b.ctx)
+  if (type === 'any' || v === null) return v
+  if (type === 'string') { if (typeof v === 'object') throw bad('string'); return String(v) }
+  if (type === 'number') { if (typeof v === 'number') return v; if (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))) return Number(v); throw bad('a number is') }
+  if (type === 'bool') { if (typeof v === 'boolean') return v; if (v === 'true' || v === 'false') return v === 'true'; throw bad('a bool is') }
+}
+function evalExpr(ex, resolve) {
+  switch (ex.k) {
+    case 'lit': return ex.v
+    case 'list': {
+      const items = ex.items.map((i) => evalExpr(i, resolve))
+      return items
+    }
+    case 'obj': return Object.fromEntries(ex.fields.map((f) => [f.key, evalExpr(f.value, resolve)]))
+    case 'ref': return resolve(ex)
+    case 'tmpl': {
+      if (ex.parts.length === 1 && typeof ex.parts[0] === 'object') return evalExpr(ex.parts[0].expr, resolve)
+      let out = ''
+      for (const part of ex.parts) {
+        if (typeof part === 'string') { out += part; continue }
+        const v = evalExpr(part.expr, resolve)
+        if (v === UNKNOWN) return UNKNOWN
+        if (v === null) throw new TfDiag('Invalid template interpolation value', 'The expression result is null. Cannot include a null value in a string template.', ex.line, null)
+        if (typeof v === 'object') throw new TfDiag('Invalid template interpolation value', 'Cannot include the given value in a string template: string required.', ex.line, null)
+        out += String(v)
+      }
+      return out
+    }
+    case 'call': {
+      const path = evalExpr(ex.args[0], resolve)
+      if (typeof path !== 'string') throw new TfDiag('Invalid function argument', 'Invalid value for "path" parameter: string required.', ex.line, null)
+      const key = path.replace(/^\.\//, '')
+      if (!(key in SIM_FILES)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: no file exists at "${path}"; this function works only with files that are distributed as part of the configuration source code, so if this file will be created by a resource in this configuration you must instead obtain this result from an attribute of that resource.`, ex.line, null)
+      return SIM_FILES[key]
+    }
+  }
+}
+const resolver = (cfg, values) => (ref) => {
+  if (ref.parts[0] === 'var') return cfg.vars[ref.parts[1]]
+  const v = values[`${ref.parts[0]}.${ref.parts[1]}`]
+  if (!v) return UNKNOWN
+  return ref.parts[2] in v ? (v[ref.parts[2]] ?? null) : null
+}
+// What the provider would accept for each simulated argument (types and values).
+function checkArgs(r, attrs) {
+  const kindOf = (v) => Array.isArray(v) ? 'tuple' : v && typeof v === 'object' ? 'object' : typeof v === 'boolean' ? 'bool' : typeof v
+  const typeErr = (k, what, v) => new TfDiag('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${what}${v !== undefined && typeof v === 'object' ? `, but have ${kindOf(v)}` : ''}.`, r.exprs[k].line, r.ctx)
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === UNKNOWN || v === null) continue
+    if (['account_id', 'name', 'script_name', 'content', 'compatibility_date', 'usage_model', 'storage_class'].includes(k) && typeof v !== 'string') {
+      if (typeof v === 'number' || typeof v === 'boolean') { attrs[k] = String(v); continue }
+      throw typeErr(k, 'string required', v)
+    }
+    if (k === 'logpush' && typeof v !== 'boolean') { if (v === 'true' || v === 'false') { attrs[k] = v === 'true'; continue } throw typeErr(k, typeof v === 'object' ? 'bool required' : 'a bool is required', v) }
+    if (k === 'storage_class' && !['Standard', 'InfrequentAccess'].includes(v)) throw new PlaygroundNote(`storage_class "${v}" isn't simulated. This page supports "Standard" and "InfrequentAccess".`)
+    if (k === 'usage_model' && v !== 'standard') throw new PlaygroundNote(`usage_model "${v}" isn't simulated. This page supports "standard".`)
+    if (k === 'bindings') {
+      if (!Array.isArray(v)) throw typeErr(k, 'list of object required', v)
+      v.forEach((b, i) => {
+        if (!b || typeof b !== 'object' || Array.isArray(b)) throw typeErr(k, `element ${i}: object required`, b)
+        for (const need of ['name', 'type']) if (b[need] === undefined || b[need] === null) throw typeErr(k, `element ${i}: attribute "${need}" is required`)
+        if (!['r2_bucket', 'plain_text'].includes(b.type)) throw new PlaygroundNote(`binding type "${b.type}" isn't simulated. This page supports r2_bucket and plain_text.`)
+        const allowed = b.type === 'r2_bucket' ? ['type', 'name', 'bucket_name'] : ['type', 'name', 'text']
+        for (const key of Object.keys(b)) if (!allowed.includes(key)) throw new PlaygroundNote(`the binding field "${key}" isn't simulated for ${b.type}. This page supports: ${allowed.join(', ')}.`)
+      })
+    }
+  }
+}
+
+// ---------- plan rendering (matches Terraform's human-readable plan)
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+function fvScalar(v) {
+  if (v === UNKNOWN) return '(known after apply)'
+  if (v === null || v === undefined) return 'null'
+  if (typeof v === 'string') return JSON.stringify(v).replace(/\$\{/g, '$${')
+  return String(v)
+}
+const isMultiline = (v) => typeof v === 'string' && v.includes('\n')
+const heredocLines = (v) => v.replace(/\n$/, '').split('\n')
+// One attribute in "create" (+) or "destroy" (-) form.
+function attrLines(sym, key, v, pad, ind, toNull) {
+  const tail = toNull ? ' -> null' : ''
+  const head = `${ind}${sym} ${key.padEnd(pad)} = `
+  if (isMultiline(v)) return [`${head}<<-EOT`, ...heredocLines(v).map((l) => `${ind}      ${l}`), `${ind}  EOT${tail}`]
+  if (Array.isArray(v)) {
+    if (!v.length) return [`${head}[]${tail}`]
+    const out = [`${head}[`]
+    for (const item of v) {
+      if (isObj(item)) {
+        out.push(`${ind}    ${sym} {`)
+        const keys = Object.keys(item).filter((k) => item[k] !== null).sort()
+        const w = Math.max(...keys.map((k) => k.length))
+        for (const k of keys) out.push(...attrLines(sym, k, item[k], w, ind + '        ', toNull))
+        out.push(`${ind}      },`)
+      } else out.push(`${ind}    ${sym} ${fvScalar(item)},`)
+    }
+    out.push(`${ind}  ]${tail}`)
+    return out
+  }
+  return [`${head}${fvScalar(v)}${tail}`]
+}
+// One changed attribute in "update" (~) form.
+function changeLines(key, before, after, pad, ind, forces) {
+  const mark = forces ? ' # forces replacement' : ''
+  const head = (s) => `${ind}${s} ${key.padEnd(pad)} = `
+  if (before === null || before === undefined) return attrLines('+', key, after, pad, ind, false)
+  if (after === null || after === undefined) return attrLines('-', key, before, pad, ind, true)
+  if (after === UNKNOWN) {
+    if (Array.isArray(before)) return [`${head('~')}[`, ...before.map((x) => `${ind}    - ${fvScalar(x)},`), `${ind}  ] -> (known after apply)`]
+    return [`${head('~')}${fvScalar(before)} -> (known after apply)${mark}`]
+  }
+  if (isMultiline(before) || isMultiline(after)) {
+    const a = heredocLines(String(before)), b = heredocLines(String(after))
+    return [`${head('~')}<<-EOT${mark}`, ...lineDiff(a, b).map(([s, l]) => `${ind}    ${s} ${l}`), `${ind}  EOT`]
+  }
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const out = [`${head('~')}[${mark}`]
+    let hiddenEls = 0
+    const n = Math.max(before.length, after.length)
+    for (let i = 0; i < n; i++) {
+      const x = before[i], y = after[i]
+      if (i >= after.length) { out.push(...listItemLines('-', x, ind, true)); continue }
+      if (i >= before.length) { out.push(...listItemLines('+', y, ind, false)); continue }
+      if (deepEq(x, y)) { hiddenEls++; continue }
+      if (isObj(x) && isObj(y)) {
+        out.push(`${ind}    ~ {`)
+        const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => !deepEq(x[k], y[k])).sort()
+        const w = Math.max(...keys.map((k) => k.length))
+        for (const k of keys) out.push(...changeLines(k, x[k] ?? null, y[k] ?? null, w, ind + '        ', false))
+        const same = Object.keys(x).filter((k) => x[k] !== null && deepEq(x[k], y[k])).length
+        if (same) out.push(`${ind}          # (${same} unchanged attribute${same === 1 ? '' : 's'} hidden)`)
+        out.push(`${ind}      },`)
+      } else { out.push(`${ind}    - ${fvScalar(x)},`, `${ind}    + ${fvScalar(y)},`) }
+    }
+    if (hiddenEls) out.push(`${ind}      # (${hiddenEls} unchanged element${hiddenEls === 1 ? '' : 's'} hidden)`)
+    out.push(`${ind}  ]`)
+    return out
+  }
+  return [`${head('~')}${fvScalar(before)} -> ${fvScalar(after)}${mark}`]
+}
+function listItemLines(sym, item, ind, toNull) {
+  if (!isObj(item)) return [`${ind}    ${sym} ${fvScalar(item)},`]
+  const keys = Object.keys(item).filter((k) => item[k] !== null).sort()
+  const w = Math.max(...keys.map((k) => k.length))
+  return [`${ind}    ${sym} {`, ...keys.flatMap((k) => attrLines(sym, k, item[k], w, ind + '        ', toNull)), `${ind}      },`]
+}
+function lineDiff(a, b) {
+  const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0))
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1])
+  const out = []; let i = 0, j = 0
+  while (i < n && j < m) { if (a[i] === b[j]) { out.push([' ', a[i]]); i++; j++ } else if (L[i + 1][j] >= L[i][j + 1]) out.push(['-', a[i++]]); else out.push(['+', b[j++]]) }
+  while (i < n) out.push(['-', a[i++]]); while (j < m) out.push(['+', b[j++]])
+  return out
+}
+const LEGEND = { create: '  + create', update: '  ~ update in-place', delete: '  - destroy', replace: '-/+ destroy and then create replacement' }
+
+function renderPlan(P, plan) {
+  const used = ['create', 'update', 'delete', 'replace'].filter((a) => plan.items.some((x) => x.action === a))
+  P('Terraform used the selected providers to generate the following execution')
+  P('plan. Resource actions are indicated with the following symbols:')
+  used.forEach((a) => P(LEGEND[a], { create: 'add', update: 'chg', delete: 'del', replace: 'rep' }[a]))
+  P(''); P('Terraform will perform the following actions:'); P('')
+  for (const it of [...plan.items].filter((x) => x.action !== 'noop').sort((a, b) => a.addr.localeCompare(b.addr))) {
+    const [type, name] = [it.type, it.name]
+    if (it.action === 'create') {
+      P(`  # ${it.addr} will be created`, 'info')
+      const keys = Object.keys(it.after).filter((k) => it.after[k] !== null).sort()
+      const w = Math.max(...keys.map((k) => k.length))
+      P(`  + resource "${type}" "${name}" {`, 'add')
+      keys.forEach((k) => attrLines('+', k, it.after[k], w, '      ', false).forEach((l) => P(l, 'add')))
+      P('    }', 'add')
+    } else if (it.action === 'delete') {
+      P(`  # ${it.addr} will be destroyed`, 'info')
+      P(`  # (because ${it.addr} is not in configuration)`, 'info')
+      const keys = Object.keys(it.before).filter((k) => it.before[k] !== null).sort()
+      const w = Math.max(...keys.map((k) => k.length))
+      P(`  - resource "${type}" "${name}" {`, 'del')
+      keys.forEach((k) => attrLines('-', k, it.before[k], w, '      ', true).forEach((l) => P(l, 'del')))
+      P('    }', 'del')
+    } else {
+      const replace = it.action === 'replace'
+      P(`  # ${it.addr} ${replace ? 'must be replaced' : 'will be updated in-place'}`, 'info')
+      const spec = TF_TYPES[type]
+      const shown = new Set(it.changed)
+      if (replace) for (const k of Object.keys(it.after)) if (it.after[k] === UNKNOWN) shown.add(k)
+      const ctxKeys = replace ? [] : spec.context.filter((k) => !shown.has(k) && it.before[k] != null)
+      const keys = [...new Set([...shown, ...ctxKeys])].sort()
+      const w = Math.max(...keys.map((k) => k.length))
+      const cls = replace ? 'rep' : 'chg'
+      P(`${replace ? '-/+' : '  ~'} resource "${type}" "${name}" {`, cls)
+      for (const k of keys) {
+        if (ctxKeys.includes(k)) { P(`        ${k.padEnd(w)} = ${fvScalar(it.before[k])}`, cls); continue }
+        changeLines(k, it.before[k] ?? null, it.after[k] ?? null, w, '      ', replace && spec.forceNew.includes(k) && it.changed.includes(k)).forEach((l) => P(l, cls))
+      }
+      const hidden = Object.keys(it.before).filter((k) => it.before[k] !== null && !keys.includes(k)).length
+      if (hidden) P(`        # (${hidden} unchanged attribute${hidden === 1 ? '' : 's'} hidden)`, cls)
+      P('    }', cls)
+    }
+    P('')
+  }
+  const n = plan.counts
+  P(`Plan: ${n.add} to add, ${n.change} to change, ${n.destroy} to destroy.`, 'bold')
+}
+function renderOutputChanges(P, changes) {
+  if (!changes.length) return
+  P(''); P('Changes to Outputs:')
+  const w = Math.max(...changes.map((c) => c.name.length))
+  for (const c of changes) {
+    if (c.action === 'create') P(`  + ${c.name.padEnd(w)} = ${fvScalar(c.after)}`, 'add')
+    else if (c.action === 'delete') P(`  - ${c.name.padEnd(w)} = ${fvScalar(c.before)} -> null`, 'del')
+    else P(`  ~ ${c.name.padEnd(w)} = ${fvScalar(c.before)} -> ${fvScalar(c.after)}`, 'chg')
+  }
+}
+function renderDiag(con, d, srcLines, severity = 'Error') {
+  const cls = severity === 'Error' ? 'box' : 'wbox'
+  const L = (s) => con.raw(s, cls)
+  L('╷'); `${severity}: ${d.summary}`.split('\n').forEach((l) => L(`│ ${l}`))
+  if (d.line || d.withAddr) {
+    L('│ ')
+    if (d.withAddr) L(`│   with ${d.withAddr},`)
+    if (d.line) {
+      L(`│   on main.tf line ${d.line}${d.ctx ? `, in ${d.ctx}` : ''}:`)
+      L(`│ ${String(d.line).padStart(4)}: ${srcLines[d.line - 1] ?? ''}`)
+    }
+  }
+  if (d.detail) { L('│ '); d.detail.split('\n').forEach((l) => L(`│ ${l}`)) }
+  for (let i = 0; i < (d.blanks ?? 0); i++) L('│ ')
+  L('╵')
+  for (const more of d.more ?? []) renderDiag(con, more, srcLines, severity)
+}
+
+// ---------- the `terraform apply -auto-approve` command
+const tfCompute = {
+  bucket: (attrs, out) => ({ account_id: attrs.account_id, creation_date: out.creation_date, id: attrs.name, jurisdiction: 'default', location: out.location, name: attrs.name, storage_class: attrs.storage_class ?? 'Standard' }),
+  worker: (attrs, out) => ({
+    account_id: attrs.account_id, annotations: null, bindings: attrs.bindings ?? null, body_part: null, compatibility_date: attrs.compatibility_date ?? '', compatibility_flags: null,
+    content: attrs.content, created_on: out.created_on, etag: out.etag, handlers: out.handlers, has_assets: out.has_assets, has_modules: out.has_modules, id: attrs.script_name,
+    last_deployed_from: null, logpush: attrs.logpush ?? false, migration_tag: null, modified_on: out.modified_on, named_handlers: null, placement: null, placement_mode: null,
+    placement_status: null, script_name: attrs.script_name, startup_time_ms: 1, tail_consumers: null, usage_model: attrs.usage_model ?? 'standard',
+  }),
+}
+function tfCall(A, kind, op, attrs, before) {
+  // Returns the provider's result, or throws a TfDiag shaped like the provider's HTTP error.
+  const url = kind === 'bucket'
+    ? `${API_BASE}/accounts/${attrs.account_id}/r2/buckets${op === 'create' ? '' : '/' + attrs.name}`
+    : `${API_BASE}/accounts/${attrs.account_id}/workers/scripts/${attrs.script_name}`
+  const method = { create: kind === 'bucket' ? 'POST' : 'PUT', update: kind === 'bucket' ? 'PUT' : 'PUT', delete: 'DELETE' }[op]
+  try {
+    if (attrs.account_id !== 'demo-account') throw new CloudError(403, 10000, 'Authentication error')
+    if (kind === 'bucket') {
+      if (op === 'create') return A.ops.createBucket(attrs.name, 'Terraform', { storage_class: attrs.storage_class })
+      if (op === 'update') return A.ops.updateBucket(attrs.name, { storage_class: attrs.storage_class ?? 'Standard' })
+      return A.ops.deleteBucket(attrs.name)
+    }
+    if (op === 'delete') return A.ops.deleteWorker(attrs.script_name)
+    return A.ops.putWorker(attrs.script_name, { main: 'worker.js', bindings: attrs.bindings ?? [] }, 'Terraform')
+  } catch (e) {
+    if (!(e instanceof CloudError)) throw e
+    throw Object.assign(new TfDiag('failed to make http request', `${method} "${url}": ${e.status} ${STATUS_TEXT[e.status]} ${JSON.stringify(e.body())}`, null, null), { hint: e.hint })
+  }
+}
+async function tfApply(A, src, con) {
+  const P = (t, c) => con.raw(t, c)
+  const srcLines = src.split('\n')
+  let cfg
+  try { cfg = tfLoad(src) } catch (e) { if (e instanceof TfDiag) { renderDiag(con, e, srcLines); return } throw e }
+  // refresh: read every resource in the state back from the cloud
+  const cur = structuredClone(A.tf.resources)
+  const gone = []
+  for (const addr of Object.keys(cur).sort()) {
+    const r = cur[addr]
+    P(`${addr}: Refreshing state... [id=${r.attrs.id}]`)
+    await sleep(60)
+    const exists = r.type === 'cloudflare_r2_bucket' ? A.buckets.has(r.attrs.name) : A.workers.has(r.attrs.script_name)
+    if (!exists) { gone.push({ addr, line: r.line, ctx: `resource "${r.type}" "${r.name}"` }); delete cur[addr] }
+  }
+  if (Object.keys(A.tf.resources).length) P('')
+  // plan
+  const values = {}, items = []
+  try {
+    for (const addr of cfg.order) {
+      const r = cfg.res[addr], prev = cur[addr]
+      let conf
+      try {
+        conf = Object.fromEntries(Object.entries(r.exprs).map(([k, ex]) => [k, evalExpr(ex, resolver(cfg, values))]))
+        checkArgs(r, conf)
+      } catch (e) { if (e instanceof TfDiag && !e.ctx) e.ctx = r.ctx; throw e }
+      const kind = r.spec.kind
+      let action = 'create', changed = [], after
+      if (!prev) after = { ...CREATE_TEMPLATE[kind], ...conf }
+      else {
+        const desired = { ...prev.attrs }
+        for (const k of r.spec.simulated) desired[k] = k in conf ? conf[k] : (CREATE_TEMPLATE[kind][k] !== UNKNOWN && k in CREATE_TEMPLATE[kind] ? CREATE_TEMPLATE[kind][k] : null)
+        changed = r.spec.simulated.filter((k) => !deepEq(prev.attrs[k] ?? null, desired[k] ?? null))
+        if (!changed.length) { action = 'noop'; after = prev.attrs }
+        else if (changed.some((k) => r.spec.forceNew.includes(k))) {
+          action = 'replace'
+          after = { ...desired }
+          for (const k of [...r.spec.computedOnly, ...(kind === 'bucket' ? ['location'] : ['annotations', 'body_part', 'compatibility_flags', 'placement', 'tail_consumers'])]) after[k] = UNKNOWN
+        } else { action = 'update'; after = desired }
+      }
+      values[addr] = after
+      items.push({ addr, type: r.type, name: r.name, r, action, before: prev?.attrs ?? null, after, changed, conf })
+    }
+    for (const addr of Object.keys(cur).filter((a) => !cfg.res[a]).reverse())
+      items.push({ addr, type: cur[addr].type, name: cur[addr].name, action: 'delete', before: cur[addr].attrs, line: cur[addr].line })
+  } catch (e) { if (e instanceof TfDiag) { renderDiag(con, e, srcLines); return } throw e }
+  const counts = { add: 0, change: 0, destroy: 0 }
+  for (const it of items) { if (it.action === 'create') counts.add++; if (it.action === 'update') counts.change++; if (it.action === 'delete') counts.destroy++; if (it.action === 'replace') { counts.add++; counts.destroy++ } }
+  // outputs (planned)
+  const outPlanned = {}
+  for (const [name, o] of Object.entries(cfg.outputs)) {
+    try { outPlanned[name] = evalExpr(o.expr, resolver(cfg, values)) }
+    catch (e) { if (e instanceof TfDiag) { if (!e.ctx) e.ctx = o.ctx; e.line ??= o.line; renderDiag(con, e, srcLines); return } throw e }
+  }
+  const outChanges = []
+  for (const [name, v] of Object.entries(outPlanned)) {
+    if (!(name in A.tf.outputs)) outChanges.push({ name, action: 'create', after: v })
+    else if (!deepEq(A.tf.outputs[name], v)) outChanges.push({ name, action: 'update', before: A.tf.outputs[name], after: v })
+  }
+  for (const name of Object.keys(A.tf.outputs)) if (!(name in outPlanned)) outChanges.push({ name, action: 'delete', before: A.tf.outputs[name] })
+  outChanges.sort((a, b) => a.name.localeCompare(b.name))
+  const anyChange = items.some((x) => x.action !== 'noop')
+  if (!anyChange && !gone.length) {
+    if (outChanges.length) {
+      renderOutputChanges(P, outChanges); P('')
+      P('You can apply this plan to save these new output values to the Terraform')
+      P('state, without changing any real infrastructure.')
+    } else {
+      P('No changes. Your infrastructure matches the configuration.', 'ok'); P('')
+      P('Terraform has compared your real infrastructure against your configuration')
+      P('and found no differences, so no changes are needed.')
+    }
+  } else {
+    renderPlan(P, { items, counts })
+    renderOutputChanges(P, outChanges)
+  }
+  // apply: removed resources first (newest first), then the rest in dependency order
+  const live = Object.fromEntries(Object.entries(cur).map(([a, r]) => [a, r.attrs]))
+  const done = { add: 0, change: 0, destroy: 0 }
+  let failed = null
+  const run = async (it) => {
+    const kind = TF_TYPES[it.type].kind
+    if (it.action === 'delete' || it.action === 'replace') {
+      P(`${it.addr}: Destroying... [id=${it.before.id}]`, 'del'); await sleep(120)
+      tfCall(A, kind, 'delete', it.before)
+      delete cur[it.addr]; delete live[it.addr]; done.destroy++
+      P(`${it.addr}: Destruction complete after 0s`, 'del')
+      if (it.action === 'delete') return
+    }
+    // re-evaluate with real values from resources applied earlier in this run
+    const conf = Object.fromEntries(Object.entries(it.r.exprs).map(([k, ex]) => [k, evalExpr(ex, resolver(cfg, live))]))
+    checkArgs(it.r, conf)
+    const upd = it.action === 'update'
+    P(`${it.addr}: ${upd ? `Modifying... [id=${it.before.id}]` : 'Creating...'}`, upd ? 'chg' : 'add'); await sleep(150)
+    const out = tfCall(A, kind, upd ? 'update' : 'create', conf, it.before)
+    const attrs = tfCompute[kind](conf, out)
+    if (upd && kind === 'worker') attrs.created_on = it.before.created_on
+    cur[it.addr] = { type: it.type, name: it.name, attrs, line: it.r.line }
+    live[it.addr] = attrs
+    upd ? done.change++ : done.add++
+    P(`${it.addr}: ${upd ? 'Modifications' : 'Creation'} complete after 0s [id=${attrs.id}]`, upd ? 'chg' : 'add')
+  }
+  try {
+    for (const it of items.filter((x) => x.action === 'delete')) await run(it)
+    for (const it of items.filter((x) => x.action !== 'delete' && x.action !== 'noop')) { failed = it; await run(it); failed = null }
+  } catch (e) {
+    if (!(e instanceof TfDiag)) throw e
+    if (failed) { e.withAddr = failed.addr; e.line = failed.r.line; e.ctx = failed.r.ctx }
+    renderDiag(con, e, srcLines)
+    if (e.hint) con.note(e.hint)
+    for (const g of gone) renderDiag(con, { summary: 'Resource not found', detail: 'The resource was not found on the server and will be removed from state.', line: g.line, ctx: g.ctx, withAddr: g.addr }, srcLines, 'Warning')
+    A.tf.resources = cur; A.tf.serial++; A.onChange()
+    return
+  }
+  for (const g of gone) renderDiag(con, { summary: 'Resource not found', detail: 'The resource was not found on the server and will be removed from state.', line: g.line, ctx: g.ctx, withAddr: g.addr }, srcLines, 'Warning')
+  P(''); P(`Apply complete! Resources: ${done.add} added, ${done.change} changed, ${done.destroy} destroyed.`, 'ok')
+  const outs = {}
+  for (const [name, o] of Object.entries(cfg.outputs)) outs[name] = evalExpr(o.expr, resolver(cfg, live))
+  if (Object.keys(outs).length) {
+    P(''); P('Outputs:'); P('')
+    for (const name of Object.keys(outs).sort()) P(`${name} = ${fvScalar(outs[name])}`)
+  }
+  A.tf.resources = cur; A.tf.outputs = outs; A.tf.serial++; A.onChange()
+}
+
+// ================================================================ Alchemy v2 (stacks run on the real Effect library; cloud, state and CLI are simulated)
+const ALC_TOKEN = Symbol('alchemy output')
+const ALC_STACK = Symbol('alchemy stack')
+const ALC_KINDS = {
+  bucket: { type: 'Cloudflare.R2.Bucket', props: ['name'],
+    real: ['name', 'storageClass', 'jurisdiction', 'locationHint', 'domains', 'publicAccess', 'lifecycleRules', 'cors', 'locks', 'localUploads', 'forceDestroy'] },
+  worker: { type: 'Cloudflare.Worker', props: ['name', 'main', 'env'],
+    real: ['name', 'namespace', 'version', 'preview', 'workersDev', 'access', 'assets', 'vite', 'source', 'logpush', 'observability', 'cache', 'entrypoints', 'tags', 'main', 'script', 'compatibility', 'limits', 'placement', 'codeUpdateStrategy', 'exports', 'env', 'crons', 'tailConsumers', 'streamingTailConsumers', 'domain', 'routes', 'build', 'bundle', 'rules', 'dev'] },
+}
+const clock = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}.${String(d.getMilliseconds()).padStart(3, '0')}`
+const elapsed = (ms) => `${(ms / 1000).toFixed(1)}s`
+function makeAlchemyRuntime(E, A, con) {
+  const decls = new WeakMap()   // resource Effect -> its declaration
+  let collecting = null         // Map id -> declaration while the Stack runs
+  const log = (text, cls = 'log', level = 'INFO') => con.raw(`[${clock()}] ${level}: ${text}`, cls)
+  const token = (id, key) => {
+    const t = {}
+    Object.defineProperty(t, ALC_TOKEN, { value: [id, key] })
+    Object.defineProperty(t, 'toString', { value: () => '(known after apply)' })
+    return t
+  }
+  const outputsOf = (d) => d.kind === 'bucket'
+    ? { bucketName: token(d.id, 'bucketName') }
+    : { url: token(d.id, 'url'), workerName: token(d.id, 'workerName') }
+  function register(d) {
+    if (!collecting) throw new PlaygroundNote('resources only run inside Alchemy.Stack(...) during a deploy.')
+    const had = collecting.get(d.id)
+    if (had && had !== d) {
+      if (!deepEq(had.props, d.props) || had.kind !== d.kind) throw new PlaygroundNote(`resource "${d.id}" is declared twice with different properties; this case isn't simulated.`)
+    } else if (!had) {
+      collecting.set(d.id, d)
+      for (const dep of d.deps) register(dep)   // bound resources deploy too
+    }
+    return outputsOf(d)
+  }
+  function makeResource(d) {
+    const eff = E.Effect.sync(() => register(d))
+    decls.set(eff, d)
+    return eff
+  }
+  function declare(kind, id, props, extra) {
+    const K = ALC_KINDS[kind]
+    if (typeof id !== 'string' || !id) throw new PlaygroundNote(`${K.type}(id, props): this page needs a logical ID string as the first argument, such as "Uploads".`)
+    if (extra !== undefined) throw new PlaygroundNote(`Effect-style ${K.type} (a third argument with runtime code) isn't simulated. Use main plus env.`)
+    if (props === undefined || typeof props !== 'object' || props === null || E.Effect.isEffect?.(props)) throw new PlaygroundNote(`${K.type} props must be a plain object on this page.`)
+    props = { ...props }
+    for (const k of Object.keys(props)) {
+      if (!K.props.includes(k)) throw new PlaygroundNote(`${K.type} option "${k}" isn't simulated. This page supports: ${K.props.join(', ')}.`)
+    }
+    if (typeof props.name !== 'string') throw new PlaygroundNote(`give ${K.type} "${id}" a string name. The names Alchemy generates when you leave it out aren't simulated.`)
+    const deps = []
+    if (kind === 'worker') {
+      if (typeof props.main !== 'string') throw new PlaygroundNote('Worker "main" must be a file path string on this page.')
+      if (!/^(\.\/)?src\/worker\.ts$/.test(props.main)) throw new PlaygroundNote(`only ./src/worker.ts exists in this simulated project, not "${props.main}".`)
+      const env = props.env ?? {}
+      if (typeof env !== 'object' || env === null) throw new PlaygroundNote('Worker "env" must be an object of bindings.')
+      for (const [key, v] of Object.entries(env)) {
+        if (typeof v === 'string') continue
+        const dep = decls.get(v)
+        if (!dep) throw new PlaygroundNote(`Worker env "${key}" must be a resource declared on this page (such as an R2 bucket) or a string.`)
+        if (dep.kind !== 'bucket') throw new PlaygroundNote(`Worker env "${key}": only R2 bucket bindings are simulated.`)
+        deps.push(dep)
+      }
+    }
+    return makeResource({ kind, id, props, deps, renamedFrom: [] })
+  }
+  const Alchemy = proxyModule('Alchemy', {
+    Stack(name, options, program) {
+      if (typeof name !== 'string' || !name) throw new PlaygroundNote('Alchemy.Stack(name, options, program): the stack name must be a string.')
+      if (!options || typeof options !== 'object') throw new PlaygroundNote('Alchemy.Stack needs options with providers and state.')
+      for (const k of Object.keys(options)) if (!['providers', 'state'].includes(k)) throw new PlaygroundNote(`Stack option "${k}" isn't simulated. This page supports: providers, state.`)
+      if (!E.Effect.isEffect?.(program)) throw new PlaygroundNote('the third argument to Alchemy.Stack must be an Effect, such as Effect.gen(function* () { ... }).')
+      return { [ALC_STACK]: true, name, options, program }
+    },
+    renamedFrom: (...ids) => (self) => {
+      const d = decls.get(self)
+      if (!d) throw new PlaygroundNote('Alchemy.renamedFrom can only decorate a resource declaration on this page.')
+      if (!ids.length || ids.some((x) => typeof x !== 'string')) throw new PlaygroundNote('Alchemy.renamedFrom takes the former logical IDs as strings on this page.')
+      return makeResource({ ...d, renamedFrom: ids })
+    },
+  }, 'Alchemy.Stack and Alchemy.renamedFrom')
+  const PROVIDERS = { cloudflareProviders: true }
+  const R2 = proxyModule('Cloudflare.R2', { Bucket: (id, props, extra) => declare('bucket', id, props, extra) }, 'Cloudflare.R2.Bucket')
+  const Cloudflare = proxyModule('Cloudflare', {
+    providers: (...a) => { if (a.length) throw new PlaygroundNote('options for Cloudflare.providers() aren\'t simulated.'); return PROVIDERS },
+    state: (...a) => { if (a.length) throw new PlaygroundNote('options for Cloudflare.state() aren\'t simulated.'); return { store: 'cloudflare' } },
+    R2,
+    Worker: (id, props, extra) => declare('worker', id, props, extra),
+  }, 'Cloudflare.providers, Cloudflare.state, Cloudflare.R2.Bucket and Cloudflare.Worker')
+  const State = proxyModule('State', { localState: (...a) => { if (a.length) throw new PlaygroundNote('options for State.localState() aren\'t simulated.'); return { store: 'local' } } }, 'State.localState')
+  const modules = (spec) => {
+    if (spec === 'alchemy') return Alchemy
+    if (spec === '@alchemy.run/cloudflare') return Cloudflare
+    if (spec === 'alchemy/State') return State
+    if (spec === 'effect') return E
+    if (spec.startsWith('effect/') && E[spec.slice(7)]) return E[spec.slice(7)]
+    throw new PlaygroundNote(`this page can't load "${spec}". Alchemy examples here can import alchemy, alchemy/State, @alchemy.run/cloudflare and effect.`)
+  }
+  const named = (spec, name) => {
+    const m = modules(spec)
+    if (!(name in m)) throw new SyntaxError(`The requested module '${spec}' does not provide an export named '${name}'`)
+    return m[name]
+  }
+
+  // ---- `alchemy deploy --yes --no-input --stage dev`
+  let t0 = 0
+  function begin(stage) {
+    t0 = performance.now()
+    log(`Deploy · ${stage}`, 'bold')
+    log('Importing stack module', 'info')
+  }
+  const planningFailed = () => log(`Planning failed (${elapsed(performance.now() - t0)})`, 'err')
+  async function deploy(stack) {
+    await sleep(180)
+    if (!stack || !stack[ALC_STACK]) {
+      planningFailed()
+      throw new PlaygroundNote('alchemy.run.ts must export the stack as its default export: export default Alchemy.Stack(...).')
+    }
+    if (stack.options.providers !== PROVIDERS) planningFailed()
+    if (stack.options.providers !== PROVIDERS) throw new PlaygroundNote(`stack "${stack.name}" needs providers: Cloudflare.providers() on this page.`)
+    const store = stack.options.state?.store
+    if (!store) planningFailed()
+    if (!store) throw new PlaygroundNote(`stack "${stack.name}" needs a state store on this page, such as state: Cloudflare.state().`)
+    log('Resolving stack services', 'info'); await sleep(60)
+    log('Loading stack state', 'info'); await sleep(60)
+    log('Computing plan', 'info'); await sleep(120)
+    // 1. run the program to learn what should exist
+    collecting = new Map()
+    let result, desired
+    try { result = await E.Effect.runPromise(stack.program) }
+    catch (e) {
+      planningFailed()
+      if (e instanceof PlaygroundNote) throw e
+      con.raw(`[${clock()}] ERROR (#1): ${e?.name ?? 'Error'}: ${e?.message ?? String(e)}`, 'err')
+      return
+    } finally { desired = collecting; collecting = null }
+    // 2. read the state; 3. compare
+    const S = A.alc.state
+    const rowsOf = new Map([...S.values()].filter((r) => r.stack === stack.name).map((r) => [r.id, r]))
+    const order = []
+    const visit = (d) => { if (order.includes(d)) return; d.deps.forEach((x) => visit(desired.get(x.id) ?? x)); order.push(d) }
+    for (const d of desired.values()) visit(d)
+    const physical = (d) => d.props.name
+    const normalized = (d) => d.kind === 'bucket'
+      ? { name: physical(d) }
+      : { name: physical(d), main: d.props.main, env: Object.fromEntries(Object.entries(d.props.env ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v : { bucket: physical(decls.get(v)) }])) }
+    const claimed = new Set()
+    const steps = order.map((d) => {
+      let prev = rowsOf.get(d.id), renamed = null
+      if (!prev) for (const old of d.renamedFrom) {
+        const r = rowsOf.get(old)
+        if (r && r.kind === d.kind && !claimed.has(old)) { prev = r; renamed = old; break }
+      }
+      if (prev) claimed.add(prev.id)
+      const want = normalized(d)
+      if (prev && prev.kind !== d.kind) planningFailed()
+      if (prev && prev.kind !== d.kind) throw new PlaygroundNote(`a resource of another type already uses the ID "${d.id}" in the state; this case isn't simulated.`)
+      const action = !prev ? 'create' : prev.props.name !== want.name ? 'replace' : (!deepEq(prev.props, want) || renamed) ? 'update' : 'noop'
+      return { d, prev, want, renamed, action }
+    })
+    const deletes = [...rowsOf.values()].filter((r) => !claimed.has(r.id) && !desired.has(r.id))
+    log(`Plan ready (${elapsed(performance.now() - t0)})`, 'ok')
+    // 4. print the plan (sorted by logical ID, like the real CLI)
+    const counts = { create: 0, update: 0, replace: 0, delete: deletes.length }
+    for (const st of steps) if (st.action !== 'noop') counts[st.action]++
+    const summary = ['create', 'update', 'replace', 'delete'].filter((k) => counts[k]).map((k) => `${counts[k]} to ${k}`).join(', ') || 'no changes'
+    const rows = [...steps.map((st) => ({ id: st.d.id, action: st.action, renamed: st.renamed })), ...deletes.map((r) => ({ id: r.id, action: 'delete' }))]
+    if (!rows.length) log('Plan: no resources', 'bold')
+    else {
+      log(`Plan: ${summary}`, 'bold')
+      const CLS = { create: 'add', update: 'chg', replace: 'rep', delete: 'del', noop: 'info' }
+      for (const r of rows.sort((a, b) => a.id.localeCompare(b.id))) log(`[${r.id}] ${r.action}${r.renamed ? ` (renamed from ${r.renamed})` : ''}`, CLS[r.action])
+    }
+    log('')
+    // 5. apply in dependency order, then delete what's gone, saving state as it goes
+    A.alc.deployed = true
+    const applyStart = performance.now()
+    const outputs = new Map()
+    let ok = 0
+    const save = (st, output) => {
+      if (st.prev && st.prev.id !== st.d.id) S.delete(`${stack.name}/${st.prev.id}`)
+      S.set(`${stack.name}/${st.d.id}`, { stack: stack.name, id: st.d.id, kind: st.d.kind, props: st.want, output, store, seq: st.prev?.seq ?? ++A.alc.seq })
+      outputs.set(st.d.id, output)
+      A.onChange()
+    }
+    const bindingsFor = (want) => Object.entries(want.env ?? {}).map(([k, v]) => typeof v === 'string' ? { type: 'plain_text', name: k, text: v } : { type: 'r2_bucket', name: k, bucket_name: v.bucket })
+    const createIt = (kind, want) => kind === 'bucket'
+      ? (A.ops.createBucket(want.name, 'Alchemy'), { bucketName: want.name })
+      : (A.ops.putWorker(want.name, { main: want.main, bindings: bindingsFor(want) }, 'Alchemy'), { url: `https://${want.name}.demo-account.workers.dev`, workerName: want.name })
+    const fail = (id, e, started) => {
+      con.raw(`[${clock()}] ERROR: [${id}] fail — ${e.message} (${elapsed(performance.now() - started)})`, 'err')
+      log('')
+      con.raw(`[${clock()}] INFO: Failed: ${ok} succeeded, 1 failed (${elapsed(performance.now() - applyStart)})`, 'err')
+      if (e instanceof CloudError && e.status === 409) con.note('real Alchemy refuses to take over a bucket it didn\'t create. Pick another name, use Alchemy.renamedFrom if you changed the logical ID, or run alchemy deploy --adopt (not simulated here).')
+      else if (e.hint) con.note(e.hint)
+    }
+    for (const st of steps) {
+      if (st.action === 'noop') { outputs.set(st.d.id, st.prev.output); continue }
+      const started = performance.now()
+      const active = { create: 'creating', update: 'updating', replace: 'creating replacement' }[st.action]
+      log(`[${st.d.id}] ${active}`, 'info')
+      await sleep(150)
+      try {
+        if (st.action === 'create') save(st, createIt(st.d.kind, st.want))
+        else if (st.action === 'update') save(st, st.d.kind === 'worker' ? createIt('worker', st.want) : { bucketName: st.want.name })
+        else {
+          const out = createIt(st.d.kind, st.want)        // the new one first...
+          await sleep(100)
+          try { st.d.kind === 'bucket' ? A.ops.deleteBucket(st.prev.props.name) : A.ops.deleteWorker(st.prev.props.name) } catch (e) { if (e.status !== 404) throw e }
+          save(st, out)
+        }
+      } catch (e) {
+        if (!(e instanceof CloudError)) throw e
+        fail(st.d.id, e, started); return
+      }
+      ok++
+      const done = { create: 'created', update: 'updated', replace: 'replaced' }[st.action]
+      log(`[${st.d.id}] ${done} (${elapsed(performance.now() - started)})`, st.action === 'create' ? 'add' : st.action === 'update' ? 'chg' : 'rep')
+    }
+    for (const r of deletes.sort((a, b) => b.seq - a.seq)) {
+      const started = performance.now()
+      log(`[${r.id}] deleting`, 'info')
+      await sleep(150)
+      try { r.kind === 'bucket' ? A.ops.deleteBucket(r.props.name) : A.ops.deleteWorker(r.props.name) } catch (e) { if (e.status !== 404) throw e }
+      S.delete(`${stack.name}/${r.id}`); A.onChange(); ok++
+      log(`[${r.id}] deleted (${elapsed(performance.now() - started)})`, 'del')
+    }
+    log('')
+    log(`Done: ${ok} succeeded (${elapsed(performance.now() - applyStart)})`, 'ok')
+    // 6. print the stack outputs (util.inspect, like the CLI)
+    const resolve = (v) => {
+      if (v && v[ALC_TOKEN]) { const [id, key] = v[ALC_TOKEN]; return outputs.get(id)?.[key] }
+      if (Array.isArray(v)) return v.map(resolve)
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]))
+      return v
+    }
+    if (result !== undefined) con.raw(inspect(resolve(result)))
+  }
+  return { modules, named, begin, planningFailed, deploy }
+}
+
+// ================================================================ lesson grids
+const LABEL = { js: 'JavaScript', py: 'Python' }
+const COMMAND = { js: 'node', py: 'python' }
+function mountCmp(root) {
+  const cols = $$(':scope > .col', root).map((node) => {
+    const variants = $$('script', node).map((s) => ({
+      lang: s.dataset.lang || node.dataset.lang,
+      file: s.dataset.file || node.dataset.file,
+      code: dedent(s.textContent),
+    }))
+    return { label: node.dataset.label, script: node.dataset.kind === 'script', variants, original: variants.map((v) => v.code), v: 0 }
+  })
+  root.style.setProperty('--rows', 4)
+  root.style.setProperty('--cols', cols.length)
+  const ctx = { account: null }
+
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', 'Run all three'); runAll.type = 'button'
+  const resetCode = el('button', 'btn', 'Reset code'); resetCode.type = 'button'
+  const startOver = el('button', 'btn', 'Start over'); startOver.type = 'button'
+  actions.append(runAll, resetCode, startOver)
+  root.before(actions)
+  const accountBox = el('div', 'account'); root.after(accountBox)
+
+  root.innerHTML = ''
+  for (const c of cols) {
+    const col = el('div', 'col')
+    const lang0 = c.variants[0].lang
+    col.style.setProperty('--c', `var(--${lang0})`)
+    const head = el('div', 'col-head')
+    head.append(el('span', 'name', esc(c.label)))
+    if (c.variants.length > 1) {
+      const vg = el('div', 'variant'); vg.setAttribute('role', 'group'); vg.setAttribute('aria-label', `${c.label} language`)
+      c.variants.forEach((v, i) => {
+        const b = el('button', '', LABEL[v.lang]); b.type = 'button'; b.setAttribute('aria-pressed', String(i === 0))
+        b.onclick = () => {
+          if (c.v === i) return
+          c.variants[c.v].code = c.editor.value
+          c.v = i
+          $$('button', vg).forEach((x, j) => x.setAttribute('aria-pressed', String(j === i)))
+          col.style.setProperty('--c', `var(--${v.lang})`)
+          c.editor.set(v.code, v.lang); c.editor.label(`${c.label} code, ${LABEL[v.lang]}`)
+          c.con.reset()
+        }
+        vg.append(b)
+      })
+      head.append(vg)
+    }
+    c.runBtn = el('button', 'run', 'Run'); c.runBtn.type = 'button'
+    c.runBtn.setAttribute('aria-label', `Run ${c.label}`)
+    c.runBtn.onclick = () => runCol(c); head.append(c.runBtn)
+    col.append(head)
+    c.editor = makeEditor(c.variants[0].code, lang0, () => runCol(c))
+    c.editor.label(c.variants.length > 1 ? `${c.label} code, ${LABEL[lang0]}` : `${c.label} code`)
+    col.append(c.editor.wrap)
+    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('aria-label', `${c.label} output`); col.append(out)
+    c.con = new Con(out)
+    c.state = el('div', 'state'); col.append(c.state)
+    root.append(col)
+  }
+
+  // ---------- account and state; re-rendering keeps keyboard focus where it was
+  function renderAccount() {
+    const A = ctx.account
+    const rows = [
+      ...[...A.buckets.values()].map((b) => [b.name, 'R2 bucket', b.by]),
+      ...[...A.workers.values()].map((w) => [w.name, 'Worker' + (w.bindings.length ? ', uses ' + w.bindings.map((b) => b.bucket_name ?? b.text).join(', ') : ''), w.by]),
+    ]
+    accountBox.innerHTML = '<h4>In the account now</h4>' + (rows.length
+      ? `<table><tr><th>Name</th><th>Type</th><th>Created by</th></tr>${rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</table>`
+      : '<p>The account is empty.</p>')
+    for (const c of cols) {
+      const lang = c.variants[c.v].lang
+      const oldDetails = c.state.querySelector('details')
+      const wasOpen = oldDetails?.open ?? false
+      const hadFocus = !!oldDetails && oldDetails.contains(document.activeElement)
+      const scroll = c.state.querySelector('pre')?.scrollTop ?? 0
+      let html
+      if (c.script) html = '<p>A script keeps no record of what it created.</p>'
+      else if (lang === 'tf') {
+        const res = Object.entries(A.tf.resources)
+        html = !A.tf.serial ? '<p>No terraform.tfstate yet.</p>'
+          : `<details${wasOpen ? ' open' : ''}><summary>terraform.tfstate, ${res.length} resource${res.length === 1 ? '' : 's'}</summary><pre>${hl(JSON.stringify({
+            version: 4, terraform_version: TF_VERSION, serial: A.tf.serial, lineage: A.tf.lineage,
+            outputs: Object.fromEntries(Object.entries(A.tf.outputs).map(([k, v]) => [k, { value: v, type: typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'bool' : 'string' }])),
+            resources: res.map(([, r]) => ({ mode: 'managed', type: r.type, name: r.name, provider: 'provider["registry.terraform.io/cloudflare/cloudflare"]', instances: [{ schema_version: 500, attributes: r.attrs }] })),
+          }, null, 2), 'js')}</pre></details>`
+      } else if (lang === 'alc') {
+        const es = [...A.alc.state.values()].sort((a, b) => a.seq - b.seq)
+        const where = es.some((e) => e.store === 'local')
+          ? 'State.localState() keeps this in .alchemy/ on disk.'
+          : 'Cloudflare.state() keeps this in your Cloudflare account.'
+        html = !es.length ? `<p>${A.alc.deployed ? 'The Alchemy state is empty: nothing is deployed.' : 'No Alchemy state yet.'}</p>`
+          : `<details${wasOpen ? ' open' : ''}><summary>Alchemy state, ${es.length} resource${es.length === 1 ? '' : 's'}</summary><pre>${hl(`// Simplified view. ${where}\n` + JSON.stringify(es.map((e) => ({ stack: e.stack, id: e.id, type: ALC_KINDS[e.kind].type, props: e.props, output: e.output })), null, 2), 'js')}</pre></details>`
+      }
+      if (c.state.innerHTML !== html) {
+        c.state.innerHTML = html
+        const pre = c.state.querySelector('pre'); if (pre) pre.scrollTop = scroll
+        if (hadFocus) (c.state.querySelector('summary') ?? c.runBtn).focus()
+      }
+    }
+  }
+  function newAccount() {
+    ctx.account = makeAccount()
+    if (root.dataset.seed === 'renamed') seedRenamed(ctx.account)
+    ctx.account.onChange = renderAccount
+    renderAccount()
+  }
+  newAccount()
+
+  // ---------- running
+  async function execute(c) {
+    const v = c.variants[c.v], code = c.editor.value, con = c.con
+    const A = ctx.account
+    con.raw('$ ' + (v.lang === 'tf' ? 'terraform apply -auto-approve' : v.lang === 'alc' ? 'alchemy deploy --yes --no-input --stage dev' : `${COMMAND[v.lang]} ${v.file}`), 'cmd')
+    if (v.lang === 'js') await runJS(code, { console: con.api, fetch: cloudFetch(A, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token' })
+    else if (v.lang === 'py') await runPython(code, con, v.file, () => { pyCtx.account = A })
+    else if (v.lang === 'tf') await tfApply(A, code, con)
+    else if (v.lang === 'alc') {
+      const E = await loadEffect()
+      const RT = makeAlchemyRuntime(E, A, con)
+      RT.begin('dev')
+      const __exports = {}
+      try { await runJS(rewriteModules(await stripTypes(code)), { console: con.api, __mod: RT.modules, __named: RT.named, __exports }) }
+      catch (e) { RT.planningFailed(); throw e }
+      await RT.deploy(__exports.default)
+    }
+  }
+  const setBusy = (btn, busy, label, name) => { btn.setAttribute('aria-disabled', String(busy)); btn.textContent = label; if (name) btn.setAttribute('aria-label', `${label} ${name}`) }
+  async function runCol(c) {
+    if (c.busy) return
+    c.busy = true; setBusy(c.runBtn, true, 'Running', c.label)
+    c.con.reset()
+    try { await execute(c) }
+    catch (e) {
+      if (e instanceof PlaygroundNote) c.con.note(e.message)
+      else if (e?.pyLast) e.pyLast.forEach((l) => c.con.raw(l, 'err'))
+      else c.con.raw(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${inspect(e)}`, 'err')
+      if (e?.hint) c.con.note(e.hint)
+    } finally { c.busy = false; setBusy(c.runBtn, false, 'Run', c.label) }
+  }
+  runAll.onclick = async () => {
+    if (runAll.getAttribute('aria-disabled') === 'true') return
+    setBusy(runAll, true, 'Running all three')
+    try { await Promise.allSettled(cols.map(runCol)) } finally { setBusy(runAll, false, 'Run all three') }
+  }
+  resetCode.onclick = () => cols.forEach((c) => {
+    c.variants.forEach((v, i) => (v.code = c.original[i]))
+    c.editor.set(c.variants[c.v].code, c.variants[c.v].lang)
+    c.con.reset()
+  })
+  startOver.onclick = () => { newAccount(); cols.forEach((c) => c.con.reset()) }
+}
+$$('.cmp').forEach(mountCmp)
+
+// warm up Effect and the type stripper so the first Alchemy run is quick
+setTimeout(() => { loadEffect().catch(() => {}); stripTypes('').catch(() => {}) }, 1000)
+</script>
+</body>
+</html>

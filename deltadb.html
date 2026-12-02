@@ -39,11 +39,11 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .sim-note{margin:22px 0 0;max-width:72ch;font-size:15.5px;color:var(--muted);border-left:3px solid var(--ddb);padding:2px 0 2px 14px}
 .fig{margin:48px 0 0}
 .fig-grid{display:grid;grid-template-columns:1fr 1fr 1.5fr;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.fig-col{border-left:1px solid var(--rule);min-width:0}
+.fig-col{border-left:1px solid var(--rule);min-width:0;display:flex;flex-direction:column}
 .fig-col:first-child{border-left:0}
 .fig-col h2{font-size:16px;margin:0;padding:10px 14px;border-top:3px solid var(--c);display:flex;justify-content:space-between;gap:8px}
 .fig-col h2 span{font-weight:400;color:var(--muted)}
-.fig-col pre{margin:0;padding:12px 14px;font:12.5px/1.7 var(--mono);background:var(--code);border-top:1px solid var(--rule);white-space:pre-wrap;overflow-wrap:anywhere;min-height:100%}
+.fig-col pre{margin:0;padding:12px 14px;font:12.5px/1.7 var(--mono);background:var(--code);border-top:1px solid var(--rule);white-space:pre-wrap;overflow-wrap:anywhere;flex:1}
 .fig figcaption{margin-top:16px;color:var(--muted);max-width:70ch}
 .c-git{--c:var(--git)} .c-jj{--c:var(--jj)} .c-ddb{--c:var(--ddb)}
 .toc{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:40px;padding-top:24px;border-top:1px solid var(--rule)}
@@ -315,8 +315,18 @@ function diffEdit(a, b) {
 const spliceText = (t, pos, del, ins) => { const c = cps(t); return c.slice(0, pos).join('') + ins + c.slice(pos + del).join('') }
 // 1-based line number of the visible character at code-point index i.
 const lineOfIndex = (vis, i) => { let n = 1; for (let k = 0; k < i; k++) if (vis[k].ch === '\n') n++; return n }
-const toLines = (t) => (t.endsWith('\n') ? t.slice(0, -1) : t).split('\n')
-const fromLines = (ls, nl = true) => ls.join('\n') + (nl && ls.length ? '\n' : '')
+// Lines as the user sees them (for line numbers and display only).
+const textLines = (t) => (t.endsWith('\n') ? t.slice(0, -1) : t).split('\n')
+// Lines as Git and jj compare them: each keeps its terminator, so "x\n" and a final "x"
+// (no newline at end of file) are different lines, and joining them gives the exact file back.
+const fileLines = (t) => t.match(/[^\n]*\n|[^\n]+$/g) ?? []
+const fromLines = (ls) => ls.join('')
+const utf8 = new TextEncoder()
+const endsOpen = (ls) => ls.length > 0 && !ls.at(-1).endsWith('\n')
+// A file's text for display: shows that the last line has no newline, like `git diff` does.
+const showFile = (t) => t === '' ? span('dim', '(empty file)') : esc(t.endsWith('\n') ? t.slice(0, -1) : t) + (t.endsWith('\n') ? '' : '\n' + span('dim', '(no newline at end of file)'))
+// Unified-diff body lines ("-x", "+y", " z"); a line without a terminator is followed by Git's marker.
+const diffText = (d) => d.map((l) => l.endsWith('\n') ? l : l + '\n\\ No newline at end of file\n').join('')
 
 // ================================================================ CRDT (RGA-style list with Lamport ids)
 // Each character has a unique id {ts, actor}. Inserts name the character they follow.
@@ -433,6 +443,33 @@ function lineDiff(a, b) {
     while (i < pi) out.push('-' + a[i++])
     while (j < pj) out.push('+' + b[j++])
     if (pi < a.length) { out.push(' ' + a[pi]); i = pi + 1; j = pj + 1 }
+  }
+  return out
+}
+
+// Git's own conflict layout (xdiff "zealous" level): lines both sides agree on are moved out
+// of each conflict, and conflicts separated by 3 or fewer unchanged lines are joined into one.
+// jj does neither, so it uses merge3's chunks directly.
+function gitHunks(chunks) {
+  const flat = []
+  const pushOk = (ls) => { if (!ls.length) return; const last = flat.at(-1); if (last && last.ok) last.ok.push(...ls); else flat.push({ ok: [...ls] }) }
+  for (const c of chunks) {
+    if (c.ok) { pushOk(c.ok); continue }
+    const { O, T } = c.conflict
+    let i = 0, j = 0
+    for (const [pi, pj] of [...lcs(O, T), [O.length, T.length]]) {
+      if (i < pi || j < pj) flat.push({ O: O.slice(i, pi), T: T.slice(j, pj) })
+      if (pi < O.length) pushOk([O[pi]])
+      i = pi + 1; j = pj + 1
+    }
+  }
+  const out = []
+  for (let n = 0; n < flat.length; n++) {
+    const h = flat[n], prev = out.at(-1), next = flat[n + 1]
+    if (h.ok && h.ok.length <= 3 && prev && !prev.ok && next && !next.ok) {
+      prev.O.push(...h.ok, ...next.O); prev.T.push(...h.ok, ...next.T); n++; continue
+    }
+    out.push(h.ok ? { ok: [...h.ok] } : { O: [...h.O], T: [...h.T] })
   }
   return out
 }
@@ -570,7 +607,7 @@ function lesson1() {
     if (t === git.head.text) lastGitOut = `${span('cmd', '$ git commit -am "Update notes"')}\nOn branch main\nnothing to commit, working tree clean`
     else {
       const c = git.commit(t, 'Update notes')
-      const d = lineDiff(toLines(git.commits.at(-2).text), toLines(t))
+      const d = lineDiff(fileLines(git.commits.at(-2).text), fileLines(t))
       const ins = d.filter((l) => l[0] === '+').length, del = d.filter((l) => l[0] === '-').length
       const parts = ['1 file changed']
       if (ins) parts.push(`${ins} insertion${ins === 1 ? '' : 's'}(+)`)
@@ -634,7 +671,7 @@ function lesson2() {
     return doc.seq.slice(ids[0], ids[1] + 1)
   }
   function renderSel() {
-    const n = toLines(START).length
+    const n = textLines(START).length
     sel.innerHTML = '<span>Comment "Why 3 tries?" on line:</span>'
     for (let i = 1; i <= n; i++) {
       const b = btn(String(i)); b.setAttribute('aria-pressed', String(i === line)); b.setAttribute('aria-label', `Comment on line ${i}`)
@@ -653,10 +690,10 @@ function lesson2() {
     jjCommitAtComment = hex(nextSeed('l2c'), 8)
     jjSnap = { commit: jjCommitAtComment, text: START }
     line = n
-    commentText = toLines(START)[n - 1]
+    commentText = textLines(START)[n - 1]
     // anchor to the first and last character of the line (not the newline)
     const vis = doc.visible()
-    let off = 0; for (let i = 0; i < n - 1; i++) off += cps(toLines(START)[i]).length + 1
+    let off = 0; for (let i = 0; i < n - 1; i++) off += cps(textLines(START)[i]).length + 1
     const len = Math.max(1, cps(commentText).length)
     anchor = { start: vis[off].id, end: vis[off + len - 1].id }
     doc.note('reviewer', 'comment', `comment "Why 3 tries?" anchored to ${quote(commentText.trim())}`)
@@ -697,7 +734,7 @@ function lesson2() {
   reset.onclick = () => comment(2)
   gitCommit.onclick = () => { if (ta.value !== git.head.text) git.commit(ta.value, 'Update retry helper'); render() }
   jjSt.onclick = () => { if (ta.value !== jjSnap.text) jjSnap = { commit: hex(nextSeed('l2s' + ta.value), 8), text: ta.value }; render() }
-  const lineAt = (text, n) => toLines(text)[n - 1]
+  const lineAt = (text, n) => textLines(text)[n - 1]
   function render() {
     const t = ta.value
     const atHead = lineAt(git.head.text, line)
@@ -717,7 +754,7 @@ function lesson2() {
     if (live.length && live.some((e) => e.ch.trim())) {
       const vis = doc.visible()
       const lineNo = lineOfIndex(vis, vis.indexOf(live[0]))
-      const lines = toLines(doc.text())
+      const lines = textLines(doc.text())
       const lastLine = lineOfIndex(vis, vis.indexOf(live.at(-1)))
       const shown = []
       for (let i = lineNo; i <= lastLine; i++) shown.push(`${i}  ${esc(lines[i - 1])}`)
@@ -787,7 +824,7 @@ function lesson3() {
     cols.ddb.term.innerHTML = `${span('dim', 'Two replicas, each with its own deltas:')}\n<span class="you">you</span>    ${you.deltas.filter((d) => d.author === 'you').length} deltas not yet sent\n<span class="agent">agent</span>  ${agent.deltas.filter((d) => d.author === 'agent').length} deltas not yet sent`
   }
   go.onclick = () => {
-    const B = toLines(BASE), O = toLines(taYou.value), T = toLines(taAgent.value)
+    const B = fileLines(BASE), O = fileLines(taYou.value), T = fileLines(taAgent.value)
     const chunks = merge3(B, O, T)
     const conflicts = chunks.filter((c) => c.conflict)
     // ---------- Git
@@ -801,19 +838,24 @@ function lesson3() {
       g += 'Already up to date.'
       cols.git.note.innerHTML = '<p>The agent changed nothing, so there is nothing to merge.</p>'
     } else if (same(O, B)) {
-      g += `Updating ${ids.base.git}..${ids.agent.git}\nFast-forward\n${stat(O, T)}\n\n${span('cmd', '$ cat config.toml')}\n${esc(fromLines(T))}`
+      g += `Updating ${ids.base.git}..${ids.agent.git}\nFast-forward\n${stat(O, T)}\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(T))}`
       cols.git.note.innerHTML = '<p><span class="ok-t">Fast-forward.</span> You changed nothing, so Git just moves to the agent\'s version.</p>'
     } else if (!conflicts.length) {
       const merged = chunks.flatMap((c) => c.ok)
       const st = stat(O, merged)
-      g += "Auto-merging config.toml\nMerge made by the 'ort' strategy." + (st ? '\n' + st : '')
-      g += `\n\n${span('cmd', '$ cat config.toml')}\n${merged.length && merged.join('') !== '' ? esc(fromLines(merged)) : span('dim', '(empty file)')}`
+      // Identical changes on both sides need no content merge, so Git doesn't print "Auto-merging".
+      g += (same(O, T) ? '' : 'Auto-merging config.toml\n') + "Merge made by the 'ort' strategy." + (st ? '\n' + st : '')
+      g += `\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(merged))}`
       cols.git.note.innerHTML = same(O, T)
         ? '<p><span class="ok-t">Merged cleanly.</span> Both copies made the same change.</p>'
         : '<p><span class="ok-t">Merged cleanly.</span> The two writers changed lines that aren\'t next to each other.</p>'
     } else {
       g += `Auto-merging config.toml\n${span('err', 'CONFLICT (content): Merge conflict in config.toml')}\nAutomatic merge failed; fix conflicts and then commit the result.\n\n${span('cmd', '$ cat config.toml')}\n`
-      g += chunks.map((c) => c.ok ? esc(c.ok.map((l) => l + '\n').join('')) : span('err', '<<<<<<< HEAD') + '\n' + esc(c.conflict.O.map((l) => l + '\n').join('')) + span('err', '=======') + '\n' + esc(c.conflict.T.map((l) => l + '\n').join('')) + span('err', '>>>>>>> agent') + '\n').join('')
+      // Git writes a newline after a conflicting side that has none, so its marker starts a new line.
+      const side = (ls) => { const x = fromLines(ls); return esc(x && !x.endsWith('\n') ? x + '\n' : x) }
+      const hunks = gitHunks(chunks)
+      g += hunks.map((h) => h.ok ? esc(fromLines(h.ok)) : span('err', '<<<<<<< HEAD') + '\n' + side(h.O) + span('err', '=======') + '\n' + side(h.T) + span('err', '>>>>>>> agent') + '\n').join('')
+      if (hunks.at(-1).ok && endsOpen(hunks.at(-1).ok)) g += '\n' + span('dim', '(no newline at end of file)')
       cols.git.note.innerHTML = '<p><span class="bad-t">The merge stopped.</span> Git is now mid-merge: you have to fix the file, <code>git add</code> it and commit before doing anything else. Changes on neighbouring lines conflict too.</p>'
     }
     cols.git.term.innerHTML = g
@@ -831,17 +873,29 @@ function lesson3() {
     j += `\n${span('cmd', '$ jj log')}\n`
     j += esc(`@    ${ids.merge.change} you@example.com ${t} ${ids.merge.commit}${conflicted ? ' (conflict)' : ''}\n├─╮  (empty) Merge\n│ ○  ${ids.agent.change} agent@example.com ${t} ${ids.agent.commit}\n│ │  ${ea}Agent edit\n○ │  ${ids.you.change} you@example.com ${t} ${ids.you.commit}\n├─╯  ${ey}Your edit\n○  ${ids.base.change} you@example.com ${t} ${ids.base.commit}\n│  Add config\n◆  zzzzzzzz root() 00000000\n`)
     j += `\n${span('cmd', '$ cat config.toml')}\n`
-    let k = 0
-    j += chunks.map((c) => {
-      if (c.ok) return esc(c.ok.map((l) => l + '\n').join(''))
-      k++
-      const { B: cb, O: co, T: ct } = c.conflict
-      return span('err', `<<<<<<< conflict ${k} of ${conflicts.length}`) + '\n' +
-        esc(`%%%%%%% diff from: ${ids.base.change} ${ids.base.commit} "Add config"\n\\\\\\\\\\\\\\        to: ${ids.you.change} ${ids.you.commit} "Your edit"\n`) +
-        esc(lineDiff(cb, co).map((l) => l + '\n').join('')) +
-        esc(`+++++++ ${ids.agent.change} ${ids.agent.commit} "Agent edit"\n`) + esc(ct.map((l) => l + '\n').join('')) +
-        span('err', `>>>>>>> conflict ${k} of ${conflicts.length} ends`) + '\n'
-    }).join('')
+    if (conflicts.some((c) => endsOpen(c.conflict.B) || endsOpen(c.conflict.O) || endsOpen(c.conflict.T))) {
+      j += span('warn', 'Playground: one side of this conflict has no newline at the end of the file. jj labels such a side "(no terminating newline)" and lays out its markers specially, and this demo does not reproduce that layout. The merge commit above still records the conflict.')
+    } else if (!conflicted) {
+      j += showFile(fromLines(mergedOk))
+    } else {
+      let k = 0
+      const label = { you: 'Your edit', agent: 'Agent edit' }
+      const diffPart = (who, d) => esc(`%%%%%%% diff from: ${ids.base.change} ${ids.base.commit} "Add config"\n\\\\\\\\\\\\\\        to: ${ids[who].change} ${ids[who].commit} "${label[who]}"\n` + diffText(d))
+      const snapPart = (who, ls) => esc(`+++++++ ${ids[who].change} ${ids[who].commit} "${label[who]}"\n` + fromLines(ls))
+      j += chunks.map((c) => {
+        if (c.ok) return esc(fromLines(c.ok))
+        k++
+        const { B: cb, O: co, T: ct } = c.conflict
+        // Like jj: the side whose changed lines from the base are fewer bytes is written as a diff,
+        // the other as a snapshot (on a tie, your side is the diff).
+        const dO = lineDiff(cb, co), dT = lineDiff(cb, ct)
+        const size = (d) => d.filter((l) => l[0] !== ' ').reduce((n, l) => n + utf8.encode(l.slice(1)).length, 0)
+        const body = size(dT) < size(dO) ? snapPart('you', co) + diffPart('agent', dT) : diffPart('you', dO) + snapPart('agent', ct)
+        return span('err', `<<<<<<< conflict ${k} of ${conflicts.length}`) + '\n' + body +
+          span('err', `>>>>>>> conflict ${k} of ${conflicts.length} ends`) + '\n'
+      }).join('')
+      if (chunks.at(-1).ok && endsOpen(chunks.at(-1).ok)) j += '\n' + span('dim', '(no newline at end of file)')
+    }
     cols.jj.term.innerHTML = j
     cols.jj.note.innerHTML = conflicted
       ? '<p><span class="bad-t">The merge commit holds the conflict</span>, but jj didn\'t stop. You can keep working and resolve it later, then <code>jj squash</code> the fix in.</p>'
