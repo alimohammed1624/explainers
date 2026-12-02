@@ -150,7 +150,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     <div class="sig-row"><span class="sig-tag">After</span><div class="sig-line after">@  <span class="p a"><b>qpvuntsm</b><span>change ID: stays the same</span></span> <span class="meta">you@example.com 2026-12-02 10:00:01 </span><span class="p r"><b>b2a8dc9e</b><span>commit ID: new on every rewrite</span></span>
 │  add login form</div></div>
     <p class="sig-legend"><span class="a">qpvuntsm</span> is the change ID: it stays the same. <span class="r">21aeecd1</span> → <span class="r">b2a8dc9e</span> is the commit ID: it's new on every rewrite.</p>
-    <figcaption>Git knows a commit only by its hash, which changes whenever you amend or rebase it. jj gives every change a second name, the change ID, which stays the same through rewrites. That's what lets jj rewrite history for you and still know which change is which.</figcaption>
+    <figcaption>Git knows a commit only by its hash, which changes whenever you amend or rebase it. jj gives every change a second name, the change ID, which stays the same through rewrites. That's what lets jj rewrite history for you and still know which change is which. (If one change ever ends up with two visible versions, for example after rewriting it in two places, jj marks its change ID as divergent and you pick a version by its commit ID.)</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents"><ol start="0">
@@ -166,7 +166,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 <main>
 <section class="part"><div class="wrap">
   <div class="prose">
-    <p>Each lesson gives both tools the same starting repository. Press <em>Run both</em> to run the scripts, or edit them first. Every run starts again from that starting repository, and the bottom row shows the history afterwards. Lines starting with <code>#</code> are comments. Output is shown as it appears in a terminal.</p>
+    <p>Each lesson gives both tools the same starting repository. Press <em>Run both</em> to run the scripts, or edit them first. Every run starts again from that starting repository, and the bottom row shows the history afterwards. Lines starting with <code>#</code> are comments. Output is shown as it appears in a terminal. If a line uses something the playground can't simulate, it says so and stops there.</p>
   </div>
 
   <section class="lesson" id="l0">
@@ -207,7 +207,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     </div>
     <ul class="takeaways">
       <li><span class="lang l-git">Git</span> has three places for your work: the files, the staging area, and commits. <code>git add</code> copies a file's current content into the staging area for the next commit. Staged content is stored, but it isn't part of history until you commit, and edits you haven't staged aren't recorded anywhere.</li>
-      <li><span class="lang l-jj">jj</span> has no staging area. Your files <em>are</em> the commit <code>@</code>, and every jj command saves them into it first. <code>jj describe</code> names it, and <code>jj new</code> starts the next one. To commit only part of your changes, use <code>jj split</code>.</li>
+      <li><span class="lang l-jj">jj</span> has no staging area. Your files <em>are</em> the commit <code>@</code>: almost every jj command first saves them into it (the exceptions are commands like <code>jj help</code> and anything run with <code>--ignore-working-copy</code>). <code>jj describe</code> names it, and <code>jj new</code> starts the next one. To commit only part of your changes, use <code>jj split</code>.</li>
     </ul>
   </section>
 
@@ -405,7 +405,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 </main>
 
 <footer><div class="wrap prose">
-  Git and jj on this page are simulations that run in your browser. They cover the commands in the lessons and the options you're likely to try around them, such as file names and patterns, revisions, undo and redo, and bookmarks. Their output is modelled on real git 2.56 and jj 0.47.1 in a terminal, and the shell handles quotes, variables like <code>$NAME</code> and wildcards like <code>*.txt</code> the way bash does. Hashes, change IDs, times, the <code>you@example.com</code> user and the <code>/home/you/project</code> folder are made up. Real <code>git log</code> also prints colors, and real <code>jj op log</code> prints your user, host and timing. Anything the playground doesn't simulate says so instead of guessing.
+  Git and jj on this page are simulations that run in your browser. They cover the commands in the lessons and the options you're likely to try around them, such as file names and patterns, revisions, undo and redo, and bookmarks. Their output is modelled on real git 2.56 and jj 0.47.1 in a terminal, and the shell handles quotes, variables like <code>$NAME</code> and wildcards like <code>*.txt</code> the way bash does. Hashes, change IDs, times, the <code>you@example.com</code> user and the <code>/home/you/project</code> folder are made up. Real <code>git log</code> also prints colors, and real <code>jj op log</code> prints your user, host and timing. The shell also has <code>mkdir</code>, <code>cd</code> and <code>pwd</code>, and git and jj run from the project folder. Anything the playground doesn't simulate says so instead of guessing, and the script stops at that line, because the lines after it would run against a different repository than in real life.
 </div></footer>
 
 <script type="module">
@@ -461,17 +461,17 @@ function diffOps(a, b) {
   }
   return out
 }
-function hunksOf(o, x) {
+function hunksOf(o, x, match = lcs) {
   const res = []; let i = 0, j = 0
-  for (const [pi, pj] of [...lcs(o, x), [o.length, x.length]]) {
+  for (const [pi, pj] of [...match(o, x), [o.length, x.length]]) {
     if (pi > i || pj > j) res.push({ oStart: i, oLen: pi - i, xStart: j, xLen: pj - j })
     i = pi + 1; j = pj + 1
   }
   return res
 }
-function merge3(o, a, b) {
+function merge3(o, a, b, match = lcs) {
   const sides = [a, b]
-  const hs = [...hunksOf(o, a).map((h) => ({ ...h, side: 0 })), ...hunksOf(o, b).map((h) => ({ ...h, side: 1 }))]
+  const hs = [...hunksOf(o, a, match).map((h) => ({ ...h, side: 0 })), ...hunksOf(o, b, match).map((h) => ({ ...h, side: 1 }))]
     .sort((x, y) => x.oStart - y.oStart || x.side - y.side)
   const out = []; let pos = 0, i = 0
   while (i < hs.length) {
@@ -495,6 +495,111 @@ function merge3(o, a, b) {
   if (pos < o.length) out.push({ ok: o.slice(pos) })
   return out
 }
+// jj's line diff (jj-lib diff.rs, histogram style): lines that occur equally rarely on
+// both sides anchor the match, found by a longest common subsequence over them, and
+// the gaps between anchors are diffed the same way. When no line is shared, only the
+// common leading and trailing lines match. Returns matched index pairs [i, j].
+function jjFindLcs(input) {
+  if (!input.length) return []
+  const chain = input.map(() => [0, 0, 0])
+  let globalLongest = 0, globalRight = 0
+  input.forEach((leftPos, rightPos) => {
+    let longest = 1, prev = -1
+    for (let i = rightPos - 1; i >= 0; i--) {
+      const [plen, pleft] = chain[i]
+      if (pleft < leftPos) {
+        const len = plen + 1
+        if (len > longest) {
+          longest = len; prev = i
+          if (len > globalLongest) { globalLongest = len; globalRight = rightPos; break }
+        }
+      }
+    }
+    chain[rightPos] = [longest, leftPos, prev]
+  })
+  const out = []
+  let r = globalRight
+  for (;;) { const [, l, p] = chain[r]; out.push([l, r]); if (p < 0) break; r = p }
+  return out.reverse()
+}
+function jjUnchanged(L, R) {
+  const found = []
+  const collect = (l0, l1, r0, r1) => {
+    if (l0 >= l1 || r0 >= r1) return
+    const before = found.length
+    byRareLines(l0, l1, r0, r1)
+    if (found.length !== before) return
+    let lead = 0
+    while (l0 + lead < l1 && r0 + lead < r1 && L[l0 + lead] === R[r0 + lead]) lead++
+    let trail = 0
+    while (trail < l1 - l0 - lead && trail < r1 - r0 - lead && L[l1 - 1 - trail] === R[r1 - 1 - trail]) trail++
+    for (let i = 0; i < lead; i++) found.push([l0 + i, r0 + i])
+    for (let i = trail; i >= 1; i--) found.push([l1 - i, r1 - i])
+  }
+  const byRareLines = (l0, l1, r0, r1) => {
+    const MAX = 100
+    const count = (A, a0, a1) => { const m = new Map(); for (let i = a0; i < a1; i++) { const e = m.get(A[i]); if (!e) m.set(A[i], [i]); else if (e.length <= MAX) e.push(i) } return m }
+    const lc = count(L, l0, l1), rc = count(R, r0, r1)
+    const buckets = new Map()
+    for (const [w, ps] of lc) { if (!buckets.has(ps.length)) buckets.set(ps.length, []); buckets.get(ps.length).push(w) }
+    const sizes = [...buckets.keys()].sort((x, y) => x - y)
+    if (!sizes.length || sizes[0] > MAX) return
+    let shared = null
+    for (const n of sizes) { const ws = buckets.get(n).filter((w) => rc.has(w) && rc.get(w).length === n); if (ws.length) { shared = ws; break } }
+    if (!shared) return
+    const pairs = shared.flatMap((w) => lc.get(w).map((lp, k) => [lp, rc.get(w)[k]]))
+    const ls = pairs.map((p, s) => [p[0], s]).sort((x, y) => x[0] - y[0]), rs = pairs.map((p, s) => [p[1], s]).sort((x, y) => x[0] - y[0])
+    const lidx = []
+    ls.forEach(([, s], i) => { lidx[s] = i })
+    let pl = l0, pr = r0
+    for (const [li, ri] of jjFindLcs(rs.map(([, s]) => lidx[s]))) {
+      const lp = ls[li][0], rp = rs[ri][0]
+      collect(pl, lp, pr, rp)
+      found.push([lp, rp])
+      pl = lp + 1; pr = rp + 1
+    }
+    collect(pl, l1, pr, r1)
+  }
+  collect(0, L.length, 0, R.length)
+  return found
+}
+// The same as diffOps, but with jj's matching: [' ', line], ['-', line], ['+', line].
+function jjDiffOps(a, b) {
+  const out = []
+  let i = 0, j = 0
+  for (const [li, rj] of [...jjUnchanged(a, b), [a.length, b.length]]) {
+    while (i < li) out.push(['-', a[i++]])
+    while (j < rj) out.push(['+', b[j++]])
+    if (li < a.length) { out.push([' ', a[li]]); i = li + 1; j = rj + 1 }
+  }
+  return out
+}
+// jj's three-way merge of lines (jj-lib files.rs): a line is unchanged when both sides
+// keep it; each region between unchanged lines resolves when only one side changed it
+// or both made the same change. Same output shape as merge3.
+function jjMerge3(o, a, b) {
+  const ma = new Map(jjUnchanged(o, a)), mb = new Map(jjUnchanged(o, b))
+  const keep = [...ma.keys()].filter((i) => mb.has(i)).sort((x, y) => x - y)
+  const out = []
+  let po = 0, pa = 0, pb = 0
+  const region = (eo, ea, eb) => {
+    const B = o.slice(po, eo), A = a.slice(pa, ea), C = b.slice(pb, eb)
+    if (!B.length && !A.length && !C.length) return
+    const eq = (x, y) => JSON.stringify(x) === JSON.stringify(y)
+    if (eq(A, C)) out.push({ ok: A })
+    else if (eq(A, B)) out.push({ ok: C })
+    else if (eq(C, B)) out.push({ ok: A })
+    else out.push({ conflict: { base: B, a: A, b: C } })
+  }
+  for (const i of keep) {
+    region(i, ma.get(i), mb.get(i))
+    const last = out[out.length - 1]
+    if (last && last.ok && last.same) last.ok.push(o[i]); else out.push({ ok: [o[i]], same: true })
+    po = i + 1; pa = ma.get(i) + 1; pb = mb.get(i) + 1
+  }
+  region(o.length, a.length, b.length)
+  return out.map((c) => (c.ok ? { ok: c.ok } : c))
+}
 const isConf = (v) => v != null && typeof v === 'object'
 // A stored conflict. Its labels only matter when the markers are written out, so they are
 // kept out of comparisons: two conflicts with the same contents count as the same.
@@ -509,7 +614,7 @@ const confLabel = (v) => { const d = v.sides.filter((x) => x == null).length; re
 const canon = (x) => (Array.isArray(x) ? x.map(canon) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, canon(x[k])])) : x)
 const same = (x, y) => JSON.stringify(canon(x ?? null)) === JSON.stringify(canon(y ?? null))
 // Three-way merge of whole trees ({path: content}). mkConflict builds the stored value for a conflicted path.
-function mergeTrees(base, ours, theirs, mkConflict) {
+function mergeTrees(base, ours, theirs, mkConflict, merge = merge3) {
   const tree = {}, conflicted = [], automerged = []
   const paths = [...new Set([...Object.keys(base), ...Object.keys(ours), ...Object.keys(theirs)])].sort()
   for (const p of paths) {
@@ -518,9 +623,11 @@ function mergeTrees(base, ours, theirs, mkConflict) {
     if (same(o, t)) v = o
     else if (same(b, o)) v = t
     else if (same(b, t)) v = o
-    else if (!isConf(b) && typeof o === 'string' && typeof t === 'string') {
+    // jj only merges file contents when the file existed in the base too; git merges
+    // two added files line by line from an empty base
+    else if (!isConf(b) && typeof o === 'string' && typeof t === 'string' && (b !== undefined || merge !== jjMerge3)) {
       automerged.push(p)
-      const m = merge3(toLines(b), toLines(o), toLines(t))
+      const m = merge(toLines(b), toLines(o), toLines(t))
       if (m.every((c) => c.ok)) v = fromLines(m.flatMap((c) => c.ok))
       else { v = mkConflict(b, o, t, m, p); conflicted.push(p) }
     } else { v = mkConflict(b, o, t, null, p); conflicted.push(p) }
@@ -528,15 +635,65 @@ function mergeTrees(base, ours, theirs, mkConflict) {
   }
   return { tree, conflicted, automerged }
 }
+// ---------- renames
+// git and jj both notice when a file was deleted and another added with similar
+// content, and show it as a rename. This playground simulates renames whose content is
+// identical. When a pair might be similar enough without being identical, the result
+// is unknown here, so { unsure: true } comes back and the caller says so.
+// copies: jj also looks for copies of files that were modified.
+function findRenames(from, to, { copies = false } = {}) {
+  const str = (v) => typeof v === 'string'
+  const deleted = Object.keys(from).filter((p) => !(p in to)).sort()
+  const added = Object.keys(to).filter((p) => !(p in from)).sort()
+  const modified = Object.keys(to).filter((p) => p in from && !same(from[p], to[p]))
+  const pairs = new Map(), used = new Set()
+  let unsure = false
+  for (const d of added) {
+    const v = to[d]
+    if (!str(v)) continue
+    const srcs = deleted.filter((s) => !used.has(s) && str(from[s]) && from[s] === v)
+    if (srcs.length === 1 && v !== '') { pairs.set(d, srcs[0]); used.add(srcs[0]) }
+    else if (srcs.length) unsure = true
+  }
+  const lines = (v) => new Set(toLines(v))
+  for (const d of added) {
+    if (pairs.has(d) || !str(to[d])) continue
+    const mine = lines(to[d])
+    // a deleted file, or (for jj) a modified one before or after the change
+    const contents = [...deleted.filter((s) => !used.has(s)).map((s) => from[s]), ...(copies ? modified.flatMap((s) => [from[s], to[s]]) : [])].filter(str)
+    for (const c of contents) {
+      if (c === to[d] || (c === '' && to[d] === '') || [...lines(c)].some((l) => mine.has(l))) { unsure = true; break }
+    }
+  }
+  return { pairs, unsure }
+}
+// "a.txt => m.txt" or "src/{x.txt => y.txt}" (git); jj always uses braces
+function renameLabel(src, dst, braces) {
+  const a = src.split('/'), b = dst.split('/')
+  let pre = 0
+  while (pre < a.length - 1 && pre < b.length - 1 && a[pre] === b[pre]) pre++
+  let suf = 0
+  while (suf < a.length - pre - 1 && suf < b.length - pre - 1 && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++
+  const head = a.slice(0, pre).join('/'), tail = a.slice(a.length - suf).join('/')
+  const mid = `${a.slice(pre, a.length - suf).join('/')} => ${b.slice(pre, b.length - suf).join('/')}`
+  if (!head && !tail && !braces) return mid
+  return `${head ? head + '/' : ''}{${mid}}${tail ? '/' + tail : ''}`
+}
+const RENAME_NOTE = (tool) => `Playground: ${tool} would check here whether a file was renamed or copied to a similar, but not identical, file. That check isn't simulated (only renames to identical content are).`
 function statOf(oldT, newT) {
   let files = 0, ins = 0, del = 0; const modes = []
+  const { pairs } = findRenames(oldT, newT)
+  const sources = new Set(pairs.values())
   for (const p of [...new Set([...Object.keys(oldT), ...Object.keys(newT)])].sort()) {
-    const a = oldT[p], b = newT[p]
-    if (a === b) continue
+    if (sources.has(p)) continue
+    const src = pairs.get(p)
+    const a = src !== undefined ? oldT[src] : oldT[p], b = newT[p]
+    if (a === b && src === undefined) continue
     files++
     for (const [op] of diffOps(toLines(a), toLines(b))) { if (op === '+') ins++; if (op === '-') del++ }
-    if (a === undefined) modes.push(` create mode 100644 ${p}`)
-    if (b === undefined) modes.push(` delete mode 100644 ${p}`)
+    if (src !== undefined) modes.push(` rename ${renameLabel(src, p, false)} (100%)`)
+    else if (a === undefined) modes.push(` create mode 100644 ${p}`)
+    else if (b === undefined) modes.push(` delete mode 100644 ${p}`)
   }
   const parts = [` ${S(files, 'file')} changed`]
   if (ins) parts.push(`${ins} insertion${ins === 1 ? '' : 's'}(+)`)
@@ -544,18 +701,108 @@ function statOf(oldT, newT) {
   if (!ins && !del) parts.push('0 insertions(+)', '0 deletions(-)')
   return { files, line: parts.join(', '), modes }
 }
-// style 'jj': ranges always have a count ("-1,1"), and the header ends with the first line
-// on the new side of the hunk that looks like a heading for that kind of file: a Markdown
-// heading in .md files, a line starting with a letter, _ or $ in plain text files.
-function jjHeadingRe(path) {
-  const ext = /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase()
-  if (ext === 'md' || ext === 'markdown') return /^ {0,3}#{1,6}[ \t]/
-  if (['rs', 'py', 'js', 'mjs', 'ts', 'tsx', 'jsx', 'go', 'c', 'h', 'cc', 'cpp', 'hpp', 'java', 'rb', 'sh', 'html', 'css', 'swift', 'kt', 'php'].includes(ext)) return null
-  return /^[A-Za-z_$]/
+// jj 0.47.1's source symbols (source_symbol.rs): the line jj puts after "@@ ... @@" in
+// --git hunk headers and after "    ..." in its default format. A file's extension picks
+// the language; anything else counts as plain text, where a symbol is a line starting
+// with a letter, _ or $. Returns a function from a line to its symbol, or null.
+const JJ_SYM_RE = {
+  bibtex: /^@[A-Za-z]+[ \t]*\{?[ \t]*[^ \t"@',\\#}{~%]*/,
+  clike: /^(?:[A-Za-z_][\w:<>,~]*|[*&]|\[[^\]]*\]|\s+)+[A-Za-z_~][\w:~]*\s*\([^;{}]*/,
+  csharp: /^(?:(?:[\w@_.]+(?:<[\w@_, \t<>]+>)?)(?:\s+[\w@_.]+(?:<[\w@_, \t<>]+>)?)+\s*\([^;]*|(?:(?:static|public|internal|private|protected|new|unsafe|sealed|abstract|partial)\s+)*(?:class|enum|interface|struct|record)\s+.*|namespace\s+.*)$/,
+  dts: /^(?:\/[ \t]*\{|&?[A-Za-z_].*)/,
+  elixir: /^(?:def(?:macro|module|impl|protocol|p)?|test)\s+.*/,
+  go: /^(?:func\s*.*(?:\{\s*)?|type\s+.*(?:struct|interface)\s*(?:\{\s*)?)$/,
+  html: /^<[Hh][1-6](?:\s.*)?>.*/,
+  ini: /^\[[^\]]+\]/,
+  java: /^(?:(?:[a-z-]+\s+)*(?:class|enum|interface|record)\s+.*|(?:[A-Za-z_<>&][\]?&<>.,A-Za-z_0-9]*\s+)+[A-Za-z_][A-Za-z_0-9]*\s*\([^;]*)$/,
+  javascript: /^(?:(?:export|default|async|static|get|set)\s+)*(?:function\b|class\b|[A-Za-z_$][\w$]*\s*\([^)]*\)\s*\{|[A-Za-z_$][\w$]*\s*[:=]\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>))/,
+  kotlin: /^(?:[a-z]+\s+)*(?:fun|class|interface)\s+.*/,
+  markdown: /^#{1,6}\s+.*/,
+  matlab: /^(?:(?:classdef|function)\s+.*|(?:%%%?|##)\s+.*)$/,
+  objc: /^(?:[-+]\s*\(\s*[A-Za-z_][A-Za-z_0-9* \t]*\)\s*[A-Za-z_].*|(?:[A-Za-z_][A-Za-z_0-9]*\s+)+[A-Za-z_][A-Za-z_0-9]*\s*\([^;]*|@(?:implementation|interface|protocol)\s+.*)$/,
+  pascal: /^(?:(?:(?:class\s+)?(?:procedure|function)|constructor|destructor|interface|implementation|initialization|finalization)\s*.*|.*=\s*(?:class|record).*)$/,
+  perl: /^(?:package .*|sub [A-Za-z0-9_':]+[ \t]*(?:\([^)]*\)[ \t]*)?(?::[^;#]*)?(?:\{[ \t]*)?(?:#.*)?|(?:BEGIN|END|INIT|CHECK|UNITCHECK|AUTOLOAD|DESTROY)[ \t]*(?:\{[ \t]*)?(?:#.*)?|=head[0-9] .*)$/,
+  php: /^(?:(?:(?:public|protected|private|static|abstract|final)\s+)*function.*|(?:(?:(?:final|abstract)\s+)?class|enum|interface|trait).*)$/,
+  python: /^(?:async\s+def|def|class)\s+\w+/,
+  r: /^[A-Za-z][A-Za-z0-9_.]*\s*(?:<-|=)\s*function.*$/,
+  ruby: /^(?:class|module|def)\s+.*/,
+  rust: /^(?:(?:pub(?:\([^)]*\))?|const|async|unsafe|extern(?:\s+"[^"]+")?)\s+)*(?:(?:fn|struct|enum|impl|trait|mod|type|union)\b|macro_rules!\s*)/,
+  scheme: /^(?:\((?:(?:define|def(?:struct|syntax|class|method|rules|record|proto|alias)?)[-*/ \t]|(?:library|module|struct|class)[*+ \t]).*|[Dd][Ee][Ff].*)$/,
+  shell: /^(?:[A-Za-z_][A-Za-z0-9_]*\s*\(\s*\)|function\s+[A-Za-z_][A-Za-z0-9_]*(?:(?:\s*\(\s*\))|\s+)).*$/,
+  tex: /^\\(?:(?:sub)*section|chapter|part)\*?\{.*/,
+}
+function jjLanguage(path) {
+  const name = path.split('/').pop()
+  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : null
+  const map = { bib: 'bibtex', c: 'clike', cc: 'clike', cpp: 'clike', cxx: 'clike', hh: 'clike', hpp: 'clike', hxx: 'clike', h: 'clikeOrObjc', cs: 'csharp', dts: 'dts', dtsi: 'dts', ex: 'elixir', exs: 'elixir', go: 'go', htm: 'html', html: 'html', xhtml: 'html', cfg: 'ini', conf: 'ini', config: 'ini', ini: 'ini', java: 'java', js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'javascript', tsx: 'javascript', kt: 'kotlin', kts: 'kotlin', markdown: 'markdown', md: 'markdown', mdown: 'markdown', m: 'matlabOrObjc', matlab: 'matlab', mm: 'clikeOrObjc', p: 'pascal', pas: 'pascal', pl: 'perl', pm: 'perl', pod: 'perl', psgi: 'perl', t: 'perl', php: 'php', php3: 'php', php4: 'php', php5: 'php', phtml: 'php', py: 'python', pyw: 'python', r: 'r', R: 'r', rb: 'ruby', rake: 'ruby', gemspec: 'ruby', rs: 'rust', scm: 'scheme', scheme: 'scheme', ss: 'scheme', lisp: 'scheme', lsp: 'scheme', sh: 'shell', bash: 'shell', zsh: 'shell', fish: 'shell', tex: 'tex', ltx: 'tex', latex: 'tex' }
+  if (ext !== null && Object.hasOwn(map, ext)) return map[ext]
+  if (name === 'Gemfile' || name === 'Rakefile') return 'ruby'
+  return 'generic'
+}
+function jjSymbols(path) {
+  const lang = jjLanguage(path)
+  const kw = (line, words) => words.some((w) => line.startsWith(w) && (line.length === w.length || /[\s({;]/.test(line[w.length])))
+  const isSym = (L, line) => {
+    switch (L) {
+      case 'generic': return /^[A-Za-z_$]/.test(line)
+      case 'clike': { const before = line.split('(')[0]; return !/^\s/.test(line) && !before.includes(': ') && !kw(line, ['do', 'for', 'if', 'switch', 'while']) && JJ_SYM_RE.clike.test(line) }
+      case 'csharp': return !kw(line, ['do', 'while', 'for', 'foreach', 'if', 'else', 'new', 'default', 'return', 'switch', 'case', 'throw', 'catch', 'using', 'lock', 'fixed']) && JJ_SYM_RE.csharp.test(line)
+      case 'dts': return !line.includes(';') && !line.includes('=') && JJ_SYM_RE.dts.test(line)
+      case 'java': return !kw(line, ['catch', 'do', 'for', 'if', 'instanceof', 'new', 'return', 'switch', 'throw', 'while']) && JJ_SYM_RE.java.test(line)
+      case 'javascript': return !kw(line, ['catch', 'for', 'if', 'switch', 'while', 'with']) && JJ_SYM_RE.javascript.test(line)
+      case 'objc': return !kw(line, ['do', 'for', 'if', 'else', 'return', 'switch', 'while']) && JJ_SYM_RE.objc.test(line)
+      case 'matlabOrObjc': return isSym('matlab', line) || isSym('objc', line)
+      case 'clikeOrObjc': return isSym('clike', line) || isSym('objc', line.trim())
+      default: return JJ_SYM_RE[L].test(line)
+    }
+  }
+  const cStyle = ['clike', 'clikeOrObjc', 'csharp', 'go', 'java', 'javascript', 'kotlin', 'objc', 'php', 'rust', 'matlabOrObjc']
+  const hash = ['elixir', 'perl', 'python', 'r', 'ruby', 'shell']
+  return (line) => {
+    const trimmed = line.replace(/\r$/, '').trim()
+    const comment = cStyle.includes(lang) ? /^(?:\/\*|\/\/)/.test(trimmed) : hash.includes(lang) ? trimmed.startsWith('#') : lang === 'tex' ? trimmed.startsWith('%') : false
+    const match = ['clike', 'clikeOrObjc', 'generic'].includes(lang) ? line.replace(/\r$/, '') : trimmed
+    return !comment && isSym(lang, match) ? trimmed : null
+  }
+}
+// jj's SourceSymbolScanner.find: the symbol on the first line of the range, else the
+// closest one before it, else the first one inside it. lines: the whole file; [start, end).
+function jjFindSymbol(sym, lines, start, end) {
+  let before = null
+  for (let i = 0; i < start && i < lines.length; i++) { const s = sym(lines[i]); if (s !== null) before = s }
+  let firstIn = null, firstAt = -1
+  for (let i = start; i < end && i < lines.length; i++) { const s = sym(lines[i]); if (s !== null) { firstIn = s; firstAt = i; break } }
+  if (firstIn !== null && firstAt === start) return firstIn
+  return before ?? firstIn
+}
+// git keeps at most 80 bytes of it
+function jjTrimSymbol(s) {
+  const bytes = new TextEncoder().encode(s)
+  if (bytes.length <= 80) return s
+  let end = 80
+  if (bytes[end] >= 0x80) while (end > 0 && bytes[end - 1] >= 0x80) end--
+  return new TextDecoder().decode(bytes.slice(0, end))
+}
+// style 'jj': ranges always have a count ("-1,1"), and the header ends with jj's source
+// symbol for the hunk (see jjFindSymbol), preferring the new side.
+// Could a run of changed lines in git's diff slide up or down along identical lines?
+// git then picks a position with heuristics (xdiff's change compaction) that aren't
+// simulated, so callers say so instead of guessing.
+function gitDiffSlides(a, b) {
+  const rows = diffOps(a, b)
+  let oi = 0, ni = 0, k = 0
+  while (k < rows.length) {
+    if (rows[k][0] === ' ') { oi++; ni++; k++; continue }
+    const os = oi, ns = ni
+    while (k < rows.length && rows[k][0] !== ' ') { if (rows[k][0] === '-') oi++; else ni++; k++ }
+    if (oi > os && ((os > 0 && a[os - 1] === a[oi - 1]) || (oi < a.length && a[os] === a[oi]))) return true
+    if (ni > ns && ((ns > 0 && b[ns - 1] === b[ni - 1]) || (ni < b.length && b[ns] === b[ni]))) return true
+  }
+  return false
 }
 function unified(a, b, ctx = 3, style = 'git', path = '') {
   let oi = 1, ni = 1
-  const rows = diffOps(a, b).map(([op, l]) => { const r = { op, l, o: oi, n: ni }; if (op !== '+') oi++; if (op !== '-') ni++; return r })
+  const rows = (style === 'jj' ? jjDiffOps : diffOps)(a, b).map(([op, l]) => { const r = { op, l, o: oi, n: ni }; if (op !== '+') oi++; if (op !== '-') ni++; return r })
   const out = []; let i = 0
   while (i < rows.length) {
     if (rows[i].op === ' ') { i++; continue }
@@ -570,10 +817,21 @@ function unified(a, b, ctx = 3, style = 'git', path = '') {
     const oldRows = h.filter((r) => r.op !== '+'), newRows = h.filter((r) => r.op !== '-')
     const oStart = oldRows.length ? oldRows[0].o : h[0].o - 1, nStart = newRows.length ? newRows[0].n : h[0].n - 1
     const rng = (st, len) => (len === 1 && style === 'git' ? `${st}` : `${st},${len}`)
-    const head = style === 'jj' ? jjHeadingRe(path) : null
-    const side = newRows.length ? newRows : oldRows
-    const fn = head ? side.find((r) => head.test(r.l)) : null
-    out.push(`@@ -${rng(oStart, oldRows.length)} +${rng(nStart, newRows.length)} @@${fn ? ' ' + fn.l : ''}`)
+    let fn = null
+    if (style === 'git') {
+      // git's default function context: the nearest line above the hunk (in the old
+      // file) that starts with a letter, _ or $, without trailing spaces, at most 80 bytes
+      for (let j = (oldRows.length ? oStart - 1 : oStart) - 1; j >= 0; j--) {
+        if (/^[A-Za-z_$]/.test(a[j])) { fn = a[j].replace(/\s+$/, ''); const bytes = new TextEncoder().encode(fn); if (bytes.length > 80) fn = new TextDecoder().decode(bytes.slice(0, 80)).replace(/\uFFFD$/, ''); break }
+      }
+    }
+    if (style === 'jj') {
+      const sym = jjSymbols(path)
+      const left = [oldRows.length ? oStart - 1 : oStart], right = [newRows.length ? nStart - 1 : nStart]
+      const findOld = () => jjFindSymbol(sym, a, left[0], left[0] + oldRows.length), findNew = () => jjFindSymbol(sym, b, right[0], right[0] + newRows.length)
+      fn = h.some((r) => r.op === '+') ? findNew() ?? findOld() : findOld() ?? findNew()
+    }
+    out.push(`@@ -${rng(oStart, oldRows.length)} +${rng(nStart, newRows.length)} @@${fn !== null ? ' ' + jjTrimSymbol(fn) : ''}`)
     for (const r of h) out.push(r.op + r.l)
     i = e
   }
@@ -608,11 +866,14 @@ const JJ_USAGE = {
   'jj bookmark create': ['jj bookmark create', '<NAMES>...'], 'jj bookmark set': ['jj bookmark set', '<NAMES>...'],
   'jj bookmark move': ['jj bookmark move', '<NAMES|--from <REVSETS>>'], 'jj bookmark delete': ['jj bookmark delete', '<NAMES>...'],
   'jj bookmark list': ['jj bookmark list', '[NAMES]...'],
+  'jj show': ['jj show', '[REVSETS]...'], 'jj file list': ['jj file list', '[FILESETS]...'], 'jj restore': ['jj restore', '[FILESETS]...'],
+  'jj split': ['jj split', '[FILESETS]...'], 'jj resolve': ['jj resolve', '[FILESETS]...'],
 }
 // Every flag real jj 0.47.1 accepts for each command (from jj --help), with its value name.
 // A flag listed here but not simulated gets a note; anything else is jj's own error.
 const JJ_FLAGS = {"_global":{"--at-operation":"AT_OPERATION","--color":"WHEN","--config":"NAME=VALUE","--config-file":"PATH","--debug":0,"--help":0,"-h":["=","--help"],"--ignore-immutable":0,"--ignore-working-copy":0,"--no-integrate-operation":0,"--no-pager":0,"--quiet":0,"--repository":"REPOSITORY","-R":["=","--repository"]},"jj st":{},"jj log":{"--color-words":0,"--context":"CONTEXT","--count":0,"--git":0,"--ignore-all-space":0,"--ignore-space-change":0,"--limit":"LIMIT","-n":["=","--limit"],"--name-only":0,"--no-graph":0,"-G":["=","--no-graph"],"--patch":0,"-p":["=","--patch"],"--reversed":0,"--revision":"REVSETS","-r":["=","--revision"],"--stat":0,"--summary":0,"-s":["=","--summary"],"--template":"TEMPLATE","-T":["=","--template"],"--tool":"TOOL","--types":0},"jj diff":{"--color-words":0,"--context":"CONTEXT","--from":"REVSET","-f":["=","--from"],"--git":0,"--ignore-all-space":0,"-w":["=","--ignore-all-space"],"--ignore-space-change":0,"-b":["=","--ignore-space-change"],"--name-only":0,"--revisions":"REVSETS","-r":["=","--revisions"],"--stat":0,"--summary":0,"-s":["=","--summary"],"--template":"TEMPLATE","-T":["=","--template"],"--to":"REVSET","-t":["=","--to"],"--tool":"TOOL","--types":0},"jj describe":{"--editor":0,"--message":"MESSAGE","-m":["=","--message"],"--stdin":0},"jj new":{"--insert-after":"REVSETS","-A":["=","--insert-after"],"--insert-before":"REVSETS","-B":["=","--insert-before"],"--message":"MESSAGE","-m":["=","--message"],"--no-edit":0},"jj commit":{"--editor":0,"--interactive":0,"-i":["=","--interactive"],"--message":"MESSAGE","-m":["=","--message"],"--tool":"NAME"},"jj edit":{},"jj squash":{"--editor":0,"--from":"REVSETS","-f":["=","--from"],"--insert-after":"REVSETS","-A":["=","--insert-after"],"--insert-before":"REVSETS","-B":["=","--insert-before"],"--interactive":0,"-i":["=","--interactive"],"--into":"REVSET","-t":["=","--into"],"--keep-emptied":0,"-k":["=","--keep-emptied"],"--message":"MESSAGE","-m":["=","--message"],"--onto":"REVSETS","-o":["=","--onto"],"--revision":"REVSET","-r":["=","--revision"],"--tool":"NAME","--use-destination-message":0,"-u":["=","--use-destination-message"]},"jj abandon":{"--restore-descendants":0,"--retain-bookmarks":0},"jj rebase":{"--branch":"REVSETS","-b":["=","--branch"],"--insert-after":"REVSETS","-A":["=","--insert-after"],"--insert-before":"REVSETS","-B":["=","--insert-before"],"--keep-divergent":0,"--onto":"REVSETS","-o":["=","--onto"],"--revision":"REVSETS","-r":["=","--revision"],"--simplify-parents":0,"--skip-emptied":0,"--source":"REVSETS","-s":["=","--source"]},"jj undo":{"--allow-cross-workspace":0},"jj redo":{"--allow-cross-workspace":0},"jj op log":{"--color-words":0,"--context":"CONTEXT","--git":0,"--ignore-all-space":0,"--ignore-space-change":0,"--limit":"LIMIT","-n":["=","--limit"],"--name-only":0,"--no-graph":0,"-G":["=","--no-graph"],"--op-diff":0,"-d":["=","--op-diff"],"--patch":0,"-p":["=","--patch"],"--reversed":0,"--show-changes-in":"REVSETS","--stat":0,"--summary":0,"-s":["=","--summary"],"--template":"TEMPLATE","-T":["=","--template"],"--tool":"TOOL","--types":0},"jj op restore":{"--what":"WHAT"},"jj bookmark create":{"--revision":"REVSET","-r":["=","--revision"]},"jj bookmark set":{"--allow-backwards":0,"-B":["=","--allow-backwards"],"--revision":"REVSET","-r":["=","--revision"]},"jj bookmark move":{"--allow-backwards":0,"-B":["=","--allow-backwards"],"--from":"REVSETS","-f":["=","--from"],"--to":"REVSET","-t":["=","--to"]},"jj bookmark delete":{},"jj bookmark list":{"--all-remotes":0,"-a":["=","--all-remotes"],"--conflicted":0,"-c":["=","--conflicted"],"--remote":"REMOTE","--revision":"REVSETS","-r":["=","--revision"],"--sort":"SORT_KEY","--template":"TEMPLATE","-T":["=","--template"],"--tracked":0,"-t":["=","--tracked"]}}
-const JJ_HIDDEN = {"jj log":["--revisions"],"jj diff":["--revision"],"jj describe":["-r"],"jj new":["-o","-r"],"jj squash":["--to"],"jj rebase":["--revisions","--destination","-d"]}
+Object.assign(JJ_FLAGS, {"jj show":{"--reversed":0,"--template":"TEMPLATE","-T":["=","--template"],"--summary":0,"-s":["=","--summary"],"--stat":0,"--types":0,"--name-only":0,"--git":0,"--color-words":0,"--tool":"TOOL","--context":"CONTEXT","--ignore-all-space":0,"-w":["=","--ignore-all-space"],"--ignore-space-change":0,"-b":["=","--ignore-space-change"],"--no-patch":0},"jj file list":{"--revision":"REVSET","-r":["=","--revision"],"--template":"TEMPLATE","-T":["=","--template"]},"jj restore":{"--from":"REVSET","-f":["=","--from"],"--into":"REVSET","-t":["=","--into"],"--changes-in":"REVSET","-c":["=","--changes-in"],"--interactive":0,"-i":["=","--interactive"],"--tool":"NAME","--restore-descendants":0},"jj split":{"--interactive":0,"-i":["=","--interactive"],"--tool":"NAME","--revision":"REVSET","-r":["=","--revision"],"--onto":"REVSETS","-o":["=","--onto"],"--insert-after":"REVSETS","-A":["=","--insert-after"],"--insert-before":"REVSETS","-B":["=","--insert-before"],"--message":"MESSAGE","-m":["=","--message"],"--editor":0,"--parallel":0,"-p":["=","--parallel"]},"jj resolve":{"--revision":"REVSET","-r":["=","--revision"],"--list":0,"-l":["=","--list"],"--tool":"NAME"}})
+const JJ_HIDDEN = {"jj show":["-r"],"jj restore":["--to"],"jj log":["--revisions"],"jj diff":["--revision"],"jj describe":["-r"],"jj new":["-o","-r"],"jj squash":["--to"],"jj rebase":["--revisions","--destination","-d"]}
 function jjKnows(usage, f) {
   const g = JJ_FLAGS._global, c = JJ_FLAGS[usage] || {}
   return f in g || f in c || (JJ_HIDDEN[usage] || []).includes(f)
@@ -874,8 +1135,46 @@ function renderGraph(nodes, order, style) {
 }
 
 // ================================================================ Git
+// Every command name real git 2.56 on this machine knows (git --list-cmds=main,others,alias),
+// and git's "common" ones. git uses them to suggest a command after a typo.
+const GIT_ALL_CMDS = 'add am annotate apply archimport archive backfill bisect blame branch bugreport bundle cat-file check-attr check-ignore check-mailmap checkout checkout-index checkout--worker check-ref-format cherry cherry-pick citool clang-format clean clone column commit commit-graph commit-tree config count-objects credential credential-cache credential-cache--daemon credential-gcloud.sh credential-libsecret credential-store cvsexportcommit cvsimport cvsserver daemon describe diagnose diff diff-files diff-index diff-pairs difftool difftool--helper diff-tree fast-export fast-import fetch fetch-pack filter-branch fmt-merge-msg for-each-ref for-each-repo format-patch format-rev fsck fsck-objects fsmonitor--daemon gc get-tar-commit-id grep gui gui--askpass gui--askyesno hash-object help history hook http-backend http-fetch http-push imap-send index-pack init init-db instaweb interpret-trailers last-modified log ls-files ls-remote ls-tree mailinfo mailsplit maintenance merge merge-base merge-file merge-index merge-octopus merge-one-file merge-ours merge-recursive merge-recursive-ours merge-recursive-theirs merge-resolve merge-subtree mergetool merge-tree mktag mktree multi-pack-index mv name-rev notes p4 pack-objects pack-redundant pack-refs patch-id pickaxe prune prune-packed pull push quiltimport range-diff read-tree rebase receive-pack reflog refs remote remote-ext remote-fd remote-ftp remote-ftps remote-http remote-https remote-rad repack replace replay repo request-pull rerere reset restore revert rev-list rev-parse rm send-email send-pack shell sh-i18n--envsubst shortlog show show-branch show-index show-ref sparse-checkout stage stash status stripspace submodule submodule--helper subtree svn switch symbolic-ref tag unpack-file unpack-objects update-index update-ref update-server-info upload-archive upload-archive--writer upload-pack url-parse var verify-commit verify-pack verify-tag version web--browse whatchanged worktree write-tree'.trim().split(' ').filter(Boolean)
+const GIT_COMMON_CMDS = 'add backfill bisect branch clone commit diff fetch grep history init log merge mv pull push rebase reset restore rm show status switch tag'.split(' ')
+// git's weighted Levenshtein distance (levenshtein.c): swap w, substitution s, addition a, deletion d
+function gitLevenshtein(s1, s2, w, s, a, d) {
+  const l2 = s2.length
+  let r0 = new Array(l2 + 1).fill(0), r1 = Array.from({ length: l2 + 1 }, (_, j) => j * a), r2 = new Array(l2 + 1).fill(0)
+  for (let i = 0; i < s1.length; i++) {
+    r2[0] = (i + 1) * d
+    for (let j = 0; j < l2; j++) {
+      r2[j + 1] = r1[j] + s * (s1[i] !== s2[j] ? 1 : 0)
+      if (i > 0 && j > 0 && s1[i - 1] === s2[j] && s1[i] === s2[j - 1] && r2[j + 1] > r0[j - 1] + w) r2[j + 1] = r0[j - 1] + w
+      if (r2[j + 1] > r1[j + 1] + d) r2[j + 1] = r1[j + 1] + d
+      if (r2[j + 1] > r2[j] + a) r2[j + 1] = r2[j] + a
+    }
+    ;[r0, r1, r2] = [r1, r2, r0]
+  }
+  return r1[l2]
+}
+// git's help_unknown_cmd(): common commands starting with the typo come first, then
+// every command at the best distance, if that distance is small enough.
+function gitSuggest(cmd) {
+  const c = GIT_ALL_CMDS.map((name) => ({ name, len: GIT_COMMON_CMDS.includes(name) && name.startsWith(cmd) ? 0 : gitLevenshtein(cmd, name, 0, 2, 1, 3) + 1 }))
+  c.sort((x, y) => x.len - y.len || (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))
+  let n = 0
+  while (n < c.length && !c[n].len) n++
+  let best = 8
+  if (n < c.length) { best = c[n++].len; while (n < c.length && c[n].len === best) n++ }
+  return best < 7 ? c.slice(0, n).map((x) => x.name) : []
+}
+// git check-ref-format rules for a branch name (refs/heads/NAME)
+function badBranchName(n) {
+  if (n === '' || n === 'HEAD' || n.startsWith('-')) return true
+  if (/[\x00-\x20\x7f~^:?*[\\]/.test(n)) return true
+  if (n.includes('..') || n.includes('@{') || n.endsWith('/') || n.endsWith('.')) return true
+  return n.split('/').some((c) => c === '' || c.startsWith('.') || c.endsWith('.lock'))
+}
 const WORKTREE = '/home/you/project'
-const GIT_SUPPORTED = 'git status, add, commit (-m, -a, --fixup), log, diff, reflog, reset (--hard, --soft, --mixed), switch, checkout, branch, and rebase (UPSTREAM, --root, --autosquash, -i, --continue, --abort, --skip), with file names and patterns where git takes them'
+const GIT_SUPPORTED = 'git status, add, commit (-m, -a, --amend, --no-edit, --fixup), log, diff, reflog, restore, rm, stash, reset (--hard, --soft, --mixed), switch, checkout, branch (create, -d, -D, -m, -M), and rebase (UPSTREAM, --root, --autosquash, -i, --continue, --abort, --skip), with file names and patterns where git takes them'
 const GIT_BRANCH_USAGE = `usage: git branch [<options>] [-r | -a] [--merged] [--no-merged] [(--forked <branch>)...]
    or: git branch [<options>] [-f] [--recurse-submodules] <branch-name> [<start-point>]
    or: git branch [<options>] [-l] [<pattern>...]
@@ -938,7 +1237,7 @@ class Git {
   constructor(seed) {
     this.ids = makeIds(seed); this.clock = makeClock(); this.seq = 0
     this.commits = new Map(); this.branches = {}; this.head = { ref: 'main' }
-    this.index = {}; this.files = {}; this.reflog = []; this.rebase = null; this.unmerged = new Set()
+    this.index = {}; this.files = {}; this.reflog = []; this.rebase = null; this.unmerged = new Set(); this.stashes = []
   }
   get headId() { return this.head.ref ? this.branches[this.head.ref] ?? null : this.head.id }
   c(id) { return this.commits.get(id) }
@@ -946,8 +1245,10 @@ class Git {
   short(id) { return id.slice(0, 7) }
   setHead(id) { if (this.head.ref) this.branches[this.head.ref] = id; else this.head.id = id }
   logRef(id, msg) { this.reflog.push({ id, msg }) }
-  mk(parents, tree, msg) {
-    const c = { id: this.ids.hex(40), parents, tree: { ...tree }, msg, subj: subject(msg), seq: ++this.seq, time: this.clock.tick() }
+  // author: when the change was first written; amend and rebase keep it
+  mk(parents, tree, msg, author) {
+    const time = this.clock.tick()
+    const c = { id: this.ids.hex(40), parents, tree: { ...tree }, msg, subj: subject(msg), seq: ++this.seq, time, author: author ?? time }
     this.commits.set(c.id, c); return c
   }
   rev(s) {
@@ -955,7 +1256,9 @@ class Git {
     if (m) { const e = this.reflog[this.reflog.length - 1 - Number(m[1])]; return e && this.commits.has(e.id) ? e.id : null }
     m = /^(.*?)((?:[~^]\d*)*)$/.exec(s)
     let base = m[1], id = null
-    if (base === 'HEAD' || base === '@') id = this.headId
+    const st = /^(?:refs\/)?stash(?:@\{(\d+)\})?$/.exec(base)
+    if (st) { const e = this.stashes[Number(st[1] ?? 0)]; if (!e) return null; id = e.id }
+    else if (base === 'HEAD' || base === '@') id = this.headId
     else if (this.branches[base]) id = this.branches[base]
     else if (/^[0-9a-f]{4,40}$/.test(base)) { const hits = [...this.commits.keys()].filter((k) => k.startsWith(base)); if (hits.length === 1) id = hits[0] }
     if (!id) return null
@@ -975,54 +1278,77 @@ class Git {
 
   run(args, env, o) {
     const [sub, ...rest] = args
-    const known = { status: 1, add: 1, commit: 1, log: 1, reflog: 1, reset: 1, switch: 1, checkout: 1, branch: 1, rebase: 1, diff: 1 }
+    const known = { status: 1, add: 1, commit: 1, log: 1, reflog: 1, reset: 1, switch: 1, checkout: 1, branch: 1, rebase: 1, diff: 1, restore: 1, rm: 1, stash: 1 }
     if (!sub) { o.note(`Playground: git needs a command here. Supported: ${GIT_SUPPORTED}.`); return }
     if (sub.startsWith('-')) { o.note(`Playground: options before the git command, like ${sub}, aren't simulated. Supported: ${GIT_SUPPORTED}.`); return }
     if (!known[sub]) {
-      o.note(`Playground: git ${sub} isn't simulated here. Supported: ${GIT_SUPPORTED}.`)
+      if (GIT_ALL_CMDS.includes(sub)) { o.note(`Playground: git ${sub} is a real command, but isn't simulated here. Supported: ${GIT_SUPPORTED}.`); return }
+      // a typo: git's own message and suggestions
+      o.err(`git: '${sub}' is not a git command. See 'git --help'.`)
+      const sug = gitSuggest(sub)
+      if (sug.length) o.err(`\nThe most similar command${sug.length === 1 ? ' is' : 's are'}\n${sug.map((x) => '\t' + x).join('\n')}`)
       return
     }
     if (this.rebase && sub === 'commit' && rest.length && !this.unmerged.size) {
       o.note(`Playground: a rebase is in progress. Finish it with git rebase --continue, --skip or --abort first.`); return
     }
-    this[`cmd_${sub}`](rest, env, o)
+    // A command that ends in a note didn't happen, so whatever it changed is put back.
+    const saved = structuredClone({ files: this.files, index: this.index, branches: this.branches, head: this.head, reflog: this.reflog, rebase: this.rebase, unmerged: this.unmerged, stashes: this.stashes })
+    try { this[`cmd_${sub}`](rest, env, o) }
+    finally { if (o.noted) Object.assign(this, saved) }
   }
 
   // ----- status
-  changes() {
-    const H = this.tree(this.headId), I = this.index, W = this.files
+  // hit: an optional path filter. git lists a folder holding no tracked files as one
+  // untracked entry, 'dir/', when the whole folder is selected.
+  changes(hit = () => true, H = this.tree(this.headId)) {
+    const I = this.index, W = this.files
     const staged = [], unstaged = [], untracked = []
+    const ren = findRenames(H, I)
+    const renamedFrom = new Set(ren.pairs.values())
     for (const p of [...new Set([...Object.keys(H), ...Object.keys(I)])].sort()) {
-      if (this.unmerged.has(p) || H[p] === I[p]) continue
-      staged.push([H[p] === undefined ? 'A' : I[p] === undefined ? 'D' : 'M', p])
+      if (this.unmerged.has(p) || H[p] === I[p] || renamedFrom.has(p)) continue
+      if (ren.pairs.has(p)) staged.push(['R', p, ren.pairs.get(p)])
+      else staged.push([H[p] === undefined ? 'A' : I[p] === undefined ? 'D' : 'M', p])
     }
     for (const p of Object.keys(I).sort()) { if (this.unmerged.has(p) || W[p] === I[p]) continue; unstaged.push([W[p] === undefined ? 'D' : 'M', p]) }
-    for (const p of Object.keys(W).sort()) if (!(p in I) && !this.unmerged.has(p)) untracked.push(p)
-    return { staged, unstaged, untracked, unmerged: [...this.unmerged].sort() }
+    const tracked = [...Object.keys(I), ...this.unmerged]
+    for (const p of Object.keys(W).sort()) {
+      if (p in I || this.unmerged.has(p) || !hit(p)) continue
+      const parts = p.split('/')
+      let shown = p
+      for (let k = 1; k < parts.length; k++) {
+        const d = parts.slice(0, k).join('/')
+        if (hit(d + '/') && !tracked.some((t) => t.startsWith(d + '/'))) { shown = d + '/'; break }
+      }
+      if (!untracked.includes(shown)) untracked.push(shown)
+    }
+    return { staged: staged.filter(([, p, src]) => hit(p) || (src !== undefined && hit(src))), unstaged: unstaged.filter(([, p]) => hit(p)), untracked, unmerged: [...this.unmerged].sort().filter(hit), unsure: ren.unsure }
   }
   cmd_status(rest, env, o) {
     const a = parseArgs(o, rest, { bools: { '-s': 'short', '--short': 'short' } }, 'git status')
     const specs = [...a._, ...(a.dd || [])]
     const tests = specs.map((s) => gitPathspec(o, s))
-    const ch = this.changes()
-    if (specs.length) {
-      const hit = (p) => tests.some((t) => t(p))
-      ch.staged = ch.staged.filter(([, p]) => hit(p)); ch.unstaged = ch.unstaged.filter(([, p]) => hit(p))
-      ch.untracked = ch.untracked.filter(hit); ch.unmerged = ch.unmerged.filter(hit)
-    }
+    // a folder 'd/' counts as selected when the filter selects everything in it
+    const hit = (p) => !specs.length || tests.some((t) => t(p.replace(/\/$/, '')) && (!p.endsWith('/') || t(p + '\u0000')))
+    const ch = this.changes(hit)
+    if (ch.unsure) { o.note(RENAME_NOTE('git')); return }
     if (a.short) {
-      const map = new Map()
-      for (const [k, p] of ch.staged) map.set(p, [k, ' '])
+      const map = new Map(), from = new Map()
+      for (const [k, p, src] of ch.staged) { map.set(p, [k, ' ']); if (src !== undefined) from.set(p, src) }
       for (const [k, p] of ch.unstaged) map.set(p, [(map.get(p) || [' '])[0], k])
       const lines = [...ch.unmerged.map((p) => [p, 'UU']), ...[...map].map(([p, [x, y]]) => [p, x + y])].sort((x, y) => (x[0] < y[0] ? -1 : 1))
-      for (const [p, xy] of lines) o.out(`${xy} ${p}`)
+      for (const [p, xy] of lines) o.out(`${xy} ${from.has(p) ? from.get(p) + ' -> ' : ''}${p}`)
       for (const p of ch.untracked) o.out(`?? ${p}`)
       return
     }
     this.longStatus(o, ch)
   }
-  longStatus(o, ch) {
-    const L = (k) => ({ A: 'new file:   ', M: 'modified:   ', D: 'deleted:    ' }[k])
+  // amend: the status git prints when an amend would leave the commit empty, which
+  // compares with the commit's parent and ends with "No changes"
+  longStatus(o, ch, amend) {
+    if (ch.unsure) { o.note(RENAME_NOTE('git')); throw new Stop() }
+    const L = (k) => ({ A: 'new file:   ', M: 'modified:   ', D: 'deleted:    ', R: 'renamed:    ' }[k])
     const rb = this.rebase
     if (rb) {
       o.out(`interactive rebase in progress; onto ${this.short(rb.onto ?? rb.squashOnto)}`)
@@ -1041,10 +1367,11 @@ class Git {
       o.out('')
     } else if (this.head.ref) o.out(`On branch ${this.head.ref}`)
     else o.out(`HEAD detached ${this.detachedLabel()}`)
-    if (!this.headId && !rb) o.out('\nNo commits yet\n')
+    if (amend?.root) o.out('\nInitial commit\n')
+    else if (!this.headId && !rb) o.out('\nNo commits yet\n')
     if (ch.staged.length) {
       o.out('Changes to be committed:\n  (use "git restore --staged <file>..." to unstage)')
-      for (const [k, p] of ch.staged) o.out(`\t${L(k)}${p}`)
+      for (const [k, p, src] of ch.staged) o.out(`\t${L(k)}${src !== undefined ? src + ' -> ' : ''}${p}`)
       o.out('')
     }
     if (ch.unmerged.length) {
@@ -1063,7 +1390,8 @@ class Git {
       o.out('')
     }
     if (ch.staged.length) return
-    if (ch.unstaged.length || ch.unmerged.length) o.out('no changes added to commit (use "git add" and/or "git commit -a")')
+    if (amend) o.out('No changes')
+    else if (ch.unstaged.length || ch.unmerged.length) o.out('no changes added to commit (use "git add" and/or "git commit -a")')
     else if (ch.untracked.length) o.out('nothing added to commit but untracked files present (use "git add" to track)')
     else o.out('nothing to commit, working tree clean')
   }
@@ -1080,17 +1408,20 @@ class Git {
     for (const s of specs) {
       const t = gitPathspec(o, s)
       const hits = known.filter(t)
-      if (!hits.length) { o.err(`fatal: pathspec '${s}' did not match any files`); return }
+      // '.' (the whole project folder) always matches, even when it's empty
+      if (!hits.length && cleanPath(s) !== '') { o.err(`fatal: pathspec '${s}' did not match any files`); return }
       for (const q of hits) picks.add(q)
     }
     for (const q of picks) { if (q in this.files) this.index[q] = this.files[q]; else delete this.index[q]; this.unmerged.delete(q) }
   }
   cmd_commit(rest, env, o) {
-    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg', '--fixup': 'fixup' }, bools: { '-a': 'all', '--all': 'all', '-am': 'am' }, multi: ['msg'] }, 'git commit')
+    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg', '--fixup': 'fixup' }, bools: { '-a': 'all', '--all': 'all', '-am': 'am', '--amend': 'amend', '--no-edit': 'noEdit' }, multi: ['msg'] }, 'git commit')
     if (a.am) { a.all = true; if (!a._.length) { o.err("error: switch `m' requires a value"); return } (a.msg ||= []).unshift(a._.shift()) }
     if (a._.length || a.dd) { o.note('Playground: committing only some paths isn\'t simulated. git commit here commits what you staged with git add.'); return }
     if (a.fixup !== undefined && /^(amend|reword):/.test(a.fixup)) { o.note(`Playground: --fixup=${a.fixup.split(':')[0]}: isn't simulated. Plain --fixup=COMMIT is.`); return }
     if (a.fixup !== undefined && a.msg) { o.note('Playground: --fixup together with -m isn\'t simulated.'); return }
+    if (a.amend) return this.amend(o, a)
+    if (a.noEdit && !a.msg) { o.note('Playground: git commit --no-edit without --amend opens your editor. Add -m "message" instead.'); return }
     let msg = a.msg ? a.msg.join('\n\n') : undefined
     if (a.fixup !== undefined) {
       const t = this.rev(a.fixup)
@@ -1117,12 +1448,45 @@ class Git {
     // git tidies a -m message (trailing spaces, extra blank lines) and refuses an empty one
     msg = cleanMessage(msg)
     if (!msg) { o.err('Aborting commit due to empty commit message.'); return }
+    if (findRenames(this.tree(parent), idx).unsure) { o.note(RENAME_NOTE('git')); return }
     this.index = idx
     const c = this.mk(parent ? [parent] : [], this.index, msg)
     this.setHead(c.id)
     this.logRef(c.id, `commit${parent ? '' : ' (initial)'}: ${subject(msg)}`)
     const st = statOf(this.tree(parent), c.tree)
     o.out(`[${this.head.ref ?? 'detached HEAD'}${parent ? '' : ' (root-commit)'} ${this.short(c.id)}] ${subject(msg)}`)
+    o.out(st.line); for (const m of st.modes) o.out(m)
+  }
+
+  amend(o, a) {
+    if (a.fixup !== undefined) { o.note('Playground: --fixup together with --amend isn\'t simulated.'); return }
+    if (!this.headId) { o.err('fatal: You have nothing to amend.'); return }
+    const old = this.c(this.headId)
+    let msg = a.msg ? a.msg.join('\n\n') : a.noEdit ? old.msg : undefined
+    if (msg === undefined) { o.note('Playground: git commit --amend opens your editor with the old message. Add -m "message", or --no-edit to keep it.'); return }
+    if (this.unmerged.size) {
+      for (const p of [...this.unmerged].sort()) o.out(`U\t${p}`)
+      o.err("error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.")
+      return
+    }
+    const idx = { ...this.index }
+    if (a.all) for (const p of Object.keys(idx)) { if (p in this.files) idx[p] = this.files[p]; else delete idx[p] }
+    msg = cleanMessage(msg)
+    if (!msg) { o.err('Aborting commit due to empty commit message.'); return }
+    if (findRenames(this.tree(old.parents[0] ?? null), idx).unsure) { o.note(RENAME_NOTE('git')); return }
+    if (same(idx, this.tree(old.parents[0] ?? null))) {
+      const keep = this.index; this.index = idx
+      try { this.longStatus(o, this.changes(undefined, this.tree(old.parents[0] ?? null)), { root: !old.parents.length }) } finally { this.index = keep }
+      o.err('You asked to amend the most recent commit, but doing so would make\nit empty. You can repeat your command with --allow-empty, or you can\nremove the commit entirely with "git reset HEAD^".')
+      return
+    }
+    this.index = idx
+    const c = this.mk(old.parents, this.index, msg, old.author)
+    this.setHead(c.id)
+    this.logRef(c.id, `commit (amend): ${subject(msg)}`)
+    const st = statOf(this.tree(old.parents[0] ?? null), c.tree)
+    o.out(`[${this.head.ref ?? 'detached HEAD'} ${this.short(c.id)}] ${subject(msg)}`)
+    o.out(` Date: ${fmtGitDate(c.author)}`)
     o.out(st.line); for (const m of st.modes) o.out(m)
   }
 
@@ -1180,6 +1544,7 @@ class Git {
       touch: tests.length ? (p) => tests.some((t) => t(p)) : null,
       limit: a.n === undefined ? Infinity : Number(a.n),
     })
+    if (!lines) { o.note('Playground: drawing this history isn\'t simulated (it has a stash entry in an unusual place, or more than one first commit). git log --oneline without --graph works.'); return }
     for (const line of lines) o.out(line)
   }
   decor(id) {
@@ -1187,6 +1552,7 @@ class Git {
     if (this.head.ref && this.branches[this.head.ref] === id) parts.push(`HEAD -> ${this.head.ref}`)
     else if (!this.head.ref && this.head.id === id) parts.push('HEAD')
     for (const b of Object.keys(this.branches).sort().reverse()) if (this.branches[b] === id && b !== this.head.ref) parts.push(b)
+    if (this.stashes.length && this.stashes[0].id === id) parts.push('refs/stash')
     return parts.length ? ` (${parts.join(', ')})` : ''
   }
   // Does this commit change a path the filter selects (compared with its first parent)?
@@ -1194,11 +1560,31 @@ class Git {
     const c = this.c(id), pt = this.tree(c.parents[0] ?? null)
     return [...new Set([...Object.keys(c.tree), ...Object.keys(pt)])].some((p) => touch(p) && c.tree[p] !== pt[p])
   }
+  // Returns the lines, or null for a view with the stash entry that isn't simulated.
   logLines({ oneline = true, graph = true, all = true, inc = [], exc = [], touch = null, limit = Infinity } = {}) {
     const starts = inc.length ? inc : all ? [...Object.values(this.branches), this.headId] : [this.headId]
     const set = new Set(); for (const s of starts) if (s) for (const id of this.ancestors(s)) set.add(id)
     if (all && inc.length) for (const s of [...Object.values(this.branches), this.headId]) if (s) for (const id of this.ancestors(s)) set.add(id)
+    // --all includes refs/stash: the stash commit, its index commit, and their history.
+    // A stash given as a revision (stash@{0}) shows the same.
+    const st = this.stashes.find((x) => (all && x === this.stashes[0]) || inc.includes(x.id))
+    if (st) { set.add(st.index); for (const id of this.ancestors(st.id)) set.add(id) }
+    if (st && (exc.length || touch || limit < Infinity || (graph && !oneline))) return null
+    if (st && graph) {
+      // git draws the stash as a merge: its index commit hangs off a side line
+      const rest = new Set([...set].filter((id) => id !== st.id && id !== st.index))
+      const nodes = new Map()
+      for (const id of rest) nodes.set(id, { id, parent: this.c(id).parents[0] ?? null, text: `${this.short(id)}${this.decor(id)} ${this.c(id).subj}` })
+      const hasKid = new Set([...nodes.values()].map((n) => n.parent))
+      const heads = [...nodes.keys()].filter((id) => !hasKid.has(id)).sort((x, y) => this.c(y).seq - this.c(x).seq)
+      const order = graphOrder(nodes, heads)
+      if (order[0] !== st.base) return null
+      const w = this.c(st.id), ic = this.c(st.index)
+      return [`*   ${this.short(w.id)}${this.decor(w.id)} ${w.subj}`, '|\\  ', `| * ${this.short(ic.id)}${this.decor(ic.id)} ${ic.subj}`, '|/  ', ...renderGraph(nodes, order, 'git')]
+    }
     for (const e of exc) for (const id of this.ancestors(e)) set.delete(id)
+    // git draws several first (root) commits in a way that isn't simulated
+    if (graph && [...set].filter((id) => !this.c(id).parents.length).length > 1) return null
     const shown = touch ? new Set([...set].filter((id) => this.touches(id, touch))) : set
     // with a path filter, each commit's parent becomes its nearest shown ancestor
     const parentOf = (id) => { let p = this.c(id).parents[0] ?? null; while (p && !shown.has(p)) p = set.has(p) ? this.c(p).parents[0] ?? null : null; return p }
@@ -1218,7 +1604,7 @@ class Git {
       const c = this.c(id)
       const g = graph ? '* ' : ''
       if (i) out.push(graph ? '|' : '')
-      out.push(`${g}commit ${id}${this.decor(id)}`, `${graph ? '| ' : ''}Author: You <you@example.com>`, `${graph ? '| ' : ''}Date:   ${fmtGitDate(c.time)}`, graph ? '|' : '', ...c.msg.split('\n').map((l) => `${graph ? '| ' : ''}    ${l}`))
+      out.push(`${g}commit ${id}${this.decor(id)}`, ...(c.parents.length > 1 ? [`Merge: ${c.parents.map((p) => this.short(p)).join(' ')}`] : []), `${graph ? '| ' : ''}Author: You <you@example.com>`, `${graph ? '| ' : ''}Date:   ${fmtGitDate(c.author ?? c.time)}`, graph ? '|' : '', ...c.msg.split('\n').map((l) => `${graph ? '| ' : ''}    ${l}`))
     })
     return out
   }
@@ -1229,7 +1615,7 @@ class Git {
     if (a._.length || a.dd) { o.note('Playground: git reflog here shows the HEAD reflog only.'); return }
     if (a.n !== undefined && !/^\d+$/.test(a.n)) { o.err(`fatal: '${a.n}': not an integer`); return }
     const n = a.n === undefined ? Infinity : Number(a.n)
-    this.reflog.slice().reverse().slice(0, n).forEach((e, i) => o.out(`${this.short(e.id)}${this.commits.has(e.id) ? this.decor(e.id) : ''} HEAD@{${i}}: ${e.msg}`))
+    this.reflog.slice().reverse().map((e, i) => ({ e, i })).filter(({ e }) => !e.hidden).slice(0, n).forEach(({ e, i }) => o.out(`${this.short(e.id)}${this.commits.has(e.id) ? this.decor(e.id) : ''} HEAD@{${i}}: ${e.msg}`))
   }
   cmd_diff(rest, env, o) {
     const a = parseArgs(o, rest, { bools: { '--staged': 'staged', '--cached': 'staged', '--stat': 'stat' } }, 'git diff')
@@ -1247,26 +1633,10 @@ class Git {
     const plain = !ids.length && !a.staged
     const paths2 = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().filter((p) => from[p] !== to[p] && pick(p) && !(plain && this.unmerged.has(p)))
     if (plain && this.unmerged.size) for (const p of [...this.unmerged].filter(pick)) o.note(`Playground: ${p} has a conflict. Real git shows a combined diff here; cat the file to see the markers.`)
-    if (a.stat) {
-      if (!paths2.length) return
-      const w = Math.max(...paths2.map((p) => p.length))
-      for (const p of paths2) { const d = diffOps(toLines(from[p]), toLines(to[p])); const i = d.filter((x) => x[0] === '+').length, dl = d.filter((x) => x[0] === '-').length; o.out(` ${p.padEnd(w)} | ${i + dl} ${'+'.repeat(i)}${'-'.repeat(dl)}`) }
-      o.out(statOf(Object.fromEntries(paths2.map((p) => [p, from[p]]).filter(([, v]) => v !== undefined)), Object.fromEntries(paths2.map((p) => [p, to[p]]).filter(([, v]) => v !== undefined))).line)
-      return
-    }
-    const blob = (s) => (s === undefined ? '0000000' : strHash('blob' + s).toString(16).padStart(8, '0').slice(0, 7))
+    if (a.stat) return this.diffStat(o, from, to, paths2)
     // git diff --staged lists conflicted files as unmerged, in path order with the rest
     const unmergedHere = a.staged && !ids.length ? [...this.unmerged].filter(pick) : []
-    for (const p of [...new Set([...paths2, ...unmergedHere])].sort()) {
-      if (unmergedHere.includes(p)) { o.out(`* Unmerged path ${p}`); continue }
-      const x = from[p], y = to[p]
-      o.out(`diff --git a/${p} b/${p}`)
-      if (x === undefined) o.out(`new file mode 100644\nindex 0000000..${blob(y)}`)
-      else if (y === undefined) o.out(`deleted file mode 100644\nindex ${blob(x)}..0000000`)
-      else o.out(`index ${blob(x)}..${blob(y)} 100644`)
-      o.out(`--- ${x === undefined ? '/dev/null' : 'a/' + p}\n+++ ${y === undefined ? '/dev/null' : 'b/' + p}`)
-      for (const l of unified(toLines(x), toLines(y))) o.out(l)
-    }
+    this.patch(o, from, to, paths2, unmergedHere)
   }
 
   // ----- reset / switch / branch
@@ -1370,10 +1740,12 @@ class Git {
       : { values: { '-c': 'create', '--create': 'create' }, bools: { '-d': 'detach', '--detach': 'detach' } }, usage)
     const from = this.head.ref ?? this.head.id
     if (a.create !== undefined) {
+      if (a.detach) { o.err("fatal: '--detach' cannot be used with '-b/-B/--orphan'"); return }
       if (a.dd || a._.length > 1) { o.note(`Playground: ${usage} ${isCheckout ? '-b' : '-c'} here takes a new branch name and at most one starting point.`); return }
       const start = a._[0] ? this.rev(a._[0]) : this.headId
       if (a._[0] && !start) { o.err(isCheckout ? `fatal: '${a._[0]}' is not a commit and a branch '${a.create}' cannot be created from it` : `fatal: invalid reference: ${a._[0]}`); return }
       if (this.branches[a.create]) { o.err(`fatal: a branch named '${a.create}' already exists`); return }
+      if (!this.okBranchName(o, a.create)) return
       if (this.rebase) { o.note('Playground: creating a branch in the middle of a rebase isn\'t simulated. Finish the rebase first.'); return }
       const moved = start !== this.headId, oldHead = this.head
       if (moved && !this.checkoutTo(o, start)) return
@@ -1469,8 +1841,36 @@ class Git {
     const treeId = () => strHash('tree' + JSON.stringify(Object.entries(T).sort())).toString(16).padStart(8, '0').slice(0, 7)
     if (report) o.out(`Updated ${n} path${n === 1 ? '' : 's'} from ${src ? treeId() : 'the index'}`)
   }
+  // A new branch name must follow git's ref rules and must not clash with a folder of
+  // branches (feature vs feature/x): checked before anything changes.
+  okBranchName(o, n, except) {
+    if (badBranchName(n)) { o.err(`fatal: '${n}' is not a valid branch name`); o.hint("hint: See 'git help check-ref-format'\nhint: Disable this message with \"git config set advice.refSyntax false\""); return false }
+    const clash = Object.keys(this.branches).find((b) => b !== except && (b.startsWith(n + '/') || n.startsWith(b + '/')))
+    if (clash) { o.err(`fatal: cannot lock ref 'refs/heads/${n}': 'refs/heads/${clash}' exists; cannot create 'refs/heads/${n}'`); return false }
+    return true
+  }
   cmd_branch(rest, env, o) {
-    const a = parseArgs(o, rest, { bools: { '-d': 'del', '--delete': 'del', '-D': 'force' } }, 'git branch')
+    const a = parseArgs(o, rest, { bools: { '-d': 'del', '--delete': 'del', '-D': 'force', '-m': 'move', '--move': 'move', '-M': 'forceMove' } }, 'git branch')
+    if (a.move || a.forceMove) {
+      const names = [...a._, ...(a.dd || [])]
+      if (!names.length) { o.err('fatal: branch name required'); return }
+      if (names.length > 2) { o.err('fatal: too many arguments for a rename operation'); return }
+      if (this.rebase) { o.note('Playground: renaming a branch in the middle of a rebase isn\'t simulated.'); return }
+      const old = names.length === 2 ? names[0] : this.head.ref, nu = names[names.length - 1]
+      if (!old) { o.err('fatal: cannot rename the current branch while not on any'); return }
+      if (!this.branches[old]) { o.err(`fatal: no branch named '${old}'`); return }
+      if (!this.okBranchName(o, nu, old)) return
+      if (old !== nu && this.branches[nu] && !a.forceMove) { o.err(`fatal: a branch named '${nu}' already exists`); return }
+      const at = this.branches[old]
+      delete this.branches[old]; this.branches[nu] = at
+      if (this.head.ref === old) {
+        this.head = { ref: nu }
+        // git writes two HEAD reflog entries here; git reflog shows only the second
+        this.reflog.push({ id: this.headId, msg: '', hidden: true })
+        this.logRef(this.headId, `Branch: renamed refs/heads/${old} to refs/heads/${nu}`)
+      }
+      return
+    }
     if (a.del || a.force) {
       if (!a._.length) { o.err('fatal: branch name required'); return }
       // git reports unknown names first, then deletes the rest in order
@@ -1489,17 +1889,212 @@ class Git {
       }
       return
     }
+    if (a.dd) a._.push(...a.dd)
     if (a._.length > 2) { o.err(GIT_BRANCH_USAGE); return }
     if (a._.length) {
       const n = a._[0]
+      if (badBranchName(n)) { this.okBranchName(o, n); return }
       if (this.branches[n]) { o.err(`fatal: a branch named '${n}' already exists`); return }
       const at = a._[1] ? this.rev(a._[1]) : this.headId
       if (!at) { o.err(`fatal: not a valid object name: '${a._[1] ?? 'HEAD'}'`); return }
+      if (!this.okBranchName(o, n)) return
       this.branches[n] = at; return
     }
     if (this.rebase) o.out(`* (no branch, rebasing ${this.rebase.branch})`)
     else if (!this.head.ref) o.out(`* (HEAD detached ${this.detachedLabel()})`)
     for (const b of Object.keys(this.branches).sort()) o.out(`${this.head.ref === b && !this.rebase ? '*' : ' '} ${b}`)
+  }
+
+
+  // ----- restore / rm
+  cmd_restore(rest, env, o) {
+    const a = parseArgs(o, rest, { values: { '-s': 'source', '--source': 'source' }, bools: { '-S': 'staged', '--staged': 'staged', '-W': 'worktree', '--worktree': 'worktree' } }, 'git restore')
+    const specs = [...a._, ...(a.dd || [])]
+    let src = null
+    if (a.source !== undefined) { src = this.rev(a.source); if (!src) { o.err(`fatal: could not resolve '${a.source}'`); return } }
+    if (!specs.length) { o.err('fatal: you must specify path(s) to restore'); return }
+    const staged = !!a.staged, worktree = !!a.worktree || !staged
+    if (staged && !src && !this.headId) { o.note('Playground: git restore --staged before the first commit isn\'t simulated.'); return }
+    // where the content comes from: --source, HEAD for --staged, otherwise the staging area
+    const from = src ? this.tree(src) : staged ? this.tree(this.headId) : this.index
+    const universe = [...new Set([...Object.keys(from), ...Object.keys(this.index), ...this.unmerged])]
+    const hits = new Set(), missing = []
+    for (const s of specs) { const t = gitPathspec(o, s); const h = universe.filter(t); if (!h.length) missing.push(s); for (const p of h) hits.add(p) }
+    // git reports every pathspec that matched nothing and restores nothing
+    if (missing.length) { for (const s of missing) o.err(`error: pathspec '${s}' did not match any file(s) known to git`); return }
+    if ([...hits].some((p) => this.unmerged.has(p))) { o.note('Playground: restoring a file with a conflict isn\'t simulated. Edit it, then git add it.'); return }
+    for (const p of hits) {
+      if (staged) { if (p in from) this.index[p] = from[p]; else delete this.index[p] }
+      if (worktree) { if (p in from) this.files[p] = from[p]; else delete this.files[p] }
+    }
+  }
+  cmd_rm(rest, env, o) {
+    rest = rest.flatMap((x) => (/^-[rfq]{2,}$/.test(x) ? x.slice(1).split('').map((c) => '-' + c) : [x]))
+    const a = parseArgs(o, rest, { bools: { '--cached': 'cached', '-f': 'force', '--force': 'force', '-r': 'r', '-q': 'quiet', '--quiet': 'quiet' } }, 'git rm')
+    const specs = [...a._, ...(a.dd || [])]
+    if (!specs.length) { o.err('fatal: No pathspec was given. Which files should I remove?'); return }
+    const tracked = [...new Set([...Object.keys(this.index), ...this.unmerged])].sort()
+    const hits = new Set()
+    for (const s of specs) {
+      const t = gitPathspec(o, s)
+      const h = tracked.filter(t)
+      if (!h.length) { o.err(`fatal: pathspec '${s}' did not match any files`); return }
+      // a folder name matches the files in it, which needs -r
+      if (!a.r && !GLOB.test(s) && !h.includes(cleanPath(s))) { o.err(`fatal: not removing '${cleanPath(s)}' recursively without -r`); return }
+      for (const p of h) hits.add(p)
+    }
+    const list = [...hits].sort()
+    if (list.some((p) => this.unmerged.has(p))) { o.note('Playground: git rm of a file with a conflict isn\'t simulated. Edit it, then git add it.'); return }
+    if (!a.force) {
+      const H = this.tree(this.headId), both = [], cached = [], local = []
+      for (const p of list) {
+        if (this.files[p] === undefined) continue // already gone from the files: nothing to lose
+        const localCh = this.files[p] !== this.index[p], stagedCh = !this.headId || H[p] !== this.index[p]
+        if (localCh && stagedCh) both.push(p)
+        else if (!a.cached) { if (stagedCh) cached.push(p); if (localCh) local.push(p) }
+      }
+      const block = (ps, one, many, hint) => { if (ps.length) o.err(`error: the following ${ps.length === 1 ? one : many}${ps.map((p) => `\n    ${p}`).join('')}\n${hint}`) }
+      block(both, 'file has staged content different from both the\nfile and the HEAD:', 'files have staged content different from both the\nfile and the HEAD:', '(use -f to force removal)')
+      block(cached, 'file has changes staged in the index:', 'files have changes staged in the index:', '(use --cached to keep the file, or -f to force removal)')
+      block(local, 'file has local modifications:', 'files have local modifications:', '(use --cached to keep the file, or -f to force removal)')
+      if (both.length || cached.length || local.length) return
+    }
+    for (const p of list) {
+      if (!a.quiet) o.out(`rm '${p}'`)
+      delete this.index[p]
+      if (!a.cached) delete this.files[p]
+    }
+  }
+
+  // ----- stash
+  // Which stash a command means: none given is the latest. Errors follow git's wording.
+  stashRef(o, arg) {
+    if (arg === undefined) { if (!this.stashes.length) { o.out('No stash entries found.'); throw new Stop() } return { n: 0, label: 'refs/stash@{0}' } }
+    let label = arg, ref, n
+    let m = /^((?:refs\/)?stash)@\{(\d+)\}$/.exec(arg)
+    if (m) { ref = m[1]; n = Number(m[2]) }
+    else if (/^\d+$/.test(arg)) { n = Number(arg); ref = 'refs/stash'; label = `refs/stash@{${n}}` }
+    else if (arg === 'stash' || arg === 'refs/stash') { n = 0; ref = arg }
+    if (n === undefined) {
+      if (this.rev(arg)) { o.err(`fatal: '${arg}' is not a stash-like commit`); throw new Stop() }
+      o.err(`error: ${arg} is not a valid reference`); throw new Stop()
+    }
+    if (!this.stashes.length) { o.err(`error: ${label} is not a valid reference`); throw new Stop() }
+    if (n >= this.stashes.length) { o.err(`fatal: log for '${ref}' only has ${this.stashes.length} entries`); throw new Stop() }
+    return { n, label }
+  }
+  cmd_stash(rest, env, o) {
+    const subs = ['push', 'list', 'show', 'pop', 'apply', 'drop', 'clear']
+    const other = ['save', 'branch', 'create', 'store', 'export', 'import']
+    let sub = rest[0], args = rest.slice(1)
+    if (sub === undefined || sub.startsWith('-')) { sub = 'push'; args = rest }
+    else if (other.includes(sub)) { o.note(`Playground: git stash ${sub} is real, but isn't simulated here. Supported: git stash (push, -m), list, show, pop, apply, drop and clear.`); return }
+    else if (!subs.includes(sub)) { o.err(`fatal: subcommand wasn't specified; 'push' can't be assumed due to unexpected token '${sub}'`); return }
+    if (this.rebase || this.unmerged.size) { o.note('Playground: stashing in the middle of a rebase or with conflicts isn\'t simulated. Finish the rebase first.'); return }
+    if (sub === 'push') {
+      const a = parseArgs(o, args, { values: { '-m': 'msg', '--message': 'msg' } }, 'git stash push')
+      if (a._.length || a.dd) { o.note('Playground: stashing only some paths isn\'t simulated. Plain git stash saves all your changes to tracked files.'); return }
+      if (!this.headId) { o.err('You do not have the initial commit yet'); return }
+      const H = this.tree(this.headId)
+      const wtree = Object.fromEntries(Object.keys(this.index).filter((p) => this.files[p] !== undefined).map((p) => [p, this.files[p]]))
+      if (same(this.index, H) && same(wtree, this.index)) { o.out('No local changes to save'); return }
+      const base = this.c(this.headId), where = this.head.ref ?? '(no branch)'
+      const head = `${this.short(base.id)} ${base.subj}`
+      const ic = this.mk([base.id], this.index, `index on ${where}: ${head}`)
+      const w = this.mk([base.id, ic.id], wtree, a.msg !== undefined ? `On ${where}: ${a.msg}` : `WIP on ${where}: ${head}`)
+      this.stashes.unshift({ id: w.id, index: ic.id, base: base.id })
+      // the changes leave the files and the staging area; untracked files stay
+      for (const p of new Set([...Object.keys(this.index), ...Object.keys(H)])) { if (p in H) this.files[p] = H[p]; else delete this.files[p] }
+      this.index = { ...H }
+      this.logRef(this.headId, 'reset: moving to HEAD')
+      o.out(`Saved working directory and index state ${w.msg}`)
+      return
+    }
+    if (sub === 'list') {
+      parseArgs(o, args, {}, 'git stash list')
+      this.stashes.forEach((s, i) => o.out(`stash@{${i}}: ${this.c(s.id).msg}`))
+      return
+    }
+    if (sub === 'clear') { if (args.length) { o.err('fatal: git stash clear with arguments is unimplemented'); return } this.stashes = []; return }
+    const a = parseArgs(o, args, sub === 'show' ? { bools: { '-p': 'patch', '--patch': 'patch', '--stat': 'stat' } } : {}, `git stash ${sub}`)
+    if (a.dd || a._.length > 1) { o.note(`Playground: git stash ${sub} here takes at most one stash, like stash@{1}.`); return }
+    const { n, label } = this.stashRef(o, a._[0])
+    const s = this.stashes[n], w = this.c(s.id), B = this.tree(s.base)
+    if (sub === 'show') {
+      const paths = [...new Set([...Object.keys(B), ...Object.keys(w.tree)])].sort().filter((p) => B[p] !== w.tree[p])
+      if (a.patch) this.patch(o, B, w.tree, paths)
+      if (a.stat || !a.patch) this.diffStat(o, B, w.tree, paths)
+      return
+    }
+    if (sub === 'drop') { this.stashes.splice(n, 1); o.out(`Dropped ${label} (${s.id})`); return }
+    // apply and pop: replay the stash's changes onto the current files
+    const H = this.tree(this.headId)
+    if (!same(this.index, H)) { o.note('Playground: applying a stash while you have staged changes isn\'t simulated. Commit them or run git restore --staged first.'); return }
+    const changed = [...new Set([...Object.keys(B), ...Object.keys(w.tree)])].filter((p) => B[p] !== w.tree[p])
+    const dirty = changed.filter((p) => p in this.index && this.files[p] !== this.index[p]).sort()
+    if (dirty.length) {
+      o.err(`error: Your local changes to the following files would be overwritten by merge:\n${dirty.map((p) => '\t' + p).join('\n')}\nPlease commit your changes or stash them before you merge.\nAborting`)
+      this.longStatus(o, this.changes())
+      if (sub === 'pop') o.out('The stash entry is kept in case you need it again.')
+      return
+    }
+    if (changed.some((p) => !(p in this.index) && this.files[p] !== undefined)) { o.note('Playground: the stash would overwrite an untracked file. That case isn\'t simulated.'); return }
+    if (s.base !== this.headId && this.mergeRisk(B, H, w.tree)) { o.note('Playground: applying this stash involves a file deleted or renamed on one side and changed on the other, which isn\'t simulated here.'); return }
+    const res = s.base === this.headId ? { tree: { ...w.tree }, conflicted: [], automerged: [] } : mergeTrees(B, H, w.tree, () => null)
+    if (res.conflicted.length) { o.note('Playground: applying this stash causes a merge conflict, which isn\'t simulated here.'); return }
+    for (const p of res.automerged) o.out(`Auto-merging ${p}`)
+    const R = res.tree
+    for (const p of new Set([...Object.keys(H), ...Object.keys(R)])) {
+      if (H[p] === R[p]) continue
+      // new files are staged; edits and deletions aren't
+      if (R[p] === undefined) delete this.files[p]
+      else { this.files[p] = R[p]; if (!(p in H)) this.index[p] = R[p] }
+    }
+    this.longStatus(o, this.changes())
+    if (sub === 'pop') { this.stashes.splice(n, 1); o.out(`Dropped ${label} (${s.id})`) }
+  }
+  // The changed paths between two trees as git lists them: renamed files once, at their
+  // new path. Stops with a note when a rename can't be worked out.
+  diffEntries(o, from, to, paths) {
+    const sel = new Set(paths)
+    const pick = (t) => Object.fromEntries(Object.entries(t).filter(([p]) => sel.has(p)))
+    const ren = findRenames(pick(from), pick(to))
+    if (ren.unsure) { o.note(RENAME_NOTE('git')); throw new Stop() }
+    const srcs = new Set(ren.pairs.values())
+    return paths.filter((p) => !srcs.has(p)).map((p) => ({ p, src: ren.pairs.get(p) }))
+  }
+  // git diff --stat style lines, used by git diff --stat and git stash show
+  diffStat(o, from, to, paths) {
+    if (!paths.length) return
+    const entries = this.diffEntries(o, from, to, paths)
+    const rows = entries.map(({ p, src }) => { const d = diffOps(toLines(from[src ?? p]), toLines(to[p])); return [src !== undefined ? renameLabel(src, p, false) : p, d.filter((x) => x[0] === '+').length, d.filter((x) => x[0] === '-').length] })
+    const w = Math.max(...rows.map(([l]) => l.length)), cw = Math.max(...rows.map(([, i, d]) => String(i + d).length))
+    for (const [label, i, dl] of rows) o.out(` ${label.padEnd(w)} | ${String(i + dl).padStart(cw)}${i + dl ? ' ' : ''}${'+'.repeat(i)}${'-'.repeat(dl)}`)
+    o.out(statOf(Object.fromEntries(paths.map((p) => [p, from[p]]).filter(([, v]) => v !== undefined)), Object.fromEntries(paths.map((p) => [p, to[p]]).filter(([, v]) => v !== undefined))).line)
+  }
+  // git diff patch text for these paths; unmerged: paths listed as "* Unmerged path"
+  patch(o, from, to, paths, unmerged = []) {
+    const blob = (s) => (s === undefined ? '0000000' : strHash('blob' + s).toString(16).padStart(8, '0').slice(0, 7))
+    const entries = this.diffEntries(o, from, to, paths)
+    for (const p of unmerged) if (!entries.some((e) => e.p === p)) entries.push({ p, unmerged: true })
+    entries.sort((x, y) => (x.p < y.p ? -1 : x.p > y.p ? 1 : 0))
+    for (const { p, src, unmerged: um } of entries) {
+      if (um || unmerged.includes(p)) { o.out(`* Unmerged path ${p}`); continue }
+      const x = from[src ?? p], y = to[p]
+      if (src !== undefined) {
+        o.out(`diff --git a/${src} b/${p}\nsimilarity index 100%\nrename from ${src}\nrename to ${p}`)
+        continue
+      }
+      o.out(`diff --git a/${p} b/${p}`)
+      if (x === undefined) o.out(`new file mode 100644\nindex 0000000..${blob(y)}`)
+      else if (y === undefined) o.out(`deleted file mode 100644\nindex ${blob(x)}..0000000`)
+      else o.out(`index ${blob(x)}..${blob(y)} 100644`)
+      // an empty file added or deleted has no text to show
+      if ((x === undefined && y === '') || (y === undefined && x === '')) continue
+      if (gitDiffSlides(toLines(x), toLines(y))) { o.note(`Playground: in ${p}, a changed line sits next to an identical one, so git could show the change in more than one place. git's choice (its diff heuristics) isn't simulated.`); throw new Stop() }
+      o.out(`--- ${x === undefined ? '/dev/null' : 'a/' + p}\n+++ ${y === undefined ? '/dev/null' : 'b/' + p}`)
+      for (const l of unified(toLines(x), toLines(y))) o.out(l)
+    }
   }
 
   // ----- rebase
@@ -1528,7 +2123,7 @@ class Git {
         const base = this.tree(rb.current)
         if (same(this.index, base)) { o.note('Playground: the resolution leaves this commit empty. Real git stops here; use git rebase --skip to drop it.'); return }
         const msg = this.c(st.id).msg
-        const c = this.mk(rb.current ? [rb.current] : [], this.index, msg)
+        const c = this.mk(rb.current ? [rb.current] : [], this.index, msg, this.c(st.id).author)
         rb.current = c.id; this.head = { id: c.id }; rb.stopped = null
         this.logRef(c.id, `rebase (continue): ${subject(msg)}`)
         const s = statOf(base, c.tree)
@@ -1563,8 +2158,19 @@ class Git {
       if (!onto) { o.err(`fatal: invalid upstream '${upstreamArg}'`); return }
     }
     const ontoAnc = onto ? this.ancestors(onto) : new Set()
-    const picks = [...this.ancestors(head)].filter((id) => !ontoAnc.has(id)).reverse()
+    let picks = [...this.ancestors(head)].filter((id) => !ontoAnc.has(id)).reverse()
     if (!a.i && !a.autosquash && onto && this.ancestors(head).has(onto)) { o.out(`Current branch ${this.head.ref} is up to date.`); return }
+    // commits whose change is already upstream (same patch) are left out
+    if (onto) {
+      const headAnc = this.ancestors(head)
+      const upstream = new Set([...ontoAnc].filter((id) => !headAnc.has(id)).map((id) => this.patchId(id)))
+      const skipped = picks.filter((id) => upstream.has(this.patchId(id)))
+      if (skipped.length) {
+        for (const id of skipped) o.warn(`warning: skipped previously applied commit ${this.short(id)}`)
+        o.hint('hint: use --reapply-cherry-picks to include skipped commits\nhint: Disable this message with "git config set advice.skippedCherryPicks false"')
+        picks = picks.filter((id) => !skipped.includes(id))
+      }
+    }
     let todo = picks.map((id) => ({ action: 'pick', id }))
     if (a.autosquash) {
       const fixes = todo.filter((t) => /^fixup! /.test(this.c(t.id).subj))
@@ -1583,6 +2189,25 @@ class Git {
     this.logRef(a.root ? squashOnto : onto, `rebase (start): checkout ${a.root ? squashOnto : upstreamArg}`)
     if (!todo.length) { this.rebase.current = onto; return this.replay(o, env) }
     this.replay(o, env)
+  }
+  // Would merging these trees involve a file deleted or renamed on one side and changed
+  // on the other? git's handling of that (rename detection, modify/delete conflicts)
+  // isn't simulated.
+  mergeRisk(base, ours, theirs) {
+    const sides = [[ours, theirs], [theirs, ours]]
+    for (const [x, y] of sides) {
+      const gone = Object.keys(base).filter((p) => !(p in x))
+      if (gone.some((p) => y[p] !== base[p] && y[p] !== undefined)) return true
+      const r = findRenames(base, x)
+      if ((r.unsure || r.pairs.size) && gone.some((p) => y[p] !== base[p])) return true
+    }
+    return false
+  }
+  // Like git patch-id: the commit's changes, ignoring line numbers and whitespace
+  patchId(id) {
+    const c = this.c(id), pt = this.tree(c.parents[0] ?? null)
+    return JSON.stringify([...new Set([...Object.keys(pt), ...Object.keys(c.tree)])].sort().filter((p) => pt[p] !== c.tree[p])
+      .map((p) => [p, unified(toLines(pt[p]), toLines(c.tree[p])).filter((l) => !l.startsWith('@@')).join('\n').replace(/\s+/g, '')]))
   }
   replay(o, env) {
     const rb = this.rebase
@@ -1604,10 +2229,25 @@ class Git {
         }
         return fromLines(lines)
       }
+      // git lines files up with its own diff (Myers, with heuristics). This playground's
+      // diff agrees with it when the alignment is clear; when a second, different
+      // alignment gives a different merge here, the result can't be trusted.
+      const B0 = this.tree(parent), O0 = this.tree(rb.current)
+      const dup = (v) => new Set(toLines(v)).size !== toLines(v).length
+      const unclear = Object.keys(c.tree).some((p) => typeof B0[p] === 'string' && typeof O0[p] === 'string' && typeof c.tree[p] === 'string' && B0[p] !== O0[p] && B0[p] !== c.tree[p] && O0[p] !== c.tree[p] &&
+        ([B0[p], O0[p], c.tree[p]].some(dup) || JSON.stringify(merge3(toLines(B0[p]), toLines(O0[p]), toLines(c.tree[p]))) !== JSON.stringify(merge3(toLines(B0[p]), toLines(O0[p]), toLines(c.tree[p]), jjUnchanged))))
+      if (unclear) { o.note(`Playground: replaying "${c.subj}" merges lines that could be matched up in more than one way, and git's exact choice (its Myers diff) isn't simulated here.`); throw new Stop() }
+      if (this.mergeRisk(this.tree(parent), this.tree(rb.current), c.tree)) { o.note(`Playground: replaying "${c.subj}" here involves a file deleted or renamed on one side and changed on the other. git handles that with rename detection or a modify/delete conflict, which isn't simulated.`); throw new Stop() }
+      // git also shrinks a conflict to the lines that really differ between the two sides
+      // (its "zealous" merge); conflicts whose sides share lines aren't simulated
+      const shared = Object.keys(c.tree).some((p) => typeof B0[p] === 'string' && typeof O0[p] === 'string' && typeof c.tree[p] === 'string' &&
+        merge3(toLines(B0[p]), toLines(O0[p]), toLines(c.tree[p])).some((ch) => ch.conflict && ch.conflict.a.some((l) => ch.conflict.b.includes(l))))
+      if (shared) { o.note(`Playground: replaying "${c.subj}" gives a conflict where both sides share some lines. git trims those out of the conflict in a way that isn't simulated here.`); throw new Stop() }
       const res = mergeTrees(this.tree(parent), this.tree(rb.current), c.tree, mk)
-      for (const p of res.automerged) o.out(`Auto-merging ${p}`)
+      // a pick's merge messages only show when it stops with a conflict
+      if (res.conflicted.length) for (const p of res.automerged) o.out(`Auto-merging ${p}`)
       if (res.conflicted.length) {
-        for (const p of res.conflicted) o.out(`CONFLICT (content): Merge conflict in ${p}`)
+        for (const p of res.conflicted) o.out(`CONFLICT (${this.tree(parent)[p] === undefined ? 'add/add' : 'content'}): Merge conflict in ${p}`)
         o.err(`error: could not apply ${this.short(c.id)}... ${c.subj}`)
         o.hint('hint: Resolve all conflicts manually, mark them as resolved with\nhint: "git add/rm <conflicted_files>", then run "git rebase --continue".\nhint: You can instead skip this commit: run "git rebase --skip".\nhint: To abort and get back to the state before "git rebase", run "git rebase --abort".\nhint: Disable this message with "git config set advice.mergeConflict false"')
         o.err(`Could not apply ${this.short(c.id)}... # ${c.subj}`)
@@ -1621,11 +2261,11 @@ class Git {
       }
       if (item.action === 'fixup') {
         const cur = this.c(rb.current)
-        const n = this.mk(cur.parents, res.tree, cur.msg)
+        const n = this.mk(cur.parents, res.tree, cur.msg, cur.author)
         rb.current = n.id; this.head = { id: n.id }
         this.logRef(n.id, `rebase (fixup): ${cur.subj}`)
       } else {
-        const n = this.mk(rb.current ? [rb.current] : [], res.tree, c.msg)
+        const n = this.mk(rb.current ? [rb.current] : [], res.tree, c.msg, c.author)
         rb.current = n.id; this.head = { id: n.id }
         this.logRef(n.id, `rebase (pick): ${c.subj}`)
       }
@@ -1642,12 +2282,89 @@ class Git {
   graphTitle() { return 'git log --graph --oneline --all' }
   graphLines() {
     if (!this.headId && !Object.keys(this.branches).length) return ['(no commits yet)']
-    return this.logLines()
+    return this.logLines() ?? ['(Playground: drawing this history isn\'t simulated: it has a stash entry', ' in an unusual place, or more than one first commit.)']
   }
 }
 
 // ================================================================ jj
-const JJ_SUPPORTED = 'jj st, log, diff, describe, new, commit, edit, squash, abandon, rebase (-b, -s, -r), bookmark (create, set, move, delete, list), undo, redo, op log and op restore, with file names, glob: patterns and simple revisions like @-- where jj takes them'
+// jj's default diff format (color-words) as it prints without color (jj 0.47.1,
+// diff_util.rs): unchanged lines show both line numbers, removed lines the old one,
+// added lines the new one. Three lines of context; a longer unchanged run collapses
+// to "    ...", followed by the last heading-like line in it when there is one.
+function colorWords(x, y, path) {
+  const hunks = []
+  for (const [op, l] of jjDiffOps(toLines(x), toLines(y))) {
+    const kind = op === ' ' ? 'same' : 'diff'
+    let h = hunks[hunks.length - 1]
+    if (!h || h.kind !== kind) { h = { kind, left: [], right: [] }; hunks.push(h) }
+    if (op !== '+') h.left.push(l)
+    if (op !== '-') h.right.push(l)
+  }
+  const out = [], ln = { l: 1, r: 1 }, num = (n) => String(n).padStart(4)
+  const sym = jjSymbols(path)
+  const both = (l) => { out.push(`${num(ln.l)} ${num(ln.r)}: ${l}`); ln.l++; ln.r++ }
+  const context = (lines, lead, trail, symbols = true) => {
+    const leading = lines.slice(0, lead), rest = lines.slice(lead)
+    let trailing = rest.slice(Math.max(0, rest.length - (trail + 1)))
+    const skipped = rest.length - trailing.length
+    leading.forEach(both)
+    if (skipped > 0) {
+      // the line right after the gap; if it is a heading itself, no heading is shown
+      const next = trail > 0 ? rest[Math.max(0, rest.length - trail)] : undefined
+      let shown = null
+      if (symbols && !(next !== undefined && sym(next) !== null)) shown = rest.slice(0, rest.length - trail).reverse().find((l) => sym(l) !== null) ?? null
+      out.push(shown !== null ? `    ...    ${shown}` : '    ...')
+      ln.l += skipped; ln.r += skipped
+      if (trailing.length > trail) { trailing = trailing.slice(1); ln.l++; ln.r++ }
+    }
+    trailing.forEach(both)
+  }
+  let ctx = null, emitted = false
+  for (const h of hunks) {
+    if (h.kind === 'same') { ctx = h.left; continue }
+    if (ctx) context(ctx, emitted ? 3 : 0, 3)
+    ctx = null; emitted = true
+    for (const l of h.left) { out.push(`${num(ln.l)}     : ${l}`); ln.l++ }
+    for (const l of h.right) { out.push(`     ${num(ln.r)}: ${l}`); ln.r++ }
+  }
+  if (ctx) context(ctx, emitted ? 3 : 0, 0, false)
+  return out
+}
+// A situation the jj simulation can't model, raised from deep inside a rewrite and
+// turned into a note (and an undo) by Jj.run.
+class SimNote extends Error {}
+// jj stores a conflict as terms to add and remove (new = ours + theirs - base). When one
+// of the inputs is itself a conflict, jj adds up the terms and cancels equal pairs.
+// Returns the resolved value or an existing conflict; anything else isn't simulated.
+function jjCombine(b, o, t) {
+  const norm = (v) => (v === null ? undefined : v)
+  const terms = (v) => (isConf(v) ? { adds: v.sides.map(norm), removes: [norm(v.base)] } : { adds: [v], removes: [] })
+  const O = terms(o), T = terms(t), B = terms(b)
+  const adds = [...O.adds, ...T.adds, ...B.removes], removes = [...O.removes, ...T.removes, ...B.adds]
+  for (let i = 0; i < removes.length; i++) {
+    const j = adds.findIndex((x) => x === removes[i])
+    if (j >= 0) { adds.splice(j, 1); removes.splice(i, 1); i-- }
+  }
+  if (adds.length === 1 && !removes.length) return { value: adds[0] }
+  for (const v of [o, t, b]) {
+    if (isConf(v) && removes.length === 1 && norm(v.base) === removes[0] && adds.length === 2 && v.sides.map(norm).every((x, k) => x === adds[k])) return { value: v }
+  }
+  throw new SimNote('Playground: this rewrite combines a conflict with another change to the same file, which jj records as a conflict with more than two sides. That isn\'t simulated here.')
+}
+// clap's "unrecognized subcommand" error, with its suggestions: every name or alias
+// whose Jaro similarity is above 0.7, least similar first.
+function clapUnknownSub(o, sub, names, usage) {
+  const sug = names.map((n, i) => ({ n, i, s: jaro(sub, n) })).filter((x) => x.s > 0.7).sort((x, y) => x.s - y.s || x.i - y.i).map((x) => x.n)
+  const tip = sug.length === 1 ? `\n\n  tip: a similar subcommand exists: '${sug[0]}'` : sug.length ? `\n\n  tip: some similar subcommands exist: ${sug.map((x) => `'${x}'`).join(', ')}` : ''
+  o.argError = true
+  o.err(`error: unrecognized subcommand '${sub}'${tip}\n\nUsage: ${usage} [OPTIONS] <COMMAND>\n\nFor more information, try '--help'.`)
+  throw new Stop()
+}
+// jj 0.47.1's commands and their aliases, in the order clap lists them
+const JJ_COMMANDS = ['abandon', 'absorb', 'arrange', 'bisect', 'bookmark', 'commit', 'config', 'converge', 'debug', 'describe', 'diff', 'diffedit', 'duplicate', 'edit', 'evolog', 'obslog', 'evolution-log', 'file', 'fix', 'gerrit', 'git', 'help', 'interdiff', 'log', 'metaedit', 'new', 'next', 'operation', 'op', 'parallelize', 'prev', 'rebase', 'redo', 'resolve', 'restore', 'revert', 'root', 'run', 'show', 'sign', 'simplify-parents', 'sparse', 'split', 'squash', 'status', 'tag', 'undo', 'unsign', 'util', 'version', 'workspace']
+const JJ_BOOKMARK_COMMANDS = ['advance', 'a', 'create', 'c', 'delete', 'd', 'forget', 'f', 'list', 'l', 'move', 'm', 'rename', 'r', 'set', 's', 'track', 't', 'untrack']
+const JJ_OP_COMMANDS = ['abandon', 'diff', 'integrate', 'log', 'restore', 'revert', 'show']
+const JJ_SUPPORTED = 'jj st, log, diff, show, file list, describe, new, commit, edit, squash, split (with file names and -m), restore, abandon, rebase (-b, -s, -r), resolve --list, bookmark (create, set, move, delete, list), undo, redo, op log and op restore, with file names, glob: patterns and simple revisions like @-- where jj takes them'
 const ROOT = '0'.repeat(40)
 class Jj {
   constructor(seed) {
@@ -1662,8 +2379,10 @@ class Jj {
     this.record("add workspace 'default'", null, { workspace: true })
   }
   c(id) { return this.commits.get(id) }
-  mk({ parents, tree, desc, change }) {
-    const c = { id: this.ids.hex(40), change: change ?? this.ids.change(), parents, tree, desc, seq: ++this.seq, time: this.clock.now() }
+  // author: when the change was written. jj keeps it through rewrites, except for an
+  // empty commit with no description, which counts as new each time.
+  mk({ parents, tree, desc, change, author }) {
+    const c = { id: this.ids.hex(40), change: change ?? this.ids.change(), parents, tree, desc, seq: ++this.seq, time: this.clock.now(), author: author ?? this.clock.now() }
     this.commits.set(c.id, c); return c
   }
   cloneView(v = this.view) { return { visible: new Set(v.visible), wc: v.wc, bookmarks: { ...v.bookmarks } } }
@@ -1753,7 +2472,7 @@ class Jj {
       let tree = c.tree
       if (r?.tree) tree = r.tree
       else if (moved) tree = this.rebaseTree(c, c.parents[0], newParents[0])
-      const n = this.mk({ change: c.change, parents: newParents, tree, desc: r?.desc ?? c.desc })
+      const n = this.mk({ change: c.change, parents: newParents, tree, desc: r?.desc ?? c.desc, author: this.isEmpty(c) && !c.desc ? undefined : c.author })
       map.set(c.id, n.id)
       if (!r) rebased++
     }
@@ -1785,8 +2504,8 @@ class Jj {
     const op = this.c(oldP), np = this.c(newP)
     const lab = (x, role) => `${this.ref(x)}${x.desc ? ` "${this.firstLine(x)}"` : ''} (${role})`
     const flat = (v) => (isConf(v) ? materializeConflict(v) : v ?? null)
-    const tree = mergeTrees(op.tree, np.tree, c.tree, (b, x, y) => mkConf(flat(b), [flat(x), flat(y)],
-      { base: lab(op, 'parents of rebased revision'), sides: [lab(np, 'rebase destination'), lab(c, 'rebased revision')] })).tree
+    const tree = mergeTrees(op.tree, np.tree, c.tree, (b, x, y) => ([b, x, y].some(isConf) ? jjCombine(b, x, y).value : mkConf(flat(b), [flat(x), flat(y)],
+      { base: lab(op, 'parents of rebased revision'), sides: [lab(np, 'rebase destination'), lab(c, 'rebased revision')] })), jjMerge3).tree
     // A commit that didn't touch a conflicted file inherits the conflict from its new parent,
     // but jj labels the rebased side with this commit instead.
     for (const [p, v] of Object.entries(tree)) {
@@ -1832,23 +2551,20 @@ class Jj {
 
   run(args, env, o) {
     const [sub, ...rest] = args
-    const alias = { st: 'status', status: 'status', log: 'log', describe: 'describe', desc: 'describe', new: 'new', commit: 'commit', ci: 'commit', edit: 'edit', squash: 'squash', abandon: 'abandon', rebase: 'rebase', undo: 'undo', redo: 'redo', op: 'op', operation: 'op', bookmark: 'bookmark', b: 'bookmark', diff: 'diff' }
-    if (!sub) { o.note(`Playground: try jj st or jj log. Supported: ${JJ_SUPPORTED}.`); return }
+    const alias = { st: 'status', status: 'status', log: 'log', describe: 'describe', desc: 'describe', new: 'new', commit: 'commit', ci: 'commit', edit: 'edit', squash: 'squash', abandon: 'abandon', rebase: 'rebase', undo: 'undo', redo: 'redo', op: 'op', operation: 'op', bookmark: 'bookmark', b: 'bookmark', diff: 'diff', show: 'show', file: 'file', restore: 'restore', split: 'split', resolve: 'resolve' }
+    if (!sub) { o.note(`Playground: jj on its own runs jj log here in real life; try jj log. Supported: ${JJ_SUPPORTED}.`); return }
     const cmd = alias[sub]
     if (!cmd) {
-      const real = ['split', 'resolve', 'restore', 'show', 'file', 'workspace', 'duplicate', 'revert', 'absorb', 'evolog', 'interdiff', 'next', 'prev', 'parallelize', 'sign', 'fix', 'config', 'util', 'help', 'version', 'sparse', 'tag', 'bisect', 'simplify-parents', 'metaedit', 'arrange']
       if (sub === 'git') o.note('Playground: jj git commands talk to Git remotes, and there is no remote here. See "How jj works with Git" below.')
       else if (sub.startsWith('-')) o.note(`Playground: options before the jj command, like ${sub}, aren't simulated. Supported: ${JJ_SUPPORTED}.`)
-      else if (real.includes(sub)) o.note(`Playground: jj ${sub} is real, but isn't simulated here. Supported: ${JJ_SUPPORTED}.`)
-      else if (sub === 'branch') o.note('Playground: jj branch isn\'t a command any more. It was renamed to jj bookmark.')
-      else if (sub === 'init') o.note('Playground: jj init isn\'t a command any more. Use jj git init to create a repository.')
-      else o.note(`Playground: jj ${sub} isn't a command this playground knows. Supported: ${JJ_SUPPORTED}.`)
+      else if (JJ_COMMANDS.includes(sub)) o.note(`Playground: jj ${sub} is real, but isn't simulated here. Supported: ${JJ_SUPPORTED}.`)
+      else { try { clapUnknownSub(o, sub, JJ_COMMANDS, 'jj') } catch (e) { if (!(e instanceof Stop)) throw e } }
       return
     }
     // jj expands its built-in aliases (st, desc, ci, b) before recording the command
     const expand = { st: 'status', desc: 'describe', ci: 'commit', b: 'bookmark' }
     const argStr = ['jj', expand[sub] ?? sub, ...rest].map(quoteArg).join(' ')
-    const readOnly = ['status', 'log', 'diff'].includes(cmd) || (cmd === 'op' && rest[0] !== 'restore') || (cmd === 'bookmark' && ['list', 'l'].includes(rest[0]))
+    const readOnly = ['status', 'log', 'diff', 'show', 'file', 'resolve'].includes(cmd) || (cmd === 'op' && rest[0] !== 'restore') || (cmd === 'bookmark' && ['list', 'l'].includes(rest[0]))
     if (!readOnly) this.clock.tick()
     // Every jj command, even jj op log, first saves edited files into @. That save is
     // an operation of its own, and only happens when something changed. jj checks the
@@ -1861,6 +2577,9 @@ class Jj {
       this.snapshot(argStr, o)
       const before = { wc: this.view.wc, files: this.filesOf(this.view.wc) }
       this[`cmd_${cmd}`](rest, o, argStr, before)
+    } catch (e) {
+      if (!(e instanceof SimNote)) throw e
+      o.note(e.message)
     } finally {
       if (o.argError || o.noted) {
         this.view = saved.view; this.files = saved.files; this.ops.length = saved.ops
@@ -1884,9 +2603,10 @@ class Jj {
     const w = this.c(this.view.wc), pt = this.parentTree(w)
     const pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [w.tree])
     const all = [...new Set([...Object.keys(w.tree), ...Object.keys(pt)])].sort()
-    const changed = all.filter((p) => !same(w.tree[p], pt[p]))
+    const ren = this.renames(o, pt, w.tree), srcs = new Set(ren.values())
+    const changed = all.filter((p) => !same(w.tree[p], pt[p]) && !srcs.has(p))
     const shown = changed.filter(pick)
-    if (shown.length) { o.out('Working copy changes:'); for (const p of shown) o.out(`${!(p in pt) ? 'A' : !(p in w.tree) ? 'D' : 'M'} ${p}`) }
+    if (shown.length) { o.out('Working copy changes:'); for (const p of shown) o.out(ren.has(p) ? `R ${renameLabel(ren.get(p), p, true)}` : `${!(p in pt) ? 'A' : !(p in w.tree) ? 'D' : 'M'} ${p}`) }
     else if (!changed.length) o.out('The working copy has no changes.')
     o.out(`Working copy  (@) : ${this.line(w)}`)
     for (const p of w.parents) o.out(`Parent commit (@-): ${this.line(this.c(p))}`)
@@ -1961,33 +2681,172 @@ class Jj {
     return renderGraph(nodes, order, 'jj')
   }
   cmd_diff(rest, o) {
-    const a = parseArgs(o, rest, { values: { '-r': 'r', '--revisions': 'r' }, bools: { '--git': 'git', '--stat': 'stat', '-s': 'summary', '--summary': 'summary' } }, 'jj diff')
+    const a = parseArgs(o, rest, { values: { '-r': 'r', '--revisions': 'r' }, bools: { '--git': 'git', '--stat': 'stat', '-s': 'summary', '--summary': 'summary', '--color-words': 'cw' } }, 'jj diff')
     const c = this.c(a.r !== undefined ? this.rev(o, a.r) : this.view.wc)
     const pt = this.parentTree(c)
-    const pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [c.tree])
-    const paths = [...new Set([...Object.keys(c.tree), ...Object.keys(pt)])].sort().filter((p) => !same(c.tree[p], pt[p]) && pick(p))
+    a.pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [c.tree])
+    this.diffBody(o, pt, c.tree, a)
+  }
+
+  // ----- show, file list, resolve
+  // The diff part of jj diff and jj show: one block per changed file.
+  // Renames (and copies) jj shows, as a map from new path to old path; a note when
+  // they can't be worked out here.
+  renames(o, from, to) {
+    const r = findRenames(from, to, { copies: true })
+    if (r.unsure) { o.note(RENAME_NOTE('jj')); throw new Stop() }
+    return r.pairs
+  }
+  diffBody(o, from, to, a) {
+    const ren = this.renames(o, from, to), srcs = new Set(ren.values())
+    const paths = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().filter((p) => !same(from[p], to[p]) && !srcs.has(p) && (!a.pick || a.pick(p)))
     const mat = (v) => (v === undefined ? undefined : this.materialize(v))
-    if (a.summary) { for (const p of paths) o.out(`${!(p in pt) ? 'A' : !(p in c.tree) ? 'D' : 'M'} ${p}`); if (!a.stat && !a.git) return }
+    const label = (p) => (ren.has(p) ? renameLabel(ren.get(p), p, true) : p)
+    if (a.summary) { for (const p of paths) o.out(ren.has(p) ? `R ${label(p)}` : `${!(p in from) ? 'A' : !(p in to) ? 'D' : 'M'} ${p}`); if (!a.stat && !a.git) return }
     if (a.stat) {
       if (!paths.length) o.out('0 files changed, 0 insertions(+), 0 deletions(-)')
       else {
-        const w = Math.max(...paths.map((p) => p.length)); let ins = 0, del = 0
-        for (const p of paths) { const d = diffOps(toLines(mat(pt[p])), toLines(mat(c.tree[p]))); const i = d.filter((x) => x[0] === '+').length, dl = d.filter((x) => x[0] === '-').length; ins += i; del += dl; o.out(`${p.padEnd(w)} | ${i + dl} ${'+'.repeat(i)}${'-'.repeat(dl)}`) }
+        const w = Math.max(...paths.map((p) => label(p).length)); let ins = 0, del = 0
+        const rows = paths.map((p) => { const d = jjDiffOps(toLines(mat(from[ren.get(p) ?? p])), toLines(mat(to[p]))); const i = d.filter((x) => x[0] === '+').length, dl = d.filter((x) => x[0] === '-').length; ins += i; del += dl; return [label(p), i, dl] })
+        const cw = Math.max(...rows.map(([, i, dl]) => String(i + dl).length))
+        for (const [l, i, dl] of rows) o.out(`${l.padEnd(w)} | ${String(i + dl).padStart(cw)}${i + dl ? ' ' : ''}${'+'.repeat(i)}${'-'.repeat(dl)}`)
         o.out(`${S(paths.length, 'file')} changed, ${ins} insertion${ins === 1 ? '' : 's'}(+), ${del} deletion${del === 1 ? '' : 's'}(-)`)
       }
       if (!a.git) return
     }
-    if (!a.git && paths.length) o.aside('Playground: real jj diff shows a colored, word-level diff. This shows the same change in --git format.')
+    if (!a.git) {
+      // jj's default format, color-words, as it prints without color: one line per
+      // line of text with its old and new line numbers
+      for (const p of paths) {
+        if (ren.has(p)) { o.out(`Modified regular file ${p} (${ren.get(p)} => ${p}):`); continue }
+        const x = from[p], y = to[p]
+        if (x === undefined) { o.out(`Added regular file ${p}:`); if (mat(y) === '') o.out('    (empty)'); else for (const l of colorWords('', mat(y), p)) o.out(l) }
+        else if (y === undefined) { o.out(`Removed regular file ${p}:`); if (mat(x) === '') o.out('    (empty)'); else for (const l of colorWords(mat(x), '', p)) o.out(l) }
+        else {
+          o.out(`${isConf(x) && isConf(y) ? 'Modified conflict in' : isConf(x) ? 'Resolved conflict in' : isConf(y) ? 'Created conflict in' : 'Modified regular file'} ${p}:`)
+          if (mat(x) !== mat(y) || isConf(x) || isConf(y)) for (const l of colorWords(mat(x), mat(y), p)) o.out(l)
+        }
+      }
+      return
+    }
     const blob = (v) => (v === undefined ? '0000000000' : strHash('jjblob' + v).toString(16).padStart(8, '0') + strHash('x' + v).toString(16).padStart(8, '0').slice(0, 2))
     for (const p of paths) {
-      const x = mat(pt[p]), y = mat(c.tree[p])
+      if (ren.has(p)) { o.out(`diff --git a/${ren.get(p)} b/${p}\nrename from ${ren.get(p)}\nrename to ${p}`); continue }
+      const x = mat(from[p]), y = mat(to[p])
       o.out(`diff --git a/${p} b/${p}`)
       if (x === undefined) o.out(`new file mode 100644\nindex ${blob(x)}..${blob(y)}`)
       else if (y === undefined) o.out(`deleted file mode 100644\nindex ${blob(x)}..${blob(y)}`)
       else o.out(`index ${blob(x)}..${blob(y)} 100644`)
+      // an empty file added or deleted has no text to show
+      if ((x === undefined && y === '') || (y === undefined && x === '')) continue
       o.out(`--- ${x === undefined ? '/dev/null' : 'a/' + p}\n+++ ${y === undefined ? '/dev/null' : 'b/' + p}`)
       for (const l of unified(toLines(x), toLines(y), 3, 'jj', p)) o.out(l)
     }
+  }
+  cmd_show(rest, o) {
+    const a = parseArgs(o, rest, { values: { '-r': 'r' }, bools: { '--git': 'git', '-s': 'summary', '--summary': 'summary', '--stat': 'stat', '--color-words': 'cw' }, multi: ['r'] }, 'jj show')
+    const revs = [...(a.r || []), ...a._, ...(a.dd || [])]
+    const ids = new Set((revs.length ? revs : ['@']).map((r) => this.rev(o, r)))
+    // newest first, the way jj orders a revset
+    const order = this.logModel().order.filter((id) => ids.has(id))
+    for (const id of order) {
+      const c = this.c(id)
+      const who = id === ROOT ? '(no name set) <(no email set)>' : 'You <you@example.com>'
+      o.out(`Commit ID: ${id}`)
+      o.out(`Change ID: ${c.change}`)
+      const b = this.bms(id)
+      if (b.length) o.out(`Bookmarks: ${[...b, ...b.map((x) => x + '@git')].join(' ')}`)
+      o.out(`Author   : ${who} (${id === ROOT ? '1970-01-01 00:00:00' : fmtStamp(c.author ?? c.time)})`)
+      o.out(`Committer: ${who} (${id === ROOT ? '1970-01-01 00:00:00' : fmtStamp(c.time)})`)
+      o.out('')
+      for (const l of (c.desc || '(no description set)').replace(/\n+$/, '').split('\n')) o.out(l ? '    ' + l : '')
+      o.out('')
+      this.diffBody(o, this.parentTree(c), c.tree, a)
+    }
+  }
+  cmd_file(rest, o) {
+    const [sub, ...more] = rest
+    const subs = ['annotate', 'chmod', 'delete', 'edit', 'list', 'search', 'show', 'track', 'untrack']
+    if (sub === undefined) { o.note('Playground: jj file on its own prints its help. This playground supports jj file list.'); return }
+    if (!subs.includes(sub)) clapUnknownSub(o, sub, subs, 'jj file')
+    if (sub !== 'list') { o.note(`Playground: jj file ${sub} is real, but isn't simulated here. This playground supports jj file list.`); return }
+    const a = parseArgs(o, more, { values: { '-r': 'r', '--revision': 'r' } }, 'jj file list')
+    const c = this.c(a.r !== undefined ? this.rev(o, a.r) : this.view.wc)
+    const pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [c.tree])
+    for (const p of Object.keys(c.tree).sort()) if (pick(p)) o.out(p)
+  }
+  cmd_resolve(rest, o) {
+    const a = parseArgs(o, rest, { values: { '-r': 'r', '--revision': 'r' }, bools: { '-l': 'list', '--list': 'list' } }, 'jj resolve')
+    const c = this.c(a.r !== undefined ? this.rev(o, a.r) : this.view.wc)
+    const pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [c.tree])
+    const cp = Object.entries(c.tree).filter(([p, v]) => isConf(v) && pick(p)).map(([p]) => p).sort()
+    if (!cp.length) { o.err('Error: No conflicts found at this revision'); return }
+    if (!a.list) { o.note('Playground: jj resolve opens a merge tool to pick the result, which this playground can\'t show. Edit the conflict markers in the file instead (cat it, then echo the result), or list conflicts with jj resolve --list.'); return }
+    const wd = Math.max(...cp.map((p) => p.length))
+    for (const p of cp) o.out(`${p.padEnd(wd + 4)}${confLabel(c.tree[p])}`)
+  }
+
+  // ----- restore and split
+  cmd_restore(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, { values: { '-f': 'from', '--from': 'from', '-t': 'into', '--into': 'into', '--to': 'into', '-c': 'changes', '--changes-in': 'changes' } }, 'jj restore')
+    const names = { '-f': '--from <REVSET>', '--from': '--from <REVSET>', '-t': '--into <REVSET>', '--into': '--into <REVSET>', '--to': '--into <REVSET>', '-c': '--changes-in <REVSET>', '--changes-in': '--changes-in <REVSET>' }
+    if (a.changes !== undefined && (a.from !== undefined || a.into !== undefined)) {
+      const used = rest.map((x) => names[x.split('=')[0]]).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i)
+      clapErr(o, `the argument '${used[0]}' cannot be used with '${used[1]}'`, `jj restore ${used[0]} [FILESETS]...`)
+    }
+    const into = this.rev(o, a.changes ?? a.into ?? '@')
+    this.mutable(o, into)
+    const t = this.c(into)
+    let src
+    if (a.from !== undefined && a.changes === undefined) src = this.c(this.rev(o, a.from)).tree
+    else {
+      if (t.parents.length !== 1) { o.note('Playground: restoring a merge commit from its parents isn\'t simulated. Use --from REV.'); return }
+      src = this.parentTree(t)
+    }
+    const pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [t.tree, src])
+    const tree = { ...t.tree }
+    for (const p of new Set([...Object.keys(t.tree), ...Object.keys(src)])) {
+      if (!pick(p)) continue
+      if (p in src) tree[p] = src[p]; else delete tree[p]
+    }
+    if (same(tree, t.tree)) { o.out('Nothing changed.'); return }
+    const res = this.transact({ rewrite: { [into]: { tree } } })
+    if (res.rebased) o.out(`Rebased ${res.rebased} descendant commits.`)
+    this.report(o, before, res)
+    this.record(`restore into commit ${into}`, argStr)
+  }
+  cmd_split(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg', '-r': 'r', '--revision': 'r' }, multi: ['msg'] }, 'jj split')
+    const specs = [...a._, ...(a.dd || [])]
+    if (a.r !== undefined) { o.note('Playground: jj split -r isn\'t simulated. Here jj split splits the working-copy commit @.'); return }
+    if (!specs.length) { o.note('Playground: jj split without file names opens an editor to pick the changes for the first commit, which this playground can\'t show. Name the files instead, like jj split -m "message" a.txt.'); return }
+    const id = this.view.wc, c = this.c(id)
+    if (c.parents.length !== 1 || this.children(id).length || this.bms(id).length) { o.note('Playground: splitting a commit with children, bookmarks or several parents isn\'t simulated.'); return }
+    const pt = this.parentTree(c)
+    const pick = this.pathFilter(o, specs, [c.tree, pt])
+    const changed = [...new Set([...Object.keys(c.tree), ...Object.keys(pt)])].filter((p) => !same(c.tree[p], pt[p]))
+    const sel = changed.filter(pick)
+    if (a.msg === undefined) { o.note('Playground: jj split without -m opens your editor for the first commit\'s description. Add -m "message".'); return }
+    if (sel.length === changed.length) o.warn('Warning: All changes have been selected, so the original revision will become empty.')
+    else if (!sel.length) o.warn('Warning: No changes have been selected, so the new revision will be empty.')
+    // the first commit keeps the change ID and gets the selected changes and the new
+    // message; the rest goes into a new commit on top, which becomes @
+    const first = { ...pt }
+    for (const p of sel) { if (p in c.tree) first[p] = c.tree[p]; else delete first[p] }
+    const res = this.transact({ rewrite: { [id]: { tree: first, desc: a.msg.join('\n\n') } } })
+    const f = this.c(res.map.get(id))
+    const second = this.mk({ parents: [f.id], tree: c.tree, desc: c.desc })
+    this.view.visible.add(second.id); this.view.wc = second.id
+    o.out(`Selected changes : ${this.line(f)}`)
+    o.out(`Remaining changes: ${this.line(second)}`)
+    // an empty, undescribed rest is dropped, and @ starts fresh on top
+    if (this.isEmpty(second) && !second.desc) {
+      this.view.visible.delete(second.id)
+      const n = this.mk({ parents: [f.id], tree: f.tree, desc: '' })
+      this.view.visible.add(n.id); this.view.wc = n.id
+    }
+    this.report(o, before, res)
+    this.record(`split commit ${id}`, argStr)
   }
 
   // ----- commands that change history
@@ -2069,8 +2928,8 @@ class Jj {
     const desc = a.msg ?? (a.useDest ? d.desc : d.desc || s.desc)
     const sp = this.c(s.parents[0])
     const lab = (x, role) => `${this.ref(x)}${x.desc ? ` "${this.firstLine(x)}"` : ''} (${role})`
-    const tree = mergeTrees(sp.tree, d.tree, s.tree, (b, x, y) => mkConf(b ?? null, [x ?? null, y ?? null],
-      { base: lab(sp, 'parents of source'), sides: [lab(d, 'destination'), lab(s, 'source')] })).tree
+    const tree = mergeTrees(sp.tree, d.tree, s.tree, (b, x, y) => ([b, x, y].some(isConf) ? jjCombine(b, x, y).value : mkConf(b ?? null, [x ?? null, y ?? null],
+      { base: lab(sp, 'parents of source'), sides: [lab(d, 'destination'), lab(s, 'source')] })), jjMerge3).tree
     let res
     if (a.keep) {
       // --keep-emptied: the source stays, but without its changes
@@ -2158,10 +3017,11 @@ class Jj {
   cmd_bookmark(rest, o, argStr, before) {
     const [sub, ...more] = rest
     const full = { c: 'create', s: 'set', m: 'move', d: 'delete', l: 'list' }[sub] || sub
-    const real = ['advance', 'forget', 'rename', 'track', 'untrack']
+    if (sub === undefined) { o.note('Playground: jj bookmark on its own prints its help. This playground supports create, set, move, delete and list.'); return }
+    if (!JJ_BOOKMARK_COMMANDS.includes(sub)) clapUnknownSub(o, sub, JJ_BOOKMARK_COMMANDS, 'jj bookmark')
     if (!['create', 'set', 'move', 'delete', 'list'].includes(full)) {
-      if (real.includes(full)) o.note(`Playground: jj bookmark ${full} is real, but isn't simulated here. This playground supports create, set, move, delete and list.`)
-      else o.note('Playground: jj bookmark supports create, set, move, delete and list here.')
+      const long = { a: 'advance', f: 'forget', r: 'rename', t: 'track' }[sub] || sub
+      o.note(`Playground: jj bookmark ${long} is real, but isn't simulated here. This playground supports create, set, move, delete and list.`)
       return
     }
     if (full === 'list') {
@@ -2313,19 +3173,20 @@ class Jj {
       this.record(`restore to operation ${this.ops[idx].id}`, argStr)
       return
     }
-    if (['abandon', 'diff', 'integrate', 'revert', 'show'].includes(sub)) { o.note(`Playground: jj op ${sub} is real, but isn't simulated here. This playground supports jj op log and jj op restore.`); return }
-    o.note('Playground: jj op supports log and restore here.')
+    if (sub === undefined) { o.note('Playground: jj op on its own prints its help. This playground supports jj op log and jj op restore.'); return }
+    if (!JJ_OP_COMMANDS.includes(sub)) clapUnknownSub(o, sub, JJ_OP_COMMANDS, 'jj operation')
+    o.note(`Playground: jj op ${sub} is real, but isn't simulated here. This playground supports jj op log and jj op restore.`)
   }
 
   graphTitle() { return 'jj log' }
   graphLines() {
     const o = new Out()
-    this.snapshot('jj log', o)
+    try { this.snapshot('jj log', o) } catch (e) { if (e instanceof SimNote) return ['(' + e.message + ')']; throw e }
     return [...o.lines.map((l) => l.t), ...this.logLines()]
   }
 }
 function materializeConflict(c) {
-  const m = merge3(toLines(c.base), toLines(c.sides[0]), toLines(c.sides[1]))
+  const m = jjMerge3(toLines(c.base), toLines(c.sides[0]), toLines(c.sides[1]))
   const n = m.filter((x) => x.conflict).length
   let k = 0; const out = []
   for (const ch of m) {
@@ -2333,12 +3194,13 @@ function materializeConflict(c) {
     k++
     const { base, a, b } = ch.conflict
     out.push(`<<<<<<< conflict ${k} of ${n}`)
-    const size = (s) => diffOps(base, s).filter((d) => d[0] !== ' ').length
+    // jj writes as a diff the side whose changed lines take fewer bytes; ties go to the first
+    const size = (s) => jjDiffOps(base, s).filter((d) => d[0] !== ' ').reduce((n, d) => n + new TextEncoder().encode(d[1]).length + 1, 0)
     const diffSide = size(b) < size(a) ? 1 : 0
     ;[a, b].forEach((s, i) => {
       if (i === diffSide) {
         out.push(`%%%%%%% diff from: ${c.labels.base}`, `${'\\'.repeat(7)}        to: ${c.labels.sides[i]}`)
-        for (const [op, l] of diffOps(base, s)) out.push(op + l)
+        for (const [op, l] of jjDiffOps(base, s)) out.push(op + l)
       } else out.push(`+++++++ ${c.labels.sides[i]}`, ...s)
     })
     out.push(`>>>>>>> conflict ${k} of ${n} ends`)
@@ -2347,7 +3209,7 @@ function materializeConflict(c) {
 }
 
 // ================================================================ shell
-const SHELL = 'echo (with > or >>), cat, ls and rm'
+const SHELL = 'echo, cat, ls, rm, mkdir, cd and pwd, with > and >>'
 const SH_HOME = '/home/you', SH_PROJECT = '/home/you/project'
 const SH_BUILTIN = { HOME: SH_HOME, PWD: SH_PROJECT, USER: 'you' }
 class ShellNote extends Error {}
@@ -2404,8 +3266,8 @@ function tokenize(line, vars) {
       i = j + 1; continue
     }
     if (ch === '>') {
-      if (w && /^\d+$/.test(w.t) && w.lead === w.t) throw new ShellNote(`Redirecting ${w.t}> isn't simulated. Only > and >> after echo are.`)
-      if (line[i + 1] === '&' || (line[i + 1] === '>' && line[i + 2] === '&')) throw new ShellNote('Redirections like >& aren\'t simulated. Only > and >> after echo are.')
+      if (w && /^\d+$/.test(w.t) && w.lead === w.t) throw new ShellNote(`Redirecting ${w.t}> isn't simulated. Only > and >> are.`)
+      if (line[i + 1] === '&' || (line[i + 1] === '>' && line[i + 2] === '&')) throw new ShellNote('Redirections like >& aren\'t simulated. Only > and >> are.')
       push(); if (line[i + 1] === '>') { toks.push({ op: '>>' }); i += 2 } else { toks.push({ op: '>' }); i++ }
       continue
     }
@@ -2434,28 +3296,95 @@ function tokenize(line, vars) {
   push()
   return toks
 }
-// A file argument for the shell commands, as a path inside the project ('' for the
-// project folder itself), or null when it points outside it.
-function shPath(f) {
+// A path given to a shell command, as a path inside the project ('' for the project
+// folder itself). Relative paths start from the current folder. Returns null when it
+// points outside the project, and { missing } when a folder it passes through with ..
+// doesn't exist (bash fails there too).
+function shResolve(sys, f) {
   let s = f
-  if (s === SH_PROJECT) s = '.'
-  else if (s.startsWith(SH_PROJECT + '/')) s = s.slice(SH_PROJECT.length + 1)
-  if (s.startsWith('/') || s.split('/').includes('..')) return null
-  return cleanPath(s.replace(/\/{2,}/g, '/'))
+  if (s.startsWith('/')) {
+    if (s === SH_PROJECT || s === SH_PROJECT + '/') s = ''
+    else if (s.startsWith(SH_PROJECT + '/')) s = s.slice(SH_PROJECT.length + 1)
+    else return null
+  } else s = (sys.cwd ? sys.cwd + '/' : '') + s
+  const parts = []
+  for (const x of s.split('/')) {
+    if (!x || x === '.') continue
+    if (x === '..') {
+      if (!parts.length) return null
+      if (!isDir(sys, parts.join('/'))) return { missing: true }
+      parts.pop()
+    } else parts.push(x)
+  }
+  return parts.join('/')
 }
-const isDir = (sys, p) => p === '' || Object.keys(sys.files).some((x) => x.startsWith(p + '/'))
+const isDir = (sys, p) => p === '' || !!sys.dirs?.has(p) || Object.keys(sys.files).some((x) => x.startsWith(p + '/'))
 const shName = (f) => (/^[\w.\/@+-]+$/.test(f) ? f : `'${f.replace(/'/g, `'\\''`)}'`)
+// The names directly inside a folder: files and folders, as ls lists them.
+function entriesOf(sys, dir) {
+  const pre = dir ? dir + '/' : ''
+  const names = new Set()
+  for (const p of [...Object.keys(sys.files), ...(sys.dirs || [])]) if (p.startsWith(pre) && p.length > pre.length) names.add(p.slice(pre.length).split('/')[0])
+  return [...names].sort(byName)
+}
+// ls in a terminal (GNU ls -C, 80 columns): names in as many columns as fit, filled top
+// to bottom, padded with tabs where a tab lands exactly on the next column.
+function lsColumns(names) {
+  const n = names.length, w = 80
+  let cols = 1
+  for (let c = Math.min(n, Math.floor(w / 3)); c > 1; c--) {
+    const rows = Math.ceil(n / c)
+    if (Math.ceil(n / rows) !== c) continue
+    let len = 0
+    for (let k = 0; k < c; k++) { const col = names.slice(k * rows, (k + 1) * rows); len += Math.max(...col.map((x) => [...x].length)) + (k < c - 1 ? 2 : 0) }
+    if (len < w) { cols = c; break }
+  }
+  const rows = Math.ceil(n / cols)
+  const widths = Array.from({ length: cols }, (_, k) => Math.max(...names.slice(k * rows, (k + 1) * rows).map((x) => [...x].length)) + 2)
+  const out = []
+  for (let r = 0; r < rows; r++) {
+    let line = '', pos = 0
+    for (let k = 0; k < cols; k++) {
+      const name = names[k * rows + r]
+      if (name === undefined) break
+      line += name
+      const from = pos + [...name].length, to = pos + widths[k]
+      pos = to
+      if (k === cols - 1 || names[(k + 1) * rows + r] === undefined) break
+      let f = from
+      while (f < to) { if (Math.floor(to / 8) > Math.floor((f + 1) / 8)) { line += '\t'; f += 8 - f % 8 } else { line += ' '; f++ } }
+    }
+    out.push(line)
+  }
+  return out.join('\n') + '\n'
+}
+// Folders made with mkdir that git or jj emptied (by removing the files in them) are
+// removed too, as both tools do. Folders that were empty to begin with stay.
+const dirsWithFiles = (sys) => new Set([...(sys.dirs || [])].filter((d) => Object.keys(sys.files).some((x) => x.startsWith(d + '/'))))
+function tidyDirs(sys, hadFiles) {
+  if (!sys.dirs) return
+  // deepest first, so a parent emptied along with its child goes too
+  for (const d of [...sys.dirs].sort((x, y) => y.length - x.length)) {
+    const hasFiles = Object.keys(sys.files).some((x) => x.startsWith(d + '/'))
+    const hasDirs = [...sys.dirs].some((x) => x !== d && x.startsWith(d + '/'))
+    if (hadFiles.has(d) && !hasFiles && !hasDirs) sys.dirs.delete(d)
+  }
+}
+const SH_OTHER = ['printf', 'touch', 'mv', 'cp', 'sed', 'head', 'tail', 'grep', 'wc', 'diff', 'true', 'false', 'sort', 'tee', 'less', 'more', 'nano', 'vim', 'vi', 'code', 'export', 'test', 'find', 'chmod', 'tr', 'cut', 'awk', 'xargs', 'man', 'clear', 'history', 'which', 'env', 'sh', 'bash', 'source', 'alias', 'unset', 'set', 'read', 'eval', 'exec', 'type', 'local', 'declare', 'rmdir', 'ln', 'file', 'stat', 'du', 'df', 'tree', 'open', 'xdg-open', 'python', 'python3', 'node', 'npm', 'make', 'sudo', 'exit', 'cmp', 'patch', 'basename', 'dirname', 'realpath', 'readlink', 'date', 'sleep', 'yes', 'seq', 'rev', 'tac', 'nl', 'uniq', 'paste', 'join', 'comm', 'fold', 'fmt', 'column', 'od', 'xxd', 'hexdump', 'base64', 'md5sum', 'sha1sum', 'sha256sum', 'cksum', 'tar', 'zip', 'unzip', 'gzip', 'gunzip', 'curl', 'wget', 'ssh', 'scp', 'rsync', 'gh', 'hg', 'svn']
 function execLine(sys, tool, line) {
   const o = new Out()
+  const done = () => { const lines = o.lines; lines.noted = !!o.noted; return lines }
   sys.shellVars ||= {}
+  sys.dirs ||= new Set()
+  sys.cwd ||= ''
   let toks
   try { toks = tokenize(line, sys.shellVars) }
   catch (e) {
     if (e instanceof ShellNote) o.note(`Playground: ${e.message}`)
     else o.err(`bash: ${e.message}`)
-    return o.lines
+    return done()
   }
-  if (!toks.length) return o.lines
+  if (!toks.length) return done()
   // NAME=value words at the start: on their own they set shell variables, before a
   // command they only apply to that command
   const env = {}
@@ -2463,35 +3392,57 @@ function execLine(sys, tool, line) {
     const t = toks.shift(), name = t.t.slice(0, t.t.indexOf('='))
     env[name] = t.t.slice(name.length + 1)
   }
-  if (!toks.length) { Object.assign(sys.shellVars, env); return o.lines }
-  const ri = toks.findIndex((t) => t.op)
-  let redirect = null
-  if (ri >= 0) {
-    if (ri !== toks.length - 2 || toks[ri + 1].op) { o.err('bash: syntax error: put one file name after > or >>'); return o.lines }
-    const target = toks[ri + 1]
-    if (target.glob) { o.note('Playground: wildcards after > aren\'t simulated. Write the file name.'); return o.lines }
-    redirect = { op: toks[ri].op, given: target.t, file: shPath(target.t) }
-    toks = toks.slice(0, ri)
+  // > and >> may appear anywhere on the line, any number of times
+  const redirects = [], words = []
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i]
+    if (!t.op) { words.push(t); continue }
+    const target = toks[i + 1]
+    if (!target || target.op) { o.err(`bash: syntax error near unexpected token \`${target ? target.op : 'newline'}'`); return done() }
+    if (target.glob) { o.note('Playground: wildcards after > aren\'t simulated. Write the file name.'); return done() }
+    redirects.push({ op: t.op, given: target.t }); i++
   }
+  if (!words.length && !redirects.length) { Object.assign(sys.shellVars, env); return done() }
   // the shell expands unquoted wildcards like *.txt to the matching file names
-  const argv = toks.flatMap((t) => {
+  const here = sys.cwd ? sys.cwd + '/' : ''
+  const argv = words.flatMap((t) => {
     if (!t.glob) return [t.t]
-    const re = globRe(t.pat, false)
-    const hits = Object.keys(sys.files).filter((f) => re.test(f) && (t.t.startsWith('.') || !f.split('/').some((x) => x.startsWith('.')))).sort(byName)
-    return hits.length ? hits : [t.t]
+    if (t.t.startsWith('/') || t.t.includes('..')) return [t.t]
+    const re = globRe(here + t.pat, false)
+    const hits = [...Object.keys(sys.files), ...sys.dirs].filter((f) => re.test(f) && (t.t.startsWith('.') || !f.slice(here.length).split('/').some((x) => x.startsWith('.'))))
+    return hits.length ? [...new Set(hits)].map((f) => f.slice(here.length)).sort(byName) : [t.t]
   })
   const cmd = argv[0]
-  if (!cmd) { o.err('bash: syntax error near unexpected token `newline\''); return o.lines }
-  if (redirect && cmd !== 'echo') { o.note('Playground: only echo can write to a file here, as in echo "text" > file.txt.'); return o.lines }
-  if (redirect) {
-    if (redirect.file === null) { o.note('Playground: only files inside the project folder are simulated.'); return o.lines }
-    if (isDir(sys, redirect.file)) { o.err(`bash: ${redirect.given}: Is a directory`); return o.lines }
-    if (!/^[\w.-]+(\/[\w.-]+)*$/.test(redirect.file)) { o.note('Playground: use a plain file name like notes.txt.'); return o.lines }
-    if (redirect.file.includes('/') && !isDir(sys, redirect.file.slice(0, redirect.file.lastIndexOf('/')))) {
-      o.err(`bash: ${redirect.given}: No such file or directory`); o.note('Playground: folders can\'t be created here (there is no mkdir). Write files at the top level.'); return o.lines
-    }
+  if (!words.length) { if (Object.keys(env).length) Object.assign(sys.shellVars, env) }
+  // Commands whose output can go to a file here; the others say so.
+  const capturable = ['echo', 'cat', 'ls', 'pwd']
+  if (redirects.length && cmd !== undefined && !capturable.includes(cmd)) {
+    if (cmd === 'git' || cmd === 'jj' || ['rm', 'mkdir', 'cd'].includes(cmd)) { o.note(`Playground: redirecting the output of ${cmd} to a file isn't simulated. Only echo, cat, ls and pwd output can go to a file here.`); return done() }
   }
-  // file arguments for cat, ls and rm: options first, -- ends them
+  // commands that can't run here say so before any file is touched
+  if (cmd !== undefined && !capturable.includes(cmd) && !['rm', 'mkdir', 'cd', 'git', 'jj'].includes(cmd)) {
+    if (SH_OTHER.includes(cmd)) { o.note(`Playground: ${cmd} isn't simulated. This shell understands ${tool} and ${SHELL}.`); return done() }
+  }
+  for (const r of redirects) {
+    const p = shResolve(sys, r.given)
+    if (p === null) { o.note('Playground: only files inside the project folder are simulated.'); return done() }
+    if (!p.missing && !/^[\w.-]+(\/[\w.-]+)*$/.test(p)) { o.note('Playground: use a plain file name like notes.txt.'); return done() }
+  }
+  // then bash opens the targets one by one, in order: > empties a file, >> keeps it.
+  // If one can't be opened, the ones before it were opened already and the command doesn't run.
+  const targets = []
+  for (const r of redirects) {
+    const p = shResolve(sys, r.given)
+    if (p.missing || (p.includes('/') && !isDir(sys, p.slice(0, p.lastIndexOf('/'))))) { o.err(`bash: ${r.given}: No such file or directory`); return done() }
+    if (isDir(sys, p)) { o.err(`bash: ${r.given}: Is a directory`); return done() }
+    if (r.op === '>') sys.files[p] = ''; else sys.files[p] ??= ''
+    targets.push({ ...r, p })
+  }
+  if (cmd === undefined) return done()
+  // stdout of echo, cat, ls and pwd, so it can go to a file
+  let stdout = ''
+  const emit = (text) => { stdout += text }
+  // file arguments for cat, ls, rm and mkdir: options first, -- ends them
   const fileArgs = (name, allowed = []) => {
     const files = [], opts = []
     let ended = false
@@ -2499,7 +3450,7 @@ function execLine(sys, tool, line) {
       if (!ended && x === '--') { ended = true; continue }
       if (!ended && x.startsWith('-') && x !== '-') { if (!allowed.includes(x)) { o.note(`Playground: ${name} ${x} isn't simulated. Plain ${name}${allowed.length ? ' and ' + allowed.map((a) => `${name} ${a}`).join(', ') : ''} ${allowed.length ? 'are' : 'is'}.`); return null } opts.push(x); continue }
       if (x === '-') { o.note(`Playground: ${name} - reads from the keyboard, which isn't simulated.`); return null }
-      const p = shPath(x)
+      const p = shResolve(sys, x)
       if (p === null) { o.note('Playground: only files inside the project folder are simulated.'); return null }
       files.push({ given: x, p })
     }
@@ -2507,47 +3458,85 @@ function execLine(sys, tool, line) {
   }
   try {
     if (cmd === 'echo') {
-      if (/^-[neE]+$/.test(argv[1] ?? '')) { o.note(`Playground: echo ${argv[1]} isn't simulated. Plain echo "text" is.`); return o.lines }
-      const text = argv.slice(1).join(' ') + '\n'
-      if (!redirect) o.out(text.slice(0, -1))
-      else if (redirect.op === '>') sys.files[redirect.file] = text
-      else sys.files[redirect.file] = (sys.files[redirect.file] ?? '') + text
+      if (/^-[neE]+$/.test(argv[1] ?? '')) { o.note(`Playground: echo ${argv[1]} isn't simulated. Plain echo "text" is.`); return done() }
+      emit(argv.slice(1).join(' ') + '\n')
+    } else if (cmd === 'pwd') {
+      if (argv.length > 1 && argv[1].startsWith('-')) { o.note(`Playground: pwd ${argv[1]} isn't simulated. Plain pwd is.`); return done() }
+      emit(SH_PROJECT + (sys.cwd ? '/' + sys.cwd : '') + '\n')
     } else if (cmd === 'cat') {
-      const a = fileArgs('cat'); if (!a) return o.lines
-      if (!a.files.length) { o.note('Playground: give cat a file name.'); return o.lines }
+      const a = fileArgs('cat'); if (!a) return done()
+      if (!a.files.length) { o.note('Playground: give cat a file name.'); return done() }
       for (const { given, p } of a.files) {
-        if (sys.files[p] !== undefined) { for (const l of toLines(sys.files[p])) o.out(l) }
+        if (p.missing) o.err(`cat: ${shName(given)}: No such file or directory`)
+        else if (sys.files[p] !== undefined) emit(sys.files[p])
         else if (isDir(sys, p)) o.err(`cat: ${shName(given)}: Is a directory`)
         else o.err(`cat: ${shName(given)}: No such file or directory`)
       }
     } else if (cmd === 'ls') {
-      const a = fileArgs('ls'); if (!a) return o.lines
-      const top = [...new Set(Object.keys(sys.files).map((f) => f.split('/')[0]))].sort(byName)
-      if (!a.files.length || (a.files.length === 1 && a.files[0].p === '')) { if (top.length) o.out(top.join('  ')); return o.lines }
-      if (a.files.some((f) => isDir(sys, f.p))) { o.note('Playground: listing a folder\'s contents alongside other names isn\'t simulated. Plain ls lists the project folder.'); return o.lines }
-      const found = []
-      for (const f of a.files) { if (sys.files[f.p] !== undefined) found.push(f.given); else o.err(`ls: cannot access '${f.given}': No such file or directory`) }
-      if (found.length) o.out(found.sort(byName).join('  '))
+      const a = fileArgs('ls'); if (!a) return done()
+      if (!a.files.length) { const e = entriesOf(sys, sys.cwd); if (e.length) emit(lsColumns(e)) }
+      else if (a.files.length === 1 && !a.files[0].p.missing && isDir(sys, a.files[0].p)) { const e = entriesOf(sys, a.files[0].p); if (e.length) emit(lsColumns(e)) }
+      else {
+        if (a.files.some((f) => !f.p.missing && isDir(sys, f.p))) { o.note('Playground: listing a folder\'s contents alongside other names isn\'t simulated. Use ls with one folder, or with file names only.'); return done() }
+        const found = []
+        for (const f of a.files) { if (!f.p.missing && sys.files[f.p] !== undefined) found.push(f.given); else o.err(`ls: cannot access '${f.given}': No such file or directory`) }
+        if (found.length) emit(lsColumns(found.sort(byName)))
+      }
     } else if (cmd === 'rm') {
-      const a = fileArgs('rm', ['-f']); if (!a) return o.lines
+      const a = fileArgs('rm', ['-f']); if (!a) return done()
       const force = a.opts.includes('-f')
-      if (!a.files.length && !force) { o.err("rm: missing operand\nTry 'rm --help' for more information."); return o.lines }
+      if (!a.files.length && !force) { o.err("rm: missing operand\nTry 'rm --help' for more information."); return done() }
       for (const { given, p } of a.files) {
-        if (sys.files[p] !== undefined) delete sys.files[p]
-        else if (isDir(sys, p)) o.err(`rm: cannot remove '${given}': Is a directory`)
+        if (!p.missing && sys.files[p] !== undefined) delete sys.files[p]
+        else if (!p.missing && isDir(sys, p)) o.err(`rm: cannot remove '${given}': Is a directory`)
         else if (!force) o.err(`rm: cannot remove '${given}': No such file or directory`)
       }
+    } else if (cmd === 'mkdir') {
+      const a = fileArgs('mkdir', ['-p']); if (!a) return done()
+      const parents = a.opts.includes('-p')
+      if (!a.files.length) { o.err("mkdir: missing operand\nTry 'mkdir --help' for more information."); return done() }
+      for (const { given, p } of a.files) {
+        if (p.missing) { o.err(`mkdir: cannot create directory ‘${given}’: No such file or directory`); continue }
+        if (!/^[\w.-]+(\/[\w.-]+)*$/.test(p)) { o.note('Playground: use plain folder names like src.'); return done() }
+        if (sys.files[p] !== undefined || isDir(sys, p)) { if (!(parents && isDir(sys, p))) o.err(`mkdir: cannot create directory ‘${given}’: File exists`); continue }
+        const up = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : ''
+        if (!parents) {
+          if (!isDir(sys, up)) { o.err(`mkdir: cannot create directory ‘${given}’: ${sys.files[up] !== undefined ? 'Not a directory' : 'No such file or directory'}`); continue }
+          sys.dirs.add(p)
+        } else {
+          const segs = p.split('/')
+          let blocked = false
+          const base = sys.cwd ? sys.cwd.split('/').length : 0, gsegs = given.split('/').filter((x) => x && x !== '.')
+          for (let k = 1; k <= segs.length; k++) { const q = segs.slice(0, k).join('/'); if (sys.files[q] !== undefined) { o.err(`mkdir: cannot create directory ‘${gsegs.slice(0, Math.max(1, k - base)).join('/')}’: Not a directory`); blocked = true; break } }
+          if (!blocked) for (let k = 1; k <= segs.length; k++) { const q = segs.slice(0, k).join('/'); if (!isDir(sys, q)) sys.dirs.add(q) }
+        }
+      }
+    } else if (cmd === 'cd') {
+      const args = argv.slice(1)
+      if (args.length > 1) { o.err('bash: cd: too many arguments'); return done() }
+      const to = args[0]
+      if (to === undefined || to === '~') { o.note('Playground: cd with no folder goes to your home folder, outside the project, which isn\'t simulated. Use cd .. to go back up.'); return done() }
+      if (to === '-' || to.startsWith('-')) { o.note(`Playground: cd ${to} isn't simulated. Use cd FOLDER or cd ..`); return done() }
+      const p = shResolve(sys, to)
+      if (p === null) { o.note('Playground: only folders inside the project are simulated.'); return done() }
+      if (p.missing) { o.err(`bash: cd: ${to}: No such file or directory`); return done() }
+      if (sys.files[p] !== undefined) { o.err(`bash: cd: ${to}: Not a directory`); return done() }
+      if (!isDir(sys, p)) { o.err(`bash: cd: ${to}: No such file or directory`); return done() }
+      sys.cwd = p
     } else if (cmd === 'git' || cmd === 'jj') {
-      if (cmd !== tool) o.note(`Playground: this column is the ${tool === 'git' ? 'Git' : 'jj'} playground. Use ${tool} commands here.`)
-      else sys.run(argv.slice(1), env, o)
-    } else if (['printf', 'touch', 'mkdir', 'mv', 'cp', 'sed', 'head', 'tail', 'grep', 'wc', 'diff', 'cd', 'pwd', 'true', 'false', 'sort', 'tee', 'less', 'more', 'nano', 'vim', 'vi', 'code', 'export', 'test', 'find', 'chmod', 'tr', 'cut', 'awk', 'xargs', 'man', 'clear', 'history', 'which', 'env', 'sh', 'bash', 'source', 'alias', 'unset', 'set', 'read', 'eval', 'exec', 'type', 'local', 'declare'].includes(cmd)) {
-      o.note(`Playground: ${cmd} isn't simulated. This shell understands ${tool} and ${SHELL}.`)
+      if (cmd !== tool) { o.note(`Playground: this column is the ${tool === 'git' ? 'Git' : 'jj'} playground. Use ${tool} commands here.`); return done() }
+      if (sys.cwd) { o.note(`Playground: running ${tool} from a subfolder isn't simulated (${tool} would show paths relative to it). Go back with cd .. first.`); return done() }
+      const before = dirsWithFiles(sys)
+      try { sys.run(argv.slice(1), env, o) } finally { tidyDirs(sys, before) }
     } else {
       o.err(`bash: ${cmd}: command not found`)
-      o.note(`Playground: this shell understands ${tool} and ${SHELL}.`)
     }
   } catch (e) { if (!(e instanceof Stop)) { o.err(`Playground error: ${e.message}`); console.error(e) } }
-  return o.lines
+  if (stdout) {
+    if (targets.length) { const t = targets[targets.length - 1]; sys.files[t.p] += stdout }
+    else for (const l of toLines(stdout)) o.out(l)
+  }
+  return done()
 }
 function runScript(tool, seedScript, script, seedNum) {
   const sys = tool === 'git' ? new Git(seedNum) : new Jj(seedNum)
@@ -2559,14 +3548,23 @@ function runScript(tool, seedScript, script, seedNum) {
   }
   const before = sys.graphLines()
   const transcript = []
+  let stopped = false
   if (script != null) {
-    for (const raw of script.split('\n')) {
-      const line = raw.trim()
-      if (!line || line.startsWith('#')) continue
-      transcript.push({ k: 'cmd', t: '$ ' + line }, ...execLine(sys, tool, line))
+    const todo = script.split('\n').map((x) => x.trim()).filter((x) => x && !x.startsWith('#'))
+    for (let i = 0; i < todo.length; i++) {
+      const lines = execLine(sys, tool, todo[i])
+      transcript.push({ k: 'cmd', t: '$ ' + todo[i] }, ...lines)
+      // A line the playground couldn't carry out changes nothing, so the lines after it
+      // would run against a different repository than in real life. Stop instead.
+      if (lines.noted && i < todo.length - 1) {
+        const left = todo.length - 1 - i
+        transcript.push({ k: 'note', t: `Playground: the script stopped here. The ${left === 1 ? 'next line wasn\'t' : `remaining ${left} lines weren't`} run, because ${left === 1 ? 'it' : 'they'} would depend on this one.` })
+        stopped = true
+        break
+      }
     }
   }
-  return { sys, before, transcript, after: sys.graphLines() }
+  return { sys, before, transcript, after: sys.graphLines(), stopped }
 }
 if (typeof window === 'undefined') globalThis.__jj = { runScript, Git, Jj, merge3, materializeConflict }
 // ================================================================ ENGINE END
@@ -2576,7 +3574,7 @@ const HL = {
   com: /#[^\n]*/y,
   str: /"(?:\\.|[^"\\\n])*"|'[^'\n]*'/y,
   env: /[A-Z_][A-Z0-9_]*=(?=\S)/y,
-  kw: /\b(?:git|jj|echo|cat|ls|rm)\b/y,
+  kw: /\b(?:git|jj|echo|cat|ls|rm|mkdir|cd|pwd)\b/y,
   flag: /(?<![\w@~^-])--?[A-Za-z][\w-]*/y,
 }
 function hlShell(code) {

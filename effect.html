@@ -317,8 +317,8 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 
   <section class="lesson" id="e2">
     <h3>2. Retry and timeout</h3>
-    <div class="prose"><p>Each version tries up to 3 times, gives up on any try after 2 seconds, and waits a little longer between tries. The fake server starts out slow, so most tries time out. Under each version, the timeline shows its requests. The dashed line marks where that try's 2-second timeout fired.</p></div>
-    <div class="cmp" data-env="server" data-timeline="2000" data-server="slow">
+    <div class="prose"><p>Each version tries up to 3 times, gives up on any try after 2 seconds, and waits a little longer between tries. The fake server starts out slow, so most tries time out. Under each version, the timeline shows its requests as the run happened. A cancelled request stops at a dashed line, the moment it was cancelled. A request that isn't cancelled keeps running, even after the next try has started.</p></div>
+    <div class="cmp" data-env="server" data-timeline="on" data-server="slow">
       <div class="col" data-label="JavaScript" data-lang="js" data-file="retry.js" data-type-label="tsc infers" data-type="getUserWithRetry(id: any): Promise<any>"><script type="text/plain">
         async function getUser(id) {
           const res = await fetch(`/users/${id}`)
@@ -365,6 +365,8 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
                     if attempt == 2:
                         raise
                     await asyncio.sleep(0.1 * 2 ** attempt)
+            # Not reached: every try returns or re-raises.
+            raise AssertionError("unreachable")
 
         async def main() -> None:
             # Real projects often use the tenacity library.
@@ -408,7 +410,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-js">JavaScript</span>: you write the loop by hand. <code>Promise.race</code> stops waiting but doesn't stop the request, so its bar carries on past the dashed line. You could cancel <code>fetch</code> by passing it an <code>AbortSignal</code>, for example <code>AbortSignal.timeout(2000)</code>, but this loop doesn't.</li>
+      <li><span class="lang l-js">JavaScript</span>: you write the loop by hand. <code>Promise.race</code> stops waiting but doesn't stop the request, so its bar carries on while the next try's request is already running. You could cancel <code>fetch</code> by passing it an <code>AbortSignal</code>, for example <code>AbortSignal.timeout(2000)</code>, but this loop doesn't.</li>
       <li><span class="lang l-py">Python</span>: also a hand-written loop, but <code>asyncio.wait_for</code> cancels the request when it times out.</li>
       <li><span class="lang l-effect">Effect</span>: a few lines describe what you want. Requests are cancelled, and both expected errors show up in the type.</li>
     </ul>
@@ -618,20 +620,34 @@ const errHeader = (e) => String(e.stack || `${e.name}: ${e.message}`).split('\n'
 const FRAME = /^\s*at (async )?(?:(.+?) \()?eval at .*, <anonymous>:(\d+):(\d+)\)$/
 function userFrames(e) {
   const out = []
-  for (const line of String(e?.stack ?? '').split('\n').slice(1)) {
-    const m = FRAME.exec(line)
-    if (m) out.push({ async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line: +m[3] - 2, col: +m[4] })
-  }
+  if (nodeViews.get(e)?.stackless) return out
+  const raw = String(nodeViews.get(e)?.site?.stack ?? e?.stack ?? '').split('\n').slice(1)
+  raw.forEach((text, i) => {
+    const m = FRAME.exec(text)
+    if (!m) return
+    const line = +m[3] - 2
+    // The script's own top level is the frame the page's runner called directly; a callback
+    // the script gave to setTimeout/setInterval is called through nodeTimer.
+    const top = /^\s*at (?:async )?runJS \(/.test(raw[i + 1] ?? '')
+    const timer = /^\s*at __nodeTimer \(/.test(raw[i + 1] ?? '')
+    out.push({ async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line, col: line === 1 ? +m[4] - STRICT.length : +m[4], top, timer })
+  })
   return out
 }
 // How Node prints a frame: `node` runs .js files as ES modules (file:// URLs, unnamed top-level
 // frames), `tsx` prints plain paths and names top-level code <anonymous>.
 function nodeFrame(f, run) {
   const where = run.cmd === 'node' ? `file:///playground/${run.file}:${f.line}:${f.col}` : `/playground/${run.file}:${f.line}:${f.col}`
-  const name = f.name ?? (run.cmd === 'node' ? null : '<anonymous>')
+  const name = f.timer ? (f.name ? `Timeout.${f.name} [as _onTimeout]` : 'Timeout._onTimeout') : f.name ?? (run.cmd === 'node' ? null : '<anonymous>')
   return `    at ${f.async ? 'async ' : ''}${name ? `${name} (${where})` : where}`
 }
-const nodeStack = (e, run) => [errHeader(e), ...userFrames(e).map((f) => nodeFrame(f, run))].join('\n')
+function nodeStack(e, run) {
+  const frames = userFrames(e)
+  const last = frames.at(-1)
+  const tail = last?.timer ? NODE_TIMER_TAIL : last?.top && !last.async ? NODE_MODULE_TAIL : []
+  const inner = (nodeViews.get(e)?.frames ?? []).map((f) => '    at ' + f)
+  return [errHeader(e), ...inner, ...frames.map((f) => nodeFrame(f, run)), ...tail].join('\n')
+}
 // Temporarily give every Error reachable from `values` a Node-style stack, run fn, then restore.
 function withNodeStacks(values, run, fn) {
   const restore = [], seen = new Set()
@@ -658,7 +674,11 @@ function formatArgs(args, run, opts = {}) {
 }
 // What Node prints when an exception reaches the top level: the source line with a caret,
 // then the error with its stack and own properties. Thrown primitives print as themselves.
-function uncaughtText(e, run) {
+function uncaughtText(e, run) { return uncaughtBody(e, run) + NODE_TRAILER }
+function uncaughtBody(e, run) {
+  const view = nodeViews.get(e)
+  if (view?.stackless) return `${RUN_MAIN_HEAD}\n\n${inspect(e)}`
+  if (view?.head) return `${view.head}\n\n` + withNodeStacks([e], run, () => inspect(e, { customInspect: false }))
   if (!(e instanceof Error)) {
     if (e !== null && typeof e === 'object') return inspect(e)
     return `${typeof e === 'string' ? e : inspect(e)}\n(Use \`node --trace-uncaught ...\` to show where the exception was thrown)`
@@ -740,44 +760,248 @@ const realConsole = {}
 
 // ================================================================ JS runner
 const AsyncFunction = (async function () {}).constructor
+// Files run as ES modules under node and tsx, so the code runs in strict mode. The directive sits
+// on the first line, so only columns on line 1 shift (see STRICT.length in userFrames).
+const STRICT = '"use strict";'
 async function runJS(code, globals) {
-  let fn
-  try { fn = new AsyncFunction(...Object.keys(globals), code) }
-  catch (e) { throw Object.assign(new SyntaxError(e.message), { name: 'SyntaxError' }) }
+  const fn = new AsyncFunction(...Object.keys(globals), STRICT + code)
   return fn(...Object.values(globals))
 }
-const mkResponse = (status, body) => ({
-  status, ok: status >= 200 && status < 300,
-  json: async () => structuredClone(body),
-  text: async () => JSON.stringify(body),
-})
 
+// ================================================================ what node and tsx print for errors
+const NODE_VERSION = 'v24.22.3'
+const NODE_TRAILER = `\n\nNode.js ${NODE_VERSION}`
+// node's frames below the script's own top-level code, when it threw synchronously.
+const NODE_MODULE_TAIL = [
+  '    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)',
+  '    at async node:internal/modules/esm/loader:647:26',
+  '    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)',
+]
+// node's frames below a setTimeout/setInterval callback.
+const NODE_TIMER_TAIL = [
+  '    at listOnTimeout (node:internal/timers:685:17)',
+  '    at process.processTimers (node:internal/timers:618:7)',
+]
+// Timers behave like node's event loop: a program ends only when its pending timers have run,
+// and an exception thrown in a timer callback ends it as an uncaught exception. Callbacks run
+// through a function named __nodeTimer so their stack frames can be shown as node shows them.
+const INTERVAL_LIMIT_MS = 15000
+function makeNodeTimers() {
+  const live = new Map()   // browser handle -> 'timeout' | 'interval'
+  let failed = false, error
+  const stop = () => { for (const [h, kind] of live) (kind === 'interval' ? clearInterval : clearTimeout)(h); live.clear() }
+  const fail = (e) => { if (failed) return; failed = true; error = e; stop() }
+  // node validates the callback in node:timers and names the function that rejected it.
+  const check = (cb, fn, line) => {
+    if (typeof cb === 'function') return
+    const site = new Error()
+    const e = new TypeError(`The "callback" argument must be of type function. Received ${cb == null ? cb : `type ${typeof cb} (${inspect(cb)})`}`)
+    e.code = 'ERR_INVALID_ARG_TYPE'
+    try { Object.defineProperty(e, 'stack', { value: String(e.stack).replace(/^TypeError:/, 'TypeError [ERR_INVALID_ARG_TYPE]:'), configurable: true, writable: true }) } catch {}
+    throw asNodeError(e, { site, head: `node:timers:${line}\n  validateFunction(callback, 'callback');\n  ^`, frames: [`${fn} (node:timers:${line}:3)`] })
+  }
+  const api = {
+    setTimeout(cb, ms, ...args) {
+      check(cb, 'setTimeout', 124)
+      const h = setTimeout(function __nodeTimer() { live.delete(h); if (failed) return; try { cb(...args) } catch (e) { fail(e) } }, ms)
+      live.set(h, 'timeout'); return h
+    },
+    setInterval(cb, ms, ...args) {
+      check(cb, 'setInterval', 168)
+      const h = setInterval(function __nodeTimer() { if (failed) return; try { cb(...args) } catch (e) { fail(e) } }, ms)
+      live.set(h, 'interval'); return h
+    },
+    clearTimeout(h) { clearTimeout(h); if (live.get(h) === 'timeout') live.delete(h) },
+    clearInterval(h) { clearInterval(h); if (live.get(h) === 'interval') live.delete(h) },
+  }
+  return {
+    api, stop,
+    async idle(onNote) {
+      const start = performance.now()
+      while (!failed && live.size) {
+        if ([...live.values()].every((k) => k === 'interval') && performance.now() - start > INTERVAL_LIMIT_MS) {
+          stop(); onNote(`a setInterval timer was still running after ${INTERVAL_LIMIT_MS / 1000} seconds. node would keep running until clearInterval is called; this page stopped the program.`)
+          break
+        }
+        await new Promise((r) => setTimeout(r, 20))
+      }
+      if (failed) throw error
+    },
+  }
+}
+// node's frames when an ES module can't be parsed (it prints its first 10 frames).
+const NODE_PARSE_FRAMES = [
+  'compileSourceTextModule (node:internal/modules/esm/utils:319:16)',
+  'ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:89:18)',
+  '#translate (node:internal/modules/esm/loader:438:20)',
+  'afterLoad (node:internal/modules/esm/loader:506:29)',
+  'ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:511:12)',
+  '#getOrCreateModuleJobAfterResolve (node:internal/modules/esm/loader:564:36)',
+  'afterResolve (node:internal/modules/esm/loader:611:52)',
+  'ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:617:12)',
+  'node:internal/modules/esm/loader:636:32',
+  'TracingChannel.tracePromise (node:diagnostics_channel:370:14)',
+].map((f) => '    at ' + f)
+// tsx compiles with esbuild; when esbuild rejects a file, tsx prints esbuild's TransformError.
+const TSX_TRANSFORM_FRAMES = [
+  'failureErrorWithLog (/playground/node_modules/esbuild/lib/main.js:1752:15)',
+  '/playground/node_modules/esbuild/lib/main.js:1019:50',
+  'responseCallbacks.<computed> (/playground/node_modules/esbuild/lib/main.js:886:9)',
+  'handleIncomingPacket (/playground/node_modules/esbuild/lib/main.js:941:12)',
+  'Socket.readFromStdout (/playground/node_modules/esbuild/lib/main.js:864:7)',
+  'Socket.emit (node:events:514:28)',
+  'addChunk (node:internal/streams/readable:569:12)',
+  'readableAddChunkPushByteMode (node:internal/streams/readable:520:3)',
+  'Readable.push (node:internal/streams/readable:400:5)',
+  'Pipe.onStreamRead (node:internal/stream_base_commons:194:23)',
+].map((f) => '    at ' + f)
+// Errors that come from inside node (its fetch implementation) carry what node prints for them:
+// the internal source line it points at, its internal frames, and where the script called in.
+const nodeViews = new WeakMap()
+const RUN_MAIN_HEAD = 'node:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^'
+function asNodeError(e, view) {
+  nodeViews.set(e, view)
+  // node's fetch rejects with errors whose stack has no frames, printed as [TypeError: ...]
+  if (view.stackless) { try { Object.defineProperty(e, 'stack', { value: `${e.name}: ${e.message}`, configurable: true, writable: true, enumerable: false }) } catch {} }
+  return e
+}
+// Text a tool printed that should be shown exactly as is.
+class ToolOutput extends Error { constructor(text) { super('tool output'); this.text = text } }
+
+let acornP = null
+const loadAcorn = () => acornP ||= import('https://esm.sh/acorn@8.15.0').catch(() => { acornP = null; return null })
+// What `node file.js` prints when the file isn't valid module code: V8's own message (taken from
+// the browser's V8 by importing the source as a module that throws before running anything),
+// placed at the position a JavaScript parser reports.
+async function nodeParseError(src, file) {
+  const text = src.endsWith('\n') ? src : src + '\n'
+  const A = await loadAcorn()
+  let loc = null, pos = 0, acornMsg = null
+  try { A?.parse(text, { ecmaVersion: 'latest', sourceType: 'module', locations: true }) }
+  catch (e) { loc = e.loc; pos = e.pos; acornMsg = String(e.message).replace(/ \(\d+:\d+\)$/, '') }
+  if (A && !loc) return null
+  let msg = null
+  try { await import('data:text/javascript;charset=utf-8,' + encodeURIComponent('throw 0;' + text)) }
+  catch (e) { if (e instanceof SyntaxError) msg = e.message }
+  if (!msg && !loc) return null
+  msg ||= acornMsg
+  const head = loc
+    ? `file:///playground/${file}:${loc.line}\n${text.split('\n')[loc.line - 1] ?? ''}\n${pos >= text.length - 1 && !text.slice(pos).trim() ? '' : ' '.repeat(loc.column) + '^'}\n\n`
+    : ''
+  return new ToolOutput(`${head}SyntaxError: ${msg}\n${NODE_PARSE_FRAMES.join('\n')}${NODE_TRAILER}`)
+}
+let esbuildP = null
+const ESBUILD = 'https://cdn.jsdelivr.net/npm/esbuild-wasm@0.28.2/'
+const loadEsbuild = () => esbuildP ||= import(ESBUILD + 'esm/browser.min.js')
+  .then(async (m) => { await m.initialize({ wasmURL: ESBUILD + 'esbuild.wasm' }); return m })
+  .catch(() => { esbuildP = null; return null })
+// Runs the same compiler tsx uses. Returns { code } or { failure: ToolOutput } or null if unavailable.
+async function esbuildCompile(src, file) {
+  const B = await loadEsbuild()
+  if (!B) return null
+  try { return { code: (await B.transform(src, { loader: 'ts', format: 'esm', target: 'esnext', sourcefile: `/playground/${file}` })).code } }
+  catch (e) {
+    const errors = e?.errors ?? []
+    if (!errors.length) return null
+    const lines = errors.slice(0, 6).map((x, i) => i === 5 ? '\n...' : x.location
+      ? `\n${x.location.file}:${x.location.line}:${x.location.column}: ERROR: ${x.text}` : `\nerror: ${x.text}`)
+    const msg = `Transform failed with ${errors.length} error${errors.length < 2 ? '' : 's'}:${lines.join('')}`
+    return { failure: new ToolOutput(`node:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^\n\nError: ${msg}\n${TSX_TRANSFORM_FRAMES.join('\n')} {\n  name: 'TransformError'\n}${NODE_TRAILER}`) }
+  }
+}
 // ================================================================ fake HTTP server
 const SERVER = {
   fast: { latency: 300, fail: 0, text: 'Responses take 0.15 to 0.45 seconds.' },
-  slow: { latency: 2500, fail: 0, text: 'Responses take 1.25 to 3.75 seconds, so many tries hit the 2-second timeout.' },
+  slow: { latency: 2500, fail: 0, text: 'Responses take 1.25 to 3.75 seconds, so with a 2-second timeout many tries time out.' },
   unreliable: { latency: 300, fail: 0.5, text: 'Responses are fast, but half of them are HTTP 500 errors.' },
 }
 const USERS = { 1: { id: '1', name: 'Ada' }, 2: { id: '2', name: 'Grace' }, 42: { id: '42', name: 'Alice' } }
-// Behaves like the browser's fetch for what these lessons use, including AbortSignal:
-// an already-aborted signal rejects at once, and aborting mid-request rejects with the
-// signal's reason (an AbortError DOMException unless you passed another reason).
+// The fake server's fetch is built on the browser's own Request and Response, so request
+// validation, headers, single-use bodies and AbortSignal behave like real fetch. Error messages
+// are reworded to what Node prints, because the columns run as `node` and `tsx`.
+const FAKE_ORIGIN = 'http://fake-server.invalid'
+const STATUS_TEXT = { 200: 'OK', 404: 'Not Found', 500: 'Internal Server Error' }
+const NODE_TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+// Where each Response body method sits in node's fetch implementation (undici in node v24.22.3).
+const UNDICI_BODY_LINE = { json: 7047, text: 7044, arrayBuffer: 7039, blob: 7028, bytes: 7076, formData: 7050 }
+const BODY_UNUSABLE = 'Body is unusable: Body has already been read'
+// fetch() itself: node rejects with a frameless error. Body methods: node points into undici.
+function nodeFetchError(e, body) {
+  if (!(e instanceof Error)) return e
+  const msg = String(e.message)
+  let m = msg.replace(/^Failed to (?:construct|execute) '[^']+'(?: on '[^']+')?: /, '')
+  if (/body stream (?:already read|is locked)|already been (?:used|read)/i.test(m)) m = BODY_UNUSABLE
+  const Ctor = e instanceof SyntaxError ? SyntaxError : TypeError
+  const out = m === msg ? e : new Ctor(m)
+  if (body && m === BODY_UNUSABLE) return asNodeError(out, {
+    site: body.site,
+    head: `node:internal/deps/undici/undici:7096\n        return Promise.reject(new TypeError("${BODY_UNUSABLE}"));\n                              ^`,
+    frames: ['consumeBody (node:internal/deps/undici/undici:7096:31)', `_Response.${body.name} (node:internal/deps/undici/undici:${UNDICI_BODY_LINE[body.name]}:18)`],
+  })
+  return body ? out : asNodeError(out, { stackless: true })
+}
+// Node rejects with its own DOMException wording for the default abort and timeout reasons,
+// and like other fetch rejections these have no stack frames.
+function nodeAbortReason(reason) {
+  if (reason instanceof DOMException) {
+    if (reason.name === 'AbortError' && /without reason/.test(reason.message)) return asNodeError(new DOMException('This operation was aborted', 'AbortError'), { stackless: true })
+    if (reason.name === 'TimeoutError' && /timed out/.test(reason.message)) return asNodeError(new DOMException('The operation was aborted due to timeout', 'TimeoutError'), { stackless: true })
+  }
+  return reason
+}
+// Node checks header names and values itself and names the bad header in its message.
+function checkHeaders(h) {
+  if (h == null || h instanceof Headers) return
+  const pairs = Array.isArray(h) ? h : typeof h === 'object' ? Object.entries(h) : []
+  for (const p of pairs) {
+    if (!Array.isArray(p) || p.length !== 2) continue
+    const name = String(p[0]), value = String(p[1])
+    if (!NODE_TOKEN.test(name)) throw new TypeError(`Headers.append: "${name}" is an invalid header name.`)
+    if (/[\0\r\n]/.test(value.trim())) throw new TypeError(`Headers.append: "${value}" is an invalid header value.`)
+  }
+}
+function wrapResponse(res, url, q) {
+  for (const [k, v] of [['url', url], ['type', 'basic'], ['redirected', false]]) Object.defineProperty(res, k, { value: v, enumerable: false })
+  for (const name of ['json', 'text', 'arrayBuffer', 'blob', 'formData', 'bytes']) {
+    const orig = Response.prototype[name]
+    if (!orig) continue
+    Object.defineProperty(res, name, { configurable: true, value() {
+      q.read = true
+      const site = new Error()   // where the script called the body method
+      return orig.call(res).catch((e) => { throw nodeFetchError(e, { name, site }) })
+    } })
+  }
+  const bodyGet = Object.getOwnPropertyDescriptor(Response.prototype, 'body').get
+  Object.defineProperty(res, 'body', { configurable: true, get() { q.read = true; return bodyGet.call(res) } })
+  const clone = Response.prototype.clone
+  Object.defineProperty(res, 'clone', { configurable: true, value() {
+    try { return wrapResponse(clone.call(res), url, q) } catch (e) { throw nodeFetchError(e) }
+  } })
+  return res
+}
 function makeRecorder(getCfg, onChange, onNote) {
   const rec = { start: performance.now(), end: null, reqs: [] }
-  rec.fetch = (url, opts = {}) => {
-    url = url instanceof URL ? url.href : typeof url === 'string' ? url : String(url)
-    const signal = opts?.signal
-    if (!/^\/users\/[^/?#]+$/.test(url)) {
-      // Real fetch would go to the network. The fake server only answers /users/<id>.
-      const note = new PlaygroundNote(`fetch("${url}") isn't simulated. The fake server only answers paths like "/users/42".`)
-      note.reported = true; onNote?.(note.message)
-      return Promise.reject(note)
-    }
-    const r = { n: rec.reqs.length + 1, url, start: performance.now() - rec.start, end: null, state: 'pending' }
-    rec.reqs.push(r)
+  const note = (msg) => { const n = new PlaygroundNote(msg); n.reported = true; onNote?.(msg); return Promise.reject(n) }
+  rec.fetch = (input, init) => {
+    let req
+    try {
+      checkHeaders(init?.headers)
+      const target = input instanceof Request ? input : new URL(input instanceof URL ? input.href : String(input), FAKE_ORIGIN + '/')
+      req = new Request(target, init)
+    } catch (e) { return Promise.reject(nodeFetchError(e)) }
+    const u = new URL(req.url)
+    const shown = u.origin === FAKE_ORIGIN ? u.pathname + u.search + u.hash : req.url
+    // Real fetch would go to the network. The fake server only answers GET /users/<id>.
+    if (u.origin !== FAKE_ORIGIN || !/^\/users\/[^/]+$/.test(u.pathname) || u.search)
+      return note(`fetch("${shown}") isn't simulated. The fake server only answers paths like "/users/42".`)
+    if (req.method !== 'GET' && req.method !== 'HEAD')
+      return note(`${req.method} requests aren't simulated. The fake server only answers GET (and HEAD) requests.`)
+    const signal = init?.signal ?? (input instanceof Request ? input.signal : null)
+    const q = { n: rec.reqs.length + 1, url: shown, start: performance.now() - rec.start, end: null, state: 'pending', read: false }
+    rec.reqs.push(q)
     if (signal?.aborted) {
-      r.end = r.start; r.state = 'cancelled'; onChange()
-      return Promise.reject(signal.reason)
+      q.end = q.start; q.state = 'cancelled'; onChange()
+      return Promise.reject(nodeAbortReason(signal.reason))
     }
     onChange()
     const cfg = getCfg()
@@ -785,18 +1009,22 @@ function makeRecorder(getCfg, onChange, onNote) {
     const failed = Math.random() < cfg.fail
     return new Promise((resolve, reject) => {
       const onAbort = () => {
-        if (r.end != null) return
-        clearTimeout(t); r.end = performance.now() - rec.start; r.state = 'cancelled'; onChange()
-        reject(signal.reason)
+        if (q.end != null) return
+        clearTimeout(t); q.end = performance.now() - rec.start; q.state = 'cancelled'; onChange()
+        reject(nodeAbortReason(signal.reason))
       }
       const t = setTimeout(() => {
         signal?.removeEventListener('abort', onAbort)
-        r.end = performance.now() - rec.start
-        const m = /^\/users\/([^/]+)$/.exec(url)
-        const user = m && USERS[m[1]]
+        q.end = performance.now() - rec.start
+        const user = USERS[decodeURIComponent(u.pathname.slice('/users/'.length))]
         const status = failed ? 500 : user ? 200 : 404
-        r.state = String(status); onChange()
-        resolve(mkResponse(status, failed ? { error: 'Internal Server Error' } : user ?? { error: 'Not found' }))
+        const json = JSON.stringify(failed ? { error: 'Internal Server Error' } : user ?? { error: 'Not found' })
+        q.state = String(status); onChange()
+        const res = new Response(req.method === 'HEAD' ? null : json, {
+          status, statusText: STATUS_TEXT[status],
+          headers: { 'content-type': 'application/json', 'content-length': String(new TextEncoder().encode(json).length) },
+        })
+        resolve(wrapResponse(res, req.url, q))
       }, dur)
       signal?.addEventListener('abort', onAbort, { once: true })
     })
@@ -850,7 +1078,7 @@ async function stripTypes(code) {
   const S = await sucraseP
   if (!S) throw new Error('Could not load the TypeScript type stripper (sucrase) from esm.sh. Check your connection and run again.')
   try { return S.transform(code, { transforms: ['typescript'], disableESTransforms: true }).code }
-  catch (e) { throw Object.assign(new SyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, '')), { name: 'SyntaxError' }) }
+  catch (e) { throw new SyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, '')) }
 }
 function effectModules(E) {
   const mod = (spec) => {
@@ -866,7 +1094,43 @@ function effectModules(E) {
   return { mod, named }
 }
 // Types are stripped before the clock starts, so loading the stripper never shows up as request time.
-const prepareEffect = async (code) => rewriteModules(await stripTypes(code))
+// sucrase strips types quickly; if it (or V8) rejects the file, esbuild, the compiler tsx uses,
+// decides, so syntax errors read exactly as tsx prints them.
+async function prepareEffect(code, file) {
+  noteUnsupportedSyntax(code)
+  let js
+  try { js = await stripTypes(code) }
+  catch (e) {
+    if (!(e instanceof SyntaxError)) throw e
+    const r = await esbuildCompile(code, file)
+    if (r?.failure) throw r.failure
+    if (!r) throw e
+    js = r.code
+  }
+  js = rewriteModules(js)
+  try { new AsyncFunction(STRICT + js) }
+  catch (e) {
+    const r = await esbuildCompile(code, file)
+    if (r?.failure) throw r.failure
+    throw e
+  }
+  return js
+}
+// Module-only syntax this page can't run inside a function.
+function noteUnsupportedSyntax(code) {
+  if (/\bimport\.meta\b/.test(code)) throw new PlaygroundNote("import.meta isn't simulated on this page.")
+}
+// The JavaScript columns run plain node. Their imports aren't simulated.
+const jsModules = {
+  mod: (spec) => { throw new PlaygroundNote(`Importing "${spec}" isn't simulated in the JavaScript columns. The lessons only use built-in globals like fetch and console.`) },
+  named: (spec) => jsModules.mod(spec),
+}
+async function prepareJS(code, file) {
+  noteUnsupportedSyntax(code)
+  const err = await nodeParseError(code, file)
+  if (err) throw err
+  return rewriteModules(code)
+}
 // Effect's Console module and its default logger write to the fiber's Console service, which
 // defaults to globalThis.console. Every run* function is wrapped to provide this column's
 // console instead, so `Console.log` and `Effect.log` print in the right pane even when
@@ -880,11 +1144,11 @@ function effectForColumn(E, consoleApi) {
     W[k] = (services) => { const run = E.Effect[k](services); return (eff, ...rest) => run(provide(eff), ...rest) }
   return { ...E, Effect: W }
 }
-async function runEffect(code, con, fetch) {
+async function runEffect(code, con, fetch, timers) {
   const E0 = await loadEffect()
   const E = effectForColumn(E0, con.api)
   const M = effectModules(E)
-  const globals = { console: con.api, fetch, __mod: M.mod, __named: M.named, __exports: {} }
+  const globals = { console: con.api, fetch, ...timers, __mod: M.mod, __named: M.named, __exports: {} }
   // Without imports, the common modules are provided so short snippets still run.
   if (!/__(?:mod|named)\("effect/.test(code)) Object.assign(globals, { Effect: E.Effect, Data: E.Data, Schedule: E.Schedule, Context: E.Context, Layer: E.Layer, Cause: E.Cause, Duration: E.Duration, Console: E.Console })
   try { await runJS(code, globals) }
@@ -914,8 +1178,10 @@ function loadPy() {
     return py
   })().catch((e) => { pyP = null; throw new Error('Could not load Python (Pyodide). Check your connection and run again. ' + e.message) })
 }
+// The page's helpers live in their own namespace. Only `fetch` is handed to the script, so a
+// script that forgets `import asyncio` fails with NameError just like it would with python3.
 const PY_SERVER = `
-import asyncio, json as _json
+import asyncio, json as _json, ast as _ast, linecache as _linecache, traceback as _traceback, inspect as _inspect, builtins as _builtins
 from js import AbortController as _AbortController
 from _playground import server_fetch as _server_fetch
 
@@ -935,9 +1201,79 @@ async def fetch(url):
         ctrl.abort()
         raise
     return _Response(res.status, text)
+
+_NOTE = "Playground: "
+
+# The browser already runs an event loop, so a script's asyncio.run(...) can't start another one.
+# Every asyncio.run(<coroutine>) call outside a function is rewritten (on the syntax tree, so any
+# formatting, comments or line breaks work) into "await <coroutine>", keeping its line numbers.
+def _run_names(tree):
+    mods, funcs = set(), set()
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Import):
+            for a in node.names:
+                if a.name == "asyncio":
+                    mods.add(a.asname or "asyncio")
+        elif isinstance(node, _ast.ImportFrom) and node.module == "asyncio" and not node.level:
+            for a in node.names:
+                if a.name == "run":
+                    funcs.add(a.asname or "run")
+    return mods, funcs
+
+class _AwaitRun(_ast.NodeTransformer):
+    def __init__(self, mods, funcs):
+        self.mods, self.funcs = mods, funcs
+    def _skip(self, node):
+        return node
+    visit_FunctionDef = visit_AsyncFunctionDef = visit_ClassDef = visit_Lambda = _skip
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        f = node.func
+        is_run = (isinstance(f, _ast.Attribute) and f.attr == "run" and isinstance(f.value, _ast.Name) and f.value.id in self.mods) \\
+            or (isinstance(f, _ast.Name) and f.id in self.funcs)
+        if is_run and len(node.args) == 1 and not any(isinstance(a, _ast.Starred) for a in node.args) \\
+                and all(k.arg == "debug" for k in node.keywords):
+            return _ast.copy_location(_ast.Await(value=node.args[0]), node)
+        return node
+
+def _asyncio_run(main, *, debug=None, loop_factory=None):
+    if _inspect.iscoroutine(main):
+        main.close()
+    raise RuntimeError(_NOTE + "asyncio.run() is simulated only outside functions, for example "
+                       "asyncio.run(main()) at the end of the script. Here it was called from inside a function.")
+asyncio.run = _asyncio_run
+
+def _user_only(te, filename, seen):
+    # Keep the script's own frames. The frames this page and the browser's event loop add are hidden.
+    if te is None or id(te) in seen:
+        return
+    seen.add(id(te))
+    te.stack = _traceback.StackSummary.from_list([f for f in te.stack if f.filename == filename])
+    _user_only(te.__cause__, filename, seen)
+    _user_only(te.__context__, filename, seen)
+    for sub in getattr(te, "exceptions", None) or ():
+        _user_only(sub, filename, seen)
+
+async def _run_script(src, filename, g):
+    _linecache.cache[filename] = (len(src), None, src.splitlines(True), filename)
+    try:
+        tree = _ast.parse(src, filename, "exec")
+        tree = _ast.fix_missing_locations(_AwaitRun(*_run_names(tree)).visit(tree))
+        code = compile(tree, filename, "exec", flags=_ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True)
+        result = eval(code, g)
+        if _inspect.iscoroutine(result):
+            await result
+    except SystemExit as e:
+        return ("exit", e.code)
+    except BaseException as e:
+        text = str(e)
+        if _NOTE in text:
+            return ("note", text[text.index(_NOTE) + len(_NOTE):].strip())
+        te = _traceback.TracebackException(type(e), e, e.__traceback__)
+        _user_only(te, filename, set())
+        return ("error", "".join(te.format()).rstrip("\\n"))
+    return ("ok", None)
 `
-// The browser already runs an event loop, so asyncio.run(main()) is run as `await main()`.
-const adaptPython = (code) => code.replace(/^([ \t]*)asyncio\.run\((.*)\)[ \t]*$/gm, '$1await $2')
 // The line Python itself prints for an uncaught exception. Pyodide's message is the full
 // traceback, sometimes followed by its own hints (for example how to install a package),
 // so find the line that starts with the exception's type instead of taking the last line.
@@ -960,35 +1296,33 @@ function pythonError(e) {
   let last = i < 0 ? lines.at(-1) : type === 'ModuleNotFoundError' ? lines[i] : lines.slice(i).join('\n')
   return Object.assign(new Error(last), { pyLast: last })
 }
-function runPython(code, con, setup) {
+function runPython(code, file, con, setup) {
   const job = pyQ.then(async () => {
     if (!pyP) con.info('Starting Python in your browser. The first run takes a few seconds.')
     const py = await loadPy()
     py.setStdout({ batched: (s) => con.log(s) })
     py.setStderr({ batched: (s) => con.err(s) })
+    const helpers = py.globals.get('dict')()
     const g = py.globals.get('dict')()
-    g.set('__name__', '__main__')
+    const filename = `/playground/${file}`
     const cleanup = setup?.()
     try {
-      await py.runPythonAsync(PY_SERVER, { globals: g })
-      // sys.exit() is caught inside Python: letting SystemExit reach Pyodide makes it re-throw
-      // outside this handler. Python prints nothing for an integer code or None, else the message.
-      g.set('__playground_src__', adaptPython(code))
+      await py.runPythonAsync(PY_SERVER, { globals: helpers, filename: '<playground>' })
+      g.set('__name__', '__main__'); g.set('__file__', filename)
+      g.set('__builtins__', helpers.get('_builtins')); g.set('fetch', helpers.get('fetch'))
+      helpers.set('_src', code); helpers.set('_file', filename); helpers.set('_g', g)
+      let result
       try {
-        await py.runPythonAsync(`from pyodide.code import eval_code_async as __playground_eval__
-__playground_exit__ = ()
-try:
-    await __playground_eval__(__playground_src__, globals())
-except SystemExit as __playground_e__:
-    __playground_exit__ = (__playground_e__.code,)`, { globals: g })
+        await py.runPythonAsync('_result = await _run_script(_src, _file, _g)', { globals: helpers })
+        const r = helpers.get('_result'); result = r.toJs(); r.destroy?.()
       } catch (e) { throw pythonError(e) }
-      const exit = g.get('__playground_exit__')
-      if (exit?.length) {
-        const code = exit.get(0)
-        if (code != null && typeof code !== 'number' && typeof code !== 'boolean') con.err(String(code))
-        exit.destroy?.()
-      }
-    } finally { cleanup?.(); g.destroy() }
+      const [kind, value] = result
+      // What python3 prints: the traceback for an uncaught exception; for sys.exit, nothing for
+      // an integer code or None, else the message.
+      if (kind === 'error') throw Object.assign(new Error(value), { pyText: value })
+      if (kind === 'note') throw new PlaygroundNote(value)
+      if (kind === 'exit' && value != null && typeof value !== 'number' && typeof value !== 'boolean') con.err(String(value))
+    } finally { cleanup?.(); g.destroy(); helpers.destroy() }
   })
   pyQ = job.catch(() => {})
   return job
@@ -1002,7 +1336,7 @@ const setBusy = (btn, busy, label) => {
   else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
 }
 function mountCmp(root) {
-  const timeout = root.dataset.timeline ? +root.dataset.timeline : 0
+  const timeout = root.dataset.timeline === 'on'
   const cols = $$(':scope > .col', root).map((node) => ({
     label: node.dataset.label, type: node.dataset.type, typeLabel: node.dataset.typeLabel,
     lang: node.dataset.lang, file: node.dataset.file,
@@ -1082,13 +1416,22 @@ function mountCmp(root) {
       for (const q of rec.reqs) {
         const end = q.end ?? now - rec.start
         const cls = q.state === 'pending' ? 'pending' : q.state === 'cancelled' ? 'cancelled' : 's' + q.state
-        const late = q.state !== 'pending' && q.state !== 'cancelled' && q.end - q.start > timeout
-        const at = ((q.end ?? 0) / 1000).toFixed(1)
-        const text = q.state === 'pending' ? 'waiting for a response'
-          : q.state === 'cancelled' ? `cancelled at ${at}s`
-          : late ? `HTTP ${q.state} at ${at}s, after its timeout; nobody used it`
-          : `HTTP ${q.state} at ${at}s`
-        h += `<div class="tl-row"><div class="tl-track"><span class="tl-bar ${cls}" style="left:${pct(q.start)};width:${pct(end - q.start)}"></span><span class="tl-to" style="left:${pct(q.start + timeout)}"></span></div><div class="tl-label${late ? ' late' : ''}">Request ${q.n}: ${text}</div></div>`
+        const at = (t) => (t / 1000).toFixed(1) + 's'
+        const answered = /^\d+$/.test(q.state)
+        // Everything said here comes from the run itself: when requests started and ended,
+        // which ones were cancelled, whether the program read the response, and when it finished.
+        const overlap = rec.reqs.find((o) => o.n > q.n && o.start < end)
+        const afterEnd = rec.end != null && q.end != null && q.end > rec.end + 1
+        const unread = answered && rec.end != null && !q.read
+        let text = q.state === 'pending' ? (rec.end != null ? 'still running after the program finished' : 'waiting for a response')
+          : q.state === 'cancelled' ? `cancelled at ${at(q.end)}`
+          : `HTTP ${q.state} at ${at(q.end)}`
+        if (overlap && q.state !== 'cancelled') text += `; request ${overlap.n} started at ${at(overlap.start)}, while this one was still running`
+        if (afterEnd) text += ', after the program had finished'
+        if (unread) text += '; the program never read this response'
+        const late = afterEnd || unread || (q.state === 'pending' && rec.end != null)
+        const mark = q.state === 'cancelled' ? `<span class="tl-to" style="left:${pct(q.end)}"></span>` : ''
+        h += `<div class="tl-row"><div class="tl-track"><span class="tl-bar ${cls}" style="left:${pct(q.start)};width:${pct(end - q.start)}"></span>${mark}</div><div class="tl-label${late ? ' late' : ''}">Request ${q.n} (${esc(q.url)}): ${text}</div></div>`
       }
       box.innerHTML = h
     }
@@ -1114,15 +1457,22 @@ function mountCmp(root) {
     activeRuns.add(entry)
     try {
       if (c.lang === 'js') {
-        const rec = startRec()
-        try { await runJS(code, { console: con.api, fetch: rec.fetch }) } finally { rec.finish() }
+        const js = await prepareJS(code, c.file)
+        const rec = startRec(), T = makeNodeTimers()
+        try {
+          await runJS(js, { console: con.api, fetch: rec.fetch, ...T.api, __mod: jsModules.mod, __named: jsModules.named, __exports: {} })
+          await T.idle((msg) => con.err(`Playground: ${msg}`))
+        } catch (e) { T.stop(); throw e } finally { rec.finish() }
       } else if (c.lang === 'effect') {
         if (!effectLoaded) { con.info('Loading Effect…'); await loadEffect() }
-        const js = await prepareEffect(code)
-        const rec = startRec()
-        try { await runEffect(js, con, rec.fetch) } finally { rec.finish() }
+        const js = await prepareEffect(code, c.file)
+        const rec = startRec(), T = makeNodeTimers()
+        try {
+          await runEffect(js, con, rec.fetch, T.api)
+          await T.idle((msg) => con.err(`Playground: ${msg}`))
+        } catch (e) { T.stop(); throw e } finally { rec.finish() }
       } else if (c.lang === 'py') {
-        await runPython(code, con, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() })
+        await runPython(code, c.file, con, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() })
       }
     } finally { activeRuns.delete(entry) }
   }
@@ -1133,6 +1483,8 @@ function mountCmp(root) {
     try { await execute(c) }
     catch (e) {
       if (e instanceof PlaygroundNote) { if (!e.reported) c.con.err(`Playground: ${e.message}`) }
+      else if (e instanceof ToolOutput) c.con.out('err ln-pre', e.text, false)
+      else if (e?.pyText !== undefined) c.con.out('err ln-pre', e.pyText, false)
       else if (e?.pyLast !== undefined) { if (e.pyLast) c.con.err(e.pyLast) }
       else c.con.out('err ln-pre', uncaughtText(e, c.run), false)
     } finally { c.busy = false; setBusy(c.runBtn, false) }

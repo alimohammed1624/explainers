@@ -519,7 +519,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 
 <footer><div class="wrap prose">
   <p>Python runs for real in your browser through Pyodide, and the Alchemy stacks run on the real Effect 4 library from esm.sh, the first time you use them. TypeScript types are removed with sucrase before code runs. The Cloudflare account, its API, Terraform and the Alchemy CLI are simulations that run in this page.</p>
-  <p>Terraform output follows Terraform 1.17 with the cloudflare/cloudflare 5.29 provider, as it looks in an 80-column terminal. When a Worker changes, the real plan also lists values the provider recomputes, such as <code>etag</code>; those are left out here. Alchemy output follows the plain log format of alchemy 2.0.0-beta.87, without its credential messages. Anything the playground doesn't model prints a note starting with "Playground:" and changes nothing. Check the real docs before copying code into a project.</p>
+  <p>Terraform output follows Terraform 1.17 with the cloudflare/cloudflare 5.29 provider, as it looks in an 80-column terminal. When a Worker changes, the real plan also lists values the provider recomputes, such as <code>etag</code>; those are left out here. Alchemy output follows the plain log format of alchemy 2.0.0-beta.87, without its credential messages. Anything the playground doesn't model prints a note starting with "Playground:" and changes nothing. When a file has several syntax mistakes, real Terraform sometimes lists extra follow-on errors that this page leaves out. Alchemy keeps a separate state in each state store, so switching between <code>Cloudflare.state()</code> and <code>State.localState()</code> starts from an empty state, as it does for real. Check the real docs before copying code into a project.</p>
 </div></footer>
 
 <script type="module">
@@ -973,7 +973,7 @@ function seedRenamed(A) {
     attrs: { account_id: 'demo-account', creation_date: b.creation_date, id: 'uploads-tf', jurisdiction: 'default', location: 'WNAM', name: 'uploads-tf', storage_class: 'Standard' } }
   A.tf.serial = 1
   A.ops.createBucket('uploads-alchemy', 'Alchemy')
-  A.alc.state.set('MyApp/Uploads', { stack: 'MyApp', id: 'Uploads', kind: 'bucket', props: { name: 'uploads-alchemy' }, output: { bucketName: 'uploads-alchemy' }, store: 'cloudflare', seq: ++A.alc.seq })
+  A.alc.state.set('cloudflare|MyApp|dev|Uploads', { stack: 'MyApp', stage: 'dev', id: 'Uploads', kind: 'bucket', props: { name: 'uploads-alchemy' }, output: { bucketName: 'uploads-alchemy' }, store: 'cloudflare', seq: ++A.alc.seq })
   A.alc.deployed = true
 }
 
@@ -987,10 +987,10 @@ class TfDiag extends Error {
 const TF_TYPES = {
   cloudflare_r2_bucket: {
     kind: 'bucket', required: ['account_id', 'name'],
-    simulated: ['account_id', 'name', 'storage_class'],
+    simulated: ['account_id', 'name', 'storage_class', 'jurisdiction', 'location'],
     optional: ['jurisdiction', 'location', 'storage_class'],
     computedOnly: ['creation_date', 'id'],
-    forceNew: ['account_id', 'name'], context: ['id', 'name'],
+    forceNew: ['account_id', 'name', 'jurisdiction', 'location'], context: ['id', 'name'],
   },
   cloudflare_workers_script: {
     kind: 'worker', required: ['account_id', 'script_name'],
@@ -1004,7 +1004,7 @@ const allAttrs = (spec) => [...spec.required, ...spec.optional, ...spec.computed
 // What `terraform plan` shows for a new resource: configured values, provider defaults, and values only known after apply.
 const CREATE_TEMPLATE = {
   bucket: { creation_date: UNKNOWN, id: UNKNOWN, jurisdiction: 'default', location: UNKNOWN, storage_class: 'Standard' },
-  worker: Object.fromEntries([...['annotations', 'body_part', 'compatibility_flags', 'created_on', 'etag', 'handlers', 'has_assets', 'has_modules', 'id', 'last_deployed_from', 'migration_tag', 'modified_on', 'named_handlers', 'placement', 'placement_mode', 'placement_status', 'startup_time_ms', 'tail_consumers'].map((k) => [k, UNKNOWN]), ['compatibility_date', ''], ['logpush', false], ['usage_model', 'standard']]),
+  worker: Object.fromEntries([...['annotations', 'bindings', 'body_part', 'compatibility_flags', 'created_on', 'etag', 'handlers', 'has_assets', 'has_modules', 'id', 'last_deployed_from', 'migration_tag', 'modified_on', 'named_handlers', 'placement', 'placement_mode', 'placement_status', 'startup_time_ms', 'tail_consumers'].map((k) => [k, UNKNOWN]), ['compatibility_date', ''], ['logpush', false], ['usage_model', 'standard']]),
 }
 const SIM_FILES = { 'worker.js': 'export default {}\n' }
 // Every resource and data source type in the real cloudflare/cloudflare 5.29.0 schema (without the "cloudflare_" prefix).
@@ -1042,6 +1042,147 @@ function wordWrap(text, width) {
 }
 const META_ARGS = ['count', 'for_each', 'depends_on', 'provider']
 
+// ---------- Terraform's type system (cty), enough to convert and check values exactly like `terraform validate`
+// Types: 'string' | 'number' | 'bool' | 'dynamic' | { k: 'list'|'set'|'map', e } | { k: 'tuple', es } | { k: 'object', attrs, opt }
+const isPrimT = (t) => t === 'string' || t === 'number' || t === 'bool'
+function typeOfValue(v) {
+  if (v === null || v === UNKNOWN) return 'dynamic'
+  if (typeof v === 'string') return 'string'
+  if (typeof v === 'number') return 'number'
+  if (typeof v === 'boolean') return 'bool'
+  if (Array.isArray(v)) return { k: 'tuple', es: v.map(typeOfValue) }
+  return { k: 'object', attrs: Object.fromEntries(Object.entries(v).map(([a, x]) => [a, typeOfValue(x)])) }
+}
+function friendly(t) {
+  if (typeof t === 'string') return t === 'dynamic' ? 'any type' : t
+  if (t.k === 'list' || t.k === 'set' || t.k === 'map') return `${t.k} of ${friendly(t.e)}`
+  return t.k
+}
+function canConvert(g, w) {
+  if (w === 'dynamic' || g === 'dynamic') return true
+  if (isPrimT(g) && isPrimT(w)) return g === w || g === 'string' || w === 'string'
+  if (isPrimT(g) || isPrimT(w)) return false
+  if (w.k === 'list' || w.k === 'set') return g.k === 'tuple' ? g.es.every((x) => canConvert(x, w.e)) : (g.k === 'list' || g.k === 'set') && canConvert(g.e, w.e)
+  if (w.k === 'map') return g.k === 'object' ? Object.values(g.attrs).every((x) => canConvert(x, w.e)) : g.k === 'map' && canConvert(g.e, w.e)
+  if (w.k === 'tuple') return g.k === 'tuple' && g.es.length === w.es.length && g.es.every((x, i) => canConvert(x, w.es[i]))
+  if (w.k === 'object') return g.k === 'object' && Object.entries(w.attrs).every(([a, wt]) => (a in g.attrs ? canConvert(g.attrs[a], wt) : !!w.opt?.has(a)))
+  return false
+}
+const englishList = (xs) => xs.length === 2 ? `${xs[0]} and ${xs[1]}` : `${xs.slice(0, -1).join(', ')}, and ${xs[xs.length - 1]}`
+// cty's convert.MismatchMessage: why no conversion exists at all, described in words
+function mismatch(g, w) {
+  if (g.k === 'object' && w.k === 'object') {
+    const missing = [], bad = []
+    for (const a of Object.keys(w.attrs).sort()) {
+      if (!(a in g.attrs)) { if (!w.opt?.has(a)) missing.push(a); continue }
+      if (!canConvert(g.attrs[a], w.attrs[a])) bad.push(`attribute "${a}": ${mismatch(g.attrs[a], w.attrs[a])}`)
+    }
+    if (missing.length === 1) return `attribute "${missing[0]}" is required`
+    if (missing.length > 1) return `attributes ${englishList(missing.map((m) => `"${m}"`))} are required`
+    return bad[0] ?? 'object required'
+  }
+  if ((g.k === 'tuple' || g.k === 'object') && ['list', 'set', 'map'].includes(w.k)) {
+    if ((w.k === 'list' || w.k === 'set') && g.k !== 'tuple') return `${friendly(w)} required`
+    if (w.k === 'map' && g.k !== 'object') return `${friendly(w)} required`
+    if (g.k === 'tuple') { for (const [i, et] of g.es.entries()) if (!canConvert(et, w.e)) return `element ${i}: ${mismatch(et, w.e)}` }
+    else for (const [a, at] of Object.entries(g.attrs)) if (!canConvert(at, w.e)) return `element "${a}": ${mismatch(at, w.e)}`
+    return `all elements must be ${friendly(w.e)}`
+  }
+  if (g.k === 'tuple' && w.k === 'tuple' && g.es.length === w.es.length) {
+    for (const [i, et] of g.es.entries()) if (!canConvert(et, w.es[i])) return `element ${i}: ${mismatch(et, w.es[i])}`
+  }
+  return friendly(w) === friendly(g) ? `${friendly(w)} required` : `${friendly(w)} required, but have ${friendly(g)}`
+}
+class ConvError extends Error {}
+const ctyPath = (path) => path.map((s) => typeof s === 'number' ? `[${s}]` : s.attr ? `.${s.attr}` : `[${JSON.stringify(s.key)}]`).join('')
+const NUM_RE = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/
+function convertValue(v, w, path) {
+  const fail = (msg) => { throw new ConvError(path.length ? `${ctyPath(path)}: ${msg}` : msg) }
+  if (v === null || v === UNKNOWN || w === 'dynamic') return v
+  if (w === 'string') return typeof v === 'string' ? v : String(v)
+  if (w === 'number') { if (typeof v === 'number') return v; if (typeof v === 'string' && NUM_RE.test(v)) return Number(v); fail('a number is required') }
+  if (w === 'bool') { if (typeof v === 'boolean') return v; if (v === 'true' || v === 'false') return v === 'true'; fail('a bool is required') }
+  if (w.k === 'list' || w.k === 'tuple') return v.map((x, i) => convertValue(x, w.k === 'list' ? w.e : w.es[i], [...path, i]))
+  if (w.k === 'set') {
+    const out = []
+    v.forEach((x, i) => { const c = convertValue(x, w.e, [...path, i]); if (!out.some((y) => deepEq(y, c))) out.push(c) })
+    return out
+  }
+  if (w.k === 'map') return Object.fromEntries(Object.entries(v).map(([a, x]) => [a, convertValue(x, w.e, [...path, { key: a }])]))
+  const keys = Object.keys(w.attrs).sort().filter((a) => !w.sparse || (a in v && v[a] !== null))
+  return Object.fromEntries(keys.map((a) => [a, a in v ? convertValue(v[a], w.attrs[a], [...path, { attr: a }]) : null]))
+}
+// Convert like cty: first by type (MismatchMessage), then value by value (path errors).
+function convert(v, w) {
+  if (v === null || v === UNKNOWN) return v
+  const g = typeOfValue(v)
+  if (!canConvert(g, w)) throw new ConvError(mismatch(g, w))
+  return convertValue(v, w, [])
+}
+// Embedded schema from `terraform providers schema -json` (cloudflare/cloudflare 5.29.0):
+// [type, flags] with flags r = required, o = optional, c = computed; nested attributes are ['nest', mode, attrs].
+const TF_SCHEMA = {"provider":{"api_key":["s","os"],"api_token":["s","os"],"api_user_service_key":["s","os"],"base_url":["s","o"],"email":["s","o"],"user_agent_operator_suffix":["s","o"]},"cloudflare_r2_bucket":{"account_id":["s","r"],"creation_date":["s","c"],"id":["s","c"],"jurisdiction":["s","oc"],"location":["s","oc"],"name":["s","r"],"storage_class":["s","oc"]},"cloudflare_workers_script":{"account_id":["s","r"],"annotations":[["nest","single",{"workers_message":["s","o"],"workers_tag":["s","o"],"workers_triggered_by":["s","c"]}],"oc"],"assets":[["nest","single",{"asset_manifest_sha256":["s","c"],"config":[["nest","single",{"base_path":["s","oc"],"headers":["s","o"],"html_handling":["s","o"],"not_found_handling":["s","o"],"redirects":["s","o"],"run_worker_first":["d","o"],"serve_directly":["b","o"]}],"o"],"directory":["s","o"],"jwt":["s","os"]}],"o"],"bindings":[["nest","list",{"algorithm":["s","o"],"allowed_destination_addresses":[["list","s"],"o"],"allowed_sender_addresses":[["list","s"],"o"],"app_id":["s","o"],"bucket_name":["s","o"],"certificate_id":["s","o"],"class_name":["s","oc"],"database_id":["s","o"],"dataset":["s","o"],"destination_address":["s","o"],"dispatch_namespace":["s","o"],"entrypoint":["s","o"],"environment":["s","o"],"format":["s","o"],"id":["s","o"],"index_name":["s","o"],"instance_name":["s","o"],"json":["s","o"],"jurisdiction":["s","o"],"key_base64":["s","os"],"key_jwk":["s","os"],"name":["s","r"],"namespace":["s","o"],"namespace_id":["s","oc"],"network_id":["s","o"],"old_name":["s","o"],"outbound":[["nest","single",{"params":[["list","s"],"o"],"worker":[["nest","single",{"environment":["s","o"],"service":["s","o"]}],"o"]}],"o"],"part":["s","o"],"pipeline":["s","o"],"queue_name":["s","o"],"retry":[["nest","single",{"max_attempts":["n","o"],"timeout_ms":["n","o"]}],"o"],"script_name":["s","o"],"secret_name":["s","o"],"service":["s","o"],"service_id":["s","o"],"simple":[["nest","single",{"limit":["n","r"],"mitigation_timeout":["n","o"],"period":["n","r"]}],"o"],"store_id":["s","o"],"stream":["s","o"],"text":["s","os"],"tunnel_id":["s","o"],"type":["s","r"],"usages":[["set","s"],"o"],"version_id":["s","o"],"workflow_name":["s","o"]}],"oc"],"bindings_inherit":["s","o"],"body_part":["s","oc"],"cache_options":[["nest","single",{"cross_version_cache":["b","oc"],"enabled":["b","oc"]}],"o"],"code_update_strategy":[["nest","single",{"max_delay":["n","o"],"mode":["s","r"]}],"o"],"compatibility_date":["s","oc"],"compatibility_flags":[["set","s"],"oc"],"content":["s","o"],"content_file":["s","o"],"content_sha256":["s","o"],"content_type":["s","o"],"created_on":["s","c"],"etag":["s","c"],"exports":[["nest","map",{"cache":[["nest","single",{"enabled":["b","r"]}],"o"],"type":["s","r"]}],"o"],"files":[["nest","map",{"content_base64":["s","o"],"content_file":["s","o"],"content_sha256":["s","c"],"content_type":["s","r"]}],"o"],"force":["b","o"],"handlers":[["list","s"],"c"],"has_assets":["b","c"],"has_modules":["b","c"],"id":["s","c"],"keep_assets":["b","o"],"keep_bindings":[["set","s"],"o"],"last_deployed_from":["s","c"],"limits":[["nest","single",{"cpu_ms":["n","o"],"subrequests":["n","o"]}],"o"],"logpush":["b","oc"],"main_module":["s","o"],"migration_tag":["s","c"],"migrations":[["nest","single",{"deleted_classes":[["list","s"],"o"],"new_classes":[["list","s"],"o"],"new_sqlite_classes":[["list","s"],"o"],"new_tag":["s","o"],"old_tag":["s","o"],"renamed_classes":[["nest","list",{"from":["s","o"],"to":["s","o"]}],"o"],"steps":[["nest","list",{"deleted_classes":[["list","s"],"o"],"new_classes":[["list","s"],"o"],"new_sqlite_classes":[["list","s"],"o"],"renamed_classes":[["nest","list",{"from":["s","o"],"to":["s","o"]}],"o"],"transferred_classes":[["nest","list",{"from":["s","o"],"from_script":["s","o"],"to":["s","o"]}],"o"]}],"o"],"transferred_classes":[["nest","list",{"from":["s","o"],"from_script":["s","o"],"to":["s","o"]}],"o"]}],"o"],"modified_on":["s","c"],"named_handlers":[["nest","list",{"handlers":[["list","s"],"c"],"name":["s","c"]}],"c"],"observability":[["nest","single",{"enabled":["b","r"],"head_sampling_rate":["n","o"],"issues":[["nest","single",{"enabled":["b","o"]}],"o"],"logs":[["nest","single",{"destinations":[["list","s"],"o"],"enabled":["b","r"],"head_sampling_rate":["n","o"],"invocation_logs":["b","r"],"persist":["b","oc"]}],"o"],"traces":[["nest","single",{"destinations":[["list","s"],"o"],"enabled":["b","o"],"head_sampling_rate":["n","o"],"persist":["b","oc"],"propagation_policy":["s","oc"]}],"o"]}],"o"],"package_dependencies":[["nest","list",{"installed_version":["s","r"],"name":["s","r"],"package_json_version":["s","r"]}],"o"],"placement":[["nest","single",{"host":["s","c"],"hostname":["s","c"],"last_analyzed_at":["s","c"],"mode":["s","o"],"region":["s","c"],"status":["s","c"],"target":[["nest","list",{"host":["s","c"],"hostname":["s","c"],"region":["s","c"]}],"c"]}],"oc"],"placement_mode":["s","c"],"placement_status":["s","c"],"script_name":["s","r"],"startup_time_ms":["n","c"],"tail_consumers":[["nest","set",{"environment":["s","o"],"namespace":["s","o"],"service":["s","r"]}],"oc"],"usage_model":["s","oc"]}}
+function schemaType(spec) {
+  if (typeof spec === 'string') return { s: 'string', n: 'number', b: 'bool', d: 'dynamic' }[spec]
+  if (spec[0] === 'nest') {
+    const [, mode, attrs] = spec
+    // nested attribute objects keep only the attributes you set (Terraform shows nothing for the rest)
+    const obj = { k: 'object', sparse: true, attrs: Object.fromEntries(Object.entries(attrs).map(([a, [t]]) => [a, schemaType(t)])), opt: new Set(Object.entries(attrs).filter(([, [, f]]) => !f.includes('r')).map(([a]) => a)), sensitive: new Set(Object.entries(attrs).filter(([, [, f]]) => f.includes('s')).map(([a]) => a)) }
+    return mode === 'single' ? obj : { k: mode, e: obj }
+  }
+  if (spec[0] === 'object') return { k: 'object', attrs: Object.fromEntries(Object.entries(spec[1]).map(([a, t]) => [a, schemaType(t)])), opt: new Set() }
+  if (spec[0] === 'tuple') return { k: 'tuple', es: spec[1].map(schemaType) }
+  return { k: spec[0], e: schemaType(spec[1]) }
+}
+const schemaAttrs = (type) => TF_SCHEMA[type]
+const attrNames = (type, f) => Object.entries(schemaAttrs(type)).filter(([, [, fl]]) => f(fl)).map(([a]) => a)
+// ---------- type constraint expressions (variable "x" { type = list(string) })
+function parseTypeExpr(ex, ctx, inObject = false) {
+  const bad = (msg) => new TfDiag('Invalid type specification', msg, ex.line, ctx)
+  if (ex.k === 'tmpl') {
+    const s = ex.parts.every((x) => typeof x === 'string') ? ex.parts.join('') : null
+    if (s !== null && ['string', 'number', 'bool', 'list', 'map', 'set'].includes(s))
+      throw new TfDiag('Invalid quoted type constraints', `Terraform 0.11 and earlier required type constraints to be given in quotes, but that form is now deprecated and will be removed in a future version of Terraform. Remove the quotes around "${s}".`, ex.line, ctx)
+    throw bad('A type specification is either a primitive type keyword (bool, number, string) or a complex type constructor call, like list(string).')
+  }
+  if (ex.k === 'ref' && ex.parts.length === 1) {
+    const kw = ex.parts[0]
+    if (['string', 'number', 'bool'].includes(kw)) return kw
+    if (kw === 'any') return 'dynamic'
+    if (['list', 'set', 'map'].includes(kw)) return { k: kw, e: 'dynamic' }
+    if (kw === 'object') throw bad('The object type constructor requires one argument specifying the attribute types and values as a map.')
+    if (kw === 'tuple') throw bad('The tuple type constructor requires one argument specifying the element types as a list.')
+    throw bad(`The keyword "${kw}" is not a valid type specification.`)
+  }
+  if (ex.k === 'call') {
+    const n = ex.name
+    if (['list', 'set', 'map'].includes(n)) {
+      if (ex.args.length !== 1) throw bad(`The ${n} type constructor requires one argument specifying the element type.`)
+      return { k: n, e: parseTypeExpr(ex.args[0], ctx) }
+    }
+    if (n === 'tuple') {
+      if (ex.args.length !== 1 || ex.args[0].k !== 'list') throw bad('The tuple type constructor requires one argument specifying the element types as a list.')
+      return { k: 'tuple', es: ex.args[0].items.map((x) => parseTypeExpr(x, ctx)) }
+    }
+    if (n === 'object') {
+      if (ex.args.length !== 1 || ex.args[0].k !== 'obj') throw bad('The object type constructor requires one argument specifying the attribute types and values as a map.')
+      const attrs = {}, opt = new Set()
+      for (const f of ex.args[0].fields) {
+        const fe = f.value
+        if (fe.k === 'call' && fe.name === 'optional') {
+          if (fe.args.length === 2) throw new PlaygroundNote('optional() attribute defaults aren\'t simulated.')
+          if (fe.args.length !== 1) throw bad('Optional attribute modifier requires the attribute type as its argument.')
+          attrs[f.key] = parseTypeExpr(fe.args[0], ctx); opt.add(f.key)
+        } else attrs[f.key] = parseTypeExpr(fe, ctx, true)
+      }
+      return { k: 'object', attrs, opt }
+    }
+    if (n === 'optional') throw bad('Keyword "optional" is valid only as a modifier for object type attributes.')
+    throw bad(`Keyword "${n}" is not a valid type constructor.`)
+  }
+  throw bad('A type specification is either a primitive type keyword (bool, number, string) or a complex type constructor call, like list(string).')
+}
+
 // ---------- lexer
 function hclLex(src, from = 0, to = src.length, line0 = 1, col0 = 1) {
   const toks = []
@@ -1071,7 +1212,8 @@ function hclLex(src, from = 0, to = src.length, line0 = 1, col0 = 1) {
       : c === ';' ? 'The ";" character is not valid. Use newlines to separate arguments and blocks, and commas to separate items in collection values.'
       : 'This character is not used within the language.'
     const d = new TfDiag('Invalid character', detail, line)
-    if (/=\s*$/.test(before)) d.more = [new TfDiag('Invalid expression', 'Expected the start of an expression, but found an invalid expression token.', line)]
+    if (/^\s*$/.test(before)) d.more = [new TfDiag('Argument or block definition required', 'An argument or block definition is required here.', line)]
+    else if (/=\s*$/.test(before)) d.more = [new TfDiag('Invalid expression', 'Expected the start of an expression, but found an invalid expression token.', line)]
     else if (/=/.test(before)) d.more = [new TfDiag('Missing newline after argument', 'An argument definition must end with a newline.', line)]
     throw d
   }
@@ -1162,9 +1304,10 @@ function makeParser(toks) {
       const items = []
       while (peek().t !== ']') {
         if (peek().t === 'eof') throw new TfDiag('Missing item separator', 'Expected a comma to mark the beginning of the next item.', t.line)
-        items.push(expr())
+        const it0 = peek(), item = expr(); item.line ??= it0.line; item.endLine = toks[p - 1].line
+        items.push(item)
         if (peek().t === ',') next()
-        else if (peek().t !== ']') throw new TfDiag('Missing item separator', 'Expected a comma to mark the beginning of the next item.', peek().line)
+        else if (peek().t !== ']') throw new TfDiag('Missing item separator', 'Expected a comma to mark the beginning of the next item.', peek().line, undefined, { span: [t.line, toks[p - 1].line], exact: true })
       }
       next(); return { k: 'list', items, line: t.line }
     }
@@ -1178,12 +1321,19 @@ function makeParser(toks) {
         if (kt.t === 'id') key = kt.v
         else if (kt.t === 'str' && kt.parts.every((x) => typeof x === 'string')) key = kt.parts.join('')
         else throw new PlaygroundNote('computed object keys aren\'t simulated.')
+        if (kt.t === 'id' && peek().t === '(') {
+          // HCL reads an object key as an expression, so "key (" starts a function call
+          next()
+          if (peek().t === '=' || peek().t === 'op' || peek().t === ',') throw new TfDiag('Invalid expression', 'Expected the start of an expression, but found an invalid expression token.', peek().line)
+          throw new PlaygroundNote('computed object keys aren\'t simulated.')
+        }
         const sep = next()
-        if (sep.t !== '=' && sep.t !== ':') throw new TfDiag('Missing key/value separator', 'Expected an equals sign ("=") to mark the beginning of the attribute value.', kt.line)
-        fields.push({ key, value: expr(), line: kt.line })
+        if (sep.t !== '=' && sep.t !== ':') throw new TfDiag('Missing key/value separator', `Expected an equals sign ("=") to mark the beginning of the attribute value.${sep.t === 'id' ? ' If you intended to given an attribute name containing periods or spaces, write the name in quotes to create a string literal.' : ''}`, sep.line, undefined, { span: [t.line, kt.line], exact: true })
+        const value = expr(); value.line ??= kt.line; value.endLine = toks[p - 1].line
+        fields.push({ key, value, line: kt.line })
         lastLine = toks[p - 1].line
         if (peek().t === ',') next()
-        else if (peek().t !== '}' && peek().line === lastLine) throw new TfDiag('Missing attribute separator', 'Expected a newline or comma to mark the beginning of the next attribute.', lastLine)
+        else if (peek().t !== '}' && peek().line === lastLine) throw new TfDiag('Missing attribute separator', 'Expected a newline or comma to mark the beginning of the next attribute.', lastLine, undefined, { span: [t.line, toks[p - 1].line], exact: true })
       }
       next(); return { k: 'obj', fields, line: t.line }
     }
@@ -1204,49 +1354,128 @@ function makeParser(toks) {
     }
     throw new TfDiag('Invalid expression', 'Expected the start of an expression, but found an invalid expression token.', t.line)
   }
+  // HCL keeps parsing after most mistakes in a body: it reports the error, skips to the end of that
+  // item and carries on, so Terraform can still report other problems in the same file.
+  const perrs = []
+  const perr = (summary, detail, tok, ctx, extra = {}) => perrs.push(new TfDiag(summary, detail, tok.line, ctx, { col: tok.col, phase: 1, ...extra }))
+  const SHORT_REQ = 'An argument or block definition is required here.'
+  const LONG_REQ = 'An argument or block definition is required here. To set an argument, use the equals sign "=" to introduce the argument value.'
+  // skip the rest of this item: up to the next line (outside brackets) or the end of the enclosing body
+  function recoverItem(fromLine) {
+    let depth = 0
+    for (;;) {
+      const t = peek()
+      if (t.t === 'eof') return
+      if (depth === 0 && (t.line > fromLine || t.t === '}')) return
+      if (t.t === '{' || t.t === '[' || t.t === '(') depth++
+      if (t.t === '}' || t.t === ']' || t.t === ')') depth--
+      next()
+    }
+  }
+  // skip to this single-line block's closing brace
+  function skipToClose() {
+    let depth = 0
+    for (;;) {
+      const t = peek()
+      if (t.t === 'eof' || (depth === 0 && t.t === '}')) return
+      if (t.t === '{' || t.t === '[' || t.t === '(') depth++
+      if (t.t === '}' || t.t === ']' || t.t === ')') depth--
+      next()
+    }
+  }
   // body := (attribute | block)*
   function body(endType, ctxOf) {
     const attrs = {}, attrPos = {}, blocks = []
     while (peek().t !== endType) {
       const k = next()
-      if (k.t === 'eof') throw new TfDiag('Unclosed configuration block', 'There is no closing brace for this block before the end of the file. This may be caused by incorrect brace nesting elsewhere in this file.', null)
-      if (k.t !== 'id') throw new TfDiag('Argument or block definition required', 'An argument or block definition is required here.', k.line, ctxOf)
+      if (k.t === 'eof') return { attrs, blocks, unclosed: true }
+      if (k.t !== 'id') { perr('Argument or block definition required', SHORT_REQ, k, ctxOf); recoverItem(k.line); continue }
       if (peek().t === '=') {
         next()
+        const value = expr()
+        value.line = k.line
+        value.endLine = toks[p - 1].line
         if (attrs[k.v] !== undefined) {
           const was = attrPos[k.v]
-          throw new TfDiag('Attribute redefined', `The argument "${k.v}" was already set at main.tf:${was.line},${was.col}-${was.endCol}. Each argument may be set only once.`, k.line, ctxOf)
-        }
-        attrPos[k.v] = k
-        attrs[k.v] = expr()
-        attrs[k.v].line = k.line
+          perr('Attribute redefined', `The argument "${k.v}" was already set at main.tf:${was.line},${was.col}-${was.endCol}. Each argument may be set only once.`, k, ctxOf)
+        } else { attrPos[k.v] = k; attrs[k.v] = value }
         const after = peek()
-        if (after.t !== endType && after.t !== 'eof' && after.line === toks[p - 1].line) throw new TfDiag('Missing newline after argument', 'An argument definition must end with a newline.', k.line, ctxOf)
+        // in a multi-line body every argument ends with a newline (a closing brace on the same line is an error too)
+        if (after.t !== 'eof' && after.line === toks[p - 1].line) {
+          if (after.t === ',') perr('Unexpected comma after argument', 'Argument definitions must be separated by newlines, not commas. An argument definition must end with a newline.', after, ctxOf, { span: [k.line, after.line] })
+          else perr('Missing newline after argument', 'An argument definition must end with a newline.', after, ctxOf, { span: [k.line, after.line] })
+          recoverItem(after.line)
+        }
         continue
       }
+      if (!['str', 'id', '{'].includes(peek().t) || peek().line !== k.line) { perr('Argument or block definition required', LONG_REQ, k, ctxOf); recoverItem(k.line); continue }
       const labels = []
-      let hdrEnd = k.endCol
-      while (peek().t === 'str' || peek().t === 'id') {
+      let hdrEnd = k.endCol, hdrLast = k
+      while ((peek().t === 'str' || peek().t === 'id') && peek().line === hdrLast.line) {
         const l = next()
-        hdrEnd = l.endCol
+        hdrEnd = l.endCol; hdrLast = l
         if (l.t === 'str') {
           if (!l.parts.every((x) => typeof x === 'string')) throw new TfDiag('Invalid block label', 'Block labels may not contain template interpolations.', l.line, ctxOf)
           labels.push(l.parts.join(''))
         } else labels.push(l.v)
       }
-      const open = next()
-      if (open.t !== '{') throw new TfDiag('Invalid block definition', 'Either a quoted string block label or an opening brace ("{") is expected here.', open.line, ctxOf)
       const ctx = ctxOf ?? blockCtx(k.v, labels)
-      const start = p
-      let inner
-      try { inner = body('}', ctx) }
-      catch (e) { if (e instanceof TfDiag && e.summary === 'Unclosed configuration block' && e.line == null) { e.line = k.line; e.ctx = ctx } throw e }
+      const range = `main.tf:${k.line},${k.col}-${hdrEnd}`
+      const open = peek()
+      if (open.t !== '{') {
+        if (open.t === 'eof' || open.line !== hdrLast.line) perr('Invalid block definition', 'A block definition must have block content delimited by "{" and "}", starting on the same line as the block header.', { line: hdrLast.line, col: hdrEnd }, ctxOf)
+        else if (open.t === '=') perr('Invalid block definition', 'The equals sign "=" indicates an argument definition, and must not be used when defining a block.', open, ctxOf)
+        else perr('Invalid block definition', 'Either a quoted string block label or an opening brace ("{") is expected here.', open, ctxOf)
+        recoverItem(hdrLast.line)
+        blocks.push({ type: k.v, labels, attrs: {}, blocks: [], line: k.line, ctx: ctxOf, range })
+        continue
+      }
       next()
-      blocks.push({ type: k.v, labels, ...inner, line: k.line, ctx, range: `main.tf:${k.line},${k.col}-${hdrEnd}` })
+      let inner
+      // A token on the same line as "{" makes this a single-line block: exactly one argument, then "}".
+      if (peek().t !== '}' && peek().t !== 'eof' && peek().line === open.line) inner = singleLine(k, ctx)
+      else inner = body('}', ctx)
+      if (inner.unclosed) {
+        // the rest of the file became this block's body; HCL reports it once, at the outermost open block
+        delete inner.unclosed
+        blocks.push({ type: k.v, labels, ...inner, line: k.line, ctx, range })
+        if (ctxOf == null) perr('Unclosed configuration block', 'There is no closing brace for this block before the end of the file. This may be caused by incorrect brace nesting elsewhere in this file.', k, ctx)
+        return { attrs, blocks, unclosed: endType !== 'eof' }
+      }
+      const close = next()
+      blocks.push({ type: k.v, labels, ...inner, line: k.line, ctx, range })
+      const eol = peek()
+      if (eol.t !== 'eof' && eol.line === close.line) {
+        perr('Missing newline after block definition', 'A block definition must end with a newline.', eol, ctxOf, { span: [k.line, eol.line] })
+        recoverItem(eol.line)
+      }
     }
     return { attrs, blocks }
   }
-  return { expr, peek, body }
+  // { name = value } on one line (HCL's single-line block syntax)
+  function singleLine(k, ctx) {
+    const id = next()
+    if (id.t !== 'id') { perr('Argument or block definition required', SHORT_REQ, id, ctx); skipToClose(); return { attrs: {}, blocks: [] } }
+    const nt = peek()
+    if (nt.t !== '=') {
+      if (nt.t === 'str' || nt.t === 'id' || nt.t === '{') perr('Argument definition required', `A single-line block definition can contain only a single argument. If you meant to define argument "${id.v}", use an equals sign to assign it a value. To define a nested block, place it on a line of its own within its parent block.`, id, ctx)
+      else perr('Argument or block definition required', LONG_REQ, id, ctx)
+      skipToClose(); return { attrs: {}, blocks: [] }
+    }
+    next()
+    const value = expr(); value.line = id.line; value.endLine = toks[p - 1].line
+    const last = toks[p - 1], close = peek()
+    if (close.t !== '}' || close.line !== last.line) {
+      const summary = 'Invalid single-argument block definition'
+      if (close.t === 'eof' || close.line !== last.line)
+        perr(summary, 'An argument definition on the same line as its containing block creates a single-line block definition, which must also be closed on the same line. Place the block\'s closing brace immediately after the argument definition.', { line: last.line, col: 1e9 }, ctx, { span: [k.line, last.line + 1] })
+      else if (close.t === ',') perr(summary, 'Single-line block syntax can include only one argument definition. To define multiple arguments, use the multi-line block syntax with one argument definition per line.', close, ctx, { span: [k.line, close.line] })
+      else perr(summary, 'A single-line block definition must end with a closing brace immediately after its single argument definition.', close, ctx, { span: [k.line, close.line] })
+      skipToClose()
+    }
+    return { attrs: { [id.v]: value }, blocks: [] }
+  }
+  return { expr, peek, body, perrs }
 }
 const blockCtx = (type, labels) => [type, ...labels.map((l) => JSON.stringify(l))].join(' ')
 function parseHCL(src) {
@@ -1259,7 +1488,11 @@ function parseHCL(src) {
     }
     throw e
   }
-  return makeParser(toks).body('eof', null)
+  const parser = makeParser(toks)
+  let out
+  try { out = parser.body('eof', null) }
+  catch (e) { if (e instanceof TfDiag && e.line && e.ctx === undefined) e.ctx = ctxAtLine(src, e.line); throw e }
+  return { ...out, perrs: parser.perrs }
 }
 // The enclosing top-level block of a line, found by counting braces outside strings and comments.
 function ctxAtLine(src, line) {
@@ -1303,52 +1536,100 @@ function satisfies(version, constraint) {
 // Like `terraform validate`, this collects every independent error before reporting them.
 function tfLoad(src) {
   const ast = parseHCL(src)
-  const diags = []
+  const diags = [...ast.perrs], notes = []
   // Terraform loads the configuration (phase 1) before it checks it against provider schemas (phase 2);
   // if loading fails, only the loading errors are shown.
   const err = (...a) => { diags.push(new TfDiag(...a)) }
   const err1 = (...a) => { const d = new TfDiag(...a); d.phase = 1; diags.push(d) }
+  // Things this page doesn't simulate become a note, but only if Terraform would have found no errors.
+  const note = (msg) => { notes.push(msg) }
   const providerDiags = []
   for (const [k, ex] of Object.entries(ast.attrs)) err1('Unsupported argument', `An argument named "${k}" is not expected here.`, ex.line, null)
   const cfg = { vars: {}, res: {}, outputs: {}, order: [], hasRequiredProviders: false }
   const unsupportedArg = (k, ex, ctx, candidates = [], phase = 1) => (phase === 1 ? err1 : err)('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, candidates)}`, ex.line, ctx)
   const unsupportedBlock = (nb, ctx, candidates = [], phase = 1) => (phase === 1 ? err1 : err)('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.${didYouMean(nb.type, candidates)}`, nb.line, ctx)
-  const declared = { variable: {}, output: {}, resource: {} }
-  const cfNote = (t) => new PlaygroundNote(`only the cloudflare provider is simulated on this page, so "${t}" can't be checked or created here.`)
+  const declared = { variable: {}, output: {}, resource: {}, provider: null }
+  const cfNote = (t) => `only the cloudflare provider is simulated on this page, so "${t}" can't be checked or created here.`
+  const guard = (fn, phase) => {
+    try { return fn() } catch (e) {
+      if (e instanceof TfDiag) { if (phase) e.phase = phase; diags.push(e) }
+      else if (e instanceof PlaygroundNote) note(e.message)
+      else throw e
+    }
+  }
+  // Meta-arguments such as description or sensitive must be literal values of one type.
+  const metaValue = (ex, want, ctx) => {
+    let refs = false
+    const v = evalExpr(ex, () => { refs = true; return UNKNOWN })
+    if (refs) {
+      err1('Variables not allowed', 'Variables may not be used here.', ex.line, ctx)
+      err1('Unsuitable value type', 'Unsuitable value: value must be known', ex.line, ctx)
+      return undefined
+    }
+    try { return convert(v, want) } catch (e) { if (!(e instanceof ConvError)) throw e; err1('Unsuitable value type', `Unsuitable value: ${e.message}`, ex.line, ctx); return undefined }
+  }
+  const constraintText = (ex, ctx) => {
+    const v = evalExpr(ex, () => { throw new TfDiag('Variables not allowed', 'Variables may not be used here.', ex.line, ctx) })
+    try { return convert(v, 'string') } catch (e) { if (!(e instanceof ConvError)) throw e; throw new TfDiag('Unsuitable value type', `Unsuitable value: ${e.message}`, ex.line, ctx) }
+  }
+  const providerBlocks = []
   for (const b of ast.blocks) {
     if (b.type === 'terraform') {
       for (const [k, ex] of Object.entries(b.attrs)) {
         if (k === 'required_version') {
-          const v = staticString(ex, b.ctx)
-          if (!satisfies(TF_VERSION, v)) err1('Unsupported Terraform Core version', `This configuration does not support Terraform version ${TF_VERSION}. To proceed, either choose another supported Terraform version or update this version constraint. Version constraints are normally set for good reason, so updating the constraint may lead to other errors or unexpected behavior.`, ex.line, b.ctx)
-        } else if (k === 'experiments') throw new PlaygroundNote('Terraform experiments aren\'t simulated.')
+          guard(() => {
+            const v = constraintText(ex, b.ctx)
+            if (!validConstraint(v)) throw new TfDiag('Invalid version constraint', 'This string does not use correct version constraint syntax.', ex.line, b.ctx)
+            if (!satisfies(TF_VERSION, v)) throw new TfDiag('Unsupported Terraform Core version', `This configuration does not support Terraform version ${TF_VERSION}. To proceed, either choose another supported Terraform version or update this version constraint. Version constraints are normally set for good reason, so updating the constraint may lead to other errors or unexpected behavior.`, ex.line, b.ctx)
+          }, 1)
+        } else if (k === 'experiments') note('Terraform experiments aren\'t simulated.')
         else unsupportedArg(k, ex, b.ctx, ['required_version', 'experiments'])
       }
       for (const nb of b.blocks) {
         if (nb.type === 'required_providers') {
           for (const [name, ex] of Object.entries(nb.attrs)) {
-            if (name !== 'cloudflare') throw new PlaygroundNote(`only the cloudflare provider is simulated on this page, not "${name}".`)
-            if (ex.k !== 'obj') throw new PlaygroundNote('write the provider requirement as { source = "cloudflare/cloudflare", version = "~> 5" }.')
+            // each entry is an object { source, version } (or, in the old style, a version string)
+            if ((ex.k === 'tmpl' && ex.parts.every((x) => typeof x === 'string')) || (ex.k === 'lit' && typeof ex.v === 'number')) {
+              if (!validConstraint(ex.k === 'lit' ? String(ex.v) : ex.parts.join(''))) err1('Invalid version constraint', 'This string does not use correct version constraint syntax.', ex.line, b.ctx)
+              else note(`the old string form of required_providers isn't simulated. Write ${name} = { source = "cloudflare/cloudflare", version = "~> 5" }.`)
+              continue
+            }
+            if (ex.k !== 'obj') { err1('Invalid required_providers object', 'required_providers entries must be strings or objects.', ex.line, b.ctx); continue }
             const f = Object.fromEntries(ex.fields.map((x) => [x.key, x.value]))
-            for (const key of Object.keys(f)) if (!['source', 'version'].includes(key)) throw new PlaygroundNote(`"${key}" in required_providers isn't simulated.`)
-            const source = f.source ? staticString(f.source, b.ctx) : 'hashicorp/cloudflare'
-            if (source.replace(/^registry\.terraform\.io\//, '') !== 'cloudflare/cloudflare') throw new PlaygroundNote(`the provider source "${source}" isn't simulated. Cloudflare's provider is "cloudflare/cloudflare".`)
-            if (f.version && !satisfies(CF_VERSION, staticString(f.version, b.ctx))) throw new PlaygroundNote(`this page simulates cloudflare/cloudflare ${CF_VERSION}, which doesn't match "${staticString(f.version, b.ctx)}". A real terraform init would install a matching version instead.`)
-            cfg.hasRequiredProviders = true
+            const extra = Object.keys(f).find((key) => !['source', 'version'].includes(key))
+            if (extra) { note(`"${extra}" in required_providers isn't simulated.`); continue }
+            if (name !== 'cloudflare') { note(`only the cloudflare provider is simulated on this page, not "${name}".`); continue }
+            guard(() => {
+              const fieldText = (fx, refMsg) => {
+                let refs = false, varRef = false
+                const v = evalExpr(fx, (ref) => { refs = true; if (ref.parts[0] === 'var') varRef = true; return UNKNOWN })
+                if (refs) throw new TfDiag(...(varRef && refMsg[2] ? refMsg[2] : refMsg.slice(0, 2)), fx.line, b.ctx)
+                try { return convert(v, 'string') } catch (e) { if (!(e instanceof ConvError)) throw e; throw new TfDiag('Incorrect value type', `Invalid expression value: ${e.message}.`, fx.line, b.ctx) }
+              }
+              const source = f.source ? fieldText(f.source, ['Variables not allowed', 'Variables may not be used here.']) : 'hashicorp/cloudflare'
+              let version = null
+              if (f.version) {
+                version = fieldText(f.version, ['Invalid provider version', 'The provider version can only reference constant input variables and local values.', ['Unknown provider version', 'Only literal values and const variables can be evaluated during init.']])
+                if (!validConstraint(version)) throw new TfDiag('Invalid version constraint', 'This string is not a valid version constraint.', f.version.line, b.ctx)
+              }
+              const ptype = source.split('/').at(-1)
+              if (!/^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/.test(ptype)) throw new TfDiag('Invalid provider type', `Invalid provider type "${ptype}" in source "${source}": must contain only letters, digits, and dashes, and may not use leading or trailing dashes"`, f.source.line, b.ctx)
+              if (source.replace(/^registry\.terraform\.io\//, '') !== 'cloudflare/cloudflare') { note(`the provider source "${source}" isn't simulated. Cloudflare's provider is "cloudflare/cloudflare".`); return }
+              if (version !== null && !satisfies(CF_VERSION, version)) { note(`this page simulates cloudflare/cloudflare ${CF_VERSION}, which doesn't match "${version}". A real terraform init would install a matching version instead.`); return }
+              cfg.hasRequiredProviders = true
+            }, 1)
           }
-        } else if (['backend', 'cloud', 'provider_meta'].includes(nb.type)) throw new PlaygroundNote(`a "${nb.type}" block isn't simulated; state stays in this page.`)
+          for (const bb of nb.blocks) err1(`Unexpected "${bb.type}" block`, 'Blocks are not allowed here.', bb.line, b.ctx)
+        } else if (['backend', 'cloud', 'provider_meta'].includes(nb.type)) note(`a "${nb.type}" block isn't simulated; state stays in this page.`)
         else unsupportedBlock(nb, b.ctx, ['required_providers', 'backend', 'cloud', 'provider_meta'])
       }
     } else if (b.type === 'provider') {
       if (b.labels.length !== 1) { err1('Missing name for provider', 'All provider blocks must have 1 labels (name).', b.line, null); continue }
-      if (b.labels[0] !== 'cloudflare') throw new PlaygroundNote(`only the cloudflare provider is simulated on this page, not "${b.labels[0]}".`)
-      const known = ['api_key', 'api_token', 'api_user_service_key', 'base_url', 'email', 'user_agent_operator_suffix']
-      for (const [k, ex] of Object.entries(b.attrs)) {
-        if (k === 'alias') throw new PlaygroundNote('provider aliases aren\'t simulated.')
-        if (k === 'base_url') throw new PlaygroundNote('a custom base_url isn\'t simulated; this page always talks to its own simulated API.')
-        if (!known.includes(k)) providerDiags.push(new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...known, 'alias'])}`, ex.line, b.ctx))
-      }
-      for (const nb of b.blocks) providerDiags.push(new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx))
+      if (b.labels[0] !== 'cloudflare') { note(`only the cloudflare provider is simulated on this page, not "${b.labels[0]}".`); continue }
+      if ('alias' in b.attrs) { note('provider aliases aren\'t simulated.'); continue }
+      if (declared.provider) { err1('Duplicate provider configuration', `A default (non-aliased) provider configuration for "cloudflare" was already given at ${declared.provider}. If multiple configurations are required, set the "alias" argument for alternative configurations.`, b.line, null); continue }
+      declared.provider = b.range
+      providerBlocks.push(b)
     } else if (b.type === 'variable') {
       if (b.labels.length !== 1) { err1('Missing name for variable', 'All variable blocks must have 1 labels (name).', b.line, null); continue }
       const name = b.labels[0]
@@ -1360,17 +1641,27 @@ function tfLoad(src) {
       let bad = false
       for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, known); bad = true }
       for (const nb of b.blocks) {
-        if (nb.type === 'validation') throw new PlaygroundNote('variable validation blocks aren\'t simulated.')
+        if (nb.type === 'validation') { note('variable validation blocks aren\'t simulated.'); continue }
         unsupportedBlock(nb, b.ctx, ['validation']); bad = true
       }
       if (bad) continue
-      for (const k of ['ephemeral', 'const', 'deprecated', 'sensitive']) if (k in b.attrs) throw new PlaygroundNote(`the variable argument "${k}" isn't simulated on this page.`)
-      if (!('default' in b.attrs)) throw new PlaygroundNote(`var.${name} has no default, so Terraform would stop and ask you to type a value. Give it a default to run this demo.`)
-      try {
-        let value = evalExpr(b.attrs.default, () => { throw new TfDiag('Variables not allowed', 'Variables may not be used here.', b.attrs.default.line, b.ctx) })
-        if (b.attrs.type) value = convertType(value, typeName(b.attrs.type), b)
-        cfg.vars[name] = value
-      } catch (e) { if (e instanceof TfDiag) { e.ctx ??= b.ctx; e.line ??= b.attrs.default.line; e.phase = 1; diags.push(e) } else throw e }
+      const meta = {}
+      if (b.attrs.description) metaValue(b.attrs.description, 'string', b.ctx)
+      for (const k of ['sensitive', 'nullable', 'ephemeral']) if (b.attrs[k]) meta[k] = metaValue(b.attrs[k], 'bool', b.ctx)
+      let want = 'dynamic'
+      if (b.attrs.type) { const t = guard(() => parseTypeExpr(b.attrs.type, b.ctx), 1); if (t === undefined) continue; want = t }
+      if (!('default' in b.attrs)) { note(`var.${name} has no default, so Terraform would stop and ask you to type a value. Give it a default to run this demo.`); continue }
+      const def = b.attrs.default
+      guard(() => {
+        const value = evalExpr(def, () => { throw new TfDiag('Variables not allowed', 'Variables may not be used here.', def.line, b.ctx) })
+        if (value === null && meta.nullable === false) throw new TfDiag('Invalid default value for variable', 'A null default value is not valid when nullable=false.', def.line, b.ctx)
+        if (b.attrs.type) (cfg.varTypes ??= {})[name] = want
+        try { cfg.vars[name] = convert(value, want) }
+        catch (e) { if (!(e instanceof ConvError)) throw e; throw new TfDiag('Invalid default value for variable', `This default value is not compatible with the variable's type constraint: ${e.message}.`, def.line, b.ctx) }
+      }, 1)
+      if (meta.sensitive) note('sensitive variables aren\'t simulated on this page.')
+      if (meta.ephemeral) note('ephemeral variables aren\'t simulated on this page.')
+      for (const k of ['const', 'deprecated']) if (k in b.attrs) note(`the variable argument "${k}" isn't simulated on this page.`)
     } else if (b.type === 'resource') {
       if (b.labels.length !== 2) { err1('Missing name for resource', 'All resource blocks must have 2 labels (type, name).', b.line, null); continue }
       const [type, name] = b.labels
@@ -1380,29 +1671,39 @@ function tfLoad(src) {
       declared.resource[addr] = b.range
       const spec = TF_TYPES[type]
       if (!spec) {
-        if (!type.startsWith('cloudflare_')) throw cfNote(type)
-        if (CF_RESOURCE_TYPES.has(type)) throw new PlaygroundNote(`${type} is a real resource type in cloudflare/cloudflare ${CF_VERSION}, but this page only simulates cloudflare_r2_bucket and cloudflare_workers_script, so nothing was planned.`)
+        if (!type.startsWith('cloudflare_')) { note(cfNote(type)); continue }
+        if (CF_RESOURCE_TYPES.has(type)) { note(`${type} is a real resource type in cloudflare/cloudflare ${CF_VERSION}, but this page only simulates cloudflare_r2_bucket and cloudflare_workers_script, so nothing was planned.`); continue }
         err('Invalid resource type', `The provider cloudflare/cloudflare does not support resource type "${type}".${didYouMean(type, CF_RESOURCE_TYPES)}`, b.line, b.ctx); continue
       }
+      const schema = schemaAttrs(type)
+      // problems found in this resource are kept with it: like Terraform's validate walk, a resource
+      // whose dependency failed isn't checked at all (see below)
+      const r = { addr, type, name, spec, exprs: b.attrs, line: b.line, ctx: b.ctx, deps: new Set(), diags: [], refDiags: [], notes: [], refAttrs: [], cfg }
+      const rerr = (...a) => r.diags.push(new TfDiag(...a))
       for (const nb of b.blocks) {
-        if (['lifecycle', 'provisioner', 'connection', 'dynamic'].includes(nb.type)) throw new PlaygroundNote(`"${nb.type}" blocks aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`)
-        unsupportedBlock(nb, b.ctx, ['lifecycle', 'provisioner', 'connection', 'dynamic'], 2)
+        if (['lifecycle', 'provisioner', 'connection', 'dynamic'].includes(nb.type)) { r.notes.push(`"${nb.type}" blocks aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`); continue }
+        rerr('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.${didYouMean(nb.type, ['lifecycle', 'provisioner', 'connection', 'dynamic'])}`, nb.line, b.ctx)
       }
-      const n0 = diags.length
       for (const [k, ex] of Object.entries(b.attrs)) {
-        if (META_ARGS.includes(k)) throw new PlaygroundNote(`the "${k}" meta-argument isn't simulated, so nothing was planned. Remove it to run this demo (${addr}).`)
-        if (spec.computedOnly.includes(k)) { err('Invalid Configuration for Read-Only Attribute', `Cannot set value for this attribute as the provider has marked it as read-only. Remove the configuration line setting the value.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable and read-only attributes that are supported.`, ex.line, b.ctx, { withAddr: addr }); continue }
-        if (!allAttrs(spec).includes(k)) { unsupportedArg(k, ex, b.ctx, [...allAttrs(spec), ...META_ARGS], 2); continue }
+        if (META_ARGS.includes(k)) { r.notes.push(`the "${k}" meta-argument isn't simulated, so nothing was planned. Remove it to run this demo (${addr}).`); continue }
+        if (!schema[k]) { rerr('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...Object.keys(schema), ...META_ARGS])}`, ex.line, b.ctx); continue }
+        const fl = schema[k][1]
+        if (!fl.includes('r') && !fl.includes('o')) {
+          // the value is still evaluated and type-checked before the provider says it's read-only
+          try {
+            convert(evalExpr(ex, () => UNKNOWN), schemaType(schema[k][0]))
+            rerr('Invalid Configuration for Read-Only Attribute', `Cannot set value for this attribute as the provider has marked it as read-only. Remove the configuration line setting the value.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable and read-only attributes that are supported.`, ex.line, b.ctx, { withAddr: addr })
+          } catch (e) {
+            if (e instanceof ConvError) rerr('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${e.message}.`, ex.line, b.ctx, { span: [ex.line, ex.endLine ?? ex.line] })
+            else if (e instanceof TfDiag) r.diags.push(e)
+            else if (e instanceof PlaygroundNote) r.notes.push(e.message)
+            else throw e
+          }
+          continue
+        }
+        r.refAttrs.push(k)
       }
-      for (const r of spec.required) if (!(r in b.attrs)) err('Missing required argument', `The argument "${r}" is required, but no definition was found.`, b.line, b.ctx)
-      const r = { addr, type, name, spec, exprs: b.attrs, line: b.line, ctx: b.ctx, deps: new Set() }
-      if (diags.length === n0) {
-        // values written literally are checked now, like `terraform validate`; references are checked at plan time
-        try { checkArgs(r, Object.fromEntries(Object.entries(b.attrs).map(([k, ex]) => [k, evalExpr(ex, () => UNKNOWN)]))) }
-        catch (e) { if (e instanceof TfDiag) diags.push(e); else throw e }
-        for (const k of Object.keys(b.attrs)) if (!spec.simulated.includes(k)) throw new PlaygroundNote(`the ${type} argument "${k}" isn't simulated, so nothing was planned. This page simulates: ${spec.simulated.join(', ')}.`)
-        if (spec.kind === 'worker' && !('content' in b.attrs)) throw new PlaygroundNote(`a Worker without "content" isn't simulated (${addr}).`)
-      }
+      for (const [k, [, fl]] of Object.entries(schema)) if (fl.includes('r') && !(k in b.attrs)) rerr('Missing required argument', `The argument "${k}" is required, but no definition was found.`, b.line, b.ctx)
       cfg.res[addr] = r
     } else if (b.type === 'output') {
       if (b.labels.length !== 1) { err1('Missing name for output', 'All output blocks must have 1 labels (name).', b.line, null); continue }
@@ -1414,38 +1715,65 @@ function tfLoad(src) {
       let bad = false
       for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, known); bad = true }
       for (const nb of b.blocks) {
-        if (nb.type === 'precondition') throw new PlaygroundNote('output preconditions aren\'t simulated.')
+        if (nb.type === 'precondition') { note('output preconditions aren\'t simulated.'); continue }
         unsupportedBlock(nb, b.ctx, ['precondition']); bad = true
       }
       if (!b.attrs.value) { err1('Missing required argument', 'The argument "value" is required, but no definition was found.', b.line, b.ctx); bad = true }
       if (bad) continue
-      if (b.attrs.ephemeral) {
-        const eph = evalExpr(b.attrs.ephemeral, () => { throw new PlaygroundNote('a computed "ephemeral" value isn\'t simulated.') })
-        if (typeof eph !== 'boolean') { err('Unsuitable value type', 'Unsuitable value: a bool is required', b.attrs.ephemeral.line, b.ctx); continue }
-        if (eph) { err('Ephemeral output not allowed', 'Ephemeral outputs are not allowed in context of a root module', b.line, null); continue }
+      if (b.attrs.description) metaValue(b.attrs.description, 'string', b.ctx)
+      const sensitive = b.attrs.sensitive ? metaValue(b.attrs.sensitive, 'bool', b.ctx) : false
+      const eph = b.attrs.ephemeral ? metaValue(b.attrs.ephemeral, 'bool', b.ctx) : false
+      if (eph) { err('Ephemeral output not allowed', 'Ephemeral outputs are not allowed in context of a root module', b.line, null); continue }
+      if (b.attrs.depends_on) {
+        if (b.attrs.depends_on.k !== 'list') { err1('Invalid expression', 'A static list expression is required.', b.attrs.depends_on.line, b.ctx); continue }
+        note('depends_on on outputs isn\'t simulated.')
       }
-      if (b.attrs.depends_on) throw new PlaygroundNote('depends_on on outputs isn\'t simulated.')
-      if (b.attrs.sensitive) throw new PlaygroundNote('sensitive outputs aren\'t simulated.')
+      if (sensitive) note('sensitive outputs aren\'t simulated.')
       cfg.outputs[name] = { expr: b.attrs.value, line: b.line, ctx: b.ctx }
     } else if (b.type === 'data') {
       const type = b.labels[0] ?? ''
       if (b.labels.length !== 2) { err1('Missing name for data', 'All data blocks must have 2 labels (type, name).', b.line, null); continue }
       if (!VALID_NAME.test(b.labels[1])) { err1('Invalid data source name', NAME_RULE, b.line, b.ctx); continue }
-      if (!type.startsWith('cloudflare_')) throw cfNote(type)
+      if (!type.startsWith('cloudflare_')) { note(cfNote(type)); continue }
       if (!CF_DATA_TYPES.has(type)) { err('Invalid data source', `The provider cloudflare/cloudflare does not support data source "${type}".${didYouMean(type, CF_DATA_TYPES)}`, b.line, b.ctx); continue }
-      throw new PlaygroundNote(`${type} is a real data source in cloudflare/cloudflare ${CF_VERSION}, but "data" blocks aren't simulated on this page, so nothing was planned.`)
+      note(`${type} is a real data source in cloudflare/cloudflare ${CF_VERSION}, but "data" blocks aren't simulated on this page, so nothing was planned.`)
+    } else if (b.type === 'required_providers') {
+      err1('Invalid required_providers block', 'A "required_providers" block must be nested inside a "terraform" block.', b.line, null)
     } else if (['module', 'locals', 'moved', 'import', 'removed', 'check', 'ephemeral'].includes(b.type)) {
-      throw new PlaygroundNote(`"${b.type}" blocks aren't simulated on this page, so nothing was planned.`)
+      note(`"${b.type}" blocks aren't simulated on this page, so nothing was planned.`)
     } else unsupportedBlock(b, null, TOP_BLOCKS)
   }
-  if (!diags.length && !cfg.hasRequiredProviders && Object.keys(cfg.res).length) throw new PlaygroundNote('without a required_providers entry for cloudflare/cloudflare, Terraform looks for "hashicorp/cloudflare", which doesn\'t exist, so terraform init fails. Keep the terraform { required_providers { ... } } block.')
+  // provider configuration: types first, then the provider's own validators (variables are known by now)
+  for (const b of providerBlocks) {
+    const schema = schemaAttrs('provider'), vals = {}
+    for (const [k, ex] of Object.entries(b.attrs)) {
+      if (!schema[k]) { providerDiags.push(new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...Object.keys(schema), 'alias'])}`, ex.line, b.ctx)); continue }
+      if (k === 'base_url') { note('a custom base_url isn\'t simulated; this page always talks to its own simulated API.'); continue }
+      try { vals[k] = convert(evalExpr(ex, resolver(cfg, {})), 'string') }
+      catch (e) {
+        if (e instanceof ConvError) providerDiags.push(new TfDiag('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${e.message}.`, ex.line, b.ctx, { span: [ex.line, ex.endLine ?? ex.line] }))
+        else if (e instanceof TfDiag) providerDiags.push(e)
+        else if (e instanceof PlaygroundNote) note(e.message)
+        else throw e
+      }
+    }
+    for (const nb of b.blocks) providerDiags.push(new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx))
+    if (providerDiags.length) continue
+    const withAddr = 'provider["registry.terraform.io/cloudflare/cloudflare"]'
+    if (typeof vals.api_token === 'string' && !/^[A-Za-z0-9_-]{40,}$/.test(vals.api_token)) providerDiags.push(new TfDiag('Invalid Attribute Value', 'Attribute api_token API tokens must only contain characters a-z, A-Z, 0-9, hyphens and underscores', b.attrs.api_token.line, b.ctx, { withAddr }))
+    if (typeof vals.api_key === 'string' && !/^[0-9a-zA-Z_-]{37,}$/.test(vals.api_key)) providerDiags.push(new TfDiag('Invalid Attribute Value', 'Attribute api_key API key must only contain characters 0-9, a-z, A-Z, hyphens and underscores', b.attrs.api_key.line, b.ctx, { withAddr }))
+    if (vals.api_key != null && vals.email == null) providerDiags.push(new TfDiag('Invalid Attribute Combination', 'Attribute "email" must be specified when "api_key" is specified', b.attrs.api_key.line, b.ctx, { withAddr }))
+  }
+  if (!diags.length && !notes.length && !cfg.hasRequiredProviders && Object.keys(cfg.res).length) note('without a required_providers entry for cloudflare/cloudflare, Terraform looks for "hashicorp/cloudflare", which doesn\'t exist, so terraform init fails. Keep the terraform { required_providers { ... } } block.')
   // references: every one must point at something declared, and at an attribute that exists
   const check = (owner, ctx) => (ref) => {
     const [root, a, b] = ref.parts
     if (root === 'var') {
       if (a === undefined) throw new TfDiag('Invalid reference', 'The "var" object cannot be accessed directly. Instead, access one of its attributes.', ref.line, ctx)
-      if (!(a in cfg.vars) && !declared.variable[a]) throw new TfDiag('Reference to undeclared input variable', `An input variable with the name "${a}" has not been declared. This variable can be declared with a variable "${a}" {} block.`, ref.line, ctx)
-      if (ref.parts.length > 2) throw new PlaygroundNote('attribute access on a variable value isn\'t simulated.')
+      if (!declared.variable[a]) {
+        const s = nameSuggestion(a, Object.keys(declared.variable))
+        throw new TfDiag('Reference to undeclared input variable', `An input variable with the name "${a}" has not been declared. ${s ? `Did you mean "${s}"?` : `This variable can be declared with a variable "${a}" {} block.`}`, ref.line, ctx)
+      }
       return
     }
     if (['local', 'data', 'module', 'path', 'terraform', 'count', 'each', 'self'].includes(root)) throw new PlaygroundNote(`"${root}." references aren't simulated on this page.`)
@@ -1457,25 +1785,60 @@ function tfLoad(src) {
       throw new TfDiag('Reference to undeclared resource', `A managed resource "${root}" "${a}" has not been declared in the root module.`, ref.line, ctx)
     }
     if (b === undefined) throw new PlaygroundNote(`referring to a whole resource (${addr}) isn't simulated; refer to one attribute, such as ${addr}.id.`)
-    if (!allAttrs(r.spec).includes(b)) throw new TfDiag('Unsupported attribute', `This object has no argument, nested block, or exported attribute named "${b}".${didYouMean(b, allAttrs(r.spec))}`, ref.line, ctx)
+    const names = Object.keys(schemaAttrs(r.type))
+    if (!names.includes(b)) throw new TfDiag('Unsupported attribute', `This object has no argument, nested block, or exported attribute named "${b}".${didYouMean(b, names)}`, ref.line, ctx)
     if (ref.parts.length > 3) throw new PlaygroundNote('nested attribute access on a resource isn\'t simulated.')
     if (owner) {
-      if (addr === owner.addr) throw new TfDiag('Self-referential block', `Configuration for ${addr} may not refer to itself.`, ref.line, ctx)
+      if (owner.addr && addr === owner.addr) throw new TfDiag('Self-referential block', `Configuration for ${addr} may not refer to itself.`, ref.line, ctx)
       owner.deps.add(addr)
     }
   }
-  const guard = (fn) => { try { fn() } catch (e) { if (e instanceof TfDiag) diags.push(e); else throw e } }
-  for (const r of Object.values(cfg.res)) Object.values(r.exprs).forEach((ex) => guard(() => walkExpr(ex, check(r, r.ctx), r.ctx)))
-  for (const o of Object.values(cfg.outputs)) guard(() => walkExpr(o.expr, check(null, o.ctx), o.ctx))
+  const own = (r, fn, into = 'diags') => { try { fn() } catch (e) { if (e instanceof TfDiag) r[into].push(e); else if (e instanceof PlaygroundNote) r.notes.push(e.message); else throw e } }
+  // a resource's bad references are found first; when there are any, Terraform reports only those for it
+  for (const r of Object.values(cfg.res)) {
+    for (const k of r.refAttrs) own(r, () => walkExpr(r.exprs[k], check(r, r.ctx), r.ctx), 'refDiags')
+    if (r.refDiags.length) r.diags = r.refDiags
+  }
+  // values written literally are checked now, like `terraform validate`; references are checked at plan time
+  for (const r of Object.values(cfg.res)) {
+    if (r.diags.length) continue
+    const n1 = r.notes.length
+    own(r, () => checkArgs(r, Object.fromEntries(r.refAttrs.map((k) => [k, evalExpr(r.exprs[k], () => UNKNOWN)]))))
+    if (!r.diags.length && r.notes.length === n1) {
+      const unsim = r.refAttrs.find((k) => !r.spec.simulated.includes(k))
+      if (unsim) r.notes.push(`the ${r.type} argument "${unsim}" isn't simulated, so nothing was planned. This page simulates: ${r.spec.simulated.join(', ')}.`)
+    }
+  }
+  // report in dependency order, skipping anything that depends on a resource that failed
+  const failedOrSkipped = new Set(), emitted = new Set()
+  const emit = (a, stack = []) => {
+    if (emitted.has(a) || stack.includes(a)) return
+    const r = cfg.res[a]
+    for (const d of r.deps) if (cfg.res[d]) emit(d, [...stack, a])
+    emitted.add(a)
+    if ([...r.deps].some((d) => failedOrSkipped.has(d))) { failedOrSkipped.add(a); return }
+    if (r.diags.length) { failedOrSkipped.add(a); diags.push(...r.diags) }
+    notes.push(...r.notes)
+  }
+  Object.keys(cfg.res).forEach((a) => emit(a))
+  for (const o of Object.values(cfg.outputs)) {
+    const ob = { addr: null, deps: new Set(), diags: [], notes: [] }
+    own(ob, () => walkExpr(o.expr, check(ob, o.ctx), o.ctx))
+    if ([...ob.deps].some((d) => failedOrSkipped.has(d))) continue
+    diags.push(...ob.diags); notes.push(...ob.notes)
+  }
   if (Object.keys(declared.resource).length) diags.push(...providerDiags)
+  // diagnostics raised while evaluating an expression get the enclosing block as their context
+  for (const d of diags) if (d.line && d.ctx === undefined) d.ctx = ctxAtLine(src, d.line)
   const p1 = diags.filter((d) => d.phase === 1)
   if (p1.length) diags.splice(0, diags.length, ...p1)
   if (diags.length) {
-    const sorted = diags.map((d, i) => [d, i]).sort((x, y) => ((x[0].line ?? 0) - (y[0].line ?? 0)) || (x[1] - y[1])).map((x) => x[0])
+    const sorted = diags.map((d, i) => [d, i]).sort((x, y) => ((x[0].line ?? 0) - (y[0].line ?? 0)) || ((x[0].col ?? 0) - (y[0].col ?? 0)) || (x[1] - y[1])).map((x) => x[0])
     const first = sorted[0]
     first.more = [...(first.more ?? []), ...sorted.slice(1)]
     throw first
   }
+  if (notes.length) throw new PlaygroundNote(notes[0])
   // order resources so dependencies come first
   const seen = {}
   const visit = (a, path) => {
@@ -1503,17 +1866,6 @@ function staticString(ex, ctx) {
   if (typeof v !== 'string') throw new TfDiag('Invalid string', 'A string value is required here.', ex.line, ctx)
   return v
 }
-function typeName(ex) {
-  if (ex.k === 'ref' && ex.parts.length === 1 && ['string', 'number', 'bool', 'any'].includes(ex.parts[0])) return ex.parts[0]
-  throw new PlaygroundNote('only the variable types string, number, bool and any are simulated.')
-}
-function convertType(v, type, b) {
-  const bad = (what) => new TfDiag('Invalid default value for variable', `This default value is not compatible with the variable's type constraint: ${what} required.`, b.attrs.default.line, b.ctx)
-  if (type === 'any' || v === null) return v
-  if (type === 'string') { if (typeof v === 'object') throw bad('string'); return String(v) }
-  if (type === 'number') { if (typeof v === 'number') return v; if (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))) return Number(v); throw bad('a number is') }
-  if (type === 'bool') { if (typeof v === 'boolean') return v; if (v === 'true' || v === 'false') return v === 'true'; throw bad('a bool is') }
-}
 function evalExpr(ex, resolve) {
   switch (ex.k) {
     case 'lit': return ex.v
@@ -1530,58 +1882,150 @@ function evalExpr(ex, resolve) {
         if (typeof part === 'string') { out += part; continue }
         const v = evalExpr(part.expr, resolve)
         if (v === UNKNOWN) return UNKNOWN
-        if (v === null) throw new TfDiag('Invalid template interpolation value', 'The expression result is null. Cannot include a null value in a string template.', ex.line, null)
-        if (typeof v === 'object') throw new TfDiag('Invalid template interpolation value', 'Cannot include the given value in a string template: string required.', ex.line, null)
+        if (v === null) throw new TfDiag('Invalid template interpolation value', 'The expression result is null. Cannot include a null value in a string template.', ex.line)
+        if (typeof v === 'object') throw new TfDiag('Invalid template interpolation value', 'Cannot include the given value in a string template: string required.', ex.line)
         out += String(v)
       }
       return out
     }
     case 'call': {
       const path = evalExpr(ex.args[0], resolve)
-      if (typeof path !== 'string') throw new TfDiag('Invalid function argument', 'Invalid value for "path" parameter: string required.', ex.line, null)
+      if (typeof path !== 'string') throw new TfDiag('Invalid function argument', 'Invalid value for "path" parameter: string required.', ex.line, undefined, { values: ['while calling file(path)'] })
       const key = path.replace(/^\.\//, '')
-      if (!(key in SIM_FILES)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: no file exists at "${path}"; this function works only with files that are distributed as part of the configuration source code, so if this file will be created by a resource in this configuration you must instead obtain this result from an attribute of that resource.`, ex.line, null)
+      if (!(key in SIM_FILES)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: no file exists at "${path}"; this function works only with files that are distributed as part of the configuration source code, so if this file will be created by a resource in this configuration you must instead obtain this result from an attribute of that resource.`, ex.line, undefined, { values: ['while calling file(path)'] })
       return SIM_FILES[key]
     }
   }
 }
 const resolver = (cfg, values) => (ref) => {
-  if (ref.parts[0] === 'var') return cfg.vars[ref.parts[1]]
+  if (ref.parts[0] === 'var') {
+    let v = cfg.vars[ref.parts[1]]
+    for (const step of ref.parts.slice(2)) {
+      if (v === UNKNOWN) return UNKNOWN
+      if (typeof step === 'number' && Array.isArray(v) && Number.isInteger(step) && step >= 0 && step < v.length) v = v[step]
+      else if (typeof step === 'string' && isObj(v) && step in v) v = v[step]
+      else throw new PlaygroundNote(`looking up ${ref.parts.map((x, i) => (typeof x === 'number' ? `[${x}]` : i ? `.${x}` : x)).join('')} isn't simulated on this page.`)
+    }
+    return v
+  }
   const v = values[`${ref.parts[0]}.${ref.parts[1]}`]
   if (!v) return UNKNOWN
   return ref.parts[2] in v ? (v[ref.parts[2]] ?? null) : null
 }
-// What the provider would accept for each simulated argument (types and values).
-function checkArgs(r, attrs) {
-  const kindOf = (v) => Array.isArray(v) ? 'tuple' : v && typeof v === 'object' ? 'object' : typeof v === 'boolean' ? 'bool' : typeof v
-  const typeErr = (k, what, v) => new TfDiag('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${what}${v !== undefined && typeof v === 'object' ? `, but have ${kindOf(v)}` : ''}.`, r.exprs[k].line, r.ctx)
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === null && r.spec.required.includes(k))
-      throw new TfDiag('Missing Configuration for Required Attribute', `Must set a configuration value for the ${k} attribute as the provider has marked it as required.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable attributes that are required.`, r.exprs[k].line, r.ctx, { withAddr: r.addr })
-    if (v === UNKNOWN || v === null) continue
-    if (['account_id', 'name', 'script_name', 'content', 'compatibility_date', 'usage_model', 'storage_class'].includes(k) && typeof v !== 'string') {
-      if (typeof v === 'number' || typeof v === 'boolean') { attrs[k] = String(v); continue }
-      throw typeErr(k, 'string required', v)
+// Where a nested value was written, for diagnostics that point at one field (bindings[0].type).
+function exprAt(ex, path) {
+  let cur = ex
+  for (const step of path) {
+    if (!cur) return null
+    if (typeof step === 'number') cur = cur.k === 'list' ? cur.items[step] : null
+    else cur = cur.k === 'obj' ? cur.fields.find((f) => f.key === step)?.value : null
+  }
+  return cur
+}
+const R2_JURISDICTIONS = ['default', 'eu', 'fedramp', 'us', 'fedramp-high']
+const R2_LOCATIONS = ['apac', 'eeur', 'enam', 'weur', 'wnam', 'oc']
+const R2_STORAGE = ['Standard', 'InfrequentAccess']
+const BINDING_TYPES = ['ai', 'ai_search', 'ai_search_namespace', 'messaging', 'analytics_engine', 'artifacts', 'assets', 'browser', 'd1', 'data_blob', 'dispatch_namespace', 'durable_object_namespace', 'hyperdrive', 'inherit', 'images', 'json', 'kv_namespace', 'media', 'mtls_certificate', 'plain_text', 'pipelines', 'k2', 'queue', 'ratelimit', 'r2_bucket', 'secret_text', 'send_email', 'service', 'tail_consumer', 'text_blob', 'vectorize', 'version_metadata', 'secrets_store_secret', 'flagship', 'secret_key', 'workflow', 'wasm_module', 'vpc_service', 'vpc_network']
+// What Terraform and the provider check for a resource's arguments, in the same order:
+// value types (Terraform), then required values and the provider's validators. Returns the converted values.
+// "cloudflare_r2_bucket.uploads.name is a string": what each reference in an expression stands for
+function exprValues(ex, r, refVal) {
+  const refs = [], seen = new Set()
+  const walk = (e) => {
+    if (!e) return
+    if (e.k === 'ref') { const t = e.parts.map((x, i) => (typeof x === 'number' ? `[${x}]` : i ? `.${x}` : x)).join(''); if (!seen.has(t)) { seen.add(t); refs.push([t, e]) } }
+    else if (e.k === 'list') e.items.forEach(walk)
+    else if (e.k === 'obj') e.fields.forEach((f) => walk(f.value))
+    else if (e.k === 'tmpl') e.parts.forEach((x) => typeof x === 'object' && walk(x.expr))
+    else if (e.k === 'call') e.args.forEach(walk)
+  }
+  walk(ex)
+  const out = []
+  for (const [text, ref] of refs.sort((a, b) => a[0].localeCompare(b[0]))) {
+    let v = UNKNOWN
+    try { v = refVal ? refVal(ref) : UNKNOWN } catch { v = UNKNOWN }
+    if (v !== UNKNOWN) {
+      if (v === null) out.push(`${text} is null`)
+      else if (typeof v === 'string') out.push(`${text} is ${JSON.stringify(v)}`)
+      else if (typeof v !== 'object') out.push(`${text} is ${v}`)
+      else out.push(`${text} is ${Array.isArray(v) ? `tuple with ${v.length} element${v.length === 1 ? '' : 's'}` : `object with ${Object.keys(v).length} attribute${Object.keys(v).length === 1 ? '' : 's'}`}`)
+      continue
     }
-    if (k === 'logpush' && typeof v !== 'boolean') { if (v === 'true' || v === 'false') { attrs[k] = v === 'true'; continue } throw typeErr(k, typeof v === 'object' ? 'bool required' : 'a bool is required', v) }
-    if (k === 'storage_class' && !['Standard', 'InfrequentAccess'].includes(v)) throw new PlaygroundNote(`storage_class "${v}" isn't simulated. This page supports "Standard" and "InfrequentAccess".`)
-    if (k === 'usage_model' && v !== 'standard') throw new PlaygroundNote(`usage_model "${v}" isn't simulated. This page supports "standard".`)
-    if (k === 'bindings') {
-      if (!Array.isArray(v)) throw typeErr(k, 'list of object required', v)
-      v.forEach((b, i) => {
-        if (!b || typeof b !== 'object' || Array.isArray(b)) throw typeErr(k, `element ${i}: object required`, b)
-        for (const need of ['name', 'type']) if (b[need] === undefined || b[need] === null) throw typeErr(k, `element ${i}: attribute "${need}" is required`)
-        if (!['r2_bucket', 'plain_text'].includes(b.type)) throw new PlaygroundNote(`binding type "${b.type}" isn't simulated. This page supports r2_bucket and plain_text.`)
-        const allowed = b.type === 'r2_bucket' ? ['type', 'name', 'bucket_name'] : ['type', 'name', 'text']
-        for (const key of Object.keys(b)) if (!allowed.includes(key)) throw new PlaygroundNote(`the binding field "${key}" isn't simulated for ${b.type}. This page supports: ${allowed.join(', ')}.`)
-      })
+    let t = null
+    const [root, a, b] = ref.parts
+    if (root === 'var' && ref.parts.length === 2) t = r.cfg?.varTypes?.[a] ?? null
+    else if (ref.parts.length === 3 && r.cfg?.res[`${root}.${a}`]) { const sp = schemaAttrs(root)?.[b]; if (sp) t = schemaType(sp[0]) }
+    if (t && t !== 'dynamic') out.push(`${text} is a ${friendly(t)}`)
+  }
+  return out
+}
+function checkArgs(r, attrs, refVal) {
+  const schema = schemaAttrs(r.type)
+  const chain = (ds) => { const [first, ...rest] = ds; first.more = [...(first.more ?? []), ...rest]; return first }
+  const out = {}, typeErrs = []
+  for (const [k, v] of Object.entries(attrs)) {
+    const ex = r.exprs[k]
+    try { out[k] = convert(v, schemaType(schema[k][0])) }
+    catch (e) { if (!(e instanceof ConvError)) throw e; typeErrs.push(new TfDiag('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${e.message}.`, ex.line, r.ctx, { span: [ex.line, ex.endLine ?? ex.line], values: exprValues(ex, r, refVal) })) }
+  }
+  if (typeErrs.length) throw chain(typeErrs)
+  const diags = []
+  for (const [k, v] of Object.entries(out)) if (v === '' && schema[k][1].includes('r')) throw new PlaygroundNote(`an empty ${k} isn't simulated. Terraform would plan it, and Cloudflare would then reject it.`)
+  for (const [k, v] of Object.entries(out)) if (v === null && schema[k][1].includes('r'))
+    diags.push(new TfDiag('Missing Configuration for Required Attribute', `Must set a configuration value for the ${k} attribute as the provider has marked it as required.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable attributes that are required.`, r.exprs[k].line, r.ctx, { withAddr: r.addr }))
+  const oneOf = (path, line, allowed, v, ci = false) => {
+    if (typeof v !== 'string') return
+    if ((ci ? allowed.includes(v.toLowerCase()) : allowed.includes(v))) return
+    diags.push(new TfDiag('Invalid Attribute Value Match', `Attribute ${path} value must be one of: [${allowed.map((x) => JSON.stringify(x)).join(' ')}], got: ${JSON.stringify(v)}`, line, r.ctx, { withAddr: r.addr }))
+  }
+  if (r.spec.kind === 'bucket') {
+    oneOf('jurisdiction', r.exprs.jurisdiction?.line, R2_JURISDICTIONS, out.jurisdiction)
+    oneOf('location', r.exprs.location?.line, R2_LOCATIONS, out.location, true)
+    oneOf('storage_class', r.exprs.storage_class?.line, R2_STORAGE, out.storage_class)
+  } else {
+    if (Array.isArray(out.bindings)) out.bindings.forEach((b, i) => {
+      if (b && typeof b === 'object') oneOf(`bindings[${i}].type`, exprAt(r.exprs.bindings, [i, 'type'])?.line ?? r.exprs.bindings.line, BINDING_TYPES, b.type)
+    })
+    if (!['content', 'content_file', 'assets'].some((k) => k in attrs && attrs[k] !== null))
+      diags.push(new TfDiag('Missing Attribute Configuration', 'At least one of these attributes must be configured: [content,content_file,assets]', r.line, r.ctx, { withAddr: r.addr }))
+  }
+  if (diags.length) throw chain(diags)
+  // values the provider accepts but this page doesn't model
+  if (r.spec.kind === 'worker') {
+    if (typeof out.usage_model === 'string' && out.usage_model !== 'standard') throw new PlaygroundNote(`usage_model "${out.usage_model}" isn't simulated. This page supports "standard".`)
+    if (Array.isArray(out.bindings)) for (const b of out.bindings) {
+      if (!b || b === UNKNOWN || typeof b.type !== 'string') continue
+      if (!['r2_bucket', 'plain_text'].includes(b.type)) throw new PlaygroundNote(`binding type "${b.type}" isn't simulated. This page supports r2_bucket and plain_text.`)
+      const allowed = b.type === 'r2_bucket' ? ['type', 'name', 'bucket_name'] : ['type', 'name', 'text']
+      for (const key of Object.keys(b)) if (!allowed.includes(key)) throw new PlaygroundNote(`the binding field "${key}" isn't simulated for ${b.type}. This page supports: ${allowed.join(', ')}.`)
     }
   }
+  return out
 }
+// Version constraint syntax ("~> 5", ">= 1.5, < 2"), as Terraform parses it.
+const CONSTRAINT_RE = /^\s*(=|!=|>=|<=|>|<|~>)?\s*v?\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?\s*$/
+const validConstraint = (s) => typeof s === 'string' && s.split(',').every((c) => CONSTRAINT_RE.test(c))
 
 // ---------- plan rendering (matches Terraform's human-readable plan)
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+// Sensitive values (like a plain_text binding's text) are hidden in plans, as Terraform does.
+const SENS = Symbol('(sensitive value)')
+function maskSensitive(type, attrs) {
+  if (!attrs) return attrs
+  const out = { ...attrs }
+  for (const [k, [t, fl]] of Object.entries(schemaAttrs(type))) {
+    if (!(k in out) || out[k] === null || out[k] === UNKNOWN) continue
+    if (fl.includes('s')) { out[k] = SENS; continue }
+    if (!Array.isArray(t) || t[0] !== 'nest') continue
+    const sens = Object.entries(t[2]).filter(([, [, f]]) => f.includes('s')).map(([a]) => a)
+    if (!sens.length) continue
+    const fix = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([a, x]) => [a, sens.includes(a) && x !== null && x !== UNKNOWN ? SENS : x])) : o)
+    out[k] = Array.isArray(out[k]) ? out[k].map(fix) : fix(out[k])
+  }
+  return out
+}
 function fvScalar(v) {
+  if (v === SENS) return '(sensitive value)'
   if (v === UNKNOWN) return '(known after apply)'
   if (v === null || v === undefined) return 'null'
   if (typeof v === 'string') return JSON.stringify(v).replace(/\$\{/g, '$${')
@@ -1670,7 +2114,7 @@ function renderPlan(P, plan) {
   const used = ['create', 'update', 'delete', 'replace'].filter((a) => plan.items.some((x) => x.action === a))
   wordWrap('Terraform used the selected providers to generate the following execution plan. Resource actions are indicated with the following symbols:', 80).forEach((l) => P(l))
   used.forEach((a) => P(LEGEND[a], { create: 'add', update: 'chg', delete: 'del', replace: 'rep' }[a]))
-  P(''); P('Terraform will perform the following actions:'); P('')
+  P(''); P(plan.failed ? 'Terraform planned the following actions, but then encountered a problem:' : 'Terraform will perform the following actions:'); P('')
   for (const it of [...plan.items].filter((x) => x.action !== 'noop').sort((a, b) => a.addr.localeCompare(b.addr))) {
     const [type, name] = [it.type, it.name]
     if (it.action === 'create') {
@@ -1836,7 +2280,12 @@ function renderDiag(con, d, srcLines, severity = 'Error') {
     if (d.withAddr) L(`│   with ${d.withAddr},`)
     if (d.line) {
       L(`│   on main.tf line ${d.line}${d.ctx ? `, in ${d.ctx}` : ''}:`)
-      L(`│ ${String(d.line).padStart(4)}: ${srcLines[d.line - 1] ?? ''}`)
+      // Terraform prints every source line the diagnostic's context covers.
+      const [from, to] = d.span ?? [d.line, d.line]
+      const [lo, hi] = d.exact ? [from, to] : [Math.min(from, d.line), Math.max(to, d.line)]
+      for (let n = lo; n <= hi && n <= srcLines.length; n++) L(`│ ${String(n).padStart(4)}: ${srcLines[n - 1] ?? ''}`)
+      // the values of the references in the expression, as Terraform lists them under the source
+      if (d.values?.length) { L('│     ├────────────────'); d.values.forEach((v) => L(`│     │ ${v}`)) }
     }
   }
   if (d.detail) { L('│ '); wordWrap(d.detail, 77).forEach((l) => L(l ? `│ ${l}` : '│ ')) }
@@ -1847,7 +2296,7 @@ function renderDiag(con, d, srcLines, severity = 'Error') {
 
 // ---------- the `terraform apply -auto-approve` command
 const tfCompute = {
-  bucket: (attrs, out) => ({ account_id: attrs.account_id, creation_date: out.creation_date, id: attrs.name, jurisdiction: 'default', location: out.location, name: attrs.name, storage_class: attrs.storage_class ?? 'Standard' }),
+  bucket: (attrs, out) => ({ account_id: attrs.account_id, creation_date: out.creation_date, id: attrs.name, jurisdiction: attrs.jurisdiction ?? 'default', location: attrs.location ?? out.location, name: attrs.name, storage_class: attrs.storage_class ?? 'Standard' }),
   worker: (attrs, out) => ({
     account_id: attrs.account_id, annotations: null, bindings: attrs.bindings ?? null, body_part: null, compatibility_date: attrs.compatibility_date ?? '', compatibility_flags: null,
     content: attrs.content, created_on: out.created_on, etag: out.etag, handlers: out.handlers, has_assets: out.has_assets, has_modules: out.has_modules, id: attrs.script_name,
@@ -1898,15 +2347,16 @@ async function tfApply(A, src, con) {
       const r = cfg.res[addr], prev = cur[addr]
       let conf
       try {
-        conf = Object.fromEntries(Object.entries(r.exprs).map(([k, ex]) => [k, evalExpr(ex, resolver(cfg, values))]))
-        checkArgs(r, conf)
+        conf = checkArgs(r, Object.fromEntries(Object.entries(r.exprs).map(([k, ex]) => [k, evalExpr(ex, resolver(cfg, values))])), resolver(cfg, values))
       } catch (e) { if (e instanceof TfDiag && !e.ctx) e.ctx = r.ctx; throw e }
       const kind = r.spec.kind
       let action = 'create', changed = [], after
-      if (!prev) after = { ...CREATE_TEMPLATE[kind], ...conf }
+      // an optional attribute set to null is the same as leaving it out: the provider's default applies
+      const given = Object.fromEntries(Object.entries(conf).filter(([k, v]) => v !== null || !(k in CREATE_TEMPLATE[kind])))
+      if (!prev) after = { ...CREATE_TEMPLATE[kind], ...given }
       else {
         const desired = { ...prev.attrs }
-        for (const k of r.spec.simulated) desired[k] = k in conf ? conf[k] : (CREATE_TEMPLATE[kind][k] !== UNKNOWN && k in CREATE_TEMPLATE[kind] ? CREATE_TEMPLATE[kind][k] : null)
+        for (const k of r.spec.simulated) desired[k] = k in given ? given[k] : (CREATE_TEMPLATE[kind][k] !== UNKNOWN && k in CREATE_TEMPLATE[kind] ? CREATE_TEMPLATE[kind][k] : null)
         changed = r.spec.simulated.filter((k) => !deepEq(prev.attrs[k] ?? null, desired[k] ?? null))
         if (!changed.length) { action = 'noop'; after = prev.attrs }
         else if (changed.some((k) => r.spec.forceNew.includes(k))) {
@@ -1920,7 +2370,16 @@ async function tfApply(A, src, con) {
     }
     for (const addr of Object.keys(cur).filter((a) => !cfg.res[a]).reverse())
       items.push({ addr, type: cur[addr].type, name: cur[addr].name, action: 'delete', before: cur[addr].attrs, line: cur[addr].line })
-  } catch (e) { if (e instanceof TfDiag) { renderDiag(con, e, srcLines); return } throw e }
+  } catch (e) {
+    if (!(e instanceof TfDiag)) throw e
+    // like Terraform, show what was planned before the problem, then the problem
+    if (items.some((x) => x.action !== 'noop')) {
+      const c = { add: 0, change: 0, destroy: 0 }
+      for (const it of items) { if (it.action === 'create') c.add++; if (it.action === 'update') c.change++; if (it.action === 'delete') c.destroy++; if (it.action === 'replace') { c.add++; c.destroy++ } }
+      renderPlan(P, { items: items.map((it) => ({ ...it, before: maskSensitive(it.type, it.before), after: maskSensitive(it.type, it.after) })), counts: c, failed: true })
+    }
+    renderDiag(con, e, srcLines); return
+  }
   const counts = { add: 0, change: 0, destroy: 0 }
   for (const it of items) { if (it.action === 'create') counts.add++; if (it.action === 'update') counts.change++; if (it.action === 'delete') counts.destroy++; if (it.action === 'replace') { counts.add++; counts.destroy++ } }
   // outputs (planned)
@@ -1947,7 +2406,7 @@ async function tfApply(A, src, con) {
       wordWrap('Terraform has compared your real infrastructure against your configuration and found no differences, so no changes are needed.', 80).forEach((l) => P(l))
     }
   } else {
-    renderPlan(P, { items, counts })
+    renderPlan(P, { items: items.map((it) => ({ ...it, before: maskSensitive(it.type, it.before), after: maskSensitive(it.type, it.after) })), counts })
     renderOutputChanges(P, outChanges, outNames)
   }
   // apply: removed resources first (newest first), then the rest in dependency order
@@ -1964,8 +2423,7 @@ async function tfApply(A, src, con) {
       if (it.action === 'delete') return
     }
     // re-evaluate with real values from resources applied earlier in this run
-    const conf = Object.fromEntries(Object.entries(it.r.exprs).map(([k, ex]) => [k, evalExpr(ex, resolver(cfg, live))]))
-    checkArgs(it.r, conf)
+    const conf = checkArgs(it.r, Object.fromEntries(Object.entries(it.r.exprs).map(([k, ex]) => [k, evalExpr(ex, resolver(cfg, live))])))
     const upd = it.action === 'update'
     P(`${it.addr}: ${upd ? `Modifying... [id=${it.before.id}]` : 'Creating...'}`, upd ? 'chg' : 'add'); await sleep(150)
     const out = tfCall(A, kind, upd ? 'update' : 'create', conf, it.before)
@@ -2162,8 +2620,10 @@ function makeAlchemyRuntime(E, A, con) {
       return
     } finally { desired = collecting; collecting = null }
     // 2. read the state; 3. compare
-    const S = A.alc.state
-    const rowsOf = new Map([...S.values()].filter((r) => r.stack === stack.name).map((r) => [r.id, r]))
+    // Each state store (Cloudflare.state(), State.localState()) is separate: switching stores starts from an empty state.
+    const S = A.alc.state, stage = 'dev'
+    const keyOf = (id) => `${store}|${stack.name}|${stage}|${id}`
+    const rowsOf = new Map([...S.values()].filter((r) => r.stack === stack.name && r.store === store && r.stage === stage).map((r) => [r.id, r]))
     const order = []
     const visit = (d) => { if (order.includes(d)) return; d.deps.forEach((x) => visit(desired.get(x.id) ?? x)); order.push(d) }
     for (const d of desired.values()) visit(d)
@@ -2182,20 +2642,35 @@ function makeAlchemyRuntime(E, A, con) {
       const want = normalized(d)
       if (prev && prev.kind !== d.kind) planningFailed()
       if (prev && prev.kind !== d.kind) throw new PlaygroundNote(`a resource of another type already uses the ID "${d.id}" in the state; this case isn't simulated.`)
-      const action = !prev ? 'create' : prev.props.name !== want.name ? 'replace' : (!deepEq(prev.props, want) || renamed) ? 'update' : 'noop'
+      let action = !prev ? 'create' : prev.props.name !== want.name ? 'replace' : (!deepEq(prev.props, want) || renamed) ? 'update' : 'noop'
+      // With no state for a resource, Alchemy first looks for it in the cloud (the provider's read):
+      // an existing R2 bucket is adopted silently; a Worker only if its tags say this stack/stage/ID created it.
+      if (action === 'create' && d.kind === 'bucket' && A.buckets.has(want.name)) action = 'adopted'
+      if (action === 'create' && d.kind === 'worker' && A.workers.has(want.name)) {
+        const tag = A.workers.get(want.name).alc
+        if (!(tag && tag.stack === stack.name && tag.stage === stage && tag.id === d.id)) return { d, want, unowned: true }
+        action = 'adopted'
+      }
       return { d, prev, want, renamed, action }
     })
+    const unowned = steps.find((st) => st.unowned)
+    if (unowned) {
+      planningFailed()
+      con.raw(`[${clock()}] ERROR (#1): OwnedBySomeoneElse: Cannot adopt resource '${unowned.d.id}' (Cloudflare.Worker): it exists in the cloud but is not owned by this stack/stage/logical-id. Re-run with \`--adopt\` (or wrap the effect in \`adopt(true)\`) to take it over.`, 'err')
+      con.note('alchemy deploy --adopt isn\'t simulated here. Pick another Worker name, or press Start over.')
+      return
+    }
     const deletes = [...rowsOf.values()].filter((r) => !claimed.has(r.id) && !desired.has(r.id))
     log(`Plan ready (${elapsed(performance.now() - t0)})`, 'ok')
     // 4. print the plan (sorted by logical ID, like the real CLI)
-    const counts = { create: 0, update: 0, replace: 0, delete: deletes.length }
+    const counts = { create: 0, update: 0, adopted: 0, replace: 0, delete: deletes.length }
     for (const st of steps) if (st.action !== 'noop') counts[st.action]++
-    const summary = ['create', 'update', 'replace', 'delete'].filter((k) => counts[k]).map((k) => `${counts[k]} to ${k}`).join(', ') || 'no changes'
+    const summary = ['create', 'update', 'adopted', 'replace', 'delete'].filter((k) => counts[k]).map((k) => `${counts[k]} to ${k}`).join(', ') || 'no changes'
     const rows = [...steps.map((st) => ({ id: st.d.id, action: st.action, renamed: st.renamed })), ...deletes.map((r) => ({ id: r.id, action: 'delete' }))]
     if (!rows.length) log('Plan: no resources', 'bold')
     else {
       log(`Plan: ${summary}`, 'bold')
-      const CLS = { create: 'add', update: 'chg', replace: 'rep', delete: 'del', noop: 'info' }
+      const CLS = { create: 'add', update: 'chg', adopted: 'chg', replace: 'rep', delete: 'del', noop: 'info' }
       for (const r of rows.sort((a, b) => a.id.localeCompare(b.id))) log(`[${r.id}] ${r.action}${r.renamed ? ` (renamed from ${r.renamed})` : ''}`, CLS[r.action])
     }
     log('')
@@ -2205,33 +2680,36 @@ function makeAlchemyRuntime(E, A, con) {
     const outputs = new Map()
     let ok = 0
     const save = (st, output) => {
-      if (st.prev && st.prev.id !== st.d.id) S.delete(`${stack.name}/${st.prev.id}`)
-      S.set(`${stack.name}/${st.d.id}`, { stack: stack.name, id: st.d.id, kind: st.d.kind, props: st.want, output, store, seq: st.prev?.seq ?? ++A.alc.seq })
+      if (st.prev && st.prev.id !== st.d.id) S.delete(keyOf(st.prev.id))
+      S.set(keyOf(st.d.id), { stack: stack.name, stage, id: st.d.id, kind: st.d.kind, props: st.want, output, store, seq: st.prev?.seq ?? ++A.alc.seq })
       outputs.set(st.d.id, output)
       A.onChange()
     }
     const bindingsFor = (want) => Object.entries(want.env ?? {}).map(([k, v]) => typeof v === 'string' ? { type: 'plain_text', name: k, text: v } : { type: 'r2_bucket', name: k, bucket_name: v.bucket })
-    const createIt = (kind, want) => kind === 'bucket'
-      ? (A.ops.createBucket(want.name, 'Alchemy'), { bucketName: want.name })
-      : (A.ops.putWorker(want.name, { main: want.main, bindings: bindingsFor(want) }, 'Alchemy'), { url: `https://${want.name}.demo-account.workers.dev`, workerName: want.name })
+    // R2 buckets are reconciled: an existing bucket with this name is used as it is
+    const createIt = (kind, want, id) => {
+      if (kind === 'bucket') { if (!A.buckets.has(want.name)) A.ops.createBucket(want.name, 'Alchemy'); return { bucketName: want.name } }
+      A.ops.putWorker(want.name, { main: want.main, bindings: bindingsFor(want) }, 'Alchemy')
+      A.workers.get(want.name).alc = { stack: stack.name, stage, id }   // the tags Alchemy puts on Workers it owns
+      return { url: `https://${want.name}.demo-account.workers.dev`, workerName: want.name }
+    }
     const fail = (id, e, started) => {
       con.raw(`[${clock()}] ERROR: [${id}] fail — ${e.message} (${elapsed(performance.now() - started)})`, 'err')
       log('')
       con.raw(`[${clock()}] INFO: Failed: ${ok} succeeded, 1 failed (${elapsed(performance.now() - applyStart)})`, 'err')
-      if (e instanceof CloudError && e.status === 409) con.note('real Alchemy refuses to take over a bucket it didn\'t create. Pick another name, use Alchemy.renamedFrom if you changed the logical ID, or run alchemy deploy --adopt (not simulated here).')
-      else if (e.hint) con.note(e.hint)
+      if (e.hint) con.note(e.hint)
     }
     for (const st of steps) {
       if (st.action === 'noop') { outputs.set(st.d.id, st.prev.output); continue }
       const started = performance.now()
-      const active = { create: 'creating', update: 'updating', replace: 'creating replacement' }[st.action]
+      const active = { create: 'creating', update: 'updating', adopted: 'adopting', replace: 'creating replacement' }[st.action]
       log(`[${st.d.id}] ${active}`, 'info')
       await sleep(150)
       try {
-        if (st.action === 'create') save(st, createIt(st.d.kind, st.want))
-        else if (st.action === 'update') save(st, st.d.kind === 'worker' ? createIt('worker', st.want) : { bucketName: st.want.name })
+        if (st.action === 'create' || st.action === 'adopted') save(st, createIt(st.d.kind, st.want, st.d.id))
+        else if (st.action === 'update') save(st, st.d.kind === 'worker' ? createIt('worker', st.want, st.d.id) : { bucketName: st.want.name })
         else {
-          const out = createIt(st.d.kind, st.want)        // the new one first...
+          const out = createIt(st.d.kind, st.want, st.d.id)        // the new one first...
           await sleep(100)
           try { st.d.kind === 'bucket' ? A.ops.deleteBucket(st.prev.props.name) : A.ops.deleteWorker(st.prev.props.name) } catch (e) { if (e.status !== 404) throw e }
           save(st, out)
@@ -2241,15 +2719,15 @@ function makeAlchemyRuntime(E, A, con) {
         fail(st.d.id, e, started); return
       }
       ok++
-      const done = { create: 'created', update: 'updated', replace: 'replaced' }[st.action]
-      log(`[${st.d.id}] ${done} (${elapsed(performance.now() - started)})`, st.action === 'create' ? 'add' : st.action === 'update' ? 'chg' : 'rep')
+      const done = { create: 'created', update: 'updated', adopted: 'adopted', replace: 'replaced' }[st.action]
+      log(`[${st.d.id}] ${done} (${elapsed(performance.now() - started)})`, st.action === 'create' ? 'add' : st.action === 'replace' ? 'rep' : 'chg')
     }
     for (const r of deletes.sort((a, b) => b.seq - a.seq)) {
       const started = performance.now()
       log(`[${r.id}] deleting`, 'info')
       await sleep(150)
       try { r.kind === 'bucket' ? A.ops.deleteBucket(r.props.name) : A.ops.deleteWorker(r.props.name) } catch (e) { if (e.status !== 404) throw e }
-      S.delete(`${stack.name}/${r.id}`); A.onChange(); ok++
+      S.delete(keyOf(r.id)); A.onChange(); ok++
       log(`[${r.id}] deleted (${elapsed(performance.now() - started)})`, 'del')
     }
     log('')
@@ -2355,11 +2833,13 @@ function mountCmp(root) {
           }, null, 2), 'js')}</pre></details>`
       } else if (lang === 'alc') {
         const es = [...A.alc.state.values()].sort((a, b) => a.seq - b.seq)
-        const where = es.some((e) => e.store === 'local')
-          ? 'State.localState() keeps this in .alchemy/ on disk.'
-          : 'Cloudflare.state() keeps this in your Cloudflare account.'
+        const STORE = { cloudflare: 'Cloudflare.state()', local: 'State.localState()' }
+        const stores = [...new Set(es.map((e) => e.store))]
+        const where = stores.length > 1
+          ? 'Two separate state stores: Cloudflare.state() keeps its rows in your Cloudflare account, State.localState() keeps its rows in .alchemy/ on disk. Neither can see the other\'s rows.'
+          : stores[0] === 'local' ? 'State.localState() keeps this in .alchemy/ on disk.' : 'Cloudflare.state() keeps this in your Cloudflare account.'
         html = !es.length ? `<p>${A.alc.deployed ? 'The Alchemy state is empty: nothing is deployed.' : 'No Alchemy state yet.'}</p>`
-          : `<details${wasOpen ? ' open' : ''}><summary>Alchemy state, ${es.length} resource${es.length === 1 ? '' : 's'}</summary><pre tabindex="0" aria-label="Alchemy state contents">${hl(`// Simplified view. ${where}\n` + JSON.stringify(es.map((e) => ({ stack: e.stack, id: e.id, type: ALC_KINDS[e.kind].type, props: e.props, output: e.output })), null, 2), 'js')}</pre></details>`
+          : `<details${wasOpen ? ' open' : ''}><summary>Alchemy state${stores.length > 1 ? ' (2 stores)' : ` in ${STORE[stores[0]]}`}, ${es.length} resource${es.length === 1 ? '' : 's'}</summary><pre tabindex="0" aria-label="Alchemy state contents">${hl(`// Simplified view. ${where}\n` + JSON.stringify(es.map((e) => ({ store: STORE[e.store], stack: e.stack, stage: e.stage, id: e.id, type: ALC_KINDS[e.kind].type, props: e.props, output: e.output })), null, 2), 'js')}</pre></details>`
       }
       if (c.state.innerHTML !== html) {
         c.state.innerHTML = html

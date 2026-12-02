@@ -149,26 +149,23 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 <header class="top"><div class="wrap">
   <a class="back" href="index.html">All explainers</a>
   <h1>DeltaDB compared with Git and jj</h1>
-  <p class="lede">Git records the snapshots you commit. jj also snapshots your files every time you run a jj command. DeltaDB, from the makers of the Zed editor, records every single edit as it happens, along with who made it.</p>
+  <p class="lede">Git records the snapshots you commit. jj also snapshots your files when you run a jj command. DeltaDB, from the makers of the Zed editor, records every single edit as it happens, along with who made it.</p>
   <p class="sim-note">The Git and jj columns behave like the real tools: their output was checked against git 2.56.1 and jj 0.47.1. The DeltaDB column is a small simulation of the design Zed has published, not DeltaDB itself, which is closed source and runs inside Zed's Delta app (public beta). Sources are listed at the end.</p>
 
   <figure class="fig">
     <div class="fig-grid">
-      <div class="fig-col c-git"><h2>Git <span>1 entry</span></h2><pre>4f1c2ab Retry 5 times</pre></div>
+      <div class="fig-col c-git"><h2>Git <span>1 entry</span></h2><pre>4f1c2ab Retry 5 times now</pre></div>
       <div class="fig-col c-jj"><h2>jj <span>3 operations</span></h2><pre>commit 9a1f03c2…   args: jj commit
 snapshot working copy   args: jj commit
 snapshot working copy   args: jj status</pre></div>
-      <div class="fig-col c-ddb"><h2>DeltaDB <span>9 deltas</span></h2><pre><span style="color:var(--you)">you/7</span>    insert "s" at 30
-<span style="color:var(--you)">you/6</span>    insert "e" at 29
-<span style="color:var(--agent)">agent/0</span>  replace "3" with "5" at 21
-<span style="color:var(--you)">you/5</span>    insert "m" at 28
-<span style="color:var(--you)">you/4</span>    insert "i" at 27
-<span style="color:var(--you)">you/3</span>    insert "t" at 26
-<span style="color:var(--you)">you/2</span>    insert " " at 25
-<span style="color:var(--you)">you/1</span>    delete "s" at 24
+      <div class="fig-col c-ddb"><h2>DeltaDB <span>6 deltas</span></h2><pre><span style="color:var(--agent)">agent/0</span>  replace "3" with "5" at 8
+<span style="color:var(--you)">you/4</span>    insert "w" at 18
+<span style="color:var(--you)">you/3</span>    insert "o" at 17
+<span style="color:var(--you)">you/2</span>    insert "n" at 16
+<span style="color:var(--you)">you/1</span>    insert " " at 15
 <span style="color:var(--you)">you/0</span>    open notes.txt</pre></div>
     </div>
-    <figcaption>One short session, newest entry first: you typed a word, an agent changed a number, you ran <code>jj status</code> once and committed once. Git keeps the commit. jj keeps a snapshot from each command. DeltaDB keeps each edit and its author. The figure is illustrative and condensed; lesson 1 lets you make your own.</figcaption>
+    <figcaption>One short session on a file that reads <code>- retry 3 times</code>. In order: you typed the word " now" at the end of the line and ran <code>jj status</code>, then an agent changed 3 to 5 and you ran <code>jj commit</code> (Git users would run <code>git commit</code> instead). Entries are listed newest first, and positions count characters from the start of the file. Git keeps the one commit. jj keeps a snapshot from each command that found changed files, plus the commit. DeltaDB keeps each edit and its author. The figure is condensed; lesson 1 lets you make your own.</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents">
@@ -186,11 +183,11 @@ snapshot working copy   args: jj status</pre></div>
 
   <section class="lesson" id="d1">
     <h3>1. What gets recorded</h3>
-    <div class="prose"><p>Type in the file, or press <em>Agent edit</em> to let an agent change it. Git notices nothing until you commit. jj takes a snapshot whenever you run any jj command. DeltaDB records each edit the moment it happens.</p></div>
+    <div class="prose"><p>Type in the file, or press <em>Agent edit</em> to let an agent change it. Git notices nothing until you commit. jj takes a snapshot when you run a jj command. DeltaDB records each edit the moment it happens.</p></div>
     <div id="demo1"></div>
     <ul class="takeaways">
       <li><span class="lang c-git">Git</span> only knows about the moments you commit. Everything typed in between is gone from history.</li>
-      <li><span class="lang c-jj">jj</span> snapshots the working copy at the start of every jj command, so <code>jj st</code> is enough to save your progress. Edits between two commands still get merged into one snapshot.</li>
+      <li><span class="lang c-jj">jj</span> snapshots the working copy at the start of most jj commands (help and <code>--ignore-working-copy</code> are exceptions), so <code>jj st</code> is enough to save your progress. Edits between two commands still get merged into one snapshot.</li>
       <li><span class="lang c-ddb">DeltaDB</span> keeps every edit as a delta with an identity, an author and the version it builds on. There is nothing to stage or commit.</li>
     </ul>
   </section>
@@ -201,7 +198,7 @@ snapshot working copy   args: jj status</pre></div>
     <div id="demo2"></div>
     <ul class="takeaways">
       <li><span class="lang c-git">Git</span>: a permalink names a commit and a line number. It always opens the old snapshot, so it never breaks, but it never follows the code either.</li>
-      <li><span class="lang c-jj">jj</span>: a change ID always means the latest version of that change. After a snapshot the same line number can point at different code.</li>
+      <li><span class="lang c-jj">jj</span>: a change ID names the latest version of that change, even after it's rewritten. (If one change gets rewritten in two places at once it becomes "divergent" and the ID is ambiguous until you fix it.) After a snapshot the same line number can point at different code.</li>
       <li><span class="lang c-ddb">DeltaDB</span>: the comment is attached to the characters themselves, so it moves with them. Deleted text stays in history, invisible, so the comment can still show what it was about.</li>
     </ul>
   </section>
@@ -245,7 +242,7 @@ snapshot working copy   args: jj status</pre></div>
       <li>DeltaDB runs inside Zed's Delta app, in public beta since 16 September 2026 on macOS, Linux, Windows and the web. The beta announcement said Delta is free during the beta. Delta now uses the same accounts and plans as Zed: the pricing page lists a free Personal plan and a Pro plan at $10 a month that adds Zed-hosted models.</li>
       <li>DeltaDB's source code has not been published. Zed said in August 2025 that it planned to open-source it; there's no date yet. delta.dev says DeltaDB can run hosted by Delta or on your own infrastructure, arranged by contacting Zed.</li>
       <li>There is a beta <code>delta</code> command-line tool for threads and worktrees, for example <code>delta thread fork</code>, <code>delta worktree mount</code> and <code>delta thread share</code>. There is no command for individual edits; they're recorded automatically.</li>
-      <li>The command-line plugin works with Claude Code today. Pi support is in progress, and plugins for Codex and Zed are on the roadmap. delta.dev also lists Claude Code, Codex and other ACP agents as agents you can run in the app.</li>
+      <li>The command-line plugin works with Claude Code today. Plugins for Codex, Pi and Zed sessions are listed as in progress on the roadmap. delta.dev also lists Claude Code, Codex and other ACP agents as agents you can run in the app.</li>
       <li>"Agent Blame" and "Code Annotations" are listed as coming soon.</li>
       <li>Zed's October 2026 deep dive explains how concurrent inserts are placed (the fragment index and actor-ID tie-break described above). It doesn't cover how deletions are merged or the wire format, and it says some cases, such as conflicting directory renames, are still being worked on.</li>
     </ul>
@@ -256,7 +253,7 @@ snapshot working copy   args: jj status</pre></div>
   <h2>Summary</h2>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table"><table>
     <tr><th></th><th><span class="lang c-git">Git</span></th><th><span class="lang c-jj">jj</span></th><th><span class="lang c-ddb">DeltaDB</span></th></tr>
-    <tr><td>What it records</td><td>Commits you make</td><td>Commits, plus a snapshot at every jj command</td><td>Every edit, message and comment, as deltas</td></tr>
+    <tr><td>What it records</td><td>Commits you make</td><td>Commits, plus a snapshot when jj commands run</td><td>Every edit, message and comment, as deltas</td></tr>
     <tr><td>Granularity</td><td>Whole snapshots</td><td>Whole snapshots</td><td>Characters</td></tr>
     <tr><td>Who made each edit</td><td>Per commit (and per line with blame)</td><td>Per change (and per line with <code>jj file annotate</code>)</td><td>Per character</td></tr>
     <tr><td>References</td><td>Commit and line number</td><td>Change ID and line number</td><td>Anchored to the characters</td></tr>
@@ -272,7 +269,7 @@ snapshot working copy   args: jj status</pre></div>
   <h3 style="margin-top:40px;font-size:20px">Sources</h3>
   <ul class="sources">
     <li><a href="https://zed.dev/blog/sequoia-backs-zed">Sequoia backs Zed's vision for collaborative coding</a> (Zed blog, August 2025): the first DeltaDB announcement and the plan to open-source it</li>
-    <li><a href="https://zed.dev/blog/introducing-deltadb">Introducing DeltaDB</a> (Zed blog, June 2026)</li>
+    <li><a href="https://zed.dev/blog/introducing-deltadb">Software Is Made Between Commits</a> (Zed blog, June 2026, introducing DeltaDB)</li>
     <li><a href="https://delta.dev/deltadb">How DeltaDB works</a> (delta.dev)</li>
     <li><a href="https://zed.dev/blog/delta-public-beta">Delta public beta</a> (Zed blog, September 2026)</li>
     <li><a href="https://delta.dev/blog/future-of-version-control">DeltaDB: The Future of Version Control</a> (delta.dev, October 2026): fragments and concurrent inserts</li>
@@ -327,6 +324,59 @@ function diffEdit(a, b) {
 }
 // Replace del code points at pos with ins.
 const spliceText = (t, pos, del, ins) => { const c = cps(t); return c.slice(0, pos).join('') + ins + c.slice(pos + del).join('') }
+// Where did the user actually edit? Diffing old and new text alone can't tell: typing "a" at the
+// start of "aaa" looks the same as typing it at the end. So each text box remembers the selection
+// just before the edit (beforeinput) and the caret just after it (input), and the edit is located
+// from those. Typing, pasting, deleting in either direction and replacing a selection all end the
+// edited region at the caret. Undo/redo, drag and drop and autocorrect replacements can change text
+// away from the caret, so for those (and whenever the caret rule doesn't fit) the smallest
+// difference is used, starting no later than the selection for ordinary typing.
+const cpIndex = (s, i) => cps(s.slice(0, i)).length
+const AWAY_FROM_CARET = /^(history|insertFromDrop|deleteByDrag|insertReplacementText|insertFromYank)/
+function locateEdit(prev, next, caret, sel) {
+  if (sel && AWAY_FROM_CARET.test(sel.type ?? '')) return diffEdit(prev, next)
+  const A = cps(prev), B = cps(next)
+  const tail = B.length - caret
+  if (sel && caret >= 0 && tail >= 0 && tail <= A.length) {
+    const oe = A.length - tail
+    let ok = true
+    for (let k = 0; k < tail; k++) if (A[oe + k] !== B[caret + k]) { ok = false; break }
+    if (ok && oe >= 0) {
+      let p = 0; const cap = Math.min(oe, caret, sel.s)
+      while (p < cap && A[p] === B[p]) p++
+      if (p <= oe && p <= caret) return { pos: p, del: oe - p, ins: B.slice(p, caret).join('') }
+    }
+  }
+  const cap = sel ? sel.s : Infinity
+  let p = 0
+  while (p < A.length && p < B.length && p < cap && A[p] === B[p]) p++
+  let q = 0
+  while (q < A.length - p && q < B.length - p && A[A.length - 1 - q] === B[B.length - 1 - q]) q++
+  return { pos: p, del: A.length - p - q, ins: B.slice(p, B.length - q).join('') }
+}
+function trackEdits(ta, getPrev, onEdit) {
+  let sel = null, composing = false
+  const snap = (type) => { sel = { s: cpIndex(ta.value, ta.selectionStart), e: cpIndex(ta.value, ta.selectionEnd), text: ta.value, type } }
+  const settle = () => {
+    const prev = getPrev(), next = ta.value
+    const before = sel && sel.text === prev ? sel : null
+    sel = null
+    if (next === prev) return
+    onEdit(locateEdit(prev, next, cpIndex(next, ta.selectionEnd), before))
+  }
+  ta.addEventListener('beforeinput', (ev) => { if (!composing) snap(ev.inputType) })
+  ta.addEventListener('compositionstart', () => { snap('insertCompositionText'); composing = true })
+  ta.addEventListener('compositionend', () => { composing = false; settle() })
+  ta.addEventListener('input', (ev) => { if (composing || ev.isComposing) return; settle() })
+}
+// An agent's edit: replace the first occurrence of `from` with `to`, as the smallest change inside
+// that occurrence, in code points. Returns null when `from` isn't in the text.
+function replaceEdit(t, from, to) {
+  const i = t.indexOf(from)
+  if (i < 0) return null
+  const e = diffEdit(from, to)
+  return { pos: cpIndex(t, i) + e.pos, del: e.del, ins: e.ins }
+}
 // 1-based line number of the visible character at code-point index i.
 const lineOfIndex = (vis, i) => { let n = 1; for (let k = 0; k < i; k++) if (vis[k].ch === '\n') n++; return n }
 // Lines as the user sees them (for line numbers and display only).
@@ -586,9 +636,9 @@ function lesson1() {
   const root = $('#demo1')
   const START = 'Plan for the fetcher:\n- call the API\n- retry 3 times\n'
   const AGENT_EDITS = [
-    (t) => t.replace('retry 3 times', 'retry 5 times'),
-    (t) => t + '- log every failure\n',
-    (t) => t.replace('call the API', 'call the API with a timeout'),
+    (t) => replaceEdit(t, 'retry 3 times', 'retry 5 times'),
+    (t) => ({ pos: cps(t).length, del: 0, ins: (t && !t.endsWith('\n') ? '\n' : '') + '- log every failure\n' }),
+    (t) => replaceEdit(t, 'call the API', 'call the API with a timeout'),
   ]
   let doc, git, jj, agentStep, lastText, lastGitOut, lastJjOut
   const shared = makeShared(root, { title: 'notes.txt', hint: 'Shared working copy. Type here.', panes: [{ aria: 'notes.txt, editable', rows: 6 }] })
@@ -608,22 +658,19 @@ function lesson1() {
     lastGitOut = ''; lastJjOut = ''
     render()
   }
-  function edited(actor) {
-    const t = ta.value
-    if (t === lastText) return
-    const e = diffEdit(lastText, t)
-    doc.edit(actor, e.pos, e.del, e.ins)
-    lastText = t
+  function edited(actor, e) {
+    if (e.del || e.ins) doc.edit(actor, e.pos, e.del, e.ins)
+    lastText = ta.value
     render()
   }
-  ta.addEventListener('input', () => edited('you'))
+  trackEdits(ta, () => lastText, (e) => edited('you', e))
   agentBtn.onclick = () => {
     const before = ta.value
-    let after = AGENT_EDITS[agentStep % AGENT_EDITS.length](before)
-    if (after === before) after = before + (before && !before.endsWith('\n') ? '\n' : '') + `- agent note ${agentStep + 1}\n`
+    let e = AGENT_EDITS[agentStep % AGENT_EDITS.length](before)
+    if (!e) e = { pos: cps(before).length, del: 0, ins: (before && !before.endsWith('\n') ? '\n' : '') + `- agent note ${agentStep + 1}\n` }
     agentStep++
-    ta.value = after
-    edited('agent')
+    ta.value = spliceText(before, e.pos, e.del, e.ins)
+    edited('agent', e)
   }
   resetBtn.onclick = reset
   gitCommit.onclick = () => {
@@ -641,7 +688,8 @@ function lesson1() {
   jjSt.onclick = () => {
     const t = ta.value
     const changed = jj.snapshot(t, 'jj status')
-    const head = `Working copy  (@) : ${jj.wc.change} ${jj.wc.commit} ${jj.wc.desc || '(no description set)'}\nParent commit (@-): ${jj.parent.change} ${jj.parent.commit} ${jj.parent.desc}`
+    // like real jj: a commit whose files equal its parent's is marked (empty)
+    const head = `Working copy  (@) : ${jj.wc.change} ${jj.wc.commit} ${t === jj.parent.text ? '(empty) ' : ''}${jj.wc.desc || '(no description set)'}\nParent commit (@-): ${jj.parent.change} ${jj.parent.commit} ${jj.parent.empty ? '(empty) ' : ''}${jj.parent.desc}`
     lastJjOut = `${span('cmd', '$ jj st')}\n` + (t !== jj.parent.text ? `Working copy changes:\nM notes.txt\n` : 'The working copy has no changes.\n') + esc(head)
     if (!changed) lastJjOut += '\n' + span('dim', '(files unchanged since the last command, so no new snapshot)')
     render()
@@ -650,11 +698,11 @@ function lesson1() {
     const t = ta.value
     jj.snapshot(t, "jj commit -m 'Update notes'")
     jj.op(`commit ${jj.wc.commit}${hex(jj.wc.commit, 32)}`, "jj commit -m 'Update notes'")
-    const described = { change: jj.wc.change, commit: hex(nextSeed('desc' + t), 8), desc: 'Update notes', text: t }
+    const described = { change: jj.wc.change, commit: hex(nextSeed('desc' + t), 8), desc: 'Update notes', text: t, empty: t === jj.parent.text }
     jj.parent = described
     jj.newWorkingCopy()
     jj.snapText = t
-    lastJjOut = `${span('cmd', "$ jj commit -m 'Update notes'")}\n` + esc(`Working copy  (@) now at: ${jj.wc.change} ${jj.wc.commit} (empty) (no description set)\nParent commit (@-)      : ${described.change} ${described.commit} Update notes`)
+    lastJjOut = `${span('cmd', "$ jj commit -m 'Update notes'")}\n` + esc(`Working copy  (@) now at: ${jj.wc.change} ${jj.wc.commit} (empty) (no description set)\nParent commit (@-)      : ${described.change} ${described.commit} ${described.empty ? '(empty) ' : ''}Update notes`)
     render()
   }
   function render() {
@@ -725,13 +773,10 @@ function lesson2() {
     ta.value = spliceText(ta.value, pos, del, ins)
     doc.edit('you', pos, del, ins); lastText = ta.value; render()
   }
-  function edited() {
-    const t = ta.value
-    if (t === lastText) return
-    const e = diffEdit(lastText, t)
-    doc.edit('you', e.pos, e.del, e.ins); lastText = t; render()
-  }
-  ta.addEventListener('input', edited)
+  trackEdits(ta, () => lastText, (e) => {
+    if (e.del || e.ins) doc.edit('you', e.pos, e.del, e.ins)
+    lastText = ta.value; render()
+  })
   addTop.onclick = () => applyEdit(0, 0, '// Retries a flaky call.\n// Used by the fetcher.\n')
   editIn.onclick = () => {
     const r = anchorRange().filter((e) => !e.del)
@@ -834,8 +879,8 @@ function lesson3() {
     d.edit(mine ? 'you' : 'agent', e.pos, e.del, e.ins)
     if (mine) lastYou = ta.value; else lastAgent = ta.value
   }
-  taYou.addEventListener('input', () => { typed(taYou); idle() })
-  taAgent.addEventListener('input', () => { typed(taAgent); idle() })
+  trackEdits(taYou, () => lastYou, (e) => { if (e.del || e.ins) you.edit('you', e.pos, e.del, e.ins); lastYou = taYou.value; idle() })
+  trackEdits(taAgent, () => lastAgent, (e) => { if (e.del || e.ins) agent.edit('agent', e.pos, e.del, e.ins); lastAgent = taAgent.value; idle() })
   sameB.onclick = () => load(PRESETS.same)
   diffB.onclick = () => load(PRESETS.different)
   function idle() {
@@ -978,9 +1023,9 @@ function lesson4() {
     { ask: 'Log every failure too.', reply: 'Each failure is now logged before the pause.',
       edit: (t) => t.replace('catch (e) { await sleep(100) }', 'catch (e) {\n      console.warn(e)\n      await sleep(100)\n    }') },
   ]
-  let doc, states, pos, git, jjSnaps, lastAction, played, jjChange, jjEmpty
+  let doc, states, pos, git, jjSnaps, lastAction, played, jjChange, jjEmpty, gitOut
   const box = el('div', 'shared')
-  const head = el('div', 'shared-head', '<span class="title">Thread with a coding agent</span><span class="hint">retry.js starts out empty.</span>')
+  const head = el('div', 'shared-head', '<span class="title">Thread with a coding agent</span><span class="hint">retry.js doesn\'t exist until the agent writes it.</span>')
   const body = el('div', 'shared-body'); body.style.setProperty('--panes', 2)
   const tpane = el('div', 'pane'), fpane = el('div', 'pane')
   const list = el('ol', 'thread'); tpane.append(list)
@@ -998,7 +1043,7 @@ function lesson4() {
 
   function start() {
     doc = new Doc(); doc.note('you', 'open', 'open thread "retry helper"')
-    states = ['']; pos = 0; git = []; jjSnaps = []; lastAction = null; played = 0
+    states = ['']; pos = 0; git = []; jjSnaps = []; lastAction = null; played = 0; gitOut = ''
     jjChange = changeId(nextSeed('l4c')); jjEmpty = { commit: hex(nextSeed('l4e'), 8), op: hex(nextSeed('l4eo'), 12), at: stamp() }
     render()
   }
@@ -1015,8 +1060,20 @@ function lesson4() {
   }
   reset.onclick = start
   gitCommit.onclick = () => {
-    const t = doc.text()
-    if (!git.length || git.at(-1).text !== t) git.push({ short: hex(nextSeed('l4' + t), 7), text: t, msg: `Agent work after message ${pos}` })
+    // Like real Git: with no file there is nothing to commit, and an unchanged file isn't committed again.
+    const t = doc.text(), msg = `Agent work after message ${pos}`
+    const cmd = span('cmd', `$ git add -A && git commit -m "${msg}"`)
+    const prev = git.length ? git.at(-1).text : ''
+    if (t === prev) {
+      gitOut = git.length ? `${cmd}\nOn branch main\nnothing to commit, working tree clean`
+        : `${cmd}\nOn branch main\n\nInitial commit\n\nnothing to commit (create/copy files and use "git add" to track)`
+    } else {
+      const short = hex(nextSeed('l4' + t), 7)
+      const d = lineDiff(fileLines(prev), fileLines(t))
+      const ins = d.filter((l) => l[0] === '+').length, del = d.filter((l) => l[0] === '-').length
+      gitOut = `${cmd}\n[main${git.length ? '' : ' (root-commit)'} ${short}] ${esc(msg)}\n ${gitStatLine(ins, del, false)}${git.length ? '' : '\n create mode 100644 retry.js'}`
+      git.push({ short, text: t, msg })
+    }
     render()
   }
   jjSt.onclick = () => {
@@ -1053,9 +1110,10 @@ function lesson4() {
     if (fk) list.querySelector(`[data-fk="${fk}"]`)?.focus()
     // a disabled button can't keep focus: move it to the newest "Go back here"
     if (play.disabled && (document.activeElement === play || document.activeElement === document.body)) list.querySelector(`[data-fk="back-${played}"]`)?.focus()
-    file.innerHTML = doc.text() ? esc(doc.text()) : span('dim', '(empty file)')
+    file.innerHTML = doc.text() ? esc(doc.text()) : span('dim', "(no retry.js yet)")
     // Git
     let g = `${span('cmd', '$ git log --oneline')}\n` + (git.length ? git.slice().reverse().map((c) => `${span('warn', c.short)} ${esc(c.msg)}`).join('\n') : span('dim', '(no commits yet)'))
+    if (gitOut) g += `\n\n${gitOut}`
     let gn = `<p>${git.length} commit${git.length === 1 ? '' : 's'}. The conversation itself lives in the agent's chat, not in Git.</p>`
     if (lastAction) {
       g += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`
@@ -1065,7 +1123,7 @@ function lesson4() {
     }
     cols.git.term.innerHTML = g; cols.git.note.innerHTML = gn
     // jj
-    const evo = jjSnaps.map((c) => ({ ...c, desc: '(no description set)', what: 'snapshot working copy' })).reverse()
+    const evo = jjSnaps.map((c) => ({ ...c, desc: c.text === '' ? '(empty) (no description set)' : '(no description set)', what: 'snapshot working copy' })).reverse()
       .concat({ ...jjEmpty, desc: '(empty) (no description set)', what: "add workspace 'default'" })
     let j = `${span('cmd', '$ jj evolog')}\n` + evo.map((c, i) => {
       const last = i === evo.length - 1, bar = last ? ' ' : '│'
