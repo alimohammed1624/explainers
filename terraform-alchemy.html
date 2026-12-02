@@ -105,6 +105,15 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap table{table-layout:fixed}
+.tablewrap th,.tablewrap td{overflow-wrap:anywhere}
+.tablewrap th:first-child,.tablewrap td:first-child{width:24%}
+@media (max-width:600px){
+  .tablewrap table{font-size:13.5px}
+  .tablewrap th,.tablewrap td{padding:7px 8px 7px 0}
+  .tablewrap code{font-size:.82em}
+}
+.account td,.account th{overflow-wrap:anywhere}
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-weight:600}
@@ -491,7 +500,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 
   <section class="lesson" id="i-sum">
     <h3>Summary</h3>
-    <div class="tablewrap"><table>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Summary: scripts, Terraform and Alchemy compared"><table>
       <tr><th></th><th><span class="lang l-js">Scripts</span></th><th><span class="lang l-tf">Terraform</span></th><th><span class="lang l-alc">Alchemy</span></th></tr>
       <tr><td>Language</td><td>JavaScript, Python</td><td>HCL, its own language</td><td>TypeScript, with Effect</td></tr>
       <tr><td>Safe to run twice</td><td class="meh">No</td><td class="good">Yes</td><td class="good">Yes</td></tr>
@@ -637,7 +646,40 @@ function inspect(v, depth = 0, indent = 0) {
   const pad = '\n' + ' '.repeat(indent)
   return `${prefix}${open}${pad}  ${entries.join(`,${pad}  `)}${pad}${close}`
 }
-const formatArgs = (args) => args.map((a) => typeof a === 'string' ? a : inspect(a)).join(' ')
+// Node's real util.inspect/format, extracted for browsers. Falls back to the approximation above if it can't load.
+let NI = null, niP = null
+const loadInspect = () => niP ||= import('https://esm.sh/node-inspect-extracted@3.3.6')
+  .then((m) => (NI = m.formatWithOptions ? m : m.default)).catch(() => { niP = null; return null })
+const NODE_VERSION = 'v24.22.3'
+const fileUrl = (file) => `file:///home/you/demo/${file}`
+// Rewrites a browser stack into the frames Node would print for the learner's own file.
+function nodeStack(e, file) {
+  const head = `${e.name}: ${e.message}`
+  const frames = String(e.stack ?? '').split('\n').map((l) => /^\s+at (?:(\S+) \()?eval at [^)]*\), <anonymous>:(\d+):(\d+)\)?$/.exec(l) || /^\s+at (?:(\S+) \()?.*<anonymous>:(\d+):(\d+)\)?$/.exec(l)).filter(Boolean)
+  const lines = frames.map(([, fn, ln, col]) => {
+    const loc = `${fileUrl(file)}:${+ln - 2}:${col}`
+    return !fn || fn === 'eval' || fn === 'anonymous' ? `    at ${loc}` : `    at ${fn} (${loc})`
+  })
+  return { text: [head, ...lines].join('\n'), top: frames[0] ? { line: +frames[0][2] - 2, col: +frames[0][3] } : null }
+}
+function formatArgs(args, file) {
+  if (!NI) return args.map((a) => typeof a === 'string' ? a : inspect(a)).join(' ')
+  for (const a of args) if (a instanceof Error && file) { try { Object.defineProperty(a, 'stack', { value: nodeStack(a, file).text, configurable: true, writable: true }) } catch {} }
+  return NI.formatWithOptions({}, ...args)
+}
+// What Node prints when a script ends with an uncaught exception or rejection.
+function nodeUncaught(e, file, code) {
+  if (e instanceof Error) {
+    const st = nodeStack(e, file)
+    const out = []
+    if (st.top) out.push(`${fileUrl(file)}:${st.top.line}`, code.split('\n')[st.top.line - 1] ?? '', ' '.repeat(Math.max(0, st.top.col - 1)) + '^', '')
+    out.push(NI ? NI.inspect(Object.assign(e, { stack: st.text })) : st.text, '', `Node.js ${NODE_VERSION}`)
+    return out
+  }
+  const shown = typeof e === 'string' ? e : NI ? NI.inspect(e) : inspect(e)
+  return ['', 'node:internal/modules/run_main:107', '    triggerUncaughtException(', '    ^', shown,
+    ...(e === null || typeof e !== 'object' ? ['(Use `node --trace-uncaught ...` to show where the exception was thrown)'] : []), '', `Node.js ${NODE_VERSION}`]
+}
 
 class Con {
   constructor(box) {
@@ -647,7 +689,7 @@ class Con {
   }
   reset() { this.box.innerHTML = '' }
   out(kind, args) {
-    for (const line of formatArgs(args).split('\n')) {
+    for (const line of formatArgs(args, this.file).split('\n')) {
       const row = el('div', 'ln ln-' + kind)
       const m = el('span'); m.textContent = line
       row.append(m); this.box.append(row)
@@ -656,7 +698,7 @@ class Con {
   }
   log(...a) { this.out('log', a) }
   err(...a) { this.out('err', a) }
-  raw(text, kind = 'log') { this.out(kind, [String(text)]) }
+  raw(text, kind = 'log') { for (const line of String(text).split('\n')) { const row = el('div', 'ln ln-' + kind); const m = el('span'); m.textContent = line; row.append(m); this.box.append(row) } this.box.scrollTop = this.box.scrollHeight }
   note(text) { this.out('warn', ['Playground: ' + text]) }
 }
 
@@ -665,7 +707,7 @@ const AsyncFunction = (async function () {}).constructor
 async function runJS(code, globals) {
   let fn
   try { fn = new AsyncFunction(...Object.keys(globals), code) }
-  catch (e) { throw Object.assign(new SyntaxError(e.message), { name: 'SyntaxError' }) }
+  catch (e) { throw Object.assign(new SyntaxError(e.message), { name: 'SyntaxError', compile: true }) }
   return fn(...Object.values(globals))
 }
 
@@ -693,7 +735,7 @@ function rewriteModules(code) {
     else {
       const m = /^(?:([A-Za-z_$][\w$]*)\s*,?\s*)?(?:\{([\s\S]*)\})?$/.exec(clause)
       if (!m) throw new PlaygroundNote(`this import form isn't simulated: import ${clause} from "${spec}"`)
-      if (m[1]) parts.push(`const ${m[1]} = __mod(${JSON.stringify(spec)}).default;`)
+      if (m[1]) parts.push(`const ${m[1]} = __named(${JSON.stringify(spec)}, "default");`)
       if (m[2] !== undefined) {
         const names = m[2].split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
           const r = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(x)
@@ -712,12 +754,16 @@ function rewriteModules(code) {
   if (/^[ \t]*(?:import|export)\b/m.test(code)) throw new PlaygroundNote('this import/export form isn\'t simulated. Use import * as X from "..." and export default / export const.')
   return code
 }
-function proxyModule(name, members, supported) {
+// A module namespace (or namespace object) where only some members are simulated.
+// Members the real package has but this page doesn't simulate give a note when used; unknown names are undefined, as in real ESM.
+function proxyModule(name, members, supported, table, pkg) {
   return new Proxy(members, {
     get(t, k) {
-      if (typeof k === 'symbol' || k === 'then' || k in t) return t[k]
-      throw new PlaygroundNote(`${name}.${String(k)} isn't simulated on this page. It supports ${supported}.`)
+      if (typeof k === 'symbol' || k in t) return t[k]
+      const real = realExport(table, k)
+      return real ? unsimulated(`${name}.${String(k)}`, real, pkg) : undefined
     },
+    has(t, k) { return k in t || !!realExport(table, k) },
   })
 }
 
@@ -752,6 +798,8 @@ class _Response:
         raise NotImplementedError(f"Playground: Response.{name} isn't simulated. This page supports status_code, ok, text and json().")
 
 def _request(method, url, **kw):
+    if not str(url).startswith("https://api.cloudflare.com/client/v4/"):
+        raise NotImplementedError(f"Playground: requests to {url} aren't simulated. This page only simulates the Cloudflare API under https://api.cloudflare.com/client/v4/.")
     for k in kw:
         if k not in ("headers", "json", "timeout"):
             raise NotImplementedError(f"Playground: the requests option {k}= isn't simulated. This page supports headers=, json= and timeout=.")
@@ -768,6 +816,10 @@ def _missing(name):
     raise NotImplementedError(f"Playground: requests.{name} isn't simulated. This page supports requests.get, post, put and delete.")
 requests.__getattr__ = _missing
 _sys.modules["requests"] = requests
+import urllib.request as _ur
+def _no_urlopen(*a, **k):
+    raise NotImplementedError("Playground: urllib network requests aren't simulated. Use requests with the Cloudflare API URL.")
+_ur.urlopen = _no_urlopen
 `
 function runPython(code, con, file, setup) {
   const job = pyQ.then(async () => {
@@ -782,7 +834,10 @@ function runPython(code, con, file, setup) {
       try { await py.runPythonAsync(code, { globals: g }) }
       catch (e) {
         const lines = String(e.message || e).trim().split('\n')
-        const last = lines.at(-1)
+        const excIdx = lines.map((l, i) => /^[A-Za-z_][\w.]*(Error|Exception|Exit|Interrupt|Warning|Iteration)\b(:|$)/.test(l) ? i : -1).filter((i) => i >= 0).at(-1) ?? lines.length - 1
+        let last = lines[excIdx]
+        const mod = /^ModuleNotFoundError: .*?'([^']+)'/.exec(last)
+        if (mod) last = `ModuleNotFoundError: No module named '${mod[1]}'`
         const pg = /^NotImplementedError: (Playground: .*)$/.exec(last)
         if (pg) throw new PlaygroundNote(pg[1].slice('Playground: '.length))
         const frame = lines.filter((l) => /^\s+File "<exec>", line \d+/.test(l)).at(-1)
@@ -902,6 +957,7 @@ const mkResponse = (status, text) => ({
 })
 const FETCH_OPTS = ['method', 'headers', 'body']
 const cloudFetch = (A, actor) => async (url, opts = {}) => {
+  if (!String(url).startsWith(API_BASE + '/')) throw new PlaygroundNote(`requests to ${String(url)} aren't simulated. This page only simulates the Cloudflare API under ${API_BASE}/.`)
   for (const k of Object.keys(opts ?? {})) if (!FETCH_OPTS.includes(k)) throw new PlaygroundNote(`the fetch option "${k}" isn't simulated. This page supports method, headers and body.`)
   let headers = opts.headers ?? {}
   if (typeof Headers !== 'undefined' && headers instanceof Headers) headers = Object.fromEntries(headers.entries())
@@ -951,6 +1007,39 @@ const CREATE_TEMPLATE = {
   worker: Object.fromEntries([...['annotations', 'body_part', 'compatibility_flags', 'created_on', 'etag', 'handlers', 'has_assets', 'has_modules', 'id', 'last_deployed_from', 'migration_tag', 'modified_on', 'named_handlers', 'placement', 'placement_mode', 'placement_status', 'startup_time_ms', 'tail_consumers'].map((k) => [k, UNKNOWN]), ['compatibility_date', ''], ['logpush', false], ['usage_model', 'standard']]),
 }
 const SIM_FILES = { 'worker.js': 'export default {}\n' }
+// Every resource and data source type in the real cloudflare/cloudflare 5.29.0 schema (without the "cloudflare_" prefix).
+const CF_RESOURCE_TYPES = new Set('access_rule account account_dns_settings account_dns_settings_internal_view account_member account_subscription account_token address_map ai_gateway ai_gateway_dynamic_routing ai_search_instance ai_search_namespace ai_search_token ai_security ai_security_custom_topics api_shield api_shield_discovery_operation api_shield_operation api_shield_operation_schema_validation_settings api_shield_schema api_shield_schema_validation_settings api_token argo_smart_routing argo_tiered_caching authenticated_origin_pulls authenticated_origin_pulls_certificate authenticated_origin_pulls_hostname_certificate authenticated_origin_pulls_settings bot_management byo_ip_prefix calls_sfu_app calls_turn_app certificate_authorities_hostname_associations certificate_pack client_certificate cloud_connector_rules cloudforce_one_request cloudforce_one_request_asset cloudforce_one_request_message cloudforce_one_request_priority connectivity_directory_service content_scanning content_scanning_expression ct_alerting custom_csr custom_hostname custom_hostname_fallback_origin custom_origin_trust_store custom_page_asset custom_pages custom_ssl d1_database dls_prefix_binding dns_firewall dns_record dns_zone_transfers_acl dns_zone_transfers_incoming dns_zone_transfers_outgoing dns_zone_transfers_peer dns_zone_transfers_tsig email_routing_address email_routing_catch_all email_routing_dns email_routing_rule email_routing_settings email_security_allow_policy email_security_block_sender email_security_domain email_security_impersonation_registry email_security_trusted_domains email_sending_subdomain field_extractor filter firewall_rule flagship_app flagship_flag google_tag_gateway healthcheck hostname_tls_setting hyperdrive_config image image_variant keyless_certificate leaked_credential_check leaked_credential_check_rule list list_item load_balancer load_balancer_monitor load_balancer_monitor_group load_balancer_pool log_explorer_dataset logpull_retention logpush_job logpush_ownership_challenge magic_network_monitoring_configuration magic_network_monitoring_rule magic_transit_cf1_site magic_transit_connector magic_transit_site magic_transit_site_acl magic_transit_site_lan magic_transit_site_wan magic_wan_bgp_filter_profile magic_wan_gre_tunnel magic_wan_ipsec_tunnel magic_wan_static_route managed_transforms monetization_rules moq_relay mtls_certificate nel_setting notification_policy notification_policy_webhooks oauth_client observatory_scheduled_test organization organization_profile origin_ca_certificate origin_cloud_region origin_tls_compliance_modes page_rule page_shield_policy pages_domain pages_project pipeline pipeline_sink pipeline_stream precursor queue queue_consumer r2_bucket r2_bucket_cors r2_bucket_event_notification r2_bucket_lifecycle r2_bucket_lock r2_bucket_sippy r2_custom_domain r2_data_catalog r2_managed_domain rate_limit regional_hostname regional_tiered_cache ruleset schema_validation_operation_settings schema_validation_schemas schema_validation_settings secrets_store secrets_store_secret share share_recipient share_resource snippet snippet_rules snippets spectrum_application sso_connector stream stream_audio_track stream_caption_language stream_download stream_key stream_live_input stream_watermark stream_webhook tiered_cache token_validation_config token_validation_rules total_tls turnstile_widget universal_ssl_setting url_normalization_settings user user_agent_blocking_rule user_group user_group_members vulnerability_scanner_credential vulnerability_scanner_credential_set vulnerability_scanner_target_environment waiting_room waiting_room_event waiting_room_rules waiting_room_settings web3_hostname web_analytics_rule web_analytics_site worker worker_version workers_cron_trigger workers_custom_domain workers_deployment workers_for_platforms_dispatch_namespace workers_kv workers_kv_namespace workers_route workers_script workers_script_subdomain workflow zero_trust_access_ai_controls_mcp_portal zero_trust_access_ai_controls_mcp_server zero_trust_access_application zero_trust_access_custom_page zero_trust_access_group zero_trust_access_identity_provider zero_trust_access_infrastructure_target zero_trust_access_key_configuration zero_trust_access_mtls_certificate zero_trust_access_mtls_hostname_settings zero_trust_access_policy zero_trust_access_service_token zero_trust_access_short_lived_certificate zero_trust_access_tag zero_trust_casb_finding_type zero_trust_casb_integration zero_trust_casb_policy zero_trust_casb_webhook zero_trust_connectivity_settings zero_trust_cws_basic_auth_credential zero_trust_cws_basic_auth_secret zero_trust_cws_deployment zero_trust_cws_domain_acl zero_trust_cws_policy zero_trust_cws_policy_set zero_trust_cws_rego_metadata zero_trust_cws_rego_module zero_trust_cws_tenant_structure zero_trust_cws_tenant_structure_node zero_trust_cws_workload zero_trust_device_custom_profile zero_trust_device_custom_profile_local_domain_fallback zero_trust_device_default_profile zero_trust_device_default_profile_certificates zero_trust_device_default_profile_local_domain_fallback zero_trust_device_deployment_groups zero_trust_device_ip_profile zero_trust_device_managed_networks zero_trust_device_posture_integration zero_trust_device_posture_rule zero_trust_device_settings zero_trust_device_subnet zero_trust_dex_rule zero_trust_dex_test zero_trust_dlp_custom_entry zero_trust_dlp_custom_profile zero_trust_dlp_data_class zero_trust_dlp_data_tag zero_trust_dlp_data_tag_category zero_trust_dlp_dataset zero_trust_dlp_entry zero_trust_dlp_integration_entry zero_trust_dlp_predefined_entry zero_trust_dlp_predefined_profile zero_trust_dlp_proximity_validator zero_trust_dlp_sensitivity_group zero_trust_dlp_sensitivity_level zero_trust_dlp_sensitivity_level_order zero_trust_dlp_settings zero_trust_dns_location zero_trust_gateway_certificate zero_trust_gateway_logging zero_trust_gateway_pacfile zero_trust_gateway_policy zero_trust_gateway_proxy_endpoint zero_trust_gateway_settings zero_trust_list zero_trust_network_hostname_route zero_trust_organization zero_trust_organization_trust_settings zero_trust_resource_library_application zero_trust_risk_behavior zero_trust_risk_scoring_integration zero_trust_tunnel_cloudflared zero_trust_tunnel_cloudflared_config zero_trust_tunnel_cloudflared_route zero_trust_tunnel_cloudflared_virtual_network zero_trust_tunnel_warp_connector zero_trust_tunnel_warp_connector_config zone zone_auto_origin_tls_kex zone_cache_reserve zone_cache_variants zone_dns_settings zone_dnssec zone_hold zone_lockdown zone_setting zone_subscription zone_tracing zone_tracing_rules'.split(' ').map((x) => 'cloudflare_' + x))
+const CF_DATA_TYPES = new Set('access_rule access_rules account account_api_token_permission_groups account_api_token_permission_groups_list account_dns_settings account_dns_settings_internal_view account_dns_settings_internal_views account_member account_members account_permission_group account_permission_groups account_role account_roles account_subscription account_token account_tokens accounts address_map address_maps ai_gateway ai_gateway_dynamic_routing ai_gateways ai_search_instance ai_search_instances ai_search_namespace ai_search_namespaces ai_search_token ai_search_tokens ai_security ai_security_custom_topics api_shield api_shield_discovery_operations api_shield_operation api_shield_operation_schema_validation_settings api_shield_operations api_shield_schema api_shield_schema_validation_settings api_shield_schemas api_token api_token_permission_groups_list api_tokens argo_smart_routing argo_tiered_caching authenticated_origin_pulls authenticated_origin_pulls_certificate authenticated_origin_pulls_certificates authenticated_origin_pulls_hostname_certificate authenticated_origin_pulls_hostname_certificates authenticated_origin_pulls_settings bot_management botnet_feed_config_asn byo_ip_prefix byo_ip_prefixes calls_sfu_app calls_sfu_apps calls_turn_app calls_turn_apps certificate_authorities_hostname_associations certificate_pack certificate_packs client_certificate client_certificates cloud_connector_rules cloudforce_one_request cloudforce_one_request_asset cloudforce_one_request_message cloudforce_one_request_priority cloudforce_one_requests connectivity_directory_service connectivity_directory_services content_scanning content_scanning_expressions ct_alerting custom_csr custom_csrs custom_hostname custom_hostname_fallback_origin custom_hostnames custom_origin_trust_store custom_origin_trust_stores custom_page_asset custom_page_assets custom_pages custom_pages_list custom_ssl custom_ssls d1_database d1_databases dcv_delegation dls_prefix_binding dls_prefix_bindings dns_firewall dns_firewalls dns_record dns_records dns_zone_transfers_acl dns_zone_transfers_acls dns_zone_transfers_incoming dns_zone_transfers_outgoing dns_zone_transfers_peer dns_zone_transfers_peers dns_zone_transfers_tsig dns_zone_transfers_tsigs email_routing_address email_routing_addresses email_routing_catch_all email_routing_dns email_routing_rule email_routing_rules email_routing_settings email_security_allow_policies email_security_allow_policy email_security_block_sender email_security_block_senders email_security_domain email_security_domains email_security_impersonation_registries email_security_impersonation_registry email_security_trusted_domains email_security_trusted_domains_list email_sending_subdomain email_sending_subdomains field_extractor filter filters firewall_rule firewall_rules flagship_app flagship_apps flagship_flag flagship_flags google_tag_gateway healthcheck healthchecks hostname_tls_setting hostname_tls_settings hyperdrive_config hyperdrive_configs image image_variant images ip_ranges keyless_certificate keyless_certificates leaked_credential_check leaked_credential_check_rule leaked_credential_check_rules list list_item list_items lists load_balancer load_balancer_monitor load_balancer_monitor_group load_balancer_monitor_groups load_balancer_monitors load_balancer_pool load_balancer_pools load_balancers log_explorer_datasets logpull_retention logpush_dataset_field logpush_dataset_job logpush_job logpush_jobs magic_network_monitoring_configuration magic_network_monitoring_rule magic_network_monitoring_rules magic_transit_cf1_site magic_transit_cf1_sites magic_transit_connector magic_transit_connectors magic_transit_site magic_transit_site_acl magic_transit_site_acls magic_transit_site_lan magic_transit_site_lans magic_transit_site_wan magic_transit_site_wans magic_transit_sites magic_wan_bgp_filter_profile magic_wan_bgp_filter_profiles magic_wan_gre_tunnel magic_wan_ipsec_tunnel magic_wan_static_route managed_transforms monetization_rules moq_relay moq_relays mtls_certificate mtls_certificate_associations mtls_certificates nel_setting notification_policies notification_policy notification_policy_webhooks notification_policy_webhooks_list oauth_client oauth_clients oauth_scopes observatory_scheduled_test organization organization_profile organizations origin_ca_certificate origin_ca_certificates origin_cloud_region origin_cloud_regions origin_tls_compliance_modes page_rule page_shield_connections page_shield_connections_list page_shield_cookies page_shield_cookies_list page_shield_policies page_shield_policy page_shield_scripts page_shield_scripts_list pages_domain pages_domains pages_project pages_projects pipeline pipeline_sink pipeline_sinks pipeline_stream pipeline_streams precursor queue queue_consumer queue_consumers queues r2_bucket r2_bucket_cors r2_bucket_event_notification r2_bucket_lifecycle r2_bucket_lock r2_bucket_sippy r2_custom_domain r2_data_catalog rate_limit regional_hostname regional_hostnames regional_tiered_cache resource_group resource_groups ruleset rulesets schema_validation_operation_settings schema_validation_operation_settings_list schema_validation_schemas schema_validation_schemas_list schema_validation_settings secrets_store secrets_store_secret secrets_store_secrets secrets_stores share share_recipient share_recipients share_resource share_resources shares snippet snippet_list snippet_rules snippet_rules_list snippets snippets_list spectrum_application spectrum_applications spectrum_protocols sso_connector sso_connectors stream stream_audio_track stream_caption_language stream_download stream_key stream_live_input stream_watermark stream_watermarks stream_webhook streams tiered_cache token_validation_config token_validation_configs token_validation_rules token_validation_rules_list total_tls turnstile_widget turnstile_widgets universal_ssl_setting url_normalization_settings user user_agent_blocking_rule user_agent_blocking_rules user_group user_group_members user_groups vulnerability_scanner_credential vulnerability_scanner_credential_set vulnerability_scanner_credential_sets vulnerability_scanner_credentials vulnerability_scanner_target_environment vulnerability_scanner_target_environments waiting_room waiting_room_event waiting_room_events waiting_room_rules waiting_room_settings waiting_rooms web3_hostname web3_hostnames web_analytics_site web_analytics_sites worker worker_version worker_versions workers workers_cron_trigger workers_custom_domain workers_custom_domains workers_deployment workers_deployments workers_for_platforms_dispatch_namespace workers_for_platforms_dispatch_namespaces workers_kv workers_kv_namespace workers_kv_namespaces workers_route workers_routes workers_script workers_script_subdomain workers_scripts workflow workflows zero_trust_access_ai_controls_mcp_portal zero_trust_access_ai_controls_mcp_portals zero_trust_access_ai_controls_mcp_server zero_trust_access_ai_controls_mcp_servers zero_trust_access_application zero_trust_access_applications zero_trust_access_custom_page zero_trust_access_custom_pages zero_trust_access_group zero_trust_access_groups zero_trust_access_identity_provider zero_trust_access_identity_providers zero_trust_access_infrastructure_target zero_trust_access_infrastructure_targets zero_trust_access_key_configuration zero_trust_access_mtls_certificate zero_trust_access_mtls_certificates zero_trust_access_mtls_hostname_settings zero_trust_access_policies zero_trust_access_policy zero_trust_access_service_token zero_trust_access_service_tokens zero_trust_access_short_lived_certificate zero_trust_access_short_lived_certificates zero_trust_access_tag zero_trust_access_tags zero_trust_casb_finding_type zero_trust_casb_finding_types zero_trust_casb_integration zero_trust_casb_integrations zero_trust_casb_policies zero_trust_casb_policy zero_trust_casb_webhook zero_trust_casb_webhooks zero_trust_connectivity_settings zero_trust_cws_basic_auth_credential zero_trust_cws_basic_auth_credentials zero_trust_cws_basic_auth_secret zero_trust_cws_basic_auth_secrets zero_trust_cws_deployment zero_trust_cws_deployments zero_trust_cws_domain_acl zero_trust_cws_domain_acls zero_trust_cws_policies zero_trust_cws_policy zero_trust_cws_policy_set zero_trust_cws_policy_sets zero_trust_cws_rego_metadata zero_trust_cws_rego_metadata_list zero_trust_cws_rego_module zero_trust_cws_rego_modules zero_trust_cws_tenant_structure zero_trust_cws_tenant_structure_node zero_trust_cws_tenant_structure_nodes zero_trust_cws_tenant_structures zero_trust_cws_workload zero_trust_cws_workloads zero_trust_device_custom_profile zero_trust_device_custom_profile_local_domain_fallback zero_trust_device_custom_profiles zero_trust_device_default_profile zero_trust_device_default_profile_certificates zero_trust_device_default_profile_local_domain_fallback zero_trust_device_deployment_groups zero_trust_device_deployment_groups_list zero_trust_device_ip_profile zero_trust_device_ip_profiles zero_trust_device_managed_networks zero_trust_device_managed_networks_list zero_trust_device_posture_integration zero_trust_device_posture_integrations zero_trust_device_posture_rule zero_trust_device_posture_rules zero_trust_device_settings zero_trust_device_subnet zero_trust_dex_rule zero_trust_dex_rules zero_trust_dex_test zero_trust_dex_tests zero_trust_dlp_custom_entries zero_trust_dlp_custom_entry zero_trust_dlp_custom_profile zero_trust_dlp_custom_prompt_topic zero_trust_dlp_custom_prompt_topics zero_trust_dlp_data_class zero_trust_dlp_data_classes zero_trust_dlp_data_tag zero_trust_dlp_data_tag_categories zero_trust_dlp_data_tag_category zero_trust_dlp_data_tags zero_trust_dlp_dataset zero_trust_dlp_datasets zero_trust_dlp_entries zero_trust_dlp_entry zero_trust_dlp_integration_entries zero_trust_dlp_integration_entry zero_trust_dlp_predefined_entries zero_trust_dlp_predefined_entry zero_trust_dlp_predefined_profile zero_trust_dlp_proximity_validator zero_trust_dlp_proximity_validators zero_trust_dlp_sensitivity_group zero_trust_dlp_sensitivity_groups zero_trust_dlp_sensitivity_level zero_trust_dlp_sensitivity_level_order zero_trust_dlp_sensitivity_levels zero_trust_dlp_settings zero_trust_dns_location zero_trust_dns_locations zero_trust_gateway_app_types_list zero_trust_gateway_categories_list zero_trust_gateway_certificate zero_trust_gateway_certificates zero_trust_gateway_dns_destination_ips_list zero_trust_gateway_logging zero_trust_gateway_pacfile zero_trust_gateway_pacfiles zero_trust_gateway_policies zero_trust_gateway_policy zero_trust_gateway_proxy_endpoint zero_trust_gateway_proxy_endpoints zero_trust_gateway_settings zero_trust_list zero_trust_lists zero_trust_network_hostname_route zero_trust_network_hostname_routes zero_trust_organization zero_trust_organization_trust_settings zero_trust_resource_library_application zero_trust_resource_library_applications zero_trust_resource_library_categories zero_trust_resource_library_category zero_trust_risk_behavior zero_trust_risk_scoring_integration zero_trust_risk_scoring_integrations zero_trust_tunnel_cloudflared zero_trust_tunnel_cloudflared_config zero_trust_tunnel_cloudflared_route zero_trust_tunnel_cloudflared_routes zero_trust_tunnel_cloudflared_token zero_trust_tunnel_cloudflared_virtual_network zero_trust_tunnel_cloudflared_virtual_networks zero_trust_tunnel_cloudflareds zero_trust_tunnel_warp_connector zero_trust_tunnel_warp_connector_config zero_trust_tunnel_warp_connector_token zero_trust_tunnel_warp_connectors zone zone_auto_origin_tls_kex zone_cache_reserve zone_cache_variants zone_dns_settings zone_dnssec zone_hold zone_lockdown zone_lockdowns zone_setting zone_subscription zone_tracing zone_tracing_rules zones'.split(' ').map((x) => 'cloudflare_' + x))
+const TOP_BLOCKS = ['terraform', 'provider', 'variable', 'locals', 'output', 'module', 'resource', 'data', 'moved', 'import', 'check', 'removed', 'ephemeral']
+const VALID_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/
+const NAME_RULE = 'A name must start with a letter or underscore and may contain only letters, digits, underscores, and dashes.'
+// Terraform's "Did you mean" helper: the closest candidate with an edit distance below 3.
+function levenshtein(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  return d[a.length][b.length]
+}
+function nameSuggestion(given, candidates) {
+  let best = null, bestD = Infinity
+  for (const c of candidates) { const dd = levenshtein(given, c); if (dd < 3 && dd < bestD) { best = c; bestD = dd } }
+  return best
+}
+const didYouMean = (given, candidates) => { const x = nameSuggestion(given, candidates); return x ? ` Did you mean "${x}"?` : '' }
+// Terraform wraps diagnostic text to the terminal width (80 columns here) minus the "│ " rule.
+function wordWrap(text, width) {
+  const out = []
+  for (const para of String(text).split('\n')) {
+    if (!para) { out.push(''); continue }
+    let line = ''
+    for (const w of para.split(' ')) {
+      if (line && (line + ' ' + w).length > width) { out.push(line); line = w } else line = line ? line + ' ' + w : w
+    }
+    out.push(line)
+  }
+  return out
+}
 const META_ARGS = ['count', 'for_each', 'depends_on', 'provider']
 
 // ---------- lexer
@@ -977,7 +1066,14 @@ function hclLex(src, from = 0, to = src.length, line0 = 1, col0 = 1) {
     if (['==', '!=', '<=', '>=', '&&', '||', '=>', '...'].includes(two)) { toks.push({ t: 'op', v: two, ...at }); adv(two.length); continue }
     if ('{}[]()=,.:'.includes(c)) { toks.push({ t: c, v: c, ...at }); adv(); continue }
     if ('?+-*/%<>!'.includes(c)) { toks.push({ t: 'op', v: c, ...at }); adv(); continue }
-    throw new TfDiag('Invalid character', 'This character is not used within the language.', line)
+    const before = (src.slice(src.lastIndexOf('\n', i - 1) + 1, i))
+    const detail = c === "'" ? 'Single quotes are not valid. Use double quotes (") to enclose strings.'
+      : c === ';' ? 'The ";" character is not valid. Use newlines to separate arguments and blocks, and commas to separate items in collection values.'
+      : 'This character is not used within the language.'
+    const d = new TfDiag('Invalid character', detail, line)
+    if (/=\s*$/.test(before)) d.more = [new TfDiag('Invalid expression', 'Expected the start of an expression, but found an invalid expression token.', line)]
+    else if (/=/.test(before)) d.more = [new TfDiag('Missing newline after argument', 'An argument definition must end with a newline.', line)]
+    throw d
   }
   toks.push({ t: 'eof', v: '', line, col })
   return toks
@@ -1129,8 +1225,10 @@ function makeParser(toks) {
         continue
       }
       const labels = []
+      let hdrEnd = k.endCol
       while (peek().t === 'str' || peek().t === 'id') {
         const l = next()
+        hdrEnd = l.endCol
         if (l.t === 'str') {
           if (!l.parts.every((x) => typeof x === 'string')) throw new TfDiag('Invalid block label', 'Block labels may not contain template interpolations.', l.line, ctxOf)
           labels.push(l.parts.join(''))
@@ -1144,7 +1242,7 @@ function makeParser(toks) {
       try { inner = body('}', ctx) }
       catch (e) { if (e instanceof TfDiag && e.summary === 'Unclosed configuration block' && e.line == null) { e.line = k.line; e.ctx = ctx } throw e }
       next()
-      blocks.push({ type: k.v, labels, ...inner, line: k.line, ctx })
+      blocks.push({ type: k.v, labels, ...inner, line: k.line, ctx, range: `main.tf:${k.line},${k.col}-${hdrEnd}` })
     }
     return { attrs, blocks }
   }
@@ -1157,8 +1255,7 @@ function parseHCL(src) {
   catch (e) {
     if (e instanceof TfDiag && e.line && !e.ctx) {
       e.ctx = ctxAtLine(src, e.line)
-      if (e.summary === 'Invalid character' && /=\s*\S/.test(src.split('\n')[e.line - 1] ?? ''))
-        e.more = [new TfDiag('Missing newline after argument', 'An argument definition must end with a newline.', e.line, e.ctx)]
+      for (const m of e.more ?? []) m.ctx ??= e.ctx
     }
     throw e
   }
@@ -1203,19 +1300,29 @@ function satisfies(version, constraint) {
 }
 
 // ---------- configuration loading and validation (nothing changes until all of this passes)
+// Like `terraform validate`, this collects every independent error before reporting them.
 function tfLoad(src) {
   const ast = parseHCL(src)
-  for (const [k, ex] of Object.entries(ast.attrs)) throw new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.`, ex.line, null)
+  const diags = []
+  // Terraform loads the configuration (phase 1) before it checks it against provider schemas (phase 2);
+  // if loading fails, only the loading errors are shown.
+  const err = (...a) => { diags.push(new TfDiag(...a)) }
+  const err1 = (...a) => { const d = new TfDiag(...a); d.phase = 1; diags.push(d) }
+  const providerDiags = []
+  for (const [k, ex] of Object.entries(ast.attrs)) err1('Unsupported argument', `An argument named "${k}" is not expected here.`, ex.line, null)
   const cfg = { vars: {}, res: {}, outputs: {}, order: [], hasRequiredProviders: false }
-  const unsupportedArg = (k, ex, ctx) => new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.`, ex.line, ctx)
+  const unsupportedArg = (k, ex, ctx, candidates = [], phase = 1) => (phase === 1 ? err1 : err)('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, candidates)}`, ex.line, ctx)
+  const unsupportedBlock = (nb, ctx, candidates = [], phase = 1) => (phase === 1 ? err1 : err)('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.${didYouMean(nb.type, candidates)}`, nb.line, ctx)
+  const declared = { variable: {}, output: {}, resource: {} }
+  const cfNote = (t) => new PlaygroundNote(`only the cloudflare provider is simulated on this page, so "${t}" can't be checked or created here.`)
   for (const b of ast.blocks) {
     if (b.type === 'terraform') {
       for (const [k, ex] of Object.entries(b.attrs)) {
         if (k === 'required_version') {
           const v = staticString(ex, b.ctx)
-          if (!satisfies(TF_VERSION, v)) throw new TfDiag('Unsupported Terraform Core version', `This configuration does not support Terraform version ${TF_VERSION}. To proceed, either choose another supported Terraform version or update this version constraint. Version constraints are normally set for good reason, so updating the constraint may lead to other errors or unexpected behavior.`, ex.line, b.ctx)
+          if (!satisfies(TF_VERSION, v)) err1('Unsupported Terraform Core version', `This configuration does not support Terraform version ${TF_VERSION}. To proceed, either choose another supported Terraform version or update this version constraint. Version constraints are normally set for good reason, so updating the constraint may lead to other errors or unexpected behavior.`, ex.line, b.ctx)
         } else if (k === 'experiments') throw new PlaygroundNote('Terraform experiments aren\'t simulated.')
-        else throw unsupportedArg(k, ex, b.ctx)
+        else unsupportedArg(k, ex, b.ctx, ['required_version', 'experiments'])
       }
       for (const nb of b.blocks) {
         if (nb.type === 'required_providers') {
@@ -1229,73 +1336,115 @@ function tfLoad(src) {
             if (f.version && !satisfies(CF_VERSION, staticString(f.version, b.ctx))) throw new PlaygroundNote(`this page simulates cloudflare/cloudflare ${CF_VERSION}, which doesn't match "${staticString(f.version, b.ctx)}". A real terraform init would install a matching version instead.`)
             cfg.hasRequiredProviders = true
           }
-        } else if (['backend', 'cloud'].includes(nb.type)) throw new PlaygroundNote(`a "${nb.type}" block isn't simulated; state stays in this page.`)
-        else throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+        } else if (['backend', 'cloud', 'provider_meta'].includes(nb.type)) throw new PlaygroundNote(`a "${nb.type}" block isn't simulated; state stays in this page.`)
+        else unsupportedBlock(nb, b.ctx, ['required_providers', 'backend', 'cloud', 'provider_meta'])
       }
     } else if (b.type === 'provider') {
+      if (b.labels.length !== 1) { err1('Missing name for provider', 'All provider blocks must have 1 labels (name).', b.line, null); continue }
       if (b.labels[0] !== 'cloudflare') throw new PlaygroundNote(`only the cloudflare provider is simulated on this page, not "${b.labels[0]}".`)
+      const known = ['api_key', 'api_token', 'api_user_service_key', 'base_url', 'email', 'user_agent_operator_suffix']
       for (const [k, ex] of Object.entries(b.attrs)) {
         if (k === 'alias') throw new PlaygroundNote('provider aliases aren\'t simulated.')
         if (k === 'base_url') throw new PlaygroundNote('a custom base_url isn\'t simulated; this page always talks to its own simulated API.')
-        if (!['api_key', 'api_token', 'api_user_service_key', 'email', 'user_agent_operator_suffix'].includes(k)) throw unsupportedArg(k, ex, b.ctx)
+        if (!known.includes(k)) providerDiags.push(new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...known, 'alias'])}`, ex.line, b.ctx))
       }
-      for (const nb of b.blocks) throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+      for (const nb of b.blocks) providerDiags.push(new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx))
     } else if (b.type === 'variable') {
-      if (b.labels.length !== 1) throw new TfDiag('Missing name for variable', 'All variable blocks must have 1 labels (name).', b.line, null)
+      if (b.labels.length !== 1) { err1('Missing name for variable', 'All variable blocks must have 1 labels (name).', b.line, null); continue }
       const name = b.labels[0]
-      for (const [k, ex] of Object.entries(b.attrs)) if (!['default', 'type', 'description', 'sensitive', 'nullable', 'ephemeral'].includes(k)) throw unsupportedArg(k, ex, b.ctx)
+      if (!VALID_NAME.test(name)) { err1('Invalid variable name', NAME_RULE, b.line, b.ctx); continue }
+      if (['source', 'version', 'providers', 'count', 'for_each', 'lifecycle', 'depends_on', 'locals'].includes(name)) { err1('Invalid variable name', `The variable name "${name}" is reserved due to its special meaning inside module blocks.`, b.line, b.ctx); continue }
+      if (declared.variable[name]) { err1('Duplicate variable declaration', `A variable named "${name}" was already declared at ${declared.variable[name]}. Variable names must be unique within a module.`, b.line, null); continue }
+      declared.variable[name] = b.range
+      const known = ['default', 'type', 'description', 'sensitive', 'nullable', 'ephemeral', 'const', 'deprecated']
+      let bad = false
+      for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, known); bad = true }
       for (const nb of b.blocks) {
         if (nb.type === 'validation') throw new PlaygroundNote('variable validation blocks aren\'t simulated.')
-        throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+        unsupportedBlock(nb, b.ctx, ['validation']); bad = true
       }
+      if (bad) continue
+      for (const k of ['ephemeral', 'const', 'deprecated', 'sensitive']) if (k in b.attrs) throw new PlaygroundNote(`the variable argument "${k}" isn't simulated on this page.`)
       if (!('default' in b.attrs)) throw new PlaygroundNote(`var.${name} has no default, so Terraform would stop and ask you to type a value. Give it a default to run this demo.`)
-      let value = evalExpr(b.attrs.default, () => { throw new TfDiag('Variables not allowed', 'Variables may not be used here.', b.attrs.default.line, b.ctx) })
-      if (b.attrs.type) value = convertType(value, typeName(b.attrs.type), b)
-      cfg.vars[name] = value
+      try {
+        let value = evalExpr(b.attrs.default, () => { throw new TfDiag('Variables not allowed', 'Variables may not be used here.', b.attrs.default.line, b.ctx) })
+        if (b.attrs.type) value = convertType(value, typeName(b.attrs.type), b)
+        cfg.vars[name] = value
+      } catch (e) { if (e instanceof TfDiag) { e.ctx ??= b.ctx; e.line ??= b.attrs.default.line; e.phase = 1; diags.push(e) } else throw e }
     } else if (b.type === 'resource') {
-      if (b.labels.length !== 2) throw new TfDiag('Missing name for resource', 'All resource blocks must have 2 labels (type, name).', b.line, null)
+      if (b.labels.length !== 2) { err1('Missing name for resource', 'All resource blocks must have 2 labels (type, name).', b.line, null); continue }
       const [type, name] = b.labels
-      const spec = TF_TYPES[type]
-      if (!spec) throw new TfDiag('Invalid resource type', `The provider cloudflare/cloudflare does not support resource type "${type}".`, b.line, b.ctx)
+      if (!VALID_NAME.test(name)) { err1('Invalid resource name', NAME_RULE, b.line, b.ctx); continue }
       const addr = `${type}.${name}`
-      if (cfg.res[addr]) throw new TfDiag('Duplicate resource "' + type + '" configuration', `A ${type} resource named "${name}" was already declared at main.tf:${cfg.res[addr].line}. Resource names must be unique per type in each module.`, b.line, b.ctx)
+      if (declared.resource[addr]) { err1(`Duplicate resource "${type}" configuration`, `A ${type} resource named "${name}" was already declared at ${declared.resource[addr]}. Resource names must be unique per type in each module.`, b.line, null); continue }
+      declared.resource[addr] = b.range
+      const spec = TF_TYPES[type]
+      if (!spec) {
+        if (!type.startsWith('cloudflare_')) throw cfNote(type)
+        if (CF_RESOURCE_TYPES.has(type)) throw new PlaygroundNote(`${type} is a real resource type in cloudflare/cloudflare ${CF_VERSION}, but this page only simulates cloudflare_r2_bucket and cloudflare_workers_script, so nothing was planned.`)
+        err('Invalid resource type', `The provider cloudflare/cloudflare does not support resource type "${type}".${didYouMean(type, CF_RESOURCE_TYPES)}`, b.line, b.ctx); continue
+      }
       for (const nb of b.blocks) {
         if (['lifecycle', 'provisioner', 'connection', 'dynamic'].includes(nb.type)) throw new PlaygroundNote(`"${nb.type}" blocks aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`)
-        throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+        unsupportedBlock(nb, b.ctx, ['lifecycle', 'provisioner', 'connection', 'dynamic'], 2)
       }
+      const n0 = diags.length
       for (const [k, ex] of Object.entries(b.attrs)) {
         if (META_ARGS.includes(k)) throw new PlaygroundNote(`the "${k}" meta-argument isn't simulated, so nothing was planned. Remove it to run this demo (${addr}).`)
-        if (spec.computedOnly.includes(k)) throw new TfDiag('Invalid Configuration for Read-Only Attribute', `Cannot set value for this attribute as the provider has marked it as read-only. Remove the configuration line setting the value.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable and read-only attributes that are supported.`, ex.line, b.ctx, { withAddr: addr })
-        if (!allAttrs(spec).includes(k)) throw unsupportedArg(k, ex, b.ctx)
-        if (!spec.simulated.includes(k)) throw new PlaygroundNote(`the ${type} argument "${k}" isn't simulated, so nothing was planned. This page simulates: ${spec.simulated.join(', ')}.`)
+        if (spec.computedOnly.includes(k)) { err('Invalid Configuration for Read-Only Attribute', `Cannot set value for this attribute as the provider has marked it as read-only. Remove the configuration line setting the value.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable and read-only attributes that are supported.`, ex.line, b.ctx, { withAddr: addr }); continue }
+        if (!allAttrs(spec).includes(k)) { unsupportedArg(k, ex, b.ctx, [...allAttrs(spec), ...META_ARGS], 2); continue }
       }
-      for (const r of spec.required) if (!(r in b.attrs)) throw new TfDiag('Missing required argument', `The argument "${r}" is required, but no definition was found.`, b.line, b.ctx)
-      if (spec.kind === 'worker' && !('content' in b.attrs)) throw new PlaygroundNote(`a Worker without "content" isn't simulated (${addr}).`)
-      cfg.res[addr] = { addr, type, name, spec, exprs: b.attrs, line: b.line, ctx: b.ctx, deps: new Set() }
+      for (const r of spec.required) if (!(r in b.attrs)) err('Missing required argument', `The argument "${r}" is required, but no definition was found.`, b.line, b.ctx)
+      const r = { addr, type, name, spec, exprs: b.attrs, line: b.line, ctx: b.ctx, deps: new Set() }
+      if (diags.length === n0) {
+        // values written literally are checked now, like `terraform validate`; references are checked at plan time
+        try { checkArgs(r, Object.fromEntries(Object.entries(b.attrs).map(([k, ex]) => [k, evalExpr(ex, () => UNKNOWN)]))) }
+        catch (e) { if (e instanceof TfDiag) diags.push(e); else throw e }
+        for (const k of Object.keys(b.attrs)) if (!spec.simulated.includes(k)) throw new PlaygroundNote(`the ${type} argument "${k}" isn't simulated, so nothing was planned. This page simulates: ${spec.simulated.join(', ')}.`)
+        if (spec.kind === 'worker' && !('content' in b.attrs)) throw new PlaygroundNote(`a Worker without "content" isn't simulated (${addr}).`)
+      }
+      cfg.res[addr] = r
     } else if (b.type === 'output') {
-      if (b.labels.length !== 1) throw new TfDiag('Missing name for output', 'All output blocks must have 1 labels (name).', b.line, null)
-      for (const [k, ex] of Object.entries(b.attrs)) {
-        if (k === 'depends_on') throw new PlaygroundNote('depends_on on outputs isn\'t simulated.')
-        if (!['value', 'description', 'sensitive', 'ephemeral'].includes(k)) throw unsupportedArg(k, ex, b.ctx)
-      }
+      if (b.labels.length !== 1) { err1('Missing name for output', 'All output blocks must have 1 labels (name).', b.line, null); continue }
+      const name = b.labels[0]
+      if (!VALID_NAME.test(name)) { err1('Invalid output name', NAME_RULE, b.line, b.ctx); continue }
+      if (declared.output[name]) { err1('Duplicate output definition', `An output named "${name}" was already defined at ${declared.output[name]}. Output names must be unique within a module.`, b.line, null); continue }
+      declared.output[name] = b.range
+      const known = ['value', 'description', 'sensitive', 'ephemeral', 'depends_on']
+      let bad = false
+      for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, known); bad = true }
       for (const nb of b.blocks) {
         if (nb.type === 'precondition') throw new PlaygroundNote('output preconditions aren\'t simulated.')
-        throw new TfDiag('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
+        unsupportedBlock(nb, b.ctx, ['precondition']); bad = true
       }
-      if (!b.attrs.value) throw new TfDiag('Missing required argument', 'The argument "value" is required, but no definition was found.', b.line, b.ctx)
+      if (!b.attrs.value) { err1('Missing required argument', 'The argument "value" is required, but no definition was found.', b.line, b.ctx); bad = true }
+      if (bad) continue
+      if (b.attrs.ephemeral) {
+        const eph = evalExpr(b.attrs.ephemeral, () => { throw new PlaygroundNote('a computed "ephemeral" value isn\'t simulated.') })
+        if (typeof eph !== 'boolean') { err('Unsuitable value type', 'Unsuitable value: a bool is required', b.attrs.ephemeral.line, b.ctx); continue }
+        if (eph) { err('Ephemeral output not allowed', 'Ephemeral outputs are not allowed in context of a root module', b.line, null); continue }
+      }
+      if (b.attrs.depends_on) throw new PlaygroundNote('depends_on on outputs isn\'t simulated.')
       if (b.attrs.sensitive) throw new PlaygroundNote('sensitive outputs aren\'t simulated.')
-      cfg.outputs[b.labels[0]] = { expr: b.attrs.value, line: b.line, ctx: b.ctx }
-    } else if (['data', 'module', 'locals', 'moved', 'import', 'removed', 'check', 'ephemeral', 'action', 'list'].includes(b.type)) {
+      cfg.outputs[name] = { expr: b.attrs.value, line: b.line, ctx: b.ctx }
+    } else if (b.type === 'data') {
+      const type = b.labels[0] ?? ''
+      if (b.labels.length !== 2) { err1('Missing name for data', 'All data blocks must have 2 labels (type, name).', b.line, null); continue }
+      if (!VALID_NAME.test(b.labels[1])) { err1('Invalid data source name', NAME_RULE, b.line, b.ctx); continue }
+      if (!type.startsWith('cloudflare_')) throw cfNote(type)
+      if (!CF_DATA_TYPES.has(type)) { err('Invalid data source', `The provider cloudflare/cloudflare does not support data source "${type}".${didYouMean(type, CF_DATA_TYPES)}`, b.line, b.ctx); continue }
+      throw new PlaygroundNote(`${type} is a real data source in cloudflare/cloudflare ${CF_VERSION}, but "data" blocks aren't simulated on this page, so nothing was planned.`)
+    } else if (['module', 'locals', 'moved', 'import', 'removed', 'check', 'ephemeral'].includes(b.type)) {
       throw new PlaygroundNote(`"${b.type}" blocks aren't simulated on this page, so nothing was planned.`)
-    } else throw new TfDiag('Unsupported block type', `Blocks of type "${b.type}" are not expected here.`, b.line, null)
+    } else unsupportedBlock(b, null, TOP_BLOCKS)
   }
-  if (!cfg.hasRequiredProviders && Object.keys(cfg.res).length) throw new PlaygroundNote('without a required_providers entry for cloudflare/cloudflare, Terraform looks for "hashicorp/cloudflare", which doesn\'t exist, so terraform init fails. Keep the terraform { required_providers { ... } } block.')
+  if (!diags.length && !cfg.hasRequiredProviders && Object.keys(cfg.res).length) throw new PlaygroundNote('without a required_providers entry for cloudflare/cloudflare, Terraform looks for "hashicorp/cloudflare", which doesn\'t exist, so terraform init fails. Keep the terraform { required_providers { ... } } block.')
   // references: every one must point at something declared, and at an attribute that exists
   const check = (owner, ctx) => (ref) => {
     const [root, a, b] = ref.parts
     if (root === 'var') {
       if (a === undefined) throw new TfDiag('Invalid reference', 'The "var" object cannot be accessed directly. Instead, access one of its attributes.', ref.line, ctx)
-      if (!(a in cfg.vars)) throw new TfDiag('Reference to undeclared input variable', `An input variable with the name "${a}" has not been declared. This variable can be declared with a variable "${a}" {} block.`, ref.line, ctx)
+      if (!(a in cfg.vars) && !declared.variable[a]) throw new TfDiag('Reference to undeclared input variable', `An input variable with the name "${a}" has not been declared. This variable can be declared with a variable "${a}" {} block.`, ref.line, ctx)
       if (ref.parts.length > 2) throw new PlaygroundNote('attribute access on a variable value isn\'t simulated.')
       return
     }
@@ -1303,17 +1452,30 @@ function tfLoad(src) {
     if (a === undefined) throw new TfDiag('Invalid reference', 'A reference to a resource type must be followed by at least one attribute access, specifying the resource name.', ref.line, ctx)
     const addr = `${root}.${a}`
     const r = cfg.res[addr]
-    if (!r) throw new TfDiag('Reference to undeclared resource', `A managed resource "${root}" "${a}" has not been declared in the root module.`, ref.line, ctx)
+    if (!r) {
+      if (declared.resource[addr]) return
+      throw new TfDiag('Reference to undeclared resource', `A managed resource "${root}" "${a}" has not been declared in the root module.`, ref.line, ctx)
+    }
     if (b === undefined) throw new PlaygroundNote(`referring to a whole resource (${addr}) isn't simulated; refer to one attribute, such as ${addr}.id.`)
-    if (!allAttrs(r.spec).includes(b)) throw new TfDiag('Unsupported attribute', `This object has no argument, nested block, or exported attribute named "${b}".`, ref.line, ctx)
+    if (!allAttrs(r.spec).includes(b)) throw new TfDiag('Unsupported attribute', `This object has no argument, nested block, or exported attribute named "${b}".${didYouMean(b, allAttrs(r.spec))}`, ref.line, ctx)
     if (ref.parts.length > 3) throw new PlaygroundNote('nested attribute access on a resource isn\'t simulated.')
     if (owner) {
       if (addr === owner.addr) throw new TfDiag('Self-referential block', `Configuration for ${addr} may not refer to itself.`, ref.line, ctx)
       owner.deps.add(addr)
     }
   }
-  for (const r of Object.values(cfg.res)) Object.values(r.exprs).forEach((ex) => walkExpr(ex, check(r, r.ctx), r.ctx))
-  for (const o of Object.values(cfg.outputs)) walkExpr(o.expr, check(null, o.ctx), o.ctx)
+  const guard = (fn) => { try { fn() } catch (e) { if (e instanceof TfDiag) diags.push(e); else throw e } }
+  for (const r of Object.values(cfg.res)) Object.values(r.exprs).forEach((ex) => guard(() => walkExpr(ex, check(r, r.ctx), r.ctx)))
+  for (const o of Object.values(cfg.outputs)) guard(() => walkExpr(o.expr, check(null, o.ctx), o.ctx))
+  if (Object.keys(declared.resource).length) diags.push(...providerDiags)
+  const p1 = diags.filter((d) => d.phase === 1)
+  if (p1.length) diags.splice(0, diags.length, ...p1)
+  if (diags.length) {
+    const sorted = diags.map((d, i) => [d, i]).sort((x, y) => ((x[0].line ?? 0) - (y[0].line ?? 0)) || (x[1] - y[1])).map((x) => x[0])
+    const first = sorted[0]
+    first.more = [...(first.more ?? []), ...sorted.slice(1)]
+    throw first
+  }
   // order resources so dependencies come first
   const seen = {}
   const visit = (a, path) => {
@@ -1394,6 +1556,8 @@ function checkArgs(r, attrs) {
   const kindOf = (v) => Array.isArray(v) ? 'tuple' : v && typeof v === 'object' ? 'object' : typeof v === 'boolean' ? 'bool' : typeof v
   const typeErr = (k, what, v) => new TfDiag('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${what}${v !== undefined && typeof v === 'object' ? `, but have ${kindOf(v)}` : ''}.`, r.exprs[k].line, r.ctx)
   for (const [k, v] of Object.entries(attrs)) {
+    if (v === null && r.spec.required.includes(k))
+      throw new TfDiag('Missing Configuration for Required Attribute', `Must set a configuration value for the ${k} attribute as the provider has marked it as required.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable attributes that are required.`, r.exprs[k].line, r.ctx, { withAddr: r.addr })
     if (v === UNKNOWN || v === null) continue
     if (['account_id', 'name', 'script_name', 'content', 'compatibility_date', 'usage_model', 'storage_class'].includes(k) && typeof v !== 'string') {
       if (typeof v === 'number' || typeof v === 'boolean') { attrs[k] = String(v); continue }
@@ -1504,8 +1668,7 @@ const LEGEND = { create: '  + create', update: '  ~ update in-place', delete: ' 
 
 function renderPlan(P, plan) {
   const used = ['create', 'update', 'delete', 'replace'].filter((a) => plan.items.some((x) => x.action === a))
-  P('Terraform used the selected providers to generate the following execution')
-  P('plan. Resource actions are indicated with the following symbols:')
+  wordWrap('Terraform used the selected providers to generate the following execution plan. Resource actions are indicated with the following symbols:', 80).forEach((l) => P(l))
   used.forEach((a) => P(LEGEND[a], { create: 'add', update: 'chg', delete: 'del', replace: 'rep' }[a]))
   P(''); P('Terraform will perform the following actions:'); P('')
   for (const it of [...plan.items].filter((x) => x.action !== 'noop').sort((a, b) => a.addr.localeCompare(b.addr))) {
@@ -1549,15 +1712,120 @@ function renderPlan(P, plan) {
   const n = plan.counts
   P(`Plan: ${n.add} to add, ${n.change} to change, ${n.destroy} to destroy.`, 'bold')
 }
-function renderOutputChanges(P, changes) {
+// ---------- output values: how Terraform renders them in plans, after apply, and in the state file
+const sp = (n) => ' '.repeat(n)
+const isColl = (v) => v !== null && typeof v === 'object'
+const hclKey = (k) => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(k) ? k : JSON.stringify(k)
+function tfType(v) {
+  if (v === null || v === undefined) return 'dynamic'
+  if (Array.isArray(v)) return ['tuple', v.map(tfType)]
+  if (typeof v === 'object') return ['object', Object.fromEntries(Object.keys(v).sort().map((k) => [k, tfType(v[k])]))]
+  return typeof v === 'boolean' ? 'bool' : typeof v === 'number' ? 'number' : 'string'
+}
+// A value being added (+) or removed (-), with its sign column at L. Returns [inline text, ...following lines].
+function planVal(sym, v, L, toNull) {
+  const tail = toNull ? ' -> null' : ''
+  if (isMultiline(v)) return [`<<-EOT`, ...heredocLines(v).map((l) => sp(L + 6) + l), `${sp(L + 2)}EOT${tail}`]
+  if (Array.isArray(v)) {
+    if (!v.length) return [`[]${tail}`]
+    const lines = ['[']
+    for (const item of v) {
+      const [first, ...rest] = planVal(sym, item, L + 4, false)
+      if (rest.length) lines.push(`${sp(L + 4)}${sym} ${first}`, ...rest.slice(0, -1), rest.at(-1) + ',')
+      else lines.push(`${sp(L + 4)}${sym} ${first},`)
+    }
+    lines.push(`${sp(L + 2)}]${tail}`)
+    return lines
+  }
+  if (isColl(v)) {
+    const keys = Object.keys(v).sort()
+    if (!keys.length) return [`{}${tail}`]
+    const w = Math.max(...keys.map((k) => hclKey(k).length))
+    const lines = ['{']
+    for (const k of keys) {
+      const [first, ...rest] = planVal(sym, v[k], L + 4, false)
+      lines.push(`${sp(L + 4)}${sym} ${hclKey(k).padEnd(w)} = ${first}`, ...rest)
+    }
+    lines.push(`${sp(L + 2)}}${tail}`)
+    return lines
+  }
+  return [`${fvScalar(v)}${tail}`]
+}
+// A value changing from `before` to `after` (shown with ~). Returns [inline text, ...following lines].
+function planChange(before, after, L) {
+  if (after === UNKNOWN) return [`${fvScalar(before)} -> (known after apply)`]
+  const kind = (v) => Array.isArray(v) ? 'list' : isColl(v) ? 'obj' : isMultiline(v) ? 'text' : 'prim'
+  const kb = kind(before), ka = kind(after)
+  if (kb === 'prim' && ka === 'prim') return [`${fvScalar(before)} -> ${fvScalar(after)}`]
+  if (kb === 'text' && ka === 'text') {
+    return ['<<-EOT', ...lineDiff(heredocLines(before), heredocLines(after)).map(([m, l]) => `${sp(L + 4)}${m} ${l}`), `${sp(L + 2)}EOT`]
+  }
+  if (kb === 'list' && ka === 'list') {
+    const n = Math.max(before.length, after.length)
+    const changed = (i) => i < n && (i >= before.length || i >= after.length || !deepEq(before[i], after[i]))
+    const lines = ['[']
+    let hidden = 0
+    const flush = () => { if (hidden) lines.push(`${sp(L + 6)}# (${hidden} unchanged element${hidden === 1 ? '' : 's'} hidden)`); hidden = 0 }
+    for (let i = 0; i < n; i++) {
+      const push = (sym, first, rest) => { if (rest.length) lines.push(`${sp(L + 4)}${sym} ${first}`, ...rest.slice(0, -1), rest.at(-1) + ','); else lines.push(`${sp(L + 4)}${sym} ${first},`) }
+      if (i >= after.length) { flush(); const [f, ...r] = planVal('-', before[i], L + 4, false); push('-', f, r); continue }
+      if (i >= before.length) { flush(); const [f, ...r] = planVal('+', after[i], L + 4, false); push('+', f, r); continue }
+      if (!changed(i)) {
+        if ((changed(i - 1) || changed(i + 1)) && !isColl(before[i])) { flush(); lines.push(`${sp(L + 6)}${fvScalar(before[i])},`) } else hidden++
+        continue
+      }
+      flush()
+      const [f, ...r] = planChange(before[i], after[i], L + 4)
+      push('~', f, r)
+    }
+    flush()
+    lines.push(`${sp(L + 2)}]`)
+    return lines
+  }
+  if (kb === 'obj' && ka === 'obj') {
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()
+    const w = Math.max(...keys.map((k) => hclKey(k).length))
+    const lines = ['{']
+    let hidden = 0
+    for (const k of keys) {
+      const inB = k in before && before[k] !== null, inA = k in after && after[k] !== null
+      if (inB && inA && deepEq(before[k], after[k])) { hidden++; continue }
+      if (!inB && !inA) continue
+      const [sym, [first, ...rest]] = !inB ? ['+', planVal('+', after[k], L + 4, false)] : !inA ? ['-', planVal('-', before[k], L + 4, true)] : ['~', planChange(before[k], after[k], L + 4)]
+      lines.push(`${sp(L + 4)}${sym} ${hclKey(k).padEnd(w)} = ${first}`, ...rest)
+    }
+    if (hidden) lines.push(`${sp(L + 6)}# (${hidden} unchanged attribute${hidden === 1 ? '' : 's'} hidden)`)
+    lines.push(`${sp(L + 2)}}`)
+    return lines
+  }
+  // the type changed: show the old value going away and the new one arriving
+  if (!isColl(before) && kb !== 'text') { const [f, ...r] = planVal('+', after, L, false); return [`${fvScalar(before)} -> ${f}`, ...r] }
+  const old = planVal('-', before, L, false)
+  const [f, ...r] = isColl(after) || ka === 'text' ? planVal('+', after, L, false) : [fvScalar(after)]
+  old[old.length - 1] += ` -> ${f}`
+  return [...old, ...r]
+}
+function renderOutputChanges(P, changes, allNames) {
   if (!changes.length) return
   P(''); P('Changes to Outputs:')
-  const w = Math.max(...changes.map((c) => c.name.length))
+  const w = Math.max(...allNames.map((n) => n.length))
   for (const c of changes) {
-    if (c.action === 'create') P(`  + ${c.name.padEnd(w)} = ${fvScalar(c.after)}`, 'add')
-    else if (c.action === 'delete') P(`  - ${c.name.padEnd(w)} = ${fvScalar(c.before)} -> null`, 'del')
-    else P(`  ~ ${c.name.padEnd(w)} = ${fvScalar(c.before)} -> ${fvScalar(c.after)}`, 'chg')
+    const [sym, cls, [first, ...rest]] = c.action === 'create' ? ['+', 'add', planVal('+', c.after, 2, false)]
+      : c.action === 'delete' ? ['-', 'del', planVal('-', c.before, 2, true)]
+      : ['~', 'chg', planChange(c.before, c.after, 2)]
+    P(`  ${sym} ${c.name.padEnd(w)} = ${first}`, cls)
+    rest.forEach((l) => P(l, cls))
   }
+}
+// How `terraform apply` prints an output value under "Outputs:".
+function outVal(v, ind = 0) {
+  if (isMultiline(v)) return ind ? ['<<-EOT', ...v.split('\n').map((l) => sp(ind + 2) + l), `${sp(ind)}EOT`].join('\n') : ['<<EOT', ...v.split('\n'), 'EOT'].join('\n')
+  if (Array.isArray(v)) return v.length ? ['[', ...v.map((x) => `${sp(ind + 2)}${outVal(x, ind + 2)},`), `${sp(ind)}]`].join('\n') : '[]'
+  if (isColl(v)) {
+    const keys = Object.keys(v).sort()
+    return keys.length ? ['{', ...keys.map((k) => `${sp(ind + 2)}${JSON.stringify(k)} = ${outVal(v[k], ind + 2)}`), `${sp(ind)}}`].join('\n') : '{}'
+  }
+  return fvScalar(v)
 }
 function renderDiag(con, d, srcLines, severity = 'Error') {
   const cls = severity === 'Error' ? 'box' : 'wbox'
@@ -1571,7 +1839,7 @@ function renderDiag(con, d, srcLines, severity = 'Error') {
       L(`│ ${String(d.line).padStart(4)}: ${srcLines[d.line - 1] ?? ''}`)
     }
   }
-  if (d.detail) { L('│ '); d.detail.split('\n').forEach((l) => L(`│ ${l}`)) }
+  if (d.detail) { L('│ '); wordWrap(d.detail, 77).forEach((l) => L(l ? `│ ${l}` : '│ ')) }
   for (let i = 0; i < (d.blanks ?? 0); i++) L('│ ')
   L('╵')
   for (const more of d.more ?? []) renderDiag(con, more, srcLines, severity)
@@ -1658,7 +1926,7 @@ async function tfApply(A, src, con) {
   // outputs (planned)
   const outPlanned = {}
   for (const [name, o] of Object.entries(cfg.outputs)) {
-    try { outPlanned[name] = evalExpr(o.expr, resolver(cfg, values)) }
+    try { const v = evalExpr(o.expr, resolver(cfg, values)); if (v !== null) outPlanned[name] = v }
     catch (e) { if (e instanceof TfDiag) { if (!e.ctx) e.ctx = o.ctx; e.line ??= o.line; renderDiag(con, e, srcLines); return } throw e }
   }
   const outChanges = []
@@ -1668,20 +1936,19 @@ async function tfApply(A, src, con) {
   }
   for (const name of Object.keys(A.tf.outputs)) if (!(name in outPlanned)) outChanges.push({ name, action: 'delete', before: A.tf.outputs[name] })
   outChanges.sort((a, b) => a.name.localeCompare(b.name))
+  const outNames = [...new Set([...Object.keys(outPlanned), ...Object.keys(A.tf.outputs)])]
   const anyChange = items.some((x) => x.action !== 'noop')
   if (!anyChange && !gone.length) {
     if (outChanges.length) {
-      renderOutputChanges(P, outChanges); P('')
-      P('You can apply this plan to save these new output values to the Terraform')
-      P('state, without changing any real infrastructure.')
+      renderOutputChanges(P, outChanges, outNames); P('')
+      wordWrap('You can apply this plan to save these new output values to the Terraform state, without changing any real infrastructure.', 80).forEach((l) => P(l))
     } else {
       P('No changes. Your infrastructure matches the configuration.', 'ok'); P('')
-      P('Terraform has compared your real infrastructure against your configuration')
-      P('and found no differences, so no changes are needed.')
+      wordWrap('Terraform has compared your real infrastructure against your configuration and found no differences, so no changes are needed.', 80).forEach((l) => P(l))
     }
   } else {
     renderPlan(P, { items, counts })
-    renderOutputChanges(P, outChanges)
+    renderOutputChanges(P, outChanges, outNames)
   }
   // apply: removed resources first (newest first), then the rest in dependency order
   const live = Object.fromEntries(Object.entries(cur).map(([a, r]) => [a, r.attrs]))
@@ -1724,15 +1991,34 @@ async function tfApply(A, src, con) {
   for (const g of gone) renderDiag(con, { summary: 'Resource not found', detail: 'The resource was not found on the server and will be removed from state.', line: g.line, ctx: g.ctx, withAddr: g.addr }, srcLines, 'Warning')
   P(''); P(`Apply complete! Resources: ${done.add} added, ${done.change} changed, ${done.destroy} destroyed.`, 'ok')
   const outs = {}
-  for (const [name, o] of Object.entries(cfg.outputs)) outs[name] = evalExpr(o.expr, resolver(cfg, live))
+  for (const [name, o] of Object.entries(cfg.outputs)) { const v = evalExpr(o.expr, resolver(cfg, live)); if (v !== null) outs[name] = v }
   if (Object.keys(outs).length) {
     P(''); P('Outputs:'); P('')
-    for (const name of Object.keys(outs).sort()) P(`${name} = ${fvScalar(outs[name])}`)
+    for (const name of Object.keys(outs).sort()) outVal(outs[name]).split('\n').forEach((l, i) => P(i ? l : `${name} = ${l}`))
   }
   A.tf.resources = cur; A.tf.outputs = outs; A.tf.serial++; A.onChange()
 }
 
 // ================================================================ Alchemy v2 (stacks run on the real Effect library; cloud, state and CLI are simulated)
+// Every export of alchemy@2.0.0-beta.87 and @alchemy.run/cloudflare@2.0.0-beta.87: f = function, o = object, p = constant values.
+const ALC_EXPORTS = {"alchemy":{"f":"Action AlchemyContext AuthProviders BindingService CallbackError Cli DestroyError DuplicateLogicalIdError KeyPair KeyPairProvider LookupNotFoundError LookupNotSupportedError LookupOfManagedResourceError MissingImplementationError Namespace Platform Provider ProviderCollection Random RandomProvider Resource ResourceContext RuntimeContext Stack Stage anyPropsAreDifferent apply createPhysicalName dedupeBindings deepEqual destroy diffBindings generateInstanceId getRefMetadata hasUnresolvedInputs havePropsChanged inMemoryState isAction isRef isResolved isResource isResourceOfType localState makeCallback makeRandom missingImplementation push ref remote renamedFrom set somePropsAreDifferent sortBindings stackRef stripEffects stripUnresolved","o":"ALCHEMY_DEV ALCHEMY_PHASE AdoptPolicy AlchemyContextLive CurrentChain CurrentNamespace Drift Events Parent Plan ProviderMode RemovalPolicy Report Root Schema Secrets Telemetry dotAlchemyDirectory","p":{}},"@alchemy.run/cloudflare":{"f":"AccountSetting AccountSettingProvider AmbiguousDurableObjectTransfer AssetNotFoundError AssetTooLargeError AssetUploadSessionError Browser BrowserError CachePurgeError CloudflareApiLive CloudflareEnvironment CloudflareTelemetryCompatibilityError Container ContainerApplicationSettingsConflict ContainerConfigurationError ContainerCrashedError ContainerError ContainerImagePreparationError ContainerNotRunningError ContainerPlatform ContainerProvider ContainerProviderConflict ContainerProviderOperationFailed ContainerProviderUnexpectedResponse ContainerRateLimitedError Credentials CronEventSource DurableObject DurableObjectApplication DurableObjectApplicationProvider DurableObjectContainerBindingError DurableObjectContainerConflict DurableObjectContainersOnEffectNativeClass DurableObjectRenameConflict DurableObjectScope DurableObjectState DurableObjectStorageError DurableObjectTransferRequired EdgeSessionError EmailError EmailEventSource EntrypointUnavailableError EventLifetime FailedToReadAssetError Fetch ImagesError IssueAutomation IssueAutomationProvider LiveContainerProvider LiveWorkerProvider LocalContainerProvider LocalWorkerProvider NoContainerInstanceError ObservabilityDestination ObservabilityDestinationProvider ProviderLive ProviderLocal Providers RateLimit RateLimitError Request RpcCallError RpcDecodeError RpcDurableObject RpcDurableObjectScope RpcRemoteStreamError RpcWorker RpcWorkerScope SecretKey SourceProviderError SqlMigrations Subdomain SubdomainProvider Telemetry TooManyAssetsError UnsupportedAlarmSchemaVersion VersionMetadata WebSocketAttachmentError Worker WorkerAccessIdentityError WorkerCodeUpdateStrategyError WorkerConfigProvider WorkerDomainConfigError WorkerDomainDnsError WorkerEntrypoint WorkerEnvironment WorkerExecutionContext WorkerIdNotFound WorkerLoader WorkerPreviewConfigError WorkerProvider WorkerRoute WorkerRouteProvider WorkerRouteProviderLive WorkerRouteProviderLocal WorkerValidationError WorkerVersionConfigError WorkersAIError Workflow WorkflowEvent WorkflowInvalidProps WorkflowProvider WorkflowResource WorkflowScope WorkflowStep WorkflowStepContext affinityHostExpression asEffectOrStream assertCloudflareTelemetryCompatibility bindEffectRpc bindWorker bootstrap buildAffinityZoneRules buildFinalDockerfile bundleContainerProgram cache cancelEvent containerEnvPreamble contentTypeForModule createContainerApplicationName createEdgeSession cron decodeRpcByteStream decodeRpcResponseStream decodeRpcResult decodeRpcValue email encodeDurableObjectTags encodeRpcError encodeRpcResponseStream fromCloudflareFetcher fromCloudflareSocket fromDurableObjectState fromDurableObjectStorage fromDurableObjectTransaction fromExecutionContext fromProfile fromRpcReadableStream fromRpcStreamEnvelope fromWebSocket getAssetsPathPrefix getDurableObjectTagMap getLoopbackEntrypoint getWorkerExport handleRpcExit hostNamespaceOf isAI isAccountSetting isAssets isAssetsOnly isBrowser isContainer isDurableObjectExport isDurableObjectLike isImages isIssueAutomation isObservabilityDestination isRateLimit isRpcErrorEnvelope isRpcStreamEnvelope isRpcStreamErrorMarker isScopeEjected isSecretKey isSelf isSelfUrl isSubdomain isVersionMetadata isWorker isWorkerEntrypoint isWorkerEvent isWorkerLoader isWorkerRoute isWorkflowBinding isWorkflowExport isWorkflowLike isWorkflowResource loadSource makeContainerEnv makeDurableObjectBridge makeEntrypointExports makeEventLifetime makeFetchRpcStub makeRequestEffect makeRequestHandler makeRpcErrorReviver makeRpcStub makeSourceContext makeWorkerBridge makeWorkflowBridge materializeInlineDockerfileContext materializeRuntimeBindings mergeAssetsConfigFiles normalizeStateDomains normalizeTransferredFrom orderObservedWorkerRoutes prepareContainerBuildContext providers putWorkerScript readAssets readAssetsConfigFiles relativeWorkerMain resolveAccessContext resolveNamespaceName resolvePreviewParentName resolveSource resolveTailConsumers resolveVersionAffinity resolveVersionParentName resolveWorkerDomain resolveWorkerDomainZone resolveWorkersDev retryForContainerApplicationReadiness reviveRpcStubErrors rpcMethodOf runInBackground scheduleEvent serveRpc shouldObserveWorkerCrons shouldObserveWorkerDomains shouldObserveWorkerRoutes shouldRecreateWorkerDomainAttachment sleep sleepUntil state stateCustomDomains stateWorkerDomain task toCloudflareFetcher toHttpClient toRpcAsync toRpcStream toRuntimeBinding upgrade uploadAssets validateContainerImageProps waitForEvent waitUntil withoutDevOnlyBindings","o":"ACME AI AIBinding Access Account Acm Addressing Alerting AnalyticsEngine ApiShield ApiToken Argo Artifacts Basin BotManagement BrowserBinding BrowserLocal Cache Calls CertificateAuthorities ClientCertificate CloudConnector CloudforceOne Connectivity Containers ContentScanning CronEventSourceLive CustomCertificate CustomHostname CustomNameserver D1 DNS DdosProtection Devices Diagnostics Dlp Email EmailEventSourceLive ExportedHandlerMethods FetchBinding Firewall Flagship Fraud Gateway GoogleTagGateway Healthcheck HostnameTlsSetting Hyperdrive Iam Images Intel K2 KV KeylessCertificate LeakedCredentialCheck LoadBalancer Logpush LogsControl MagicCloudNetworking MagicNetworkMonitoring MagicTransit ManagedTransforms MtlsCertificate NetworkInterconnects Organization OriginCaCertificate OriginPostQuantumEncryption OriginTlsClientAuth PageRule PageShield Pages Pipelines Queues R2 RateLimitBinding RealtimeKit RegionalHostname Registrar ResourceSharing RiskScoring RpcWebSocketClient Rules Ruleset Rum SchemaValidation SecretKeyBinding SecretsStore SecurityTxt Self Snippets Spectrum Speed Ssl Stream Tags TokenValidation Tunnel Turnstile URL UrlNormalization Vectorize VersionMetadataBinding VpcService VulnerabilityScanner WaitingRoom Web3 WebhookHostLive Website Workers WorkersForPlatforms Workflows Zaraz Zone deferredExecutionContext listEvents processScheduledEvents","p":{"ContainerTypeId":"Cloudflare.Container","DEV_ACCESS_ENV_KEY":"ALCHEMY_DEV_ACCESS","ErrorTag":"~alchemy/rpc/error","MIN_CLOUDFLARE_TRACING_DATE":"2026-07-28","RPC_PATH_PREFIX":"/__rpc__/","RPC_STREAM_HEADER":"x-alchemy-rpc-stream","StreamErrorTag":"~alchemy/rpc/stream-error","StreamTag":"~alchemy/rpc/stream","WorkerTypeId":"Cloudflare.Worker"}},"alchemy/State":{"f":"BearerTokenValidator DeleteStack DeleteState GetReplacedResources GetStackOutput GetState GetVersion InMemoryService InvalidStatePath ListResources ListStacks ListStages ResourceStateSchema SetStackOutput SetState State StateApi StateAuth StateGroup StateStoreError StateStoreFailure VersionGroup VersionResponse allStages checkHttpStateStoreAuth decodeDuration deleteState describeStateStoreFailure encodeState exportState inMemoryState isActionState isResourceState listState localState makeHttpStateStore makeLocalState readState reviveState reviveStateRecursive syncState","o":"StateAuthLive","p":{"BYTES_MARKER":"__bytes__","DATE_MARKER":"__date__","DURATION_MARKER":"__duration__","REDACTED_MARKER":"__redacted__","STATE_STORE_VERSION":5}},"@alchemy.run/cloudflare#R2":{"f":"Bucket BucketEventNotification BucketEventNotificationProvider BucketOperationFailed BucketProvider BucketSippy BucketSippyProvider DataCatalog DataCatalogProvider LocalUploadsUnsupported PresignGetObject PresignPutObject ProviderLive ProviderLocal R2Error ReadBucket ReadWriteBucket S3Credentials SuperSlurperJob SuperSlurperJobProvider SuperSlurperJobUnexpectedResponse WriteBucket catalogBucketName isBucket isBucketEventNotification isBucketSippy isDataCatalog isS3Credentials makeRead makeReadR2HttpClient makeReadWrite makeReadWriteR2HttpClient makeS3Credentials makeWrite makeWriteR2HttpClient","o":"PresignGetObjectToken PresignPutObjectToken ReadBucketBinding ReadBucketHttp ReadBucketLocal ReadWriteBucketBinding ReadWriteBucketHttp ReadWriteBucketLocal WriteBucketBinding WriteBucketHttp WriteBucketLocal","p":{}},"@alchemy.run/cloudflare#Worker":{"f":"Platform Provider Self lookup pipe ref toJSON toString","o":"URL","p":{"Aliases":null,"Type":"Cloudflare.Worker"}},"alchemy#RemovalPolicy":{"f":"ProtectedResource RemovalPolicy destroy protect retain","o":"","p":{}}}
+function realExport(table, name) {
+  const t = ALC_EXPORTS[table]
+  if (!t || typeof name !== 'string') return undefined
+  if (t.f.split(' ').includes(name)) return 'f'
+  if (t.o.split(' ').includes(name)) return 'o'
+  if (name in t.p) return { value: t.p[name] }
+  return undefined
+}
+// Stands in for a real export this page doesn't simulate: right typeof, and a clear note as soon as it's used.
+function unsimulated(path, kind, pkg) {
+  if (kind && typeof kind === 'object') return kind.value
+  const note = () => { throw new PlaygroundNote(`${path} is part of the real ${pkg} package, but this page doesn't simulate it.`) }
+  return new Proxy(kind === 'f' ? function () {} : {}, {
+    get(t, k) { if (k === Symbol.toStringTag) return undefined; if (typeof k === 'symbol') return undefined; note() },
+    apply: note, construct: note, has: note, ownKeys: note, getOwnPropertyDescriptor: note, set: note,
+  })
+}
 const ALC_TOKEN = Symbol('alchemy output')
 const ALC_STACK = Symbol('alchemy stack')
 const ALC_KINDS = {
@@ -1812,16 +2098,20 @@ function makeAlchemyRuntime(E, A, con) {
       if (!ids.length || ids.some((x) => typeof x !== 'string')) throw new PlaygroundNote('Alchemy.renamedFrom takes the former logical IDs as strings on this page.')
       return makeResource({ ...d, renamedFrom: ids })
     },
-  }, 'Alchemy.Stack and Alchemy.renamedFrom')
+  }, 'Alchemy.Stack and Alchemy.renamedFrom', 'alchemy', 'alchemy')
   const PROVIDERS = { cloudflareProviders: true }
-  const R2 = proxyModule('Cloudflare.R2', { Bucket: (id, props, extra) => declare('bucket', id, props, extra) }, 'Cloudflare.R2.Bucket')
+  const R2 = proxyModule('Cloudflare.R2', { Bucket: (id, props, extra) => declare('bucket', id, props, extra) }, 'Cloudflare.R2.Bucket', '@alchemy.run/cloudflare#R2', '@alchemy.run/cloudflare')
+  const WorkerFn = (id, props, extra) => declare('worker', id, props, extra)
+  const Worker = new Proxy(WorkerFn, {
+    get(t, k) { if (typeof k === 'symbol' || ['name', 'length', 'call', 'apply', 'bind'].includes(k)) return t[k]; const real = realExport('@alchemy.run/cloudflare#Worker', k); return real ? unsimulated(`Cloudflare.Worker.${String(k)}`, real, '@alchemy.run/cloudflare') : undefined },
+  })
   const Cloudflare = proxyModule('Cloudflare', {
     providers: (...a) => { if (a.length) throw new PlaygroundNote('options for Cloudflare.providers() aren\'t simulated.'); return PROVIDERS },
     state: (...a) => { if (a.length) throw new PlaygroundNote('options for Cloudflare.state() aren\'t simulated.'); return { store: 'cloudflare' } },
     R2,
-    Worker: (id, props, extra) => declare('worker', id, props, extra),
-  }, 'Cloudflare.providers, Cloudflare.state, Cloudflare.R2.Bucket and Cloudflare.Worker')
-  const State = proxyModule('State', { localState: (...a) => { if (a.length) throw new PlaygroundNote('options for State.localState() aren\'t simulated.'); return { store: 'local' } } }, 'State.localState')
+    Worker,
+  }, 'Cloudflare.providers, Cloudflare.state, Cloudflare.R2.Bucket and Cloudflare.Worker', '@alchemy.run/cloudflare', '@alchemy.run/cloudflare')
+  const State = proxyModule('State', { localState: (...a) => { if (a.length) throw new PlaygroundNote('options for State.localState() aren\'t simulated.'); return { store: 'local' } } }, 'State.localState', 'alchemy/State', 'alchemy')
   const modules = (spec) => {
     if (spec === 'alchemy') return Alchemy
     if (spec === '@alchemy.run/cloudflare') return Cloudflare
@@ -1832,6 +2122,9 @@ function makeAlchemyRuntime(E, A, con) {
   }
   const named = (spec, name) => {
     const m = modules(spec)
+    if (name === 'default') {
+      if (spec === 'effect' || spec.startsWith('effect/') || !('default' in m)) throw new SyntaxError(`The requested module '${spec}' does not provide an export named 'default'`)
+    }
     if (!(name in m)) throw new SyntaxError(`The requested module '${spec}' does not provide an export named '${name}'`)
     return m[name]
   }
@@ -2028,7 +2321,7 @@ function mountCmp(root) {
     c.editor = makeEditor(c.variants[0].code, lang0, () => runCol(c))
     c.editor.label(c.variants.length > 1 ? `${c.label} code, ${LABEL[lang0]}` : `${c.label} code`)
     col.append(c.editor.wrap)
-    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('aria-label', `${c.label} output`); col.append(out)
+    const out = el('div', 'out'); out.setAttribute('role', 'log'); out.setAttribute('aria-live', 'polite'); out.setAttribute('aria-label', `${c.label} output`); out.tabIndex = 0; col.append(out)
     c.con = new Con(out)
     c.state = el('div', 'state'); col.append(c.state)
     root.append(col)
@@ -2055,9 +2348,9 @@ function mountCmp(root) {
       else if (lang === 'tf') {
         const res = Object.entries(A.tf.resources)
         html = !A.tf.serial ? '<p>No terraform.tfstate yet.</p>'
-          : `<details${wasOpen ? ' open' : ''}><summary>terraform.tfstate, ${res.length} resource${res.length === 1 ? '' : 's'}</summary><pre>${hl(JSON.stringify({
+          : `<details${wasOpen ? ' open' : ''}><summary>terraform.tfstate, ${res.length} resource${res.length === 1 ? '' : 's'}</summary><pre tabindex="0" aria-label="terraform.tfstate contents">${hl(JSON.stringify({
             version: 4, terraform_version: TF_VERSION, serial: A.tf.serial, lineage: A.tf.lineage,
-            outputs: Object.fromEntries(Object.entries(A.tf.outputs).map(([k, v]) => [k, { value: v, type: typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'bool' : 'string' }])),
+            outputs: Object.fromEntries(Object.keys(A.tf.outputs).sort().map((k) => [k, { value: A.tf.outputs[k], type: tfType(A.tf.outputs[k]) }])),
             resources: res.map(([, r]) => ({ mode: 'managed', type: r.type, name: r.name, provider: 'provider["registry.terraform.io/cloudflare/cloudflare"]', instances: [{ schema_version: 500, attributes: r.attrs }] })),
           }, null, 2), 'js')}</pre></details>`
       } else if (lang === 'alc') {
@@ -2066,7 +2359,7 @@ function mountCmp(root) {
           ? 'State.localState() keeps this in .alchemy/ on disk.'
           : 'Cloudflare.state() keeps this in your Cloudflare account.'
         html = !es.length ? `<p>${A.alc.deployed ? 'The Alchemy state is empty: nothing is deployed.' : 'No Alchemy state yet.'}</p>`
-          : `<details${wasOpen ? ' open' : ''}><summary>Alchemy state, ${es.length} resource${es.length === 1 ? '' : 's'}</summary><pre>${hl(`// Simplified view. ${where}\n` + JSON.stringify(es.map((e) => ({ stack: e.stack, id: e.id, type: ALC_KINDS[e.kind].type, props: e.props, output: e.output })), null, 2), 'js')}</pre></details>`
+          : `<details${wasOpen ? ' open' : ''}><summary>Alchemy state, ${es.length} resource${es.length === 1 ? '' : 's'}</summary><pre tabindex="0" aria-label="Alchemy state contents">${hl(`// Simplified view. ${where}\n` + JSON.stringify(es.map((e) => ({ stack: e.stack, id: e.id, type: ALC_KINDS[e.kind].type, props: e.props, output: e.output })), null, 2), 'js')}</pre></details>`
       }
       if (c.state.innerHTML !== html) {
         c.state.innerHTML = html
@@ -2087,6 +2380,8 @@ function mountCmp(root) {
   async function execute(c) {
     const v = c.variants[c.v], code = c.editor.value, con = c.con
     const A = ctx.account
+    con.file = v.file
+    if (v.lang === 'js' || v.lang === 'alc') await loadInspect()
     con.raw('$ ' + (v.lang === 'tf' ? 'terraform apply -auto-approve' : v.lang === 'alc' ? 'alchemy deploy --yes --no-input --stage dev' : `${COMMAND[v.lang]} ${v.file}`), 'cmd')
     if (v.lang === 'js') await runJS(code, { console: con.api, fetch: cloudFetch(A, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token' })
     else if (v.lang === 'py') await runPython(code, con, v.file, () => { pyCtx.account = A })
@@ -2110,6 +2405,7 @@ function mountCmp(root) {
     catch (e) {
       if (e instanceof PlaygroundNote) c.con.note(e.message)
       else if (e?.pyLast) e.pyLast.forEach((l) => c.con.raw(l, 'err'))
+      else if (c.variants[c.v].lang === 'js' && !(e instanceof SyntaxError && e.compile)) nodeUncaught(e, c.variants[c.v].file, c.editor.value).forEach((l) => c.con.raw(l, 'err'))
       else c.con.raw(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${inspect(e)}`, 'err')
       if (e?.hint) c.con.note(e.hint)
     } finally { c.busy = false; setBusy(c.runBtn, false, 'Run', c.label) }

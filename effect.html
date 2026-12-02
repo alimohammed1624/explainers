@@ -102,6 +102,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;gap:10px}
 .ln .ts{color:var(--faint);flex:none;width:36px;text-align:right}
+.ln-pre{white-space:pre;overflow-wrap:normal}
 .ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)}
 
 /* timeline */
@@ -121,6 +122,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible{outline-offset:4px}
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-weight:600}
@@ -131,6 +133,11 @@ th{font-weight:600}
 
 footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
 
+@media (max-width:600px){
+  table{font-size:13.5px}
+  th,td{padding:7px 8px 7px 0;overflow-wrap:break-word;hyphens:auto}
+  td code{hyphens:none}
+}
 @media (max-width:760px){
   .sig-line.after{padding-bottom:0}
   .sig-line .p span{display:none}
@@ -490,11 +497,11 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 
   <section class="lesson" id="e-sum">
     <h3>Summary</h3>
-    <div class="tablewrap"><table>
+    <div class="tablewrap" role="region" aria-label="Summary table" tabindex="0"><table>
       <tr><th></th><th><span class="lang l-js">JavaScript</span></th><th><span class="lang l-py">Python</span></th><th><span class="lang l-effect">Effect</span></th></tr>
       <tr><td>Expected errors</td><td>Hidden, found at runtime</td><td>Hidden, found at runtime</td><td class="good">Listed in the type</td></tr>
       <tr><td>Retry and timeout</td><td>Hand-written loops</td><td>Loops or <code>tenacity</code></td><td class="good">One line each</td></tr>
-      <tr><td>Cancel on timeout</td><td>Not with <code>Promise.race</code>; only if you pass <code>fetch</code> an <code>AbortSignal</code></td><td class="good">Yes, with <code>asyncio.wait_for</code></td><td class="good">Yes, automatically</td></tr>
+      <tr><td>Cancel on timeout</td><td>Not with <code>Promise.<wbr>race</code>; only if you pass <code>fetch</code> an <code>Abort<wbr>Signal</code></td><td class="good">Yes, with <code>asyncio.<wbr>wait_for</code></td><td class="good">Yes: the work is interrupted automatically, and the request is aborted when you pass Effect's signal to <code>fetch</code></td></tr>
       <tr><td>Dependencies</td><td>Imports and mocking</td><td>Imports and patching</td><td class="good">In the type, passed in</td></tr>
       <tr><td>Learning cost</td><td class="good">Familiar</td><td class="good">Familiar</td><td class="meh">High, lots of new syntax</td></tr>
     </table></div>
@@ -582,73 +589,153 @@ function makeEditor(code, lang, onRun) {
   return { wrap, ta, get value() { return ta.value }, set(v) { ta.value = v; render() }, label(t) { ta.setAttribute('aria-label', t) } }
 }
 
-// ================================================================ output, formatted like Node's console.log
+// ================================================================ output, formatted like Node's console
+// Values are formatted with Node's own util.inspect code (node-inspect-extracted), so the
+// pane matches what `node` / `tsx` print in a terminal. A small fallback covers loading failures.
+let nodeUtil = null, nodeUtilP = null
+const loadNodeUtil = () => nodeUtilP ||= import('https://esm.sh/node-inspect-extracted@3.3.6')
+  .then((m) => (nodeUtil = m.default ?? m))
+  .catch(() => { nodeUtilP = null; return null })
 const IDENT = /^[A-Za-z_$][\w$]*$/
 function quoteStr(s) {
   const q = s.includes("'") && !s.includes('"') ? '"' : "'"
   return q + s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\t/g, '\\t').split(q).join('\\' + q) + q
 }
-function inspect(v, depth = 0, seen = new Set()) {
+function inspect(v, opts) {
+  if (nodeUtil) return nodeUtil.inspect(v, opts)
   if (v === null) return 'null'
   if (v === undefined) return 'undefined'
-  switch (typeof v) {
-    case 'string': return quoteStr(v)
-    case 'number': return Object.is(v, -0) ? '-0' : String(v)
-    case 'bigint': return v + 'n'
-    case 'boolean': return String(v)
-    case 'symbol': return v.toString()
-    case 'function': return /^class\b/.test(Function.prototype.toString.call(v)) ? `[class ${v.name || '(anonymous)'}]` : v.name ? `[Function: ${v.name}]` : '[Function (anonymous)]'
-  }
-  if (v instanceof Error) return errLine(v)
-  if (seen.has(v)) return '[Circular]'
-  if (v instanceof Promise) return 'Promise { <pending> }'
-  const isArr = Array.isArray(v)
-  if (depth > 2) return isArr ? '[Array]' : '[Object]'
-  seen.add(v)
-  let prefix = '', parts
-  if (isArr) {
-    parts = v.map((x) => inspect(x, depth + 1, seen))
-  } else {
-    const proto = Object.getPrototypeOf(v)
-    if (proto === null) prefix = '[Object: null prototype] '
-    else if (proto !== Object.prototype && proto.constructor?.name) prefix = proto.constructor.name + ' '
-    parts = Object.keys(v).map((k) => `${IDENT.test(k) ? k : quoteStr(k)}: ${inspect(v[k], depth + 1, seen)}`)
-  }
-  seen.delete(v)
-  const [open, close] = isArr ? ['[', ']'] : ['{', '}']
-  if (!parts.length) return prefix + open + close
-  const oneLine = `${prefix}${open} ${parts.join(', ')} ${close}`
-  if (oneLine.length <= 72 && !oneLine.includes('\n')) return oneLine
-  const pad = '  '.repeat(depth + 1)
-  return `${prefix}${open}\n${parts.map((p) => pad + p.replace(/\n/g, '\n  ')).join(',\n')}\n${'  '.repeat(depth)}${close}`
+  if (typeof v === 'string') return quoteStr(v)
+  if (typeof v !== 'object') return String(v)
+  if (v instanceof Error) return errHeader(v)
+  try { return JSON.stringify(v) } catch { return String(v) }
 }
-function errLine(e) {
-  if (e && e._tag) {
-    const f = Object.keys(e).filter((k) => !['_tag', 'message', 'stack', 'name', 'cause'].includes(k) && !k.startsWith('~'))
-    return e._tag + (f.length ? ' ' + inspect(Object.fromEntries(f.map((k) => [k, e[k]])), 1) : '')
+const errHeader = (e) => String(e.stack || `${e.name}: ${e.message}`).split('\n')[0]
+
+// Stack frames from code run in the playground look like
+//   at getUser (eval at runJS (https://…/effect.html:1:2), <anonymous>:5:22)
+// The function body starts on line 3 of that eval source, so the user's line is N - 2.
+const FRAME = /^\s*at (async )?(?:(.+?) \()?eval at .*, <anonymous>:(\d+):(\d+)\)$/
+function userFrames(e) {
+  const out = []
+  for (const line of String(e?.stack ?? '').split('\n').slice(1)) {
+    const m = FRAME.exec(line)
+    if (m) out.push({ async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line: +m[3] - 2, col: +m[4] })
   }
-  if (e instanceof Error) return `${e.name}: ${e.message}`.split('\n')[0].replace(/ \(defined at .*$/, '')
-  return inspect(e)
+  return out
 }
-const fmtArgs = (args) => args.map((a) => typeof a === 'string' ? a : inspect(a)).join(' ')
+// How Node prints a frame: `node` runs .js files as ES modules (file:// URLs, unnamed top-level
+// frames), `tsx` prints plain paths and names top-level code <anonymous>.
+function nodeFrame(f, run) {
+  const where = run.cmd === 'node' ? `file:///playground/${run.file}:${f.line}:${f.col}` : `/playground/${run.file}:${f.line}:${f.col}`
+  const name = f.name ?? (run.cmd === 'node' ? null : '<anonymous>')
+  return `    at ${f.async ? 'async ' : ''}${name ? `${name} (${where})` : where}`
+}
+const nodeStack = (e, run) => [errHeader(e), ...userFrames(e).map((f) => nodeFrame(f, run))].join('\n')
+// Temporarily give every Error reachable from `values` a Node-style stack, run fn, then restore.
+function withNodeStacks(values, run, fn) {
+  const restore = [], seen = new Set()
+  const visit = (v, depth) => {
+    if (!v || typeof v !== 'object' || seen.has(v) || depth > 3) return
+    seen.add(v)
+    if (v instanceof Error && run) {
+      const d = Object.getOwnPropertyDescriptor(v, 'stack')
+      try { Object.defineProperty(v, 'stack', { value: nodeStack(v, run), configurable: true, writable: true, enumerable: false }); restore.push([v, d]) } catch {}
+      visit(v.cause, depth + 1)
+    }
+    if (Array.isArray(v)) v.slice(0, 50).forEach((x) => visit(x, depth + 1))
+    else if (Object.getPrototypeOf(v) === Object.prototype) Object.values(v).slice(0, 50).forEach((x) => visit(x, depth + 1))
+  }
+  values.forEach((v) => visit(v, 0))
+  try { return fn() } finally {
+    for (const [v, d] of restore.reverse()) { try { if (d) Object.defineProperty(v, 'stack', d); else delete v.stack } catch {} }
+  }
+}
+function formatArgs(args, run, opts = {}) {
+  return withNodeStacks(args, run, () => nodeUtil
+    ? nodeUtil.formatWithOptions(opts, ...args)
+    : args.map((a) => typeof a === 'string' ? a : inspect(a)).join(' '))
+}
+// What Node prints when an exception reaches the top level: the source line with a caret,
+// then the error with its stack and own properties. Thrown primitives print as themselves.
+function uncaughtText(e, run) {
+  if (!(e instanceof Error)) {
+    if (e !== null && typeof e === 'object') return inspect(e)
+    return `${typeof e === 'string' ? e : inspect(e)}\n(Use \`node --trace-uncaught ...\` to show where the exception was thrown)`
+  }
+  const frames = userFrames(e)
+  let head = ''
+  const first = String(e.stack ?? '').split('\n')[1] ?? ''
+  if (frames.length && FRAME.test(first) && run.lines[frames[0].line - 1] !== undefined) {
+    const f = frames[0]
+    head = `${run.cmd === 'node' ? 'file:///playground/' : '/playground/'}${run.file}:${f.line}\n${run.lines[f.line - 1]}\n${' '.repeat(f.col - 1)}^\n\n`
+  }
+  if (!frames.length) {
+    const keys = Object.keys(e).filter((k) => k !== 'stack' && k !== 'message')
+    const props = keys.length ? ' ' + inspect(Object.fromEntries(keys.map((k) => [k, e[k]])), { breakLength: 0 }) : ''
+    return head + errHeader(e) + props
+  }
+  return head + withNodeStacks([e], run, () => inspect(e, { customInspect: false }))
+}
+function formatTime(ms) {
+  if (ms >= 60000) { const m = Math.floor(ms / 60000); return `${m}:${((ms - m * 60000) / 1000).toFixed(3).padStart(6, '0')} (m:ss.mmm)` }
+  return ms >= 1000 ? `${(ms / 1000).toFixed(3)}s` : `${ms.toFixed(3)}ms`
+}
 class Con {
   constructor(box, timing) {
-    this.box = box; this.timing = timing; this.t0 = performance.now()
-    const mk = (k) => (...a) => this.out(k, fmtArgs(a))
-    this.api = { log: mk('log'), info: mk('log'), debug: mk('log'), warn: mk('err'), error: mk('err'), table: mk('log') }
+    this.box = box; this.timing = timing; this.t0 = performance.now(); this.run = null
+    this.indent = ''; this.counts = new Map(); this.timers = new Map()
+    const say = (kind) => (...a) => this.out(kind, formatArgs(a, this.run))
+    this.api = {
+      log: say('log'), info: say('log'), debug: say('log'), dirxml: say('log'),
+      warn: say('err'), error: say('err'),
+      dir: (v, opts) => this.out('log', withNodeStacks([v], this.run, () => inspect(v, { ...opts, customInspect: opts?.customInspect ?? true }))),
+      group: (...a) => { if (a.length) this.out('log', formatArgs(a, this.run)); this.indent += '  ' },
+      groupCollapsed: (...a) => this.api.group(...a),
+      groupEnd: () => { this.indent = this.indent.slice(2) },
+      count: (label = 'default') => { const n = (this.counts.get(String(label)) ?? 0) + 1; this.counts.set(String(label), n); this.out('log', `${label}: ${n}`) },
+      countReset: (label = 'default') => { if (this.counts.has(String(label))) this.counts.set(String(label), 0); else this.out('err', `Count for '${label}' does not exist`) },
+      time: (label = 'default') => { if (this.timers.has(String(label))) this.out('err', `(node) Warning: Label '${label}' already exists for console.time()`); else this.timers.set(String(label), performance.now()) },
+      timeLog: (label = 'default', ...a) => { const t = this.timers.get(String(label)); if (t == null) return this.out('err', `(node) Warning: No such label '${label}' for console.timeLog()`); this.out('log', `${label}: ${formatTime(performance.now() - t)}${a.length ? ' ' + formatArgs(a, this.run) : ''}`) },
+      timeEnd: (label = 'default') => { const t = this.timers.get(String(label)); if (t == null) return this.out('err', `(node) Warning: No such label '${label}' for console.timeEnd()`); this.timers.delete(String(label)); this.out('log', `${label}: ${formatTime(performance.now() - t)}`) },
+      assert: (cond, ...a) => { if (!cond) this.out('err', a.length ? `Assertion failed: ${formatArgs(a, this.run)}` : 'Assertion failed') },
+      trace: (...a) => { const e = new Error(); this.out('err', [`Trace${a.length ? ': ' + formatArgs(a, this.run) : ''}`, ...(this.run ? userFrames(e).map((f) => nodeFrame(f, this.run)) : [])].join('\n')) },
+      clear: () => this.reset(),
+      table: () => this.out('err', "Playground: console.table isn't simulated here. Use console.log instead."),
+    }
   }
-  reset() { this.box.innerHTML = ''; this.t0 = performance.now() }
+  reset() { this.box.innerHTML = ''; this.t0 = performance.now(); this.indent = ''; this.counts.clear(); this.timers.clear() }
   mark() { this.t0 = performance.now() }
   out(kind, text, ts = this.timing) {
     const row = el('div', 'ln ln-' + kind)
     if (ts) row.append(el('span', 'ts', ((performance.now() - this.t0) / 1000).toFixed(1) + 's'))
-    const m = el('span'); m.textContent = text
+    const m = el('span'); m.textContent = this.indent ? text.replace(/^/gm, this.indent) : text
     row.append(m); this.box.append(row); this.box.scrollTop = this.box.scrollHeight
+    makeScrollableFocusable(this.box)
   }
   log(text) { this.out('log', text) }
   info(text) { this.out('info', text) }
   err(text) { this.out('err', text) }
   raw(text, kind = 'log') { this.out(kind, text, false) }
+}
+// Scroll regions with nothing focusable inside get a tab stop once they actually scroll,
+// so keyboard users can scroll them. The tab stop is never removed again, so focus can't be lost.
+function makeScrollableFocusable(node) {
+  if (node.hasAttribute('tabindex')) return
+  if (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1) node.tabIndex = 0
+}
+
+// Anything a library writes to the global console (instead of the console a lesson passes in)
+// goes to the pane of the program that is running. With several programs running at once
+// there is no way to tell whose output it is, so it stays in the browser's developer console.
+const activeRuns = new Set()
+const realConsole = {}
+{
+  const real = realConsole
+  for (const k of ['log', 'info', 'debug', 'warn', 'error', 'dir', 'dirxml', 'group', 'groupCollapsed', 'groupEnd', 'count', 'countReset', 'time', 'timeLog', 'timeEnd', 'assert', 'trace']) {
+    real[k] = console[k].bind(console)
+    console[k] = (...a) => (activeRuns.size === 1 ? [...activeRuns][0].api[k](...a) : real[k](...a))
+  }
 }
 
 // ================================================================ JS runner
@@ -675,11 +762,17 @@ const USERS = { 1: { id: '1', name: 'Ada' }, 2: { id: '2', name: 'Grace' }, 42: 
 // Behaves like the browser's fetch for what these lessons use, including AbortSignal:
 // an already-aborted signal rejects at once, and aborting mid-request rejects with the
 // signal's reason (an AbortError DOMException unless you passed another reason).
-function makeRecorder(getCfg, onChange) {
+function makeRecorder(getCfg, onChange, onNote) {
   const rec = { start: performance.now(), end: null, reqs: [] }
   rec.fetch = (url, opts = {}) => {
-    url = String(url)
+    url = url instanceof URL ? url.href : typeof url === 'string' ? url : String(url)
     const signal = opts?.signal
+    if (!/^\/users\/[^/?#]+$/.test(url)) {
+      // Real fetch would go to the network. The fake server only answers /users/<id>.
+      const note = new PlaygroundNote(`fetch("${url}") isn't simulated. The fake server only answers paths like "/users/42".`)
+      note.reported = true; onNote?.(note.message)
+      return Promise.reject(note)
+    }
     const r = { n: rec.reqs.length + 1, url, start: performance.now() - rec.start, end: null, state: 'pending' }
     rec.reqs.push(r)
     if (signal?.aborted) {
@@ -762,7 +855,7 @@ async function stripTypes(code) {
 function effectModules(E) {
   const mod = (spec) => {
     if (spec === 'effect') return E
-    if (spec.startsWith('effect/') && E[spec.slice(7)]) return E[spec.slice(7)]
+    if (spec.startsWith('effect/') && Object.hasOwn(E, spec.slice(7))) return E[spec.slice(7)]
     throw new PlaygroundNote(`This page can't load "${spec}". Effect examples here can import from "effect" and "effect/<Module>".`)
   }
   const named = (spec, names) => {
@@ -774,12 +867,26 @@ function effectModules(E) {
 }
 // Types are stripped before the clock starts, so loading the stripper never shows up as request time.
 const prepareEffect = async (code) => rewriteModules(await stripTypes(code))
+// Effect's Console module and its default logger write to the fiber's Console service, which
+// defaults to globalThis.console. Every run* function is wrapped to provide this column's
+// console instead, so `Console.log` and `Effect.log` print in the right pane even when
+// several programs run at once.
+function effectForColumn(E, consoleApi) {
+  const provide = (eff) => E.Effect.isEffect(eff) ? E.Effect.provideService(eff, E.Console.Console, consoleApi) : eff
+  const W = { ...E.Effect }
+  for (const k of ['runPromise', 'runPromiseExit', 'runSync', 'runSyncExit', 'runFork', 'runCallback'])
+    W[k] = (eff, ...rest) => E.Effect[k](provide(eff), ...rest)
+  for (const k of ['runPromiseWith', 'runPromiseExitWith', 'runSyncWith', 'runSyncExitWith', 'runForkWith', 'runCallbackWith'])
+    W[k] = (services) => { const run = E.Effect[k](services); return (eff, ...rest) => run(provide(eff), ...rest) }
+  return { ...E, Effect: W }
+}
 async function runEffect(code, con, fetch) {
-  const E = await loadEffect()
+  const E0 = await loadEffect()
+  const E = effectForColumn(E0, con.api)
   const M = effectModules(E)
   const globals = { console: con.api, fetch, __mod: M.mod, __named: M.named, __exports: {} }
   // Without imports, the common modules are provided so short snippets still run.
-  if (!/__(?:mod|named)\("effect/.test(code)) Object.assign(globals, { Effect: E.Effect, Data: E.Data, Schedule: E.Schedule, Context: E.Context, Layer: E.Layer, Cause: E.Cause, Duration: E.Duration })
+  if (!/__(?:mod|named)\("effect/.test(code)) Object.assign(globals, { Effect: E.Effect, Data: E.Data, Schedule: E.Schedule, Context: E.Context, Layer: E.Layer, Cause: E.Cause, Duration: E.Duration, Console: E.Console })
   try { await runJS(code, globals) }
   catch (e) {
     // Effect 4 rejects with the error itself; Effect 3 wrapped it in a FiberFailure.
@@ -831,6 +938,28 @@ async def fetch(url):
 `
 // The browser already runs an event loop, so asyncio.run(main()) is run as `await main()`.
 const adaptPython = (code) => code.replace(/^([ \t]*)asyncio\.run\((.*)\)[ \t]*$/gm, '$1await $2')
+// The line Python itself prints for an uncaught exception. Pyodide's message is the full
+// traceback, sometimes followed by its own hints (for example how to install a package),
+// so find the line that starts with the exception's type instead of taking the last line.
+function pythonError(e) {
+  const text = String(e?.message ?? e).replace(/\s+$/, '')
+  const lines = text.split('\n')
+  const type = e?.type
+  if (type === 'SystemExit') {
+    // sys.exit(): Python prints nothing for an integer code or None, and the message otherwise.
+    const msg = (lines.at(-1) ?? '').replace(/^SystemExit:?\s*/, '')
+    return Object.assign(new Error(msg), { pyLast: /^(?:-?\d+|None)?$/.test(msg) ? '' : msg })
+  }
+  if (type === 'JsException' && /Playground: /.test(text)) return Object.assign(new PlaygroundNote(''), { reported: true })
+  let i = -1
+  if (type) {
+    const re = new RegExp(`^(?:[\\w.]+\\.)?${type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?::|$)`)
+    for (let j = lines.length - 1; j >= 0; j--) if (re.test(lines[j])) { i = j; break }
+  }
+  if (i < 0) for (let j = lines.length - 1; j >= 0; j--) if (/^[A-Za-z_][\w.]*(?:Error|Exception|Warning|Exit|Interrupt|Iteration)(?::|$)/.test(lines[j])) { i = j; break }
+  let last = i < 0 ? lines.at(-1) : type === 'ModuleNotFoundError' ? lines[i] : lines.slice(i).join('\n')
+  return Object.assign(new Error(last), { pyLast: last })
+}
 function runPython(code, con, setup) {
   const job = pyQ.then(async () => {
     if (!pyP) con.info('Starting Python in your browser. The first run takes a few seconds.')
@@ -842,10 +971,22 @@ function runPython(code, con, setup) {
     const cleanup = setup?.()
     try {
       await py.runPythonAsync(PY_SERVER, { globals: g })
-      try { await py.runPythonAsync(adaptPython(code), { globals: g }) }
-      catch (e) {
-        const last = String(e.message || e).trim().split('\n').at(-1)
-        throw Object.assign(new Error(last), { pyLast: last })
+      // sys.exit() is caught inside Python: letting SystemExit reach Pyodide makes it re-throw
+      // outside this handler. Python prints nothing for an integer code or None, else the message.
+      g.set('__playground_src__', adaptPython(code))
+      try {
+        await py.runPythonAsync(`from pyodide.code import eval_code_async as __playground_eval__
+__playground_exit__ = ()
+try:
+    await __playground_eval__(__playground_src__, globals())
+except SystemExit as __playground_e__:
+    __playground_exit__ = (__playground_e__.code,)`, { globals: g })
+      } catch (e) { throw pythonError(e) }
+      const exit = g.get('__playground_exit__')
+      if (exit?.length) {
+        const code = exit.get(0)
+        if (code != null && typeof code !== 'number' && typeof code !== 'boolean') con.err(String(code))
+        exit.destroy?.()
       }
     } finally { cleanup?.(); g.destroy() }
   })
@@ -915,7 +1056,7 @@ function mountCmp(root) {
       if (c.type) tr.innerHTML = `<small>For the original code, ${esc(c.typeLabel.replace(/^The/, 'the'))}</small>${hl(c.type, c.lang)}`
       col.append(tr)
     }
-    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('aria-label', `${c.label} output`)
+    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output`)
     col.append(out)
     c.con = new Con(out, !!timeout)
     if (timeout) { c.timeline = el('div', 'timeline'); col.append(c.timeline) }
@@ -961,23 +1102,29 @@ function mountCmp(root) {
   async function execute(c) {
     const code = c.editor.value, con = c.con
     con.raw(`$ ${COMMAND[c.lang]} ${c.file}`, 'cmd')
+    c.run = con.run = { cmd: COMMAND[c.lang], file: c.file, lines: code.split('\n') }
     const startRec = () => {
       con.mark()
-      c.rec = makeRecorder(cfg, renderTimelines)
+      c.rec = makeRecorder(cfg, renderTimelines, (msg) => con.err(`Playground: ${msg}`))
       renderTimelines()
       return c.rec
     }
-    if (c.lang === 'js') {
-      const rec = startRec()
-      try { await runJS(code, { console: con.api, fetch: rec.fetch }) } finally { rec.finish() }
-    } else if (c.lang === 'effect') {
-      if (!effectLoaded) { con.info('Loading Effect…'); await loadEffect() }
-      const js = await prepareEffect(code)
-      const rec = startRec()
-      try { await runEffect(js, con, rec.fetch) } finally { rec.finish() }
-    } else if (c.lang === 'py') {
-      await runPython(code, con, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() })
-    }
+    if (c.lang !== 'py') await loadNodeUtil()
+    const entry = c.lang === 'py' ? { api: realConsole } : con
+    activeRuns.add(entry)
+    try {
+      if (c.lang === 'js') {
+        const rec = startRec()
+        try { await runJS(code, { console: con.api, fetch: rec.fetch }) } finally { rec.finish() }
+      } else if (c.lang === 'effect') {
+        if (!effectLoaded) { con.info('Loading Effect…'); await loadEffect() }
+        const js = await prepareEffect(code)
+        const rec = startRec()
+        try { await runEffect(js, con, rec.fetch) } finally { rec.finish() }
+      } else if (c.lang === 'py') {
+        await runPython(code, con, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() })
+      }
+    } finally { activeRuns.delete(entry) }
   }
   async function runCol(c) {
     if (c.busy) return
@@ -985,8 +1132,9 @@ function mountCmp(root) {
     c.con.reset()
     try { await execute(c) }
     catch (e) {
-      if (e instanceof PlaygroundNote) c.con.err(`Playground: ${e.message}`)
-      else c.con.err(e.pyLast ?? errLine(e))
+      if (e instanceof PlaygroundNote) { if (!e.reported) c.con.err(`Playground: ${e.message}`) }
+      else if (e?.pyLast !== undefined) { if (e.pyLast) c.con.err(e.pyLast) }
+      else c.con.out('err ln-pre', uncaughtText(e, c.run), false)
     } finally { c.busy = false; setBusy(c.runBtn, false) }
   }
   let allBusy = false
@@ -1004,7 +1152,7 @@ function mountCmp(root) {
 $$('.cmp').forEach(mountCmp)
 
 // warm up Effect and the type stripper so the first run is quick
-setTimeout(() => { loadEffect().catch(() => {}); stripTypes('').catch(() => {}) }, 1000)
+setTimeout(() => { loadEffect().catch(() => {}); stripTypes('').catch(() => {}); loadNodeUtil() }, 1000)
 </script>
 </body>
 </html>

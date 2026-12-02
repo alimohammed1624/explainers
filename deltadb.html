@@ -124,6 +124,12 @@ th{font-weight:600}
 
 footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
 
+@media (max-width:640px){
+  table{table-layout:fixed;font-size:13.5px;line-height:1.45}
+  th,td{padding:8px 8px 8px 0;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+  th:first-child,td:first-child{width:24%}
+  .lang:before{margin-right:4px}
+}
 @media (max-width:980px){
   .wrap{padding:0 18px}
   .fig-grid{grid-template-columns:1fr}
@@ -175,7 +181,8 @@ snapshot working copy   args: jj status</pre></div>
 <main>
 <section class="part" id="lessons"><div class="wrap">
   <h2>Hands-on</h2>
-  <div class="prose"><p>Each lesson has one shared file that you edit. The three columns show what each system records about the same edits.</p></div>
+  <div class="prose"><p>Each lesson has one shared file that you edit. The three columns show what each system records about the same edits.</p>
+  <p>Two things about the text boxes: browsers turn pasted Windows line endings (CRLF) into plain newlines, so every column compares the text exactly as you see it; and invisible control characters are shown as symbols, such as ␀ for a NUL byte.</p></div>
 
   <section class="lesson" id="d1">
     <h3>1. What gets recorded</h3>
@@ -247,14 +254,14 @@ snapshot working copy   args: jj status</pre></div>
 
 <section class="part" id="sum"><div class="wrap">
   <h2>Summary</h2>
-  <div class="tablewrap"><table>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table"><table>
     <tr><th></th><th><span class="lang c-git">Git</span></th><th><span class="lang c-jj">jj</span></th><th><span class="lang c-ddb">DeltaDB</span></th></tr>
     <tr><td>What it records</td><td>Commits you make</td><td>Commits, plus a snapshot at every jj command</td><td>Every edit, message and comment, as deltas</td></tr>
     <tr><td>Granularity</td><td>Whole snapshots</td><td>Whole snapshots</td><td>Characters</td></tr>
     <tr><td>Who made each edit</td><td>Per commit (and per line with blame)</td><td>Per change (and per line with <code>jj file annotate</code>)</td><td>Per character</td></tr>
     <tr><td>References</td><td>Commit and line number</td><td>Change ID and line number</td><td>Anchored to the characters</td></tr>
-    <tr><td>Same lines edited at once</td><td>Merge stops with a conflict</td><td>Conflict stored in the commit</td><td>Copies converge automatically</td></tr>
-    <tr><td>Agent conversations</td><td>Outside version control</td><td>Outside version control</td><td>In the same history</td></tr>
+    <tr><td>Same lines edited at once</td><td>Merge stops with a conflict</td><td>Conflict stored in the commit</td><td>Copies converge auto&shy;matically</td></tr>
+    <tr><td>Agent conver&shy;sations</td><td>Outside version control</td><td>Outside version control</td><td>In the same history</td></tr>
     <tr><td>Availability</td><td class="good">Everywhere, open source</td><td class="good">Open source, works on any Git repo</td><td>Public beta inside Delta, closed source</td></tr>
   </table></div>
   <div class="two">
@@ -283,11 +290,18 @@ snapshot working copy   args: jj status</pre></div>
 // ================================================================ helpers
 const $ = (s, r = document) => r.querySelector(s)
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+// Control characters are invisible (and the HTML parser drops NUL), so every view shows them as
+// symbols: C0 controls (not tab or newline) as Unicode control pictures such as ␀, DEL as ␡,
+// and C1 controls as ⟨U+0085⟩.
+const visibleCtrl = (s) => String(s).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, (c) => {
+  const n = c.charCodeAt(0)
+  return n < 0x20 ? String.fromCharCode(0x2400 + n) : n === 0x7f ? '␡' : `⟨U+${n.toString(16).toUpperCase().padStart(4, '0')}⟩`
+})
+const esc = (s) => visibleCtrl(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
 const btn = (label, cls = 'btn small') => { const b = el('button', cls, esc(label)); b.type = 'button'; return b }
 const span = (cls, text) => `<span class="${cls}">${esc(text)}</span>`
-const show = (s) => JSON.stringify(s).slice(1, -1).replace(/\\"/g, '"')
+const show = (s) => JSON.stringify(visibleCtrl(s)).slice(1, -1).replace(/\\"/g, '"')
 // Text is handled by Unicode code point everywhere (emoji count as one character), never by UTF-16 unit.
 const cps = (s) => Array.from(s)
 const quote = (s, max = 40) => { const q = cps(show(s)); return '"' + (q.length > max ? q.slice(0, max - 1).join('') + '…' : q.join('')) + '"' }
@@ -323,6 +337,16 @@ const fileLines = (t) => t.match(/[^\n]*\n|[^\n]+$/g) ?? []
 const fromLines = (ls) => ls.join('')
 const utf8 = new TextEncoder()
 const endsOpen = (ls) => ls.length > 0 && !ls.at(-1).endsWith('\n')
+// Git treats a file as binary when its first 8000 bytes contain a NUL byte. Binary files get no
+// line counts in stats and are never merged line by line. (jj merges them line by line like text.)
+const isBinary = (t) => utf8.encode(t).subarray(0, 8000).includes(0)
+const byteLen = (t) => utf8.encode(t).length
+const gitStatLine = (ins, del, binary) => {
+  const parts = ['1 file changed']
+  if (binary || ins) parts.push(`${ins} insertion${ins === 1 ? '' : 's'}(+)`)
+  if (binary || del) parts.push(`${del} deletion${del === 1 ? '' : 's'}(-)`)
+  return parts.join(', ')
+}
 // A file's text for display: shows that the last line has no newline, like `git diff` does.
 const showFile = (t) => t === '' ? span('dim', '(empty file)') : esc(t.endsWith('\n') ? t.slice(0, -1) : t) + (t.endsWith('\n') ? '' : '\n' + span('dim', '(no newline at end of file)'))
 // Unified-diff body lines ("-x", "+y", " z"); a line without a terminator is followed by Git's marker.
@@ -500,7 +524,7 @@ function makeCmp(container) {
     const col = el('div', `col c-${k}`)
     const head = el('div', 'col-head', `<span class="name">${name}</span>`)
     const term = el('pre', 'term'); term.setAttribute('aria-live', 'polite'); term.tabIndex = 0
-    term.setAttribute('aria-label', `${name} output`)
+    term.setAttribute('role', 'region'); term.setAttribute('aria-label', `${name} output`)
     const note = el('div', 'colnote')
     col.append(head, term, note); cmp.append(col)
     cols[k] = { col, head, term, note }
@@ -607,12 +631,10 @@ function lesson1() {
     if (t === git.head.text) lastGitOut = `${span('cmd', '$ git commit -am "Update notes"')}\nOn branch main\nnothing to commit, working tree clean`
     else {
       const c = git.commit(t, 'Update notes')
-      const d = lineDiff(fileLines(git.commits.at(-2).text), fileLines(t))
+      const prev = git.commits.at(-2).text, bin = isBinary(prev) || isBinary(t)
+      const d = bin ? [] : lineDiff(fileLines(prev), fileLines(t))
       const ins = d.filter((l) => l[0] === '+').length, del = d.filter((l) => l[0] === '-').length
-      const parts = ['1 file changed']
-      if (ins) parts.push(`${ins} insertion${ins === 1 ? '' : 's'}(+)`)
-      if (del) parts.push(`${del} deletion${del === 1 ? '' : 's'}(-)`)
-      lastGitOut = `${span('cmd', '$ git commit -am "Update notes"')}\n[main ${c.short}] Update notes\n ${parts.join(', ')}`
+      lastGitOut = `${span('cmd', '$ git commit -am "Update notes"')}\n[main ${c.short}] Update notes\n ${gitStatLine(ins, del, bin)}`
     }
     render()
   }
@@ -830,16 +852,23 @@ function lesson3() {
     // ---------- Git
     let g = `${span('cmd', '$ git merge agent')}\n`
     const stat = (from, to) => {
+      const a = fromLines(from), b = fromLines(to)
+      if (a === b) return ''
+      if (isBinary(a) || isBinary(b)) return ` config.toml | Bin ${byteLen(a)} -> ${byteLen(b)} bytes\n ${gitStatLine(0, 0, true)}`
       const d = lineDiff(from, to), ins = d.filter((l) => l[0] === '+').length, del = d.filter((l) => l[0] === '-').length
-      const parts = ['1 file changed']; if (ins) parts.push(`${ins} insertion${ins === 1 ? '' : 's'}(+)`); if (del) parts.push(`${del} deletion${del === 1 ? '' : 's'}(-)`)
-      return ins + del ? ` config.toml | ${ins + del} ${'+'.repeat(ins)}${'-'.repeat(del)}\n ${parts.join(', ')}` : ''
+      return ` config.toml | ${ins + del} ${'+'.repeat(ins)}${'-'.repeat(del)}\n ${gitStatLine(ins, del, false)}`
     }
+    const binaryMerge = [BASE, taYou.value, taAgent.value].some(isBinary)
     if (same(T, B)) {
       g += 'Already up to date.'
       cols.git.note.innerHTML = '<p>The agent changed nothing, so there is nothing to merge.</p>'
     } else if (same(O, B)) {
       g += `Updating ${ids.base.git}..${ids.agent.git}\nFast-forward\n${stat(O, T)}\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(T))}`
       cols.git.note.innerHTML = '<p><span class="ok-t">Fast-forward.</span> You changed nothing, so Git just moves to the agent\'s version.</p>'
+    } else if (binaryMerge && !same(O, T)) {
+      // Git never merges binary files line by line: it keeps your version and reports a conflict.
+      g += `${span('warn', 'warning: Cannot merge binary files: config.toml (HEAD vs. agent)')}\nAuto-merging config.toml\n${span('err', 'CONFLICT (content): Merge conflict in config.toml')}\nAutomatic merge failed; fix conflicts and then commit the result.\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(O))}`
+      cols.git.note.innerHTML = '<p><span class="bad-t">The merge stopped.</span> The file contains a NUL byte, so Git treats it as binary and won\'t merge it line by line. It leaves your version in place, with no conflict markers, and you choose which version to keep.</p>'
     } else if (!conflicts.length) {
       const merged = chunks.flatMap((c) => c.ok)
       const st = stat(O, merged)
@@ -956,7 +985,7 @@ function lesson4() {
   const tpane = el('div', 'pane'), fpane = el('div', 'pane')
   const list = el('ol', 'thread'); tpane.append(list)
   fpane.append(el('label', '', 'retry.js (read-only here)'))
-  const file = el('pre', 'term'); file.style.borderTop = '0'; file.style.minHeight = '140px'; file.setAttribute('aria-live', 'polite'); file.setAttribute('aria-label', 'retry.js contents')
+  const file = el('pre', 'term'); file.style.borderTop = '0'; file.style.minHeight = '140px'; file.setAttribute('aria-live', 'polite'); file.setAttribute('aria-label', 'retry.js contents'); file.setAttribute('role', 'region'); file.tabIndex = 0
   fpane.append(file)
   body.append(tpane, fpane)
   const row = el('div', 'btnrow')
