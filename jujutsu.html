@@ -1,0 +1,1765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jujutsu (jj) and Git, side by side</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Jujutsu (jj) compared with Git, with the same tasks done in both and commands you can edit and run in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --git:#d9482b; --jj:#0f766e;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:40px 0 40px}
+.crumb{margin:0 0 40px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-row{display:flex;gap:18px;align-items:baseline}
+.sig-tag{flex:none;width:64px;font-size:14px;color:var(--muted)}
+.sig-line{font-family:var(--mono);font-size:clamp(15px,2vw,24px);line-height:1.35;white-space:pre-wrap}
+.sig-line.before{color:var(--faint)}
+.sig-line.after{padding-bottom:42px}
+.sig-cmd{font-family:var(--mono);font-size:clamp(13px,1.4vw,16px);color:var(--muted);margin:14px 0 14px 82px}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c)}
+.sig-line .p span{position:absolute;left:50%;top:calc(200% + 12px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap;border-top:2px solid var(--c);padding-top:5px}
+.sig-line .p.a{--c:var(--ok)} .sig-line .p.r{--c:var(--need)}
+.sig-legend{display:none;margin:12px 0 0;font-size:15px}
+.sig-legend span{font:600 14px var(--mono)}
+.sig-legend .a{color:var(--ok)} .sig-legend .r{color:var(--need)}
+.sig figcaption{margin-top:20px;color:var(--muted);max-width:66ch}
+.toc{margin-top:48px;padding-top:24px;border-top:1px solid var(--rule)}
+.toc ol{margin:0;padding-left:22px;color:var(--muted)}
+.toc li{margin:3px 0}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:56px 0 16px}
+.lesson{padding:40px 0 8px}
+.lesson:first-child{padding-top:0}
+.lesson h2{font-size:27px;margin:0 0 10px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-git{--c:var(--git)} .l-jj{--c:var(--jj)}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+.actions .note{color:var(--muted);font-size:14px;margin-left:4px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#30394c}
+.btn:disabled{opacity:.55;cursor:progress}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c)}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.75px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:#1f2328;pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-flag{color:#116329} .t-env{color:#953800}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:760px;overflow:auto}
+.out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ln-cmd{color:var(--faint);margin-top:6px}
+.ln-cmd:first-child{margin-top:0}
+.ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-hint{color:var(--muted)}
+.ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+.graph{border-top:1px solid var(--rule);padding:10px 0 14px;background:#fbfcfd}
+.graph small{display:block;padding:0 16px 6px;font:13px/1.4 var(--sans);color:var(--muted)}
+.graph small code{background:none;padding:0}
+.graph pre{margin:0;padding:0 16px;font:12.5px/1.5 var(--mono);color:#1f2328;overflow-x:auto}
+
+/* tables and lists */
+.tablewrap{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;max-width:1040px;font-size:15.5px}
+th,td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
+.two h3{margin:18px 0 6px;font-size:18px}
+.two p{margin:0}
+.facts{max-width:72ch;padding-left:20px}
+.facts li{margin:8px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+@media (max-width:640px){
+  .sig .meta,.sig-line .p span{display:none}
+  .sig-line.after{padding-bottom:0}
+  .sig-legend{display:block}
+  .sig-row{flex-direction:column;gap:2px}
+  .sig-cmd{margin-left:0}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="crumb"><a href="./">All explainers</a></p>
+  <h1>Jujutsu (jj) and Git, side by side</h1>
+  <p class="lede">Jujutsu, or jj, is a version control system that works with Git repositories. Below, each task is done in Git and in jj next to each other. You can edit the commands and run them in your browser.</p>
+
+  <figure class="sig" aria-label="A jj commit before and after jj describe: the change ID stays the same and the commit ID changes">
+    <div class="sig-row"><span class="sig-tag">Before</span><div class="sig-line before">@  <span class="p a"><b>qpvuntsm</b></span> <span class="meta">you@example.com 2026-12-02 10:00:00 </span><span class="p r"><b>21aeecd1</b></span>
+│  (no description set)</div></div>
+    <div class="sig-cmd">$ jj describe -m "add login form"</div>
+    <div class="sig-row"><span class="sig-tag">After</span><div class="sig-line after">@  <span class="p a"><b>qpvuntsm</b><span>change ID: stays the same</span></span> <span class="meta">you@example.com 2026-12-02 10:00:01 </span><span class="p r"><b>b2a8dc9e</b><span>commit ID: new on every rewrite</span></span>
+│  add login form</div></div>
+    <p class="sig-legend"><span class="a">qpvuntsm</span> is the change ID: it stays the same. <span class="r">21aeecd1</span> → <span class="r">b2a8dc9e</span> is the commit ID: it's new on every rewrite.</p>
+    <figcaption>Git knows a commit only by its hash, which changes whenever you amend or rebase it. jj gives every change a second name, the change ID, which stays the same through rewrites. That's what lets jj rewrite history for you and still know which change is which.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents"><ol start="0">
+    <li><a href="#l0">Saving your work</a></li>
+    <li><a href="#l1">Fixing an older commit</a></li>
+    <li><a href="#l2">Undoing a mistake</a></li>
+    <li><a href="#l3">Conflicts</a></li>
+    <li><a href="#git">How jj works with Git</a></li>
+    <li><a href="#summary">Summary</a></li>
+  </ol></nav>
+</div></header>
+
+<main>
+<section class="part"><div class="wrap">
+  <div class="prose">
+    <p>Each lesson gives both tools the same starting repository. Press <em>Run both</em> to run the scripts, or edit them first. Every run starts again from that starting repository, and the bottom row shows the history afterwards. Lines starting with <code>#</code> are comments.</p>
+  </div>
+
+  <section class="lesson" id="l0">
+    <h2>0. Saving your work</h2>
+    <div class="prose"><p>Both repositories have one commit, <em>add readme</em>, which created <code>README.md</code>. In jj, you're also always inside a working-copy commit, written <code>@</code>. Here it's empty and sits on top of <em>add readme</em>.</p></div>
+    <div class="cmp">
+      <div class="col" data-tool="git" data-label="Git">
+        <script type="text/plain" data-seed>
+          echo "hello" > README.md
+          git add README.md
+          git commit -m "add readme"
+        </script>
+        <script type="text/plain">
+          echo "world" >> README.md
+          git status --short
+          # Choose what goes into the next commit:
+          git add README.md
+          git commit -m "say world"
+          git status
+        </script>
+      </div>
+      <div class="col" data-tool="jj" data-label="jj">
+        <script type="text/plain" data-seed>
+          echo "hello" > README.md
+          jj commit -m "add readme"
+        </script>
+        <script type="text/plain">
+          echo "world" >> README.md
+          # jj saves the edit into @ when you run any jj command:
+          jj st
+          # Name the change, then start a new empty one on top:
+          jj describe -m "say world"
+          jj new
+          jj st
+          # Shortcut for describe + new: jj commit -m "say world"
+        </script>
+      </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-git">Git</span> has three places for your work: the files, the staging area, and commits. <code>git add</code> decides what goes into the next commit, and anything you don't commit isn't recorded anywhere.</li>
+      <li><span class="lang l-jj">jj</span> has no staging area. Your files <em>are</em> the commit <code>@</code>, and every jj command saves them into it first. <code>jj describe</code> names it, and <code>jj new</code> starts the next one. To commit only part of your changes, use <code>jj split</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l1">
+    <h2>1. Fixing an older commit</h2>
+    <div class="prose"><p>Both repositories have three commits: <em>add a</em>, <em>add b</em> and <em>add c</em>. The first one wrote <code>helo</code> into <code>a.txt</code>, and you want the fix to land in <em>add a</em> itself, not in a new commit on top.</p></div>
+    <div class="cmp">
+      <div class="col" data-tool="git" data-label="Git">
+        <script type="text/plain" data-seed>
+          echo "helo" > a.txt
+          git add a.txt
+          git commit -m "add a"
+          echo "b" > b.txt
+          git add b.txt
+          git commit -m "add b"
+          echo "c" > c.txt
+          git add c.txt
+          git commit -m "add c"
+        </script>
+        <script type="text/plain">
+          echo "hello" > a.txt
+          git add a.txt
+          # Make a commit marked as a fix for "add a"...
+          git commit --fixup=HEAD~2
+          # ...then replay history to fold it in. -i opens an
+          # editor; this variable accepts its list as written.
+          GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash --root
+          cat a.txt
+        </script>
+      </div>
+      <div class="col" data-tool="jj" data-label="jj">
+        <script type="text/plain" data-seed>
+          echo "helo" > a.txt
+          jj commit -m "add a"
+          echo "b" > b.txt
+          jj commit -m "add b"
+          echo "c" > c.txt
+          jj commit -m "add c"
+        </script>
+        <script type="text/plain">
+          echo "hello" > a.txt
+          # @--- means three commits below @, which is "add a".
+          # Move the edit straight into it:
+          jj squash --into @---
+          # Old commits can be reworded the same way:
+          jj describe -r @--- -m "add a (fixed typo)"
+          cat a.txt
+        </script>
+      </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-git">Git</span>: you make a fixup commit, then an interactive rebase replays every commit after it. They all get new hashes, so any hash you wrote down earlier now points to the old version.</li>
+      <li><span class="lang l-jj">jj</span>: you put the change into the old commit directly, and jj rebases everything after it for you (<em>Rebased 2 descendant commits</em>). The change IDs in the history row stay the same, so you can keep referring to them.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l2">
+    <h2>2. Undoing a mistake</h2>
+    <div class="prose"><p>Both repositories have two commits, <em>add a</em> and <em>add b</em>. You throw away <em>add b</em> by accident, then get it back.</p></div>
+    <div class="cmp">
+      <div class="col" data-tool="git" data-label="Git">
+        <script type="text/plain" data-seed>
+          echo "a" > a.txt
+          git add a.txt
+          git commit -m "add a"
+          echo "b" > b.txt
+          git add b.txt
+          git commit -m "add b"
+        </script>
+        <script type="text/plain">
+          # Oops: this drops "add b".
+          git reset --hard HEAD~1
+          git log --oneline
+          # The reflog lists where HEAD has been...
+          git reflog
+          # ...so you can move back to the entry before the reset.
+          git reset --hard HEAD@{1}
+        </script>
+      </div>
+      <div class="col" data-tool="jj" data-label="jj">
+        <script type="text/plain" data-seed>
+          echo "a" > a.txt
+          jj commit -m "add a"
+          echo "b" > b.txt
+          jj commit -m "add b"
+        </script>
+        <script type="text/plain">
+          # Oops: this drops "add b".
+          jj abandon @-
+          # Every command is recorded as an operation:
+          jj op log -n 3
+          # Undo the last operation. Run it again to go further back.
+          jj undo
+        </script>
+      </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-git">Git</span>: the reflog remembers where <code>HEAD</code> pointed, so you look up the right entry and reset to it. It only tracks commits, though. Uncommitted edits lost to <code>reset --hard</code> are gone.</li>
+      <li><span class="lang l-jj">jj</span>: every command, including the automatic saves of your files, is an operation in the operation log. <code>jj undo</code> reverses the last one, and <code>jj op restore</code> jumps back to any point.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l3">
+    <h2>3. Conflicts</h2>
+    <div class="prose"><p>Both repositories start with <em>add greeting</em>, which writes <code>hello</code> to <code>greet.txt</code>. Then history splits. The <code>main</code> branch has <em>say there</em> (<code>hello there</code>). The <code>feature</code> branch has <em>say world</em> (<code>hello world</code>) and <em>add notes</em>. You move <code>feature</code> on top of <code>main</code>, which conflicts.</p></div>
+    <div class="cmp">
+      <div class="col" data-tool="git" data-label="Git">
+        <script type="text/plain" data-seed>
+          echo "hello" > greet.txt
+          git add greet.txt
+          git commit -m "add greeting"
+          git switch -c feature
+          echo "hello world" > greet.txt
+          git commit -am "say world"
+          echo "extra" > notes.txt
+          git add notes.txt
+          git commit -m "add notes"
+          git switch main
+          echo "hello there" > greet.txt
+          git commit -am "say there"
+          git switch feature
+        </script>
+        <script type="text/plain">
+          git rebase main
+          # The rebase stopped halfway. You must fix this now,
+          # or abort with: git rebase --abort
+          git status --short
+          cat greet.txt
+          echo "hello there, world" > greet.txt
+          git add greet.txt
+          GIT_EDITOR=true git rebase --continue
+        </script>
+      </div>
+      <div class="col" data-tool="jj" data-label="jj">
+        <script type="text/plain" data-seed>
+          echo "hello" > greet.txt
+          jj commit -m "add greeting"
+          echo "hello world" > greet.txt
+          jj commit -m "say world"
+          echo "extra" > notes.txt
+          jj describe -m "add notes"
+          jj bookmark create feature -r @
+          jj new @-- -m "say there"
+          echo "hello there" > greet.txt
+          jj bookmark create main -r @
+          jj new
+        </script>
+        <script type="text/plain">
+          jj rebase -b feature -o main
+          # The rebase finished. The conflict is stored in the
+          # commits (marked ×). Keep working, or resolve it now:
+          jj new feature-
+          cat greet.txt
+          echo "hello there, world" > greet.txt
+          # Move the fix into the conflicted commit:
+          jj squash
+        </script>
+      </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-git">Git</span>: the rebase stops at the first conflict, and the repository stays in the middle of a rebase until you finish or abort it. Each later commit can stop it again.</li>
+      <li><span class="lang l-jj">jj</span>: the rebase always finishes, and conflicted commits are marked <code>×</code>, along with everything built on them. You can resolve the conflict later, and the fix flows into later commits by itself (<em>Existing conflicts were resolved</em>).</li>
+    </ul>
+  </section>
+</div></section>
+
+<section class="part" id="git"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">How jj works with Git</h2>
+  <ul class="facts">
+    <li>jj stores its commits in a Git repository. <code>jj git init</code> creates a <em>colocated</em> repo, with a <code>.jj</code> folder next to <code>.git</code>, so Git commands and tools keep working. Git will report a detached <code>HEAD</code>, because jj has no "current branch".</li>
+    <li>To start using jj in a Git project you already have, run <code>jj git init --colocate</code> in that checkout. You can switch back to plain Git at any time.</li>
+    <li>Branches are called <em>bookmarks</em>, and they don't move when you make new commits. You move them yourself, for example with <code>jj bookmark move main --to @-</code>.</li>
+    <li><code>jj git push</code> pushes bookmarks to a Git remote, and <code>jj git push --change @-</code> creates a bookmark for you. Teammates see ordinary Git branches and commits, so you can use jj without anyone else switching.</li>
+  </ul>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
+  <div class="tablewrap"><table>
+    <tr><th></th><th><span class="lang l-git">Git</span></th><th><span class="lang l-jj">jj</span></th></tr>
+    <tr><td>Unfinished work</td><td>Files plus a staging area, outside history</td><td>Always saved in the <code>@</code> commit</td></tr>
+    <tr><td>Commit only part of a change</td><td><code>git add -p</code></td><td><code>jj split</code></td></tr>
+    <tr><td>Fix an older commit</td><td>Fixup commit, then interactive rebase</td><td><code>jj squash --into</code>, <code>jj describe -r</code>, <code>jj edit</code></td></tr>
+    <tr><td>Commits after a rewrite</td><td>Rebased by the rebase you run</td><td>Rebased automatically</td></tr>
+    <tr><td>Undo</td><td>Reflog plus reset, commits only</td><td><code>jj undo</code> and <code>jj op restore</code>, whole repository</td></tr>
+    <tr><td>Conflicts</td><td>Stop the rebase or merge until resolved</td><td>Stored in commits, resolved whenever you like</td></tr>
+    <tr><td>Branches</td><td>The current branch moves with each commit</td><td>Bookmarks move only when you move them</td></tr>
+    <tr><td>Ecosystem</td><td>Everything supports it</td><td>Works with Git remotes and hosts; fewer tools know it directly</td></tr>
+  </table></div>
+  <div class="two">
+    <div><h3>Stay with Git</h3><p>If your team's tools, scripts and habits assume Git everywhere, or you rarely rewrite history, Git does the job and everyone already knows it.</p></div>
+    <div><h3>Try jj</h3><p>If you often reorder, split, fix up or rebase commits, or keep several lines of work going at once. You can try it on your own in an existing Git repository.</p></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  Git and jj on this page are simulations that run in your browser. They cover the commands used in the lessons, plus a few nearby ones, and their output is modelled on real git 2.56 and jj 0.47.1. Hashes, change IDs, times and the <code>you@example.com</code> user are made up. Real <code>git log</code> also prints colors, and real <code>jj op log</code> prints your user, host and timing. Anything the playground doesn't simulate says so instead of guessing.
+</div></footer>
+
+<script type="module">
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+
+// ================================================================ ENGINE START
+const S = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
+function makeIds(seed) {
+  const r = mulberry32(seed)
+  const pick = (alpha, n) => { let s = ''; for (let i = 0; i < n; i++) s += alpha[Math.floor(r() * alpha.length)]; return s }
+  return { hex: (n) => pick('0123456789abcdef', n), change: () => pick('klmnopqrstuvwxyz', 32) }
+}
+function makeClock() {
+  let t = Date.UTC(2026, 11, 2, 10, 0, 0)
+  return { tick() { t += 1000; return t }, now() { return t } }
+}
+const pad2 = (n) => String(n).padStart(2, '0')
+const fmtStamp = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}` }
+const fmtGitDate = (t) => {
+  const d = new Date(t)
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]
+  return `${day} ${mon} ${d.getUTCDate()} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())} ${d.getUTCFullYear()} +0000`
+}
+
+// ---------- text: lines, diff, three-way merge
+const toLines = (s) => (s == null || s === '' ? [] : s.replace(/\n$/, '').split('\n'))
+const fromLines = (ls) => (ls.length ? ls.join('\n') + '\n' : '')
+function lcs(a, b) {
+  const n = a.length, m = b.length
+  const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1))
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+  const pairs = []; let i = 0, j = 0
+  while (i < n && j < m) { if (a[i] === b[j]) { pairs.push([i, j]); i++; j++ } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++ }
+  return pairs
+}
+function diffOps(a, b) {
+  const out = []; let i = 0, j = 0
+  for (const [pi, pj] of [...lcs(a, b), [a.length, b.length]]) {
+    while (i < pi) out.push(['-', a[i++]])
+    while (j < pj) out.push(['+', b[j++]])
+    if (pi < a.length) { out.push([' ', a[pi]]); i = pi + 1; j = pj + 1 }
+  }
+  return out
+}
+function hunksOf(o, x) {
+  const res = []; let i = 0, j = 0
+  for (const [pi, pj] of [...lcs(o, x), [o.length, x.length]]) {
+    if (pi > i || pj > j) res.push({ oStart: i, oLen: pi - i, xStart: j, xLen: pj - j })
+    i = pi + 1; j = pj + 1
+  }
+  return res
+}
+function merge3(o, a, b) {
+  const sides = [a, b]
+  const hs = [...hunksOf(o, a).map((h) => ({ ...h, side: 0 })), ...hunksOf(o, b).map((h) => ({ ...h, side: 1 }))]
+    .sort((x, y) => x.oStart - y.oStart || x.side - y.side)
+  const out = []; let pos = 0, i = 0
+  while (i < hs.length) {
+    const start = hs[i].oStart; let end = start + hs[i].oLen; const group = [hs[i++]]
+    while (i < hs.length && hs[i].oStart <= end) { end = Math.max(end, hs[i].oStart + hs[i].oLen); group.push(hs[i++]) }
+    if (start > pos) out.push({ ok: o.slice(pos, start) })
+    const take = (s) => {
+      const g = group.filter((h) => h.side === s)
+      if (!g.length) return o.slice(start, end)
+      const f = g[0], l = g[g.length - 1]
+      return sides[s].slice(f.xStart - (f.oStart - start), l.xStart + l.xLen + (end - (l.oStart + l.oLen)))
+    }
+    const A = take(0), B = take(1)
+    const has0 = group.some((h) => h.side === 0), has1 = group.some((h) => h.side === 1)
+    if (!has1) out.push({ ok: A })
+    else if (!has0) out.push({ ok: B })
+    else if (JSON.stringify(A) === JSON.stringify(B)) out.push({ ok: A })
+    else out.push({ conflict: { base: o.slice(start, end), a: A, b: B } })
+    pos = end
+  }
+  if (pos < o.length) out.push({ ok: o.slice(pos) })
+  return out
+}
+const isConf = (v) => v != null && typeof v === 'object'
+const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null)
+// Three-way merge of whole trees ({path: content}). mkConflict builds the stored value for a conflicted path.
+function mergeTrees(base, ours, theirs, mkConflict) {
+  const tree = {}, conflicted = [], automerged = []
+  const paths = [...new Set([...Object.keys(base), ...Object.keys(ours), ...Object.keys(theirs)])].sort()
+  for (const p of paths) {
+    const b = base[p], o = ours[p], t = theirs[p]
+    let v
+    if (same(o, t)) v = o
+    else if (same(b, o)) v = t
+    else if (same(b, t)) v = o
+    else if (!isConf(b) && typeof o === 'string' && typeof t === 'string') {
+      automerged.push(p)
+      const m = merge3(toLines(b), toLines(o), toLines(t))
+      if (m.every((c) => c.ok)) v = fromLines(m.flatMap((c) => c.ok))
+      else { v = mkConflict(b, o, t, m, p); conflicted.push(p) }
+    } else { v = mkConflict(b, o, t, null, p); conflicted.push(p) }
+    if (v != null) tree[p] = v
+  }
+  return { tree, conflicted, automerged }
+}
+function statOf(oldT, newT) {
+  let files = 0, ins = 0, del = 0; const modes = []
+  for (const p of [...new Set([...Object.keys(oldT), ...Object.keys(newT)])].sort()) {
+    const a = oldT[p], b = newT[p]
+    if (a === b) continue
+    files++
+    for (const [op] of diffOps(toLines(a), toLines(b))) { if (op === '+') ins++; if (op === '-') del++ }
+    if (a === undefined) modes.push(` create mode 100644 ${p}`)
+    if (b === undefined) modes.push(` delete mode 100644 ${p}`)
+  }
+  const parts = [` ${S(files, 'file')} changed`]
+  if (ins) parts.push(`${ins} insertion${ins === 1 ? '' : 's'}(+)`)
+  if (del) parts.push(`${del} deletion${del === 1 ? '' : 's'}(-)`)
+  if (!ins && !del) parts.push('0 insertions(+)', '0 deletions(-)')
+  return { files, line: parts.join(', '), modes }
+}
+function unified(a, b, ctx = 3) {
+  let oi = 1, ni = 1
+  const rows = diffOps(a, b).map(([op, l]) => { const r = { op, l, o: oi, n: ni }; if (op !== '+') oi++; if (op !== '-') ni++; return r })
+  const out = []; let i = 0
+  while (i < rows.length) {
+    if (rows[i].op === ' ') { i++; continue }
+    const s = Math.max(0, i - ctx); let e = i
+    while (e < rows.length) {
+      if (rows[e].op !== ' ') { e++; continue }
+      let k = e; while (k < rows.length && rows[k].op === ' ') k++
+      if (k < rows.length && k - e <= 2 * ctx) { e = k; continue }
+      e = Math.min(rows.length, e + ctx); break
+    }
+    const h = rows.slice(s, e)
+    const oldRows = h.filter((r) => r.op !== '+'), newRows = h.filter((r) => r.op !== '-')
+    const oStart = oldRows.length ? oldRows[0].o : h[0].o - 1, nStart = newRows.length ? newRows[0].n : h[0].n - 1
+    const rng = (st, len) => (len === 1 ? `${st}` : `${st},${len}`)
+    out.push(`@@ -${rng(oStart, oldRows.length)} +${rng(nStart, newRows.length)} @@`)
+    for (const r of h) out.push(r.op + r.l)
+    i = e
+  }
+  return out
+}
+
+// ---------- output, errors, argument parsing
+class Out {
+  constructor() { this.lines = [] }
+  add(k, t) { for (const line of String(t).split('\n')) this.lines.push({ k, t: line }) }
+  out(t) { this.add('out', t) }
+  err(t) { this.add('err', t) }
+  warn(t) { this.add('warn', t) }
+  hint(t) { this.add('hint', t) }
+  note(t) { this.add('note', t) }
+}
+class Stop extends Error {} // ends the current command; its lines are already printed
+function parseArgs(o, rest, spec, usage) {
+  const res = { _: [] }
+  for (let i = 0; i < rest.length; i++) {
+    let a = rest[i], val
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1
+    if (eq > 0) { val = a.slice(eq + 1); a = a.slice(0, eq) }
+    if (spec.values?.[a]) {
+      const key = spec.values[a]
+      if (val === undefined) {
+        val = rest[++i]
+      }
+      if (val === undefined) {
+        o.err(usage.startsWith('git') ? (a.startsWith('--') ? `error: option \`${a.slice(2)}' requires a value` : `error: switch \`${a.slice(1)}' requires a value`) : `error: a value is required for '${a}' but none was supplied`)
+        throw new Stop()
+      }
+      res[key] = val
+    } else if (spec.bools?.[a]) res[spec.bools[a]] = true
+    else if (/^-[A-Za-z]./.test(a) && spec.values?.[a.slice(0, 2)]) { res[spec.values[a.slice(0, 2)]] = a.slice(2) }
+    else if (a.startsWith('-') && a !== '-') {
+      o.err(usage === 'git log' ? `fatal: unrecognized argument: ${a}` : usage.startsWith('git') ? `error: unknown ${a.startsWith('--') ? 'option' : 'switch'} \`${a.replace(/^--?/, '')}'` : `error: unexpected argument '${a}' found`)
+      o.note(`Playground: ${usage} understands ${[...Object.keys(spec.values || {}), ...Object.keys(spec.bools || {})].join(', ') || 'no flags'}.`)
+      throw new Stop()
+    } else res._.push(a)
+  }
+  return res
+}
+function quoteArg(a) { return /^[A-Za-z0-9_@%+=:,./~^{}-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'` }
+
+// ---------- history graph (single-parent histories)
+// order: children always before parents. heads are visited in the given priority order.
+function graphOrder(nodes, heads) {
+  const kids = new Map()
+  for (const n of nodes.values()) if (n.parent != null && nodes.has(n.parent)) kids.set(n.parent, [...(kids.get(n.parent) || []), n.id])
+  const done = new Set(), order = []
+  for (const h of heads) {
+    let c = h
+    while (c != null && nodes.has(c) && !done.has(c) && (kids.get(c) || []).every((k) => done.has(k))) {
+      order.push(c); done.add(c); c = nodes.get(c).parent
+    }
+  }
+  return order
+}
+function renderGraph(nodes, order, style) {
+  const lanes = [], out = []
+  for (const id of order) {
+    const n = nodes.get(id)
+    let col = lanes.indexOf(id)
+    if (col < 0) { col = lanes.length; lanes.push(id) }
+    const parent = n.parent != null && nodes.has(n.parent) ? n.parent : null
+    if (style === 'jj') {
+      out.push(lanes.map((l, i) => (i === col ? n.symbol : '│')).join(' ') + '  ' + n.text)
+      const other = parent == null ? -1 : lanes.findIndex((l, i) => i !== col && l === parent)
+      if (parent == null) { lanes.splice(col, 1); if (n.text2 != null) out.push((lanes.map(() => '│').join(' ') + '  ').replace(/^ {2}/, '  ') + n.text2) }
+      else if (other >= 0) {
+        const lo = Math.min(other, col), hi = Math.max(other, col)
+        let s = ''
+        lanes.forEach((l, i) => { if (i) s += i > lo && i <= hi ? '─' : ' '; s += i === other ? '├' : i === col ? '╯' : i > lo && i < hi ? '─' : '│' })
+        out.push(s + '  ' + n.text2)
+        lanes.splice(col, 1)
+      } else { lanes[col] = parent; out.push(lanes.map(() => '│').join(' ') + '  ' + n.text2) }
+    } else {
+      out.push(lanes.map((l, i) => (i === col ? '*' : '|')).join(' ') + ' ' + n.text)
+      const other = parent == null ? -1 : lanes.findIndex((l, i) => i !== col && l === parent)
+      if (parent == null) lanes.splice(col, 1)
+      else if (other >= 0) {
+        let s = lanes.slice(0, col).map(() => '|').join(' ')
+        s = s.slice(0, -1) + '|/' + lanes.slice(col + 1).map(() => ' /').join('')
+        out.push(s)
+        lanes.splice(col, 1)
+      } else lanes[col] = parent
+    }
+  }
+  return out
+}
+
+// ================================================================ Git
+const GIT_SUPPORTED = 'git status, add, commit (-m, -a, --fixup), log, reflog, reset (--hard, --soft, --mixed), switch, checkout, branch, rebase (UPSTREAM, -i --autosquash, --root, --continue, --abort, --skip) and diff'
+class Git {
+  constructor(seed) {
+    this.ids = makeIds(seed); this.clock = makeClock(); this.seq = 0
+    this.commits = new Map(); this.branches = {}; this.head = { ref: 'main' }
+    this.index = {}; this.files = {}; this.reflog = []; this.rebase = null; this.unmerged = new Set()
+  }
+  get headId() { return this.head.ref ? this.branches[this.head.ref] ?? null : this.head.id }
+  c(id) { return this.commits.get(id) }
+  tree(id) { return id ? this.c(id).tree : {} }
+  short(id) { return id.slice(0, 7) }
+  setHead(id) { if (this.head.ref) this.branches[this.head.ref] = id; else this.head.id = id }
+  logRef(id, msg) { this.reflog.push({ id, msg }) }
+  mk(parents, tree, msg) {
+    const c = { id: this.ids.hex(40), parents, tree: { ...tree }, msg, seq: ++this.seq, time: this.clock.tick() }
+    this.commits.set(c.id, c); return c
+  }
+  rev(s) {
+    let m = /^(?:HEAD|@)@\{(\d+)\}$/.exec(s)
+    if (m) { const e = this.reflog[this.reflog.length - 1 - Number(m[1])]; return e && this.commits.has(e.id) ? e.id : null }
+    m = /^(.*?)((?:[~^]\d*)*)$/.exec(s)
+    let base = m[1], id = null
+    if (base === 'HEAD' || base === '@') id = this.headId
+    else if (this.branches[base]) id = this.branches[base]
+    else if (/^[0-9a-f]{4,40}$/.test(base)) { const hits = [...this.commits.keys()].filter((k) => k.startsWith(base)); if (hits.length === 1) id = hits[0] }
+    if (!id) return null
+    for (const t of m[2].match(/[~^]\d*/g) || []) {
+      const n = t.length > 1 ? Number(t.slice(1)) : 1
+      if (t[0] === '^') { if (n === 0) continue; if (n !== 1) return null; id = this.c(id).parents[0] ?? null }
+      else for (let k = 0; k < n && id; k++) id = this.c(id).parents[0] ?? null
+      if (!id) return null
+    }
+    return id
+  }
+  ambiguous(o, s) {
+    o.err(`fatal: ambiguous argument '${s}': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'`)
+    throw new Stop()
+  }
+  ancestors(id) { const s = new Set(); while (id) { s.add(id); id = this.c(id).parents[0] } return s }
+  where() { return this.head.ref ?? this.short(this.head.id) }
+
+  run(args, env, o) {
+    const [sub, ...rest] = args
+    const known = { status: 1, add: 1, commit: 1, log: 1, reflog: 1, reset: 1, switch: 1, checkout: 1, branch: 1, rebase: 1, diff: 1 }
+    if (!sub) { o.out('usage: git [--version] [--help] <command> [<args>]'); return }
+    if (!known[sub]) {
+      const real = ['stash', 'merge', 'cherry-pick', 'push', 'pull', 'fetch', 'show', 'restore', 'rm', 'mv', 'tag', 'init', 'clone', 'revert', 'config', 'blame', 'remote', 'worktree']
+      if (real.includes(sub)) o.note(`Playground: git ${sub} is real, but isn't simulated here. Supported: ${GIT_SUPPORTED}.`)
+      else { o.err(`git: '${sub}' is not a git command. See 'git --help'.`); o.note(`Playground: supported commands are ${GIT_SUPPORTED}.`) }
+      return
+    }
+    if (this.rebase && ['commit', 'switch', 'checkout', 'branch'].includes(sub) && rest.length && sub !== 'branch') {
+      o.note(`Playground: a rebase is in progress. Finish it with git rebase --continue, --skip or --abort first.`); return
+    }
+    this[`cmd_${sub}`](rest, env, o)
+  }
+
+  // ----- status
+  changes() {
+    const H = this.tree(this.headId), I = this.index, W = this.files
+    const staged = [], unstaged = [], untracked = []
+    for (const p of [...new Set([...Object.keys(H), ...Object.keys(I)])].sort()) {
+      if (this.unmerged.has(p) || H[p] === I[p]) continue
+      staged.push([H[p] === undefined ? 'A' : I[p] === undefined ? 'D' : 'M', p])
+    }
+    for (const p of Object.keys(I).sort()) { if (this.unmerged.has(p) || W[p] === I[p]) continue; unstaged.push([W[p] === undefined ? 'D' : 'M', p]) }
+    for (const p of Object.keys(W).sort()) if (!(p in I) && !this.unmerged.has(p)) untracked.push(p)
+    return { staged, unstaged, untracked, unmerged: [...this.unmerged].sort() }
+  }
+  cmd_status(rest, env, o) {
+    const a = parseArgs(o, rest, { bools: { '-s': 'short', '--short': 'short' } }, 'git status')
+    const ch = this.changes()
+    if (a.short) {
+      const map = new Map()
+      for (const [k, p] of ch.staged) map.set(p, [k, ' '])
+      for (const [k, p] of ch.unstaged) map.set(p, [(map.get(p) || [' '])[0], k])
+      const lines = [...ch.unmerged.map((p) => [p, 'UU']), ...[...map].map(([p, [x, y]]) => [p, x + y])].sort((x, y) => (x[0] < y[0] ? -1 : 1))
+      for (const [p, xy] of lines) o.out(`${xy} ${p}`)
+      for (const p of ch.untracked) o.out(`?? ${p}`)
+      return
+    }
+    this.longStatus(o, ch)
+  }
+  longStatus(o, ch) {
+    const L = (k) => ({ A: 'new file:   ', M: 'modified:   ', D: 'deleted:    ' }[k])
+    const rb = this.rebase
+    if (rb) {
+      o.out(`interactive rebase in progress; onto ${this.short(rb.onto ?? rb.squashOnto)}`)
+      const done = rb.done.slice(-2)
+      o.out(`Last command${rb.done.length === 1 ? '' : 's'} done (${S(rb.done.length, 'command')} done):`)
+      for (const d of done) o.out(`   ${d.action} ${this.short(d.id)} # ${this.c(d.id).msg}`)
+      if (rb.todo.length) {
+        o.out(`Next command${rb.todo.length === 1 ? '' : 's'} to do (${rb.todo.length} remaining command${rb.todo.length === 1 ? '' : 's'}):`)
+        for (const d of rb.todo.slice(0, 2)) o.out(`   ${d.action} ${this.short(d.id)} # ${this.c(d.id).msg}`)
+        o.out('  (use "git rebase --edit-todo" to view and edit)')
+      } else o.out('No commands remaining.')
+      o.out(`You are currently rebasing branch '${rb.branch}' on '${this.short(rb.onto ?? rb.squashOnto)}'.`)
+      if (ch.unmerged.length) {
+        o.out('  (fix conflicts and then run "git rebase --continue")\n  (use "git rebase --skip" to skip this patch)\n  (use "git rebase --abort" to check out the original branch)')
+      } else o.out('  (all conflicts fixed: run "git rebase --continue")')
+      o.out('')
+    } else if (this.head.ref) o.out(`On branch ${this.head.ref}`)
+    else o.out(`HEAD detached at ${this.short(this.head.id)}`)
+    if (!this.headId && !rb) o.out('\nNo commits yet\n')
+    if (ch.staged.length) {
+      o.out('Changes to be committed:\n  (use "git restore --staged <file>..." to unstage)')
+      for (const [k, p] of ch.staged) o.out(`\t${L(k)}${p}`)
+      o.out('')
+    }
+    if (ch.unmerged.length) {
+      o.out('Unmerged paths:\n  (use "git restore --staged <file>..." to unstage)\n  (use "git add <file>..." to mark resolution)')
+      for (const p of ch.unmerged) o.out(`\tboth modified:   ${p}`)
+      o.out('')
+    }
+    if (ch.unstaged.length) {
+      o.out(`Changes not staged for commit:\n  (use "git add${ch.unstaged.some(([k]) => k === 'D') ? '/rm' : ''} <file>..." to update what will be committed)\n  (use "git restore <file>..." to discard changes in working directory)`)
+      for (const [k, p] of ch.unstaged) o.out(`\t${L(k)}${p}`)
+      o.out('')
+    }
+    if (ch.untracked.length) {
+      o.out('Untracked files:\n  (use "git add <file>..." to include in what will be committed)')
+      for (const p of ch.untracked) o.out(`\t${p}`)
+      o.out('')
+    }
+    if (ch.staged.length) return
+    if (ch.unstaged.length || ch.unmerged.length) o.out('no changes added to commit (use "git add" and/or "git commit -a")')
+    else if (ch.untracked.length) o.out('nothing added to commit but untracked files present (use "git add" to track)')
+    else o.out('nothing to commit, working tree clean')
+  }
+
+  // ----- add / commit
+  cmd_add(rest, env, o) {
+    const a = parseArgs(o, rest, { bools: { '-A': 'all', '--all': 'all' } }, 'git add')
+    if (a.all) a._.push('.')
+    if (!a._.length) { o.out('Nothing specified, nothing added.\nhint: Maybe you wanted to say \'git add .\'?'); return }
+    for (const p of a._) {
+      const paths = p === '.' ? [...new Set([...Object.keys(this.files), ...Object.keys(this.index), ...this.unmerged])] : [p]
+      if (p !== '.' && !(p in this.files) && !(p in this.index) && !this.unmerged.has(p)) { o.err(`fatal: pathspec '${p}' did not match any files`); return }
+      for (const q of paths) { if (q in this.files) this.index[q] = this.files[q]; else delete this.index[q]; this.unmerged.delete(q) }
+    }
+  }
+  cmd_commit(rest, env, o) {
+    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg', '--fixup': 'fixup' }, bools: { '-a': 'all', '--all': 'all', '-am': 'am' } }, 'git commit')
+    if (a.am) { a.all = true; a.msg = a._.shift() }
+    if (rest.includes('--amend')) return
+    if (a.all) for (const p of Object.keys(this.index)) { if (p in this.files) this.index[p] = this.files[p]; else delete this.index[p] }
+    let msg = a.msg
+    if (a.fixup !== undefined) {
+      const t = this.rev(a.fixup)
+      if (!t) { o.err(`fatal: could not lookup commit '${a.fixup}'`); return }
+      msg = `fixup! ${this.c(t).msg}`
+    }
+    if (msg === undefined) { o.note('Playground: git commit without -m opens your editor. Add -m "message" instead.'); return }
+    if (this.unmerged.size) {
+      o.err("error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.")
+      return
+    }
+    const parent = this.headId
+    if (same(this.index, this.tree(parent))) { this.longStatus(o, this.changes()); return }
+    const c = this.mk(parent ? [parent] : [], this.index, msg)
+    this.setHead(c.id)
+    this.logRef(c.id, `commit${parent ? '' : ' (initial)'}: ${msg}`)
+    const st = statOf(this.tree(parent), c.tree)
+    o.out(`[${this.head.ref ?? 'detached HEAD'}${parent ? '' : ' (root-commit)'} ${this.short(c.id)}] ${msg}`)
+    o.out(st.line); for (const m of st.modes) o.out(m)
+  }
+
+  // ----- log / reflog / diff
+  cmd_log(rest, env, o) {
+    const a = parseArgs(o, rest, { bools: { '--oneline': 'oneline', '--graph': 'graph', '--all': 'all', '--decorate': 'decorate' } }, 'git log')
+    if (a._.length) { o.note('Playground: git log here shows HEAD, or every branch with --all. It doesn\'t take revisions or paths.'); return }
+    if (!this.headId && !a.all) { o.err(`fatal: your current branch '${this.head.ref}' does not have any commits yet`); return }
+    for (const line of this.logLines({ oneline: !!a.oneline, graph: !!a.graph, all: !!a.all })) o.out(line)
+  }
+  decor(id) {
+    const parts = []
+    if (this.head.ref && this.branches[this.head.ref] === id) parts.push(`HEAD -> ${this.head.ref}`)
+    else if (!this.head.ref && this.head.id === id) parts.push('HEAD')
+    for (const b of Object.keys(this.branches).sort()) if (this.branches[b] === id && b !== this.head.ref) parts.push(b)
+    return parts.length ? ` (${parts.join(', ')})` : ''
+  }
+  logLines({ oneline = true, graph = true, all = true } = {}) {
+    const starts = all ? [...Object.values(this.branches), this.headId] : [this.headId]
+    const set = new Set(); for (const s of starts) if (s) for (const id of this.ancestors(s)) set.add(id)
+    const nodes = new Map()
+    for (const id of set) { const c = this.c(id); nodes.set(id, { id, parent: c.parents[0] ?? null, text: `${this.short(id)}${this.decor(id)} ${c.msg}` }) }
+    const hasKid = new Set([...nodes.values()].map((n) => n.parent))
+    const heads = [...nodes.keys()].filter((id) => !hasKid.has(id)).sort((x, y) => this.c(y).seq - this.c(x).seq)
+    const order = graph ? graphOrder(nodes, heads) : [...set].sort((x, y) => this.c(y).seq - this.c(x).seq)
+    if (oneline) return graph ? renderGraph(nodes, order, 'git') : order.map((id) => nodes.get(id).text)
+    const out = []
+    order.forEach((id, i) => {
+      const c = this.c(id)
+      const g = graph ? '* ' : ''
+      if (i) out.push(graph ? '|' : '')
+      out.push(`${g}commit ${id}${this.decor(id)}`, `${graph ? '| ' : ''}Author: You <you@example.com>`, `${graph ? '| ' : ''}Date:   ${fmtGitDate(c.time)}`, graph ? '|' : '', `${graph ? '| ' : ''}    ${c.msg}`)
+    })
+    return out
+  }
+  cmd_reflog(rest, env, o) {
+    if (rest.length && !(rest.length === 1 && rest[0] === 'show')) { o.note('Playground: git reflog here shows the HEAD reflog only.'); return }
+    this.reflog.slice().reverse().forEach((e, i) => o.out(`${this.short(e.id)}${this.commits.has(e.id) ? this.decor(e.id) : ''} HEAD@{${i}}: ${e.msg}`))
+  }
+  cmd_diff(rest, env, o) {
+    const a = parseArgs(o, rest, { bools: { '--staged': 'staged', '--cached': 'staged', '--stat': 'stat' } }, 'git diff')
+    if (a._.length) { o.note('Playground: git diff here compares the whole working tree, without paths or revisions.'); return }
+    const from = a.staged ? this.tree(this.headId) : this.index
+    const to = a.staged ? this.index : Object.fromEntries(Object.keys(this.index).map((p) => [p, this.files[p]]).filter(([, v]) => v !== undefined))
+    const paths = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().filter((p) => from[p] !== to[p] && !this.unmerged.has(p))
+    if (this.unmerged.size && !a.staged) for (const p of this.unmerged) o.note(`Playground: ${p} has a conflict. Real git shows a combined diff here; cat the file to see the markers.`)
+    if (a.stat) {
+      if (!paths.length) return
+      let ins = 0, del = 0
+      const w = Math.max(...paths.map((p) => p.length))
+      for (const p of paths) { const d = diffOps(toLines(from[p]), toLines(to[p])); const i = d.filter((x) => x[0] === '+').length, dl = d.filter((x) => x[0] === '-').length; ins += i; del += dl; o.out(` ${p.padEnd(w)} | ${i + dl} ${'+'.repeat(i)}${'-'.repeat(dl)}`) }
+      o.out(statOf(Object.fromEntries(paths.map((p) => [p, from[p]]).filter(([, v]) => v !== undefined)), Object.fromEntries(paths.map((p) => [p, to[p]]).filter(([, v]) => v !== undefined))).line)
+      return
+    }
+    const blob = (s) => (s === undefined ? '0000000' : strHash('blob' + s).toString(16).padStart(8, '0').slice(0, 7))
+    for (const p of paths) {
+      const x = from[p], y = to[p]
+      o.out(`diff --git a/${p} b/${p}`)
+      if (x === undefined) o.out(`new file mode 100644\nindex 0000000..${blob(y)}`)
+      else if (y === undefined) o.out(`deleted file mode 100644\nindex ${blob(x)}..0000000`)
+      else o.out(`index ${blob(x)}..${blob(y)} 100644`)
+      o.out(`--- ${x === undefined ? '/dev/null' : 'a/' + p}\n+++ ${y === undefined ? '/dev/null' : 'b/' + p}`)
+      for (const l of unified(toLines(x), toLines(y))) o.out(l)
+    }
+  }
+
+  // ----- reset / switch / branch
+  cmd_reset(rest, env, o) {
+    const a = parseArgs(o, rest, { bools: { '--hard': 'hard', '--soft': 'soft', '--mixed': 'mixed' } }, 'git reset')
+    const arg = a._[0] ?? 'HEAD'
+    const t = this.rev(arg)
+    if (!t) this.ambiguous(o, arg)
+    const oldIndex = this.index
+    this.setHead(t)
+    this.logRef(t, `reset: moving to ${arg}`)
+    const T = this.tree(t)
+    if (a.hard) {
+      const untracked = Object.fromEntries(Object.entries(this.files).filter(([p]) => !(p in oldIndex) && !(p in T) && !this.unmerged.has(p)))
+      this.index = { ...T }; this.files = { ...T, ...untracked }; this.unmerged.clear()
+      if (this.rebase) this.rebase = null
+      o.out(`HEAD is now at ${this.short(t)} ${this.c(t).msg}`)
+    } else if (!a.soft) {
+      this.index = { ...T }; this.unmerged.clear()
+      const ch = this.changes().unstaged
+      if (ch.length) { o.out('Unstaged changes after reset:'); for (const [k, p] of ch) o.out(`${k}\t${p}`) }
+    }
+  }
+  checkoutTo(o, target, label) {
+    const H = this.tree(this.headId), T = this.tree(target)
+    const bad = [...new Set([...Object.keys(H), ...Object.keys(T)])].sort().filter((p) => H[p] !== T[p] && (this.files[p] !== H[p] || this.index[p] !== H[p]))
+    if (bad.length) {
+      o.err(`error: Your local changes to the following files would be overwritten by checkout:\n${bad.map((p) => '\t' + p).join('\n')}\nPlease commit your changes or stash them before you switch branches.\nAborting`)
+      return false
+    }
+    for (const p of new Set([...Object.keys(H), ...Object.keys(T)])) {
+      if (H[p] === T[p]) continue
+      if (T[p] === undefined) { delete this.files[p]; delete this.index[p] } else { this.files[p] = T[p]; this.index[p] = T[p] }
+    }
+    return true
+  }
+  dirtyLines() { const ch = this.changes(); return [...ch.staged, ...ch.unstaged].map(([k, p]) => `${k}\t${p}`).filter((v, i, arr) => arr.indexOf(v) === i) }
+  cmd_switch(rest, env, o, isCheckout = false) {
+    const a = parseArgs(o, rest, { values: isCheckout ? { '-b': 'create' } : { '-c': 'create', '--create': 'create' } }, isCheckout ? 'git checkout' : 'git switch')
+    const from = this.where()
+    if (a.create !== undefined) {
+      if (this.branches[a.create]) { o.err(`fatal: a branch named '${a.create}' already exists`); return }
+      const start = a._[0] ? this.rev(a._[0]) : this.headId
+      if (a._[0] && !start) { o.err(`fatal: invalid reference: ${a._[0]}`); return }
+      if (start !== this.headId && !this.checkoutTo(o, start)) return
+      this.branches[a.create] = start; this.head = { ref: a.create }
+      this.logRef(start, `checkout: moving from ${from} to ${a.create}`)
+      o.out(`Switched to a new branch '${a.create}'`)
+      return
+    }
+    const name = a._[0]
+    if (!name) { o.err('fatal: missing branch or commit argument'); return }
+    if (!this.branches[name]) { o.err(isCheckout ? `error: pathspec '${name}' did not match any file(s) known to git` : `fatal: invalid reference: ${name}`); return }
+    if (this.head.ref === name) { for (const l of this.dirtyLines()) o.out(l); o.out(`Already on '${name}'`); return }
+    if (!this.checkoutTo(o, this.branches[name])) return
+    this.head = { ref: name }
+    this.logRef(this.branches[name], `checkout: moving from ${from} to ${name}`)
+    for (const l of this.dirtyLines()) o.out(l)
+    o.out(`Switched to branch '${name}'`)
+  }
+  cmd_checkout(rest, env, o) { this.cmd_switch(rest, env, o, true) }
+  cmd_branch(rest, env, o) {
+    const a = parseArgs(o, rest, { values: { '-d': 'del', '-D': 'del' } }, 'git branch')
+    if (a.del !== undefined) {
+      const id = this.branches[a.del]
+      if (!id) { o.err(`error: branch '${a.del}' not found`); return }
+      if (this.head.ref === a.del) { o.err(`error: cannot delete branch '${a.del}' used by worktree`); return }
+      delete this.branches[a.del]; o.out(`Deleted branch ${a.del} (was ${this.short(id)}).`); return
+    }
+    if (a._.length) {
+      if (this.rebase) { o.note('Playground: a rebase is in progress. Finish it first.'); return }
+      const n = a._[0]
+      if (this.branches[n]) { o.err(`fatal: a branch named '${n}' already exists`); return }
+      const at = a._[1] ? this.rev(a._[1]) : this.headId
+      if (!at) { o.err(`fatal: not a valid object name: '${a._[1] ?? 'HEAD'}'`); return }
+      this.branches[n] = at; return
+    }
+    if (this.rebase) o.out(`* (no branch, rebasing ${this.rebase.branch})`)
+    else if (!this.head.ref) o.out(`* (HEAD detached at ${this.short(this.head.id)})`)
+    for (const b of Object.keys(this.branches).sort()) o.out(`${this.head.ref === b && !this.rebase ? '*' : ' '} ${b}`)
+  }
+
+  // ----- rebase
+  cmd_rebase(rest, env, o) {
+    const a = parseArgs(o, rest, { bools: { '-i': 'i', '--interactive': 'i', '--autosquash': 'autosquash', '--root': 'root', '--continue': 'cont', '--abort': 'abort', '--skip': 'skip' } }, 'git rebase')
+    if (a.cont || a.abort || a.skip) {
+      if (!this.rebase) { o.err('fatal: no rebase in progress'); return }
+      if (a.abort) {
+        const rb = this.rebase
+        this.rebase = null; this.unmerged.clear()
+        this.head = { ref: rb.branch }
+        const T = this.tree(rb.orig); this.index = { ...T }; this.files = { ...T }
+        this.logRef(rb.orig, `rebase (abort): returning to refs/heads/${rb.branch}`)
+        return
+      }
+      if (a.skip) {
+        this.unmerged.clear()
+        const T = this.tree(this.rebase.current); this.index = { ...T }; this.files = { ...T }
+        return this.replay(o, env)
+      }
+      if (this.unmerged.size) { for (const p of [...this.unmerged].sort()) o.err(`${p}: needs merge`); o.err('You must edit all merge conflicts and then\nmark them as resolved using git add'); return }
+      const rb = this.rebase, st = rb.stopped
+      if (st) {
+        if (!['true', ':'].includes(env.GIT_EDITOR)) o.note('Playground: git now opens your editor to confirm the commit message. This playground keeps it as it is.')
+        const base = this.tree(rb.current)
+        if (same(this.index, base)) { o.note('Playground: the resolution leaves this commit empty. Real git stops here; use git rebase --skip to drop it.'); return }
+        const msg = this.c(st.id).msg
+        const c = this.mk(rb.current ? [rb.current] : [], this.index, msg)
+        rb.current = c.id; this.head = { id: c.id }; rb.stopped = null
+        this.logRef(c.id, `rebase (continue): ${msg}`)
+        const s = statOf(base, c.tree)
+        o.out(`[detached HEAD ${this.short(c.id)}] ${msg}`); o.out(s.line); for (const m of s.modes) o.out(m)
+      }
+      return this.replay(o, env)
+    }
+    if (this.rebase) {
+      o.err('fatal: It seems that there is already a rebase-merge directory, and\nI wonder if you are in the middle of another rebase.')
+      o.note('Playground: finish it with git rebase --continue, --skip or --abort.')
+      return
+    }
+    if (a.i && !['true', ':'].includes(env.GIT_SEQUENCE_EDITOR) && !['true', ':'].includes(env.GIT_EDITOR)) {
+      o.note('Playground: git rebase -i opens your editor with a list of commits to edit. This playground can\'t open an editor. Put GIT_SEQUENCE_EDITOR=: in front of the command to accept the list as written.')
+      return
+    }
+    if (a.autosquash && !a.i) { o.note('Playground: --autosquash here needs -i, as in git rebase -i --autosquash.'); return }
+    if (!this.head.ref) { o.note('Playground: switch to a branch before rebasing.'); return }
+    const ch = this.changes()
+    if (ch.unstaged.length) { o.err('error: cannot rebase: You have unstaged changes.\nerror: Please commit or stash them.'); return }
+    if (ch.staged.length) { o.err('error: cannot rebase: Your index contains uncommitted changes.\nerror: Please commit or stash them.'); return }
+    const head = this.headId
+    let onto = null, upstreamArg = a._[0]
+    if (!a.root) {
+      if (!upstreamArg) { o.note('Playground: name the branch to rebase onto, for example git rebase main (there is no upstream branch here).'); return }
+      onto = this.rev(upstreamArg)
+      if (!onto) { o.err(`fatal: invalid upstream '${upstreamArg}'`); return }
+    }
+    const ontoAnc = onto ? this.ancestors(onto) : new Set()
+    const picks = [...this.ancestors(head)].filter((id) => !ontoAnc.has(id)).reverse()
+    if (!a.i && onto && this.ancestors(head).has(onto)) { o.out(`Current branch ${this.head.ref} is up to date.`); return }
+    let todo = picks.map((id) => ({ action: 'pick', id }))
+    if (a.autosquash) {
+      const fixes = todo.filter((t) => /^fixup! /.test(this.c(t.id).msg))
+      todo = todo.filter((t) => !fixes.includes(t))
+      for (const f of fixes) {
+        const target = this.c(f.id).msg.slice(7)
+        const idx = todo.findIndex((t) => t.action === 'pick' && this.c(t.id).msg === target)
+        if (idx < 0) { todo.push(f); continue }
+        let at = idx + 1; while (at < todo.length && todo[at].action === 'fixup') at++
+        todo.splice(at, 0, { action: 'fixup', id: f.id })
+      }
+    }
+    const squashOnto = a.root ? this.ids.hex(40) : null
+    this.rebase = { branch: this.head.ref, orig: head, onto, squashOnto, todo, done: [], current: onto, stopped: null, fresh: true }
+    this.head = { id: onto }
+    this.logRef(a.root ? squashOnto : onto, `rebase (start): checkout ${a.root ? squashOnto : upstreamArg}`)
+    if (!todo.length) { this.rebase.current = onto; return this.replay(o, env) }
+    this.replay(o, env)
+  }
+  replay(o, env) {
+    const rb = this.rebase
+    while (rb.todo.length) {
+      const item = rb.todo.shift(); rb.done.push(item)
+      const c = this.c(item.id), parent = c.parents[0] ?? null
+      if (item.action === 'pick' && rb.fresh && parent === rb.current) {
+        rb.current = c.id; this.head = { id: c.id }
+        this.logRef(c.id, 'rebase: fast-forward')
+        continue
+      }
+      rb.fresh = false
+      const mk = (b, x, y, m) => {
+        if (!m) return y ?? x
+        const lines = []
+        for (const ch of m) {
+          if (ch.ok) { lines.push(...ch.ok); continue }
+          lines.push('<<<<<<< HEAD', ...ch.conflict.a, '=======', ...ch.conflict.b, `>>>>>>> ${this.short(c.id)} (${c.msg})`)
+        }
+        return fromLines(lines)
+      }
+      const res = mergeTrees(this.tree(parent), this.tree(rb.current), c.tree, mk)
+      for (const p of res.automerged) o.out(`Auto-merging ${p}`)
+      if (res.conflicted.length) {
+        for (const p of res.conflicted) o.out(`CONFLICT (content): Merge conflict in ${p}`)
+        o.err(`error: could not apply ${this.short(c.id)}... ${c.msg}`)
+        o.hint('hint: Resolve all conflicts manually, mark them as resolved with\nhint: "git add/rm <conflicted_files>", then run "git rebase --continue".\nhint: You can instead skip this commit: run "git rebase --skip".\nhint: To abort and get back to the state before "git rebase", run "git rebase --abort".\nhint: Disable this message with "git config set advice.mergeConflict false"')
+        o.err(`Could not apply ${this.short(c.id)}... # ${c.msg}`)
+        const T = res.tree
+        this.files = { ...T }
+        this.index = Object.fromEntries(Object.entries(T).filter(([p]) => !res.conflicted.includes(p)))
+        for (const p of res.conflicted) { const cur = this.tree(rb.current)[p]; if (cur !== undefined) this.index[p] = cur }
+        this.unmerged = new Set(res.conflicted)
+        rb.stopped = item
+        return
+      }
+      if (item.action === 'fixup') {
+        const cur = this.c(rb.current)
+        const n = this.mk(cur.parents, res.tree, cur.msg)
+        rb.current = n.id; this.head = { id: n.id }
+        this.logRef(n.id, `rebase (fixup): ${cur.msg}`)
+      } else {
+        const n = this.mk(rb.current ? [rb.current] : [], res.tree, c.msg)
+        rb.current = n.id; this.head = { id: n.id }
+        this.logRef(n.id, `rebase (pick): ${c.msg}`)
+      }
+      const T = this.tree(rb.current); this.index = { ...T }; this.files = { ...T }
+    }
+    this.branches[rb.branch] = rb.current
+    this.head = { ref: rb.branch }
+    const T = this.tree(rb.current); this.index = { ...T }; this.files = { ...T }
+    this.logRef(rb.current, `rebase (finish): returning to refs/heads/${rb.branch}`)
+    this.rebase = null
+    o.out(`Successfully rebased and updated refs/heads/${rb.branch}.`)
+  }
+
+  graphTitle() { return 'git log --graph --oneline --all' }
+  graphLines() {
+    if (!this.headId && !Object.keys(this.branches).length) return ['(no commits yet)']
+    return this.logLines()
+  }
+}
+
+// ================================================================ jj
+const JJ_SUPPORTED = 'jj st, log, describe, new, commit, edit, squash, abandon, rebase (-b, -s, -r), bookmark (create, set, move, delete, list), diff, undo, redo, op log and op restore'
+const ROOT = '0'.repeat(40)
+class Jj {
+  constructor(seed) {
+    this.ids = makeIds(seed); this.clock = makeClock(); this.seq = 0
+    this.commits = new Map()
+    this.commits.set(ROOT, { id: ROOT, change: 'z'.repeat(32), parents: [], tree: {}, desc: '', seq: 0, time: this.clock.now() })
+    this.view = { visible: new Set(), wc: null, bookmarks: {} }
+    const wc = this.mk({ parents: [ROOT], tree: {}, desc: '' })
+    this.view = { visible: new Set([wc.id]), wc: wc.id, bookmarks: {} }
+    this.files = {}
+    this.ops = [{ id: '0'.repeat(128), desc: 'root()', root: true, view: { visible: new Set(), wc: null, bookmarks: {} }, time: this.clock.now() }]
+    this.record("add workspace 'default'", null, { workspace: true })
+  }
+  c(id) { return this.commits.get(id) }
+  mk({ parents, tree, desc, change }) {
+    const c = { id: this.ids.hex(40), change: change ?? this.ids.change(), parents, tree, desc, seq: ++this.seq, time: this.clock.now() }
+    this.commits.set(c.id, c); return c
+  }
+  cloneView(v = this.view) { return { visible: new Set(v.visible), wc: v.wc, bookmarks: { ...v.bookmarks } } }
+  record(desc, args, extra = {}) {
+    this.ops.push({ id: this.ids.hex(128), desc, args, view: this.cloneView(), time: this.clock.now(), ...extra })
+  }
+  // ----- facts about commits
+  parentTree(c) { return c.parents.length ? this.c(c.parents[0]).tree : {} }
+  isEmpty(c) { return same(c.tree, this.parentTree(c)) }
+  conflicted(c) { return Object.values(c.tree).some(isConf) }
+  bms(id) { return Object.keys(this.view.bookmarks).filter((b) => this.view.bookmarks[b] === id).sort() }
+  firstLine(c) { return c.desc ? c.desc.split('\n')[0] : '' }
+  summary(c, star) {
+    const b = this.bms(c.id).map((x) => (x === star ? x + '*' : x))
+    return `${b.length ? b.join(' ') + ' | ' : ''}${this.conflicted(c) ? '(conflict) ' : ''}${this.isEmpty(c) ? '(empty) ' : ''}${this.firstLine(c) || '(no description set)'}`
+  }
+  ref(c) { return `${c.change.slice(0, 8)} ${c.id.slice(0, 8)}` }
+  line(c, star) { return `${this.ref(c)} ${this.summary(c, star)}` }
+  children(id) { return [...this.view.visible].filter((v) => this.c(v).parents.includes(id)) }
+  ancestors(id) { const s = new Set(); const st = [id]; while (st.length) { const x = st.pop(); if (s.has(x)) continue; s.add(x); st.push(...this.c(x).parents) } return s }
+  descendants(id) { const s = new Set(); const st = [id]; while (st.length) { const x = st.pop(); for (const k of this.children(x)) if (!s.has(k)) { s.add(k); st.push(k) } } return s }
+  materialize(v) { return isConf(v) ? materializeConflict(v) : v }
+  filesOf(id) { return Object.fromEntries(Object.entries(this.c(id).tree).map(([p, v]) => [p, this.materialize(v)])) }
+
+  // ----- revisions
+  rev(o, s, { what = 'rev' } = {}) {
+    if (/[()|&:~,!]/.test(s.replace(/^root\(\)/, ''))) {
+      o.note(`Playground: the revset \`${s}\` isn't supported here. This playground understands @, root(), change IDs, commit IDs, bookmark names, and - (parent) or + (child) suffixes like @--.`)
+      throw new Stop()
+    }
+    const m = /^(root\(\)|.*?)([-+]*)$/.exec(s)
+    const base = m[1]
+    let ids
+    if (base === '@') ids = [this.view.wc]
+    else if (base === 'root()') ids = [ROOT]
+    else if (base in this.view.bookmarks) ids = [this.view.bookmarks[base]]
+    else if (/^[k-z]+$/.test(base)) {
+      ids = [...this.view.visible, ROOT].filter((id) => this.c(id).change.startsWith(base))
+      if (ids.length > 1) { o.err(`Error: Change ID prefix \`${base}\` is ambiguous`); throw new Stop() }
+    } else if (/^[0-9a-f]+$/.test(base)) {
+      ids = [...this.view.visible, ROOT].filter((id) => id.startsWith(base))
+      if (ids.length > 1) { o.err(`Error: Commit ID prefix \`${base}\` is ambiguous`); throw new Stop() }
+    } else ids = []
+    if (!ids.length || !base) { o.err(`Error: Revision \`${base || s}\` doesn't exist`); throw new Stop() }
+    let id = ids[0]
+    for (const ch of m[2]) {
+      const next = ch === '-' ? this.c(id).parents : this.children(id)
+      if (!next.length) { o.err(what === 'parent' ? 'Error: No revisions found to use as parent' : `Error: Revset \`${s}\` didn't resolve to any revisions`); throw new Stop() }
+      if (next.length > 1) { o.err(`Error: Revset \`${s}\` resolved to more than one revision`); throw new Stop() }
+      id = next[0]
+    }
+    return id
+  }
+  mutable(o, id) { if (id === ROOT) { o.err('Error: The root commit 000000000000 is immutable'); throw new Stop() } }
+
+  // ----- the working copy
+  snapshot(argStr, o) {
+    const wc = this.c(this.view.wc)
+    const nt = {}; let changed = false
+    for (const p of new Set([...Object.keys(wc.tree), ...Object.keys(this.files)])) {
+      const tv = wc.tree[p], fv = this.files[p]
+      if (fv === this.materialize(tv)) { if (tv !== undefined) nt[p] = tv }
+      else { changed = true; if (fv !== undefined) nt[p] = fv }
+    }
+    if (!changed) return
+    this.clock.tick()
+    const res = this.transact({ rewrite: { [wc.id]: { tree: nt } } })
+    if (res.rebased && o) o.out(`Rebased ${res.rebased} descendant commits onto updated working copy.`)
+    this.record('snapshot working copy', argStr)
+  }
+  discardable(id) { const c = this.c(id); return id !== ROOT && !c.desc && this.isEmpty(c) && !this.children(id).length && !this.bms(id).length }
+
+  // Rewrites, abandons and moves commits, then rebases everything that depends on them.
+  transact({ rewrite = {}, abandon = new Set(), detach = new Set() }) {
+    const vis = [...this.view.visible].map((id) => this.c(id)).sort((a, b) => a.seq - b.seq)
+    const map = new Map()
+    const resolve = (pid) => (abandon.has(pid) || detach.has(pid) ? this.c(pid).parents.flatMap(resolve) : [map.get(pid) ?? pid])
+    let rebased = 0
+    for (const c of vis) {
+      if (abandon.has(c.id)) continue
+      const r = rewrite[c.id]
+      const newParents = r?.parents ? r.parents.map((p) => map.get(p) ?? p) : [...new Set(c.parents.flatMap(resolve))]
+      const moved = JSON.stringify(newParents) !== JSON.stringify(c.parents)
+      if (!r && !moved) continue
+      let tree = c.tree
+      if (r?.tree) tree = r.tree
+      else if (moved) tree = this.rebaseTree(c, c.parents[0], newParents[0])
+      const n = this.mk({ change: c.change, parents: newParents, tree, desc: r?.desc ?? c.desc })
+      map.set(c.id, n.id)
+      if (!r) rebased++
+    }
+    const visible = new Set()
+    for (const id of this.view.visible) if (!abandon.has(id)) visible.add(map.get(id) ?? id)
+    const bookmarks = {}
+    for (const [k, id] of Object.entries(this.view.bookmarks)) if (!abandon.has(id)) bookmarks[k] = map.get(id) ?? id
+    let wc = this.view.wc
+    if (abandon.has(wc)) {
+      const p = resolve(wc)[0]
+      const n = this.mk({ parents: [p], tree: this.c(p).tree, desc: '' })
+      visible.add(n.id); wc = n.id
+    } else wc = map.get(wc) ?? wc
+    const newConf = [], resolved = []
+    for (const [o, n] of map) {
+      const a = this.conflicted(this.c(o)), b = this.conflicted(this.c(n))
+      if (!a && b) newConf.push(n)
+      if (a && !b) resolved.push(n)
+    }
+    this.view = { visible, wc, bookmarks }
+    return { map, rebased, newConf, resolved }
+  }
+  rebaseTree(c, oldP, newP) {
+    const op = this.c(oldP), np = this.c(newP)
+    const lab = (x, role) => `${this.ref(x)}${x.desc ? ` "${this.firstLine(x)}"` : ''} (${role})`
+    const flat = (v) => (isConf(v) ? materializeConflict(v) : v ?? null)
+    return mergeTrees(op.tree, np.tree, c.tree, (b, x, y) => ({
+      conflict: true, base: flat(b), sides: [flat(x), flat(y)],
+      labels: { base: lab(op, 'parents of rebased revision'), sides: [lab(np, 'rebase destination'), lab(c, 'rebased revision')] },
+    })).tree
+  }
+
+  // Prints what changed for the working copy, then syncs the files to @.
+  report(o, before, res, { conflicts = true } = {}) {
+    if (this.view.wc !== before.wc) {
+      const w = this.c(this.view.wc)
+      o.out(`Working copy  (@) now at: ${this.line(w)}`)
+      for (const p of w.parents) o.out(`Parent commit (@-)      : ${this.line(this.c(p))}`)
+      const nf = this.filesOf(this.view.wc), bf = before.files
+      let add = 0, mod = 0, rem = 0
+      for (const p of new Set([...Object.keys(nf), ...Object.keys(bf)])) { if (!(p in bf)) add++; else if (!(p in nf)) rem++; else if (nf[p] !== bf[p]) mod++ }
+      if (add || mod || rem) o.out(`Added ${add} files, modified ${mod} files, removed ${rem} files`)
+      const cp = Object.entries(w.tree).filter(([, v]) => isConf(v)).map(([p]) => p).sort()
+      if (cp.length) {
+        o.warn('Warning: There are unresolved conflicts at these paths:')
+        const wd = Math.max(...cp.map((p) => p.length))
+        for (const p of cp) o.warn(`${p.padEnd(wd + 4)}2-sided conflict`)
+      }
+    }
+    if (res && conflicts) {
+      if (res.newConf.length) {
+        const list = res.newConf.map((id) => this.c(id)).sort((a, b) => b.seq - a.seq)
+        o.out(`New conflicts appeared in ${list.length} commits:`)
+        for (const c of list) o.out(`  ${this.line(c)}`)
+        this.resolveHint(o, list[list.length - 1])
+      }
+      if (res.resolved.length) o.out(`Existing conflicts were resolved or abandoned from ${res.resolved.length} commits.`)
+    }
+    this.files = this.filesOf(this.view.wc)
+  }
+  resolveHint(o, first) {
+    o.hint(`Hint: To resolve the conflicts, start by creating a commit on top of\nthe first conflicted commit:\n  jj new ${first.change.slice(0, 8)}\nThen use \`jj resolve\`, or edit the conflict markers in the file directly.\nOnce the conflicts are resolved, you can inspect the result with \`jj diff\`.\nThen run \`jj squash\` to move the resolution into the conflicted commit.`)
+  }
+
+  run(args, env, o) {
+    const [sub, ...rest] = args
+    const alias = { st: 'status', status: 'status', log: 'log', describe: 'describe', desc: 'describe', new: 'new', commit: 'commit', ci: 'commit', edit: 'edit', squash: 'squash', abandon: 'abandon', rebase: 'rebase', undo: 'undo', redo: 'redo', op: 'op', operation: 'op', bookmark: 'bookmark', b: 'bookmark', diff: 'diff' }
+    if (!sub) { o.note(`Playground: try jj st or jj log. Supported: ${JJ_SUPPORTED}.`); return }
+    const cmd = alias[sub]
+    if (!cmd) {
+      const real = ['split', 'resolve', 'restore', 'show', 'file', 'workspace', 'duplicate', 'revert', 'absorb', 'evolog', 'interdiff', 'next', 'prev', 'parallelize', 'sign', 'fix', 'config', 'util', 'help', 'version', 'sparse', 'tag', 'bisect', 'simplify-parents', 'metaedit', 'arrange']
+      if (sub === 'git') o.note('Playground: jj git commands talk to Git remotes, and there is no remote here. See "How jj works with Git" below.')
+      else if (real.includes(sub)) o.note(`Playground: jj ${sub} is real, but isn't simulated here. Supported: ${JJ_SUPPORTED}.`)
+      else if (sub === 'branch') { o.err("error: unrecognized subcommand 'branch'"); o.note('Playground: jj branch was renamed to jj bookmark.') }
+      else if (sub === 'init') { o.err("error: unrecognized subcommand 'init'"); o.note('Playground: use jj git init to create a repository.') }
+      else { o.err(`error: unrecognized subcommand '${sub}'\n\nUsage: jj [OPTIONS] <COMMAND>\n\nFor more information, try '--help'.`); o.note(`Playground: supported commands are ${JJ_SUPPORTED}.`) }
+      return
+    }
+    const argStr = ['jj', ...args].map(quoteArg).join(' ')
+    const readOnly = (cmd === 'op' && rest[0] !== 'restore') || (cmd === 'bookmark' && ['list', 'l'].includes(rest[0]))
+    if (!readOnly) { this.clock.tick(); this.snapshot(argStr, o) }
+    const before = { wc: this.view.wc, files: this.filesOf(this.view.wc) }
+    this[`cmd_${cmd}`](rest, o, argStr, before)
+  }
+
+  // ----- read-only commands
+  cmd_status(rest, o) {
+    parseArgs(o, rest, {}, 'jj st')
+    const w = this.c(this.view.wc), pt = this.parentTree(w)
+    const paths = [...new Set([...Object.keys(w.tree), ...Object.keys(pt)])].sort().filter((p) => !same(w.tree[p], pt[p]))
+    if (paths.length) { o.out('Working copy changes:'); for (const p of paths) o.out(`${!(p in pt) ? 'A' : !(p in w.tree) ? 'D' : 'M'} ${p}`) }
+    else o.out('The working copy has no changes.')
+    o.out(`Working copy  (@) : ${this.line(w)}`)
+    for (const p of w.parents) o.out(`Parent commit (@-): ${this.line(this.c(p))}`)
+    const cp = Object.entries(w.tree).filter(([, v]) => isConf(v)).map(([p]) => p).sort()
+    if (cp.length) {
+      o.warn('Warning: There are unresolved conflicts at these paths:')
+      const wd = Math.max(...cp.map((p) => p.length))
+      for (const p of cp) o.warn(`${p.padEnd(wd + 4)}2-sided conflict`)
+      const anc = [...this.ancestors(w.id)].map((id) => this.c(id)).filter((c) => this.conflicted(c)).sort((a, b) => a.seq - b.seq)
+      this.resolveHint(o, anc[0])
+    }
+  }
+  cmd_log(rest, o) {
+    const a = parseArgs(o, rest, { values: { '-r': 'r', '--revisions': 'r' } }, 'jj log')
+    if (a.r !== undefined || a._.length) { o.note('Playground: jj log here always shows the whole history.'); return }
+    for (const l of this.logLines()) o.out(l)
+  }
+  logLines() {
+    const nodes = new Map()
+    for (const id of [...this.view.visible, ROOT]) {
+      const c = this.c(id)
+      if (id === ROOT) { nodes.set(id, { id, parent: null, symbol: '◆', text: 'zzzzzzzz root() 00000000', text2: null }); continue }
+      const b = this.bms(id)
+      nodes.set(id, {
+        id, parent: c.parents[0],
+        symbol: id === this.view.wc ? '@' : this.conflicted(c) ? '×' : '○',
+        text: `${c.change.slice(0, 8)} you@example.com ${fmtStamp(c.time)} ${b.length ? b.join(' ') + ' ' : ''}${id.slice(0, 8)}${this.conflicted(c) ? ' (conflict)' : ''}`,
+        text2: `${this.isEmpty(c) ? '(empty) ' : ''}${this.firstLine(c) || '(no description set)'}`,
+      })
+    }
+    const hasKid = new Set([...nodes.values()].map((n) => n.parent))
+    const wcLine = this.ancestors(this.view.wc)
+    const heads = [...nodes.keys()].filter((id) => !hasKid.has(id)).sort((x, y) => (wcLine.has(y) - wcLine.has(x)) || this.c(y).seq - this.c(x).seq)
+    return renderGraph(nodes, graphOrder(nodes, heads), 'jj')
+  }
+  cmd_diff(rest, o) {
+    const a = parseArgs(o, rest, { values: { '-r': 'r', '--revisions': 'r' }, bools: { '--git': 'git', '--stat': 'stat' } }, 'jj diff')
+    const c = this.c(a.r !== undefined ? this.rev(o, a.r) : this.view.wc)
+    const pt = this.parentTree(c)
+    const paths = [...new Set([...Object.keys(c.tree), ...Object.keys(pt)])].sort().filter((p) => !same(c.tree[p], pt[p]))
+    const mat = (v) => (v === undefined ? undefined : this.materialize(v))
+    if (a.stat) {
+      if (!paths.length) { o.out('0 files changed, 0 insertions(+), 0 deletions(-)'); return }
+      const w = Math.max(...paths.map((p) => p.length)); let ins = 0, del = 0
+      for (const p of paths) { const d = diffOps(toLines(mat(pt[p])), toLines(mat(c.tree[p]))); const i = d.filter((x) => x[0] === '+').length, dl = d.filter((x) => x[0] === '-').length; ins += i; del += dl; o.out(`${p.padEnd(w)} | ${i + dl} ${'+'.repeat(i)}${'-'.repeat(dl)}`) }
+      o.out(`${S(paths.length, 'file')} changed, ${ins} insertion${ins === 1 ? '' : 's'}(+), ${del} deletion${del === 1 ? '' : 's'}(-)`)
+      return
+    }
+    if (!a.git) o.note('Playground: real jj diff shows a colored, word-level diff. This shows the same change in --git format.')
+    for (const p of paths) {
+      const x = mat(pt[p]), y = mat(c.tree[p])
+      o.out(`diff --git a/${p} b/${p}`)
+      if (x === undefined) o.out('new file mode 100644')
+      if (y === undefined) o.out('deleted file mode 100644')
+      o.out(`--- ${x === undefined ? '/dev/null' : 'a/' + p}\n+++ ${y === undefined ? '/dev/null' : 'b/' + p}`)
+      for (const l of unified(toLines(x), toLines(y))) o.out(l)
+    }
+  }
+
+  // ----- commands that change history
+  cmd_describe(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg', '-r': 'r', '--revision': 'r' } }, 'jj describe')
+    const id = this.rev(o, a.r ?? a._[0] ?? '@')
+    this.mutable(o, id)
+    if (a.msg === undefined) { o.note('Playground: jj describe without -m opens your editor. Add -m "message" instead.'); return }
+    const c = this.c(id)
+    if (c.desc === a.msg) { o.out('Nothing changed.'); return }
+    const res = this.transact({ rewrite: { [id]: { desc: a.msg } } })
+    if (res.rebased) o.out(`Rebased ${res.rebased} descendant commits.`)
+    this.report(o, before, res)
+    this.record(`describe commit ${id}`, argStr)
+  }
+  cmd_new(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg' } }, 'jj new')
+    if (a._.length > 1) { o.note('Playground: jj new with several parents makes a merge commit, which this playground doesn\'t simulate.'); return }
+    const p = this.rev(o, a._[0] ?? '@', { what: 'parent' })
+    const old = this.view.wc
+    const n = this.mk({ parents: [p], tree: this.c(p).tree, desc: a.msg ?? '' })
+    this.view.visible.add(n.id); this.view.wc = n.id
+    if (old !== p && this.discardable(old)) this.view.visible.delete(old)
+    this.report(o, before)
+    this.record('new empty commit', argStr)
+  }
+  cmd_commit(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg' } }, 'jj commit')
+    if (a._.length) { o.note('Playground: jj commit here commits all your changes; picking paths isn\'t simulated.'); return }
+    if (a.msg === undefined) { o.note('Playground: jj commit without -m opens your editor. Add -m "message" instead.'); return }
+    const oldId = this.view.wc
+    this.transact({ rewrite: { [oldId]: { desc: a.msg } } })
+    const cur = this.view.wc
+    const n = this.mk({ parents: [cur], tree: this.c(cur).tree, desc: '' })
+    this.view.visible.add(n.id); this.view.wc = n.id
+    this.report(o, before)
+    this.record(`commit ${oldId}`, argStr)
+  }
+  cmd_edit(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, {}, 'jj edit')
+    if (a._.length !== 1) { o.err("error: the following required arguments were not provided:\n  <REVSET>"); return }
+    const id = this.rev(o, a._[0])
+    this.mutable(o, id)
+    if (id === this.view.wc) { o.out('Already editing that commit.'); return }
+    const old = this.view.wc
+    this.view.wc = id
+    if (this.discardable(old)) this.view.visible.delete(old)
+    this.report(o, before)
+    this.record(`edit commit ${id}`, argStr)
+  }
+  cmd_squash(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, { values: { '-r': 'r', '--revision': 'r', '-f': 'from', '--from': 'from', '-t': 'into', '--into': 'into', '--to': 'into', '-m': 'msg', '--message': 'msg' }, bools: { '-u': 'useDest', '--use-destination-message': 'useDest', '-k': 'keep', '--keep-emptied': 'keep' } }, 'jj squash')
+    if (a.r !== undefined && (a.from !== undefined || a.into !== undefined)) { o.err(`error: the argument '--revision <REVSET>' cannot be used with '${a.into !== undefined ? '--into' : '--from'} <REVSET>'`); return }
+    if (a._.length) { o.note('Playground: squashing only some paths isn\'t simulated; jj squash here moves the whole change.'); return }
+    const src = this.rev(o, a.r ?? a.from ?? '@')
+    this.mutable(o, src)
+    const s = this.c(src)
+    const dst = a.into !== undefined ? this.rev(o, a.into) : s.parents[0]
+    this.mutable(o, dst)
+    if (dst === src) { o.err('Error: Source and destination cannot be the same'); return }
+    if (this.ancestors(dst).has(src)) { o.note('Playground: squashing into a descendant isn\'t simulated here.'); return }
+    const d = this.c(dst)
+    if (a.msg === undefined && !a.useDest && s.desc && d.desc) { o.note('Playground: both commits have descriptions, so real jj opens your editor to combine them. Add -m "message", or -u to keep the destination\'s.'); return }
+    const desc = a.msg ?? (a.useDest ? d.desc : d.desc || s.desc)
+    const sp = this.c(s.parents[0])
+    const lab = (x, role) => `${this.ref(x)}${x.desc ? ` "${this.firstLine(x)}"` : ''} (${role})`
+    const tree = mergeTrees(sp.tree, d.tree, s.tree, (b, x, y) => ({
+      conflict: true, base: b ?? null, sides: [x ?? null, y ?? null],
+      labels: { base: lab(sp, 'parents of source'), sides: [lab(d, 'destination'), lab(s, 'source')] },
+    })).tree
+    let res
+    if (a.keep) {
+      // --keep-emptied: the source stays, but without its changes
+      res = this.transact({ rewrite: { [dst]: { tree, desc } } })
+      const ns = res.map.get(src) ?? src
+      const r2 = this.transact({ rewrite: { [ns]: { tree: this.parentTree(this.c(ns)) } } })
+      res.rebased = Math.max(0, res.rebased - 1) + r2.rebased
+      res.newConf.push(...r2.newConf); res.resolved.push(...r2.resolved)
+    } else res = this.transact({ rewrite: { [dst]: { tree, desc } }, abandon: new Set([src]) })
+    if (res.rebased) o.out(`Rebased ${res.rebased} descendant commits.`)
+    this.report(o, before, res)
+    this.record(`squash commits into ${dst}`, argStr)
+  }
+  cmd_abandon(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, {}, 'jj abandon')
+    const ids = (a._.length ? a._ : ['@']).map((r) => this.rev(o, r))
+    for (const id of ids) this.mutable(o, id)
+    const set = new Set(ids)
+    const lines = [...set].map((id) => this.c(id)).sort((x, y) => y.seq - x.seq).map((c) => `  ${this.line(c)}`)
+    const res = this.transact({ abandon: set })
+    o.out(`Abandoned ${set.size} commits:`); for (const l of lines) o.out(l)
+    if (res.rebased) o.out(`Rebased ${res.rebased} descendant commits onto parents of abandoned commits.`)
+    this.report(o, before, res)
+    this.record(set.size === 1 ? `abandon commit ${ids[0]}` : `abandon ${set.size} commits`, argStr)
+  }
+  cmd_rebase(rest, o, argStr, before) {
+    const a = parseArgs(o, rest, { values: { '-b': 'b', '--branch': 'b', '-s': 's', '--source': 's', '-r': 'r', '--revisions': 'r', '-o': 'onto', '--onto': 'onto', '-d': 'onto', '--destination': 'onto' } }, 'jj rebase')
+    if (a.onto === undefined) { o.err("error: the following required arguments were not provided:\n  <--onto <REVSETS>|--insert-after <REVSETS>|--insert-before <REVSETS>>"); return }
+    if ([a.b, a.s, a.r].filter((x) => x !== undefined).length > 1) { o.err("error: the argument '--branch <REVSETS>' cannot be used with '--source <REVSETS>'"); return }
+    const dest = this.rev(o, a.onto)
+    let roots, mode
+    if (a.r !== undefined) { mode = 'r'; roots = [this.rev(o, a.r)] }
+    else if (a.s !== undefined) { mode = 's'; roots = [this.rev(o, a.s)] }
+    else {
+      mode = 'b'
+      const tip = this.rev(o, a.b ?? '@')
+      const destAnc = this.ancestors(dest)
+      const branch = [...this.ancestors(tip)].filter((id) => !destAnc.has(id))
+      roots = branch.filter((id) => this.c(id).parents.every((p) => destAnc.has(p)))
+      if (!roots.length) { o.out('Skipped rebase of 1 commits that were already in place.'); return }
+    }
+    for (const r of roots) this.mutable(o, r)
+    const movedSet = new Set(mode === 'r' ? roots : roots.flatMap((r) => [r, ...this.descendants(r)]))
+    if (movedSet.has(dest)) { o.err(`Error: Cannot rebase ${roots[0].slice(0, 12)} onto descendant ${dest.slice(0, 12)}`); return }
+    const inPlace = roots.every((r) => same(this.c(r).parents, [dest]))
+    if (inPlace && (mode !== 'r' || !this.children(roots[0]).length)) { o.out(`Skipped rebase of ${movedSet.size} commits that were already in place.`); return }
+    // -r takes the commit out of its place: its children move onto its old parent
+    const rewrite = inPlace ? {} : Object.fromEntries(roots.map((r) => [r, { parents: [dest] }]))
+    const res = this.transact({ rewrite, detach: mode === 'r' ? new Set(roots) : new Set() })
+    if (mode === 'r') { o.out(inPlace ? 'Skipped rebase of 1 commits that were already in place.' : 'Rebased 1 commits to destination.'); if (res.rebased) o.out(`Rebased ${res.rebased} descendant commits.`) }
+    else o.out(`Rebased ${movedSet.size} commits to destination.`)
+    this.report(o, before, res)
+    this.record(mode === 'r' ? `rebase commit ${roots[0]}` : `rebase commit ${roots[0]} and descendants`, argStr)
+  }
+  cmd_bookmark(rest, o, argStr, before) {
+    const [sub, ...more] = rest
+    if (['list', 'l'].includes(sub)) {
+      for (const [k, id] of Object.entries(this.view.bookmarks).sort()) o.out(`${k}: ${this.line(this.c(id)).replace(/^(\S+ \S+) [^|]*\| /, '$1 ')}`)
+      return
+    }
+    const a = parseArgs(o, more, { values: { '-r': 'r', '--revision': 'r', '--to': 'r' }, bools: { '-B': 'back', '--allow-backwards': 'back' } }, `jj bookmark ${sub ?? ''}`.trim())
+    const names = a._
+    if (!['create', 'c', 'set', 's', 'move', 'm', 'delete', 'd'].includes(sub)) { o.note('Playground: jj bookmark supports create, set, move, delete and list here.'); return }
+    if (!names.length) { o.err('error: the following required arguments were not provided:\n  <NAMES>...'); return }
+    const name = names[0]
+    if (['delete', 'd'].includes(sub)) {
+      if (!(name in this.view.bookmarks)) { o.err(`Error: No such bookmark: ${name}`); return }
+      delete this.view.bookmarks[name]; o.out('Deleted 1 bookmarks.')
+      this.record(`delete bookmark ${name}`, argStr); return
+    }
+    const id = this.rev(o, a.r ?? '@')
+    const c = this.c(id)
+    if (['create', 'c'].includes(sub)) {
+      if (name in this.view.bookmarks) { o.err(`Error: Bookmark already exists: ${name}`); o.hint('Hint: Use `jj bookmark set` to update it.'); return }
+      if (this.isEmpty(c) && id !== ROOT && !c.desc) o.warn('Warning: Target revision is empty.')
+      this.view.bookmarks[name] = id
+      o.out(`Created 1 bookmarks pointing to ${this.line(c)}`)
+      this.record(`create bookmark ${name} pointing to commit ${id}`, argStr); return
+    }
+    const cur = this.view.bookmarks[name]
+    if (cur === undefined && ['move', 'm'].includes(sub)) { o.err(`Error: No matching bookmarks for names: ${name}`); return }
+    if (cur === id) { this.record(`point bookmark ${name} to commit ${id}`, argStr); return }
+    if (cur !== undefined && !a.back && !this.ancestors(id).has(cur)) { o.err(`Error: Refusing to move bookmark backwards or sideways: ${name}`); o.hint('Hint: Use --allow-backwards to allow it.'); return }
+    if (this.isEmpty(c)) o.warn('Warning: Target revision is empty.')
+    this.view.bookmarks[name] = id
+    // a colocated repo shows the moved bookmark with * until it is exported to Git
+    o.out(cur === undefined ? `Created 1 bookmarks pointing to ${this.line(c)}` : `Moved 1 bookmarks to ${this.line(c, name)}`)
+    this.record(cur === undefined ? `create bookmark ${name} pointing to commit ${id}` : `point bookmark ${name} to commit ${id}`, argStr)
+  }
+
+  // ----- the operation log
+  opLine(op) { return op.root ? `${op.id.slice(0, 12)} root()` : `${op.id.slice(0, 12)} (${fmtStamp(op.time)}) ${op.desc}` }
+  restoreTo(o, idx, before) {
+    this.view = this.cloneView(this.ops[idx].view)
+    this.report(o, before)
+  }
+  cmd_undo(rest, o, argStr, before) {
+    parseArgs(o, rest, {}, 'jj undo')
+    const head = this.ops[this.ops.length - 1]
+    const target = head.undo != null ? head.undo : this.ops.length - 1
+    const restore = target - 1
+    if (this.ops[target].workspace || restore < 1) { o.note('Playground: this would undo creating the repository itself, which the playground stops at.'); return }
+    o.out(`Undid operation: ${this.opLine(this.ops[target])}`)
+    o.out(`Restored to operation: ${this.opLine(this.ops[restore])}`)
+    this.restoreTo(o, restore, before)
+    this.record(`undo: restore to operation ${this.ops[restore].id}`, argStr, { undo: restore })
+  }
+  cmd_redo(rest, o, argStr, before) {
+    parseArgs(o, rest, {}, 'jj redo')
+    const headIdx = this.ops.length - 1
+    if (this.ops[headIdx].undo == null) { o.err('Error: Nothing to redo'); return }
+    const restore = headIdx - 1
+    o.out(`Restored to operation: ${this.opLine(this.ops[restore])}`)
+    this.restoreTo(o, restore, before)
+    this.record(`redo: restore to operation ${this.ops[restore].id}`, argStr)
+  }
+  cmd_op(rest, o, argStr, before) {
+    const [sub, ...more] = rest
+    if (sub === 'log') {
+      const a = parseArgs(o, more, { values: { '-n': 'n', '--limit': 'n' }, bools: { '--no-graph': 'nograph' } }, 'jj op log')
+      const n = a.n === undefined ? Infinity : Number(a.n)
+      if (!Number.isInteger(n) || n < 0) { o.err(`error: invalid value '${a.n}' for '--limit <LIMIT>': invalid digit found in string`); return }
+      const ops = this.ops.slice().reverse().slice(0, n)
+      ops.forEach((op, i) => {
+        const g = a.nograph ? ['', ''] : [i === 0 ? '@  ' : '○  ', '│  ']
+        if (op.root) { o.out(`${g[0]}${op.id.slice(0, 12)} root()`); return }
+        o.out(`${g[0]}${op.id.slice(0, 12)} you@laptop ${op.workspace ? '' : 'default@ '}now, lasted 1 millisecond`)
+        o.out(`${g[1]}${op.desc}`)
+        if (op.args) o.out(`${g[1]}args: ${op.args}`)
+      })
+      return
+    }
+    if (sub === 'restore') {
+      const a = parseArgs(o, more, {}, 'jj op restore')
+      const p = a._[0]
+      const idx = p ? this.ops.findIndex((op) => op.id.startsWith(p)) : -1
+      if (!p) { o.err('error: the following required arguments were not provided:\n  <OPERATION>'); return }
+      if (idx < 0) { o.err(`Error: No operation ID matching "${p}"`); return }
+      if (idx < 1 || this.ops[idx].workspace) { o.note('Playground: restoring to before the repository existed isn\'t simulated.'); return }
+      o.out(`Restored to operation: ${this.opLine(this.ops[idx])}`)
+      this.restoreTo(o, idx, before)
+      this.record(`restore to operation ${this.ops[idx].id}`, argStr)
+      return
+    }
+    o.note('Playground: jj op supports log and restore here.')
+  }
+
+  graphTitle() { return 'jj log' }
+  graphLines() { return this.logLines() }
+}
+function materializeConflict(c) {
+  const m = merge3(toLines(c.base), toLines(c.sides[0]), toLines(c.sides[1]))
+  const n = m.filter((x) => x.conflict).length
+  let k = 0; const out = []
+  for (const ch of m) {
+    if (ch.ok) { out.push(...ch.ok); continue }
+    k++
+    const { base, a, b } = ch.conflict
+    out.push(`<<<<<<< conflict ${k} of ${n}`)
+    const size = (s) => diffOps(base, s).filter((d) => d[0] !== ' ').length
+    const diffSide = size(b) < size(a) ? 1 : 0
+    ;[a, b].forEach((s, i) => {
+      if (i === diffSide) {
+        out.push(`%%%%%%% diff from: ${c.labels.base}`, `${'\\'.repeat(7)}        to: ${c.labels.sides[i]}`)
+        for (const [op, l] of diffOps(base, s)) out.push(op + l)
+      } else out.push(`+++++++ ${c.labels.sides[i]}`, ...s)
+    })
+    out.push(`>>>>>>> conflict ${k} of ${n} ends`)
+  }
+  return fromLines(out)
+}
+
+// ================================================================ shell
+const SHELL = 'echo (with > or >>), cat, ls and rm'
+function tokenize(line) {
+  const toks = []; let cur = null, quoted = false, i = 0
+  const push = () => { if (cur !== null) { toks.push({ t: cur, quoted }); cur = null; quoted = false } }
+  while (i < line.length) {
+    const ch = line[i]
+    if (/\s/.test(ch)) { push(); i++; continue }
+    if (ch === '#' && cur === null) break
+    if (ch === "'") { const j = line.indexOf("'", i + 1); if (j < 0) throw new Error('unexpected end of line: a quote is never closed'); cur = (cur ?? '') + line.slice(i + 1, j); quoted = true; i = j + 1; continue }
+    if (ch === '"') {
+      let j = i + 1, s = ''
+      while (j < line.length && line[j] !== '"') { if (line[j] === '\\' && j + 1 < line.length && '"\\$`'.includes(line[j + 1])) { s += line[j + 1]; j += 2 } else s += line[j++] }
+      if (j >= line.length) throw new Error('unexpected end of line: a quote is never closed')
+      cur = (cur ?? '') + s; quoted = true; i = j + 1; continue
+    }
+    if (ch === '>') { push(); if (line[i + 1] === '>') { toks.push({ op: '>>' }); i += 2 } else { toks.push({ op: '>' }); i++ } continue }
+    if ('|;&<`'.includes(ch)) throw new Error('PIPE')
+    if (ch === '$') throw new Error('VAR')
+    cur = (cur ?? '') + ch; i++
+  }
+  push()
+  return toks
+}
+function execLine(sys, tool, line) {
+  const o = new Out()
+  let toks
+  try { toks = tokenize(line) }
+  catch (e) {
+    if (e.message === 'PIPE') o.note('Playground: run one command per line. Pipes, ;, && and < aren\'t supported.')
+    else if (e.message === 'VAR') o.note('Playground: shell variables like $X aren\'t supported. Write the value directly.')
+    else o.err(`bash: ${e.message}`)
+    return o.lines
+  }
+  if (!toks.length) return o.lines
+  const env = {}
+  while (toks.length && !toks[0].op && !toks[0].quoted && /^[A-Za-z_]\w*=/.test(toks[0].t)) { const t = toks.shift().t; env[t.slice(0, t.indexOf('='))] = t.slice(t.indexOf('=') + 1) }
+  if (!toks.length) return o.lines
+  const ri = toks.findIndex((t) => t.op)
+  let redirect = null
+  if (ri >= 0) {
+    if (ri !== toks.length - 2 || toks[ri + 1].op) { o.err('bash: syntax error: put one file name after > or >>'); return o.lines }
+    redirect = { op: toks[ri].op, file: toks[ri + 1].t }
+    toks = toks.slice(0, ri)
+  }
+  const argv = toks.map((t) => t.t)
+  const cmd = argv[0]
+  if (!cmd) { o.err('bash: syntax error near unexpected token `newline\''); return o.lines }
+  if (redirect && cmd !== 'echo') { o.note('Playground: only echo can write to a file here, as in echo "text" > file.txt.'); return o.lines }
+  if (redirect && !/^[\w.-]+(\/[\w.-]+)*$/.test(redirect.file)) { o.note('Playground: use a plain file name like notes.txt.'); return o.lines }
+  try {
+    if (cmd === 'echo') {
+      const text = argv.slice(1).join(' ') + '\n'
+      if (!redirect) o.out(text.slice(0, -1))
+      else if (redirect.op === '>') sys.files[redirect.file] = text
+      else sys.files[redirect.file] = (sys.files[redirect.file] ?? '') + text
+    } else if (cmd === 'cat') {
+      if (argv.length < 2) { o.note('Playground: give cat a file name.'); return o.lines }
+      for (const f of argv.slice(1)) { if (sys.files[f] === undefined) o.err(`cat: ${f}: No such file or directory`); else for (const l of toLines(sys.files[f])) o.out(l) }
+    } else if (cmd === 'ls') {
+      const names = Object.keys(sys.files).sort()
+      if (names.length) o.out(names.join('  '))
+    } else if (cmd === 'rm') {
+      for (const f of argv.slice(1).filter((x) => !x.startsWith('-'))) { if (sys.files[f] === undefined) o.err(`rm: cannot remove '${f}': No such file or directory`); else delete sys.files[f] }
+    } else if (cmd === 'git' || cmd === 'jj') {
+      if (cmd !== tool) o.note(`Playground: this column is the ${tool === 'git' ? 'Git' : 'jj'} playground. Use ${tool} commands here.`)
+      else sys.run(argv.slice(1), env, o)
+    } else {
+      o.err(`bash: ${cmd}: command not found`)
+      o.note(`Playground: this shell understands ${tool} and ${SHELL}.`)
+    }
+  } catch (e) { if (!(e instanceof Stop)) { o.err(`Playground error: ${e.message}`); console.error(e) } }
+  return o.lines
+}
+function runScript(tool, seedScript, script, seedNum) {
+  const sys = tool === 'git' ? new Git(seedNum) : new Jj(seedNum)
+  for (const line of seedScript.split('\n')) {
+    if (!line.trim()) continue
+    const lines = execLine(sys, tool, line.trim())
+    const bad = lines.filter((l) => l.k === 'err' || l.k === 'note')
+    if (bad.length) console.error('seed problem', line, bad)
+  }
+  const before = sys.graphLines()
+  const transcript = []
+  if (script != null) {
+    for (const raw of script.split('\n')) {
+      const line = raw.trim()
+      if (!line || line.startsWith('#')) continue
+      transcript.push({ k: 'cmd', t: '$ ' + line }, ...execLine(sys, tool, line))
+    }
+  }
+  return { sys, before, transcript, after: sys.graphLines() }
+}
+if (typeof window === 'undefined') globalThis.__jj = { runScript, Git, Jj, merge3, materializeConflict }
+// ================================================================ ENGINE END
+
+// ================================================================ page
+const HL = {
+  com: /#[^\n]*/y,
+  str: /"(?:\\.|[^"\\\n])*"|'[^'\n]*'/y,
+  env: /[A-Z_][A-Z0-9_]*=(?=\S)/y,
+  kw: /\b(?:git|jj|echo|cat|ls|rm)\b/y,
+  flag: /(?<![\w@~^-])--?[A-Za-z][\w-]*/y,
+}
+function hlShell(code) {
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of Object.entries(HL)) {
+      if (cls === 'com' && i > 0 && !/\s/.test(code[i - 1])) continue
+      re.lastIndex = i
+      const m = re.exec(code)
+      if (m && m[0].length) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    const w = /[A-Za-z0-9_]+|[\s\S]/y; w.lastIndex = i
+    const m = w.exec(code); out += esc(m[0]); i += m[0].length
+  }
+  return out
+}
+function makeEditor(code, onRun, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false; ta.wrap = 'off'
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hlShell(ta.value) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun(); return }
+    if (e.key === 'Tab' && !e.shiftKey) {
+      e.preventDefault()
+      if (!document.execCommand('insertText', false, '  ')) { ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); render() }
+    }
+  })
+  render()
+  return { wrap, get value() { return ta.value }, set(v) { ta.value = v; render() } }
+}
+function mountCmp(root, lessonIndex) {
+  const cols = $$(':scope > .col', root).map((node) => ({
+    tool: node.dataset.tool, label: node.dataset.label,
+    seed: dedent(node.querySelector('script[data-seed]').textContent),
+    code: dedent(node.querySelector('script:not([data-seed])').textContent),
+  }))
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', 'Run both')
+  const reset = el('button', 'btn', 'Reset code')
+  actions.append(runAll, reset, el('span', 'note', 'Each run starts from the same starting repository.'))
+  root.before(actions)
+  root.innerHTML = ''
+  for (const c of cols) {
+    const col = el('div', 'col'); col.style.setProperty('--c', `var(--${c.tool})`)
+    const head = el('div', 'col-head'); head.append(el('span', 'name', esc(c.label)))
+    const run = el('button', 'run', 'Run'); run.setAttribute('aria-label', `Run the ${c.label} script`); head.append(run)
+    col.append(head)
+    c.editor = makeEditor(c.code, () => runCol(c), `${c.label} commands`)
+    col.append(c.editor.wrap)
+    c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite'); col.append(c.out)
+    c.graph = el('div', 'graph'); col.append(c.graph)
+    run.onclick = () => runCol(c)
+    root.append(col)
+    const first = runScript(c.tool, c.seed, null, 1000 + lessonIndex * 10 + (c.tool === 'git' ? 1 : 2))
+    showGraph(c, first.sys.graphTitle(), first.before, 'Starting repository')
+  }
+  function showGraph(c, title, lines, label) {
+    c.graph.innerHTML = `<small>${label}: <code>$ ${esc(title)}</code></small>`
+    const pre = el('pre'); pre.textContent = lines.join('\n'); c.graph.append(pre)
+  }
+  function runCol(c) {
+    const r = runScript(c.tool, c.seed, c.editor.value, 1000 + lessonIndex * 10 + (c.tool === 'git' ? 1 : 2))
+    c.out.innerHTML = ''
+    for (const l of r.transcript) { const d = el('div', 'ln ln-' + l.k); d.textContent = l.t; c.out.append(d) }
+    showGraph(c, r.sys.graphTitle(), r.after, 'After the run')
+  }
+  runAll.onclick = () => cols.forEach(runCol)
+  reset.onclick = () => cols.forEach((c) => c.editor.set(c.code))
+}
+$$('.cmp').forEach(mountCmp)
+</script>
+</body>
+</html>

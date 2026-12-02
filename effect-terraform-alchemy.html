@@ -1,0 +1,1733 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effect, Terraform and Alchemy, side by side</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --js:#d4a106; --py:#3572a5; --effect:#6e56cf; --tf:#7b42bc; --alc:#d4571e;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:72px 0 40px}
+.back{margin:0 0 28px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:60ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-line{font-family:var(--mono);font-size:clamp(17px,2.5vw,30px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
+.sig-line.before{color:var(--faint);margin-bottom:28px}
+.sig-line.after{padding-bottom:40px}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap}
+.sig-line .p.a{--c:var(--ok)} .sig-line .p.e{--c:var(--bad)} .sig-line .p.r{--c:var(--need)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px 48px;margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.toc h2{font-size:17px;margin:0 0 8px}
+.toc ol{margin:0;padding-left:22px;color:var(--muted)}
+.toc li{margin:3px 0}
+
+/* ---------- parts and lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:64px 0 16px}
+.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.lesson{padding:48px 0 8px}
+.lesson h3{font-size:25px;margin:0 0 10px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-js{--c:var(--js)} .l-py{--c:var(--py)} .l-effect{--c:var(--effect)} .l-tf{--c:var(--tf)} .l-alc{--c:var(--alc)}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#30394c}
+.btn:disabled{opacity:.55;cursor:progress}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--paper);padding:7px 12px;border-left:1px solid var(--rule)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg-label{color:var(--muted);font-size:14px;margin-left:auto}
+.server-desc{width:100%;text-align:right;color:var(--muted);font-size:14px;margin-top:-2px}
+
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.variant{display:inline-flex;border:1px solid var(--rule);border-radius:5px;overflow:hidden}
+.variant button{border:0;background:var(--paper);font-size:12.5px;padding:2px 8px}
+.variant button[aria-pressed="true"]{background:var(--code);font-weight:600}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:#1f2328;pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
+.t-type{color:#953800} .t-fn{color:#8250df} .t-prop{color:#116329}
+.typerow{padding:10px 16px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);color:#1f2328}
+.typerow small{display:block;font:13px var(--sans);color:var(--muted);margin-bottom:2px}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto}
+.out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;gap:10px}
+.ln .ts{color:var(--faint);flex:none;width:36px;text-align:right}
+.ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)} .ln-ok{color:var(--ok)}
+.ln-add{color:var(--ok)} .ln-del{color:var(--bad)} .ln-chg{color:var(--warn)} .ln-rep{color:#8250df} .ln-bold{font-weight:600}
+
+/* timeline */
+.timeline{border-top:1px solid var(--rule);padding:12px 16px 14px;font-size:13px}
+.tl-empty{color:var(--faint);margin:0}
+.tl-axis{position:relative;height:16px;border-bottom:1px solid var(--rule);margin-bottom:8px}
+.tl-axis span{position:absolute;bottom:2px;font:11px var(--mono);color:var(--faint)}
+.tl-row{margin:0 0 9px}
+.tl-track{position:relative;height:10px;background:var(--code);border-radius:2px}
+.tl-bar{position:absolute;top:0;bottom:0;border-radius:2px;min-width:2px;background:#9aa4b5}
+.tl-bar.pending{background:#9db4d6}
+.tl-bar.s200{background:var(--ok)} .tl-bar.s404{background:var(--warn)} .tl-bar.s500{background:var(--bad)}
+.tl-bar.cancelled{background:#b8bfcb}
+.tl-to{position:absolute;top:-3px;bottom:-3px;border-left:1.5px dashed var(--ink)}
+.tl-label{font:12px var(--mono);color:var(--muted);margin-top:3px}
+.tl-label.late{color:var(--bad)}
+
+/* state + account */
+.state{border-top:1px solid var(--rule);padding:10px 16px 12px;font-size:13.5px;color:var(--muted)}
+.state p{margin:0}
+.state summary{cursor:pointer;color:var(--ink);font-family:var(--mono);font-size:12.5px}
+.state pre{margin:8px 0 0;background:var(--code);border-radius:4px;padding:10px 12px;font:11.5px/1.5 var(--mono);color:#1f2328;overflow:auto;max-height:300px}
+.account{margin-top:14px;border:1px solid var(--rule);border-radius:8px;padding:12px 16px}
+.account h4{margin:0 0 6px;font-size:15px;font-weight:600}
+.account p{margin:0;color:var(--muted);font-size:14.5px}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.account table{font-size:14px;width:auto;min-width:min(100%,560px)}
+.account td,.account th{padding:6px 14px 6px 0}
+.account td:first-child{font-family:var(--mono);font-size:13px}
+.good{color:var(--ok)} .meh{color:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
+.two h4{margin:18px 0 6px;font-size:17px}
+.two ul{margin:0;padding-left:20px}
+.two p{margin:0}
+.steps{max-width:68ch;padding-left:22px}
+.steps li{margin:6px 0}
+.steps span{color:var(--muted)}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+  .seg-label{margin-left:0}
+  .server-desc{text-align:left}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="back"><a href="./">All explainers</a></p>
+  <h1>Effect, Terraform and Alchemy, side by side</h1>
+  <p class="lede">Each idea is written in plain JavaScript, in Python and with the tool, and the versions sit next to each other. All the code is editable and runs on this page.</p>
+
+  <figure class="sig">
+    <div class="sig-line before">getUser(id): Promise&lt;User&gt;</div>
+    <div class="sig-line after">getUser(id): Effect&lt;<span class="p a"><b>User</b><span>what you get</span></span>,&nbsp;<span class="p e"><b>NotFound</b><span>how it can fail</span></span>,&nbsp;<span class="p r"><b>Database</b><span>what it needs</span></span>&gt;</div>
+    <figcaption>A Promise type only says what you get when things go well. An Effect type also says how it can fail and what it needs to run, and TypeScript checks all three.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents">
+    <div><h2><a href="#effect">Effect</a></h2><ol start="0">
+      <li><a href="#e0">Recipes, not actions</a></li><li><a href="#e1">Errors that might happen</a></li>
+      <li><a href="#e2">Retry and timeout</a></li><li><a href="#e3">Dependencies and testing</a></li><li><a href="#e-sum">Summary</a></li></ol></div>
+    <div><h2><a href="#iac">Terraform and Alchemy</a></h2><ol>
+      <li><a href="#i1">Create a storage bucket</a></li><li><a href="#i2">Change or delete something</a></li>
+      <li><a href="#i3">Connect two things</a></li><li><a href="#i-how">How both work</a></li><li><a href="#i-sum">Summary</a></li></ol></div>
+  </nav>
+</div></header>
+
+<main>
+<!-- ============================================================ EFFECT -->
+<section class="part" id="effect"><div class="wrap">
+  <h2>Effect</h2>
+  <div class="prose">
+    <p>Effect is a TypeScript library. Its core idea: every function should say what it returns, how it can fail, and what it needs to run.</p>
+    <p>Effect is meant for TypeScript, but the code here is plain JavaScript so it can run in your browser. The row under each piece of code shows what TypeScript would tell you about it.</p>
+  </div>
+
+  <section class="lesson" id="e0">
+    <h3>0. Recipes, not actions</h3>
+    <div class="prose"><p>A Promise starts running the moment you create it. An Effect is a recipe: nothing happens until you run it, and you can run it again. Run all three and compare the order of the printed lines.</p></div>
+    <div class="cmp" data-env="server">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="promise.js" data-type="promise: Promise<string>   // already running"><script type="text/plain">
+        // A Promise starts running the moment you create it.
+        const promise = new Promise((resolve) => {
+          console.log("Promise: cooking already")
+          resolve("dinner")
+        })
+        console.log("...I only created the promise")
+
+        console.log(await promise)
+        console.log(await promise)  // same; never reruns
+
+        // So you can't retry a promise. You need a function
+        // that makes a new one each time.
+      </script></div>
+      <div class="col" data-label="Python" data-lang="py" data-file="coroutine.py" data-type="coro: Coroutine[Any, Any, str]   # lazy, single use"><script type="text/plain">
+        async def cook():
+            print("coroutine: cooking now")
+            return "dinner"
+
+        coro = cook()
+        print("...I only created the coroutine")
+
+        print(await coro)
+        # print(await coro)  # un-comment this:
+        # RuntimeError, a coroutine runs only once
+      </script></div>
+      <div class="col" data-label="Effect" data-lang="effect" data-file="recipe.ts" data-type="cook: Effect<string, never, never>"><script type="text/plain">
+        // import { Effect } from "effect"  (loaded for you)
+
+        const cook = Effect.sync(() => {
+          console.log("Effect: cooking now")
+          return "dinner"
+        })
+        console.log("...I only created the recipe")
+
+        console.log(Effect.runSync(cook))
+        console.log(Effect.runSync(cook))  // cooks again
+
+        // Because it's a recipe, Effect can wrap it
+        // before it runs: retry, timeout, parallel...
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span>: a Promise starts right away and runs only once.</li>
+      <li><span class="lang l-py">Python</span>: a coroutine waits until it's awaited, but also runs only once.</li>
+      <li><span class="lang l-effect">Effect</span>: waits until you run it, and can run again. That's why retry and timeout take one line each in lesson 2.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="e1">
+    <h3>1. Errors that might happen</h3>
+    <div class="prose"><p>The fake server has users <code>"1"</code>, <code>"2"</code> and <code>"42"</code>. All three versions ask for <code>"99"</code>, who doesn't exist. Compare the type row: only Effect's type mentions <code>NotFound</code>. Then try <code>"42"</code>.</p></div>
+    <div class="cmp" data-env="server">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="user.js" data-type="getUser: (id: string) => Promise<any>"><script type="text/plain">
+        async function getUser(id) {
+          const res = await fetch(`/users/${id}`)
+          if (res.status === 404) throw new Error("not found")
+          return res.json()
+        }
+
+        // Nothing tells the caller that getUser can throw.
+        const user = await getUser("99")
+        console.log("Got user:", user)
+      </script></div>
+      <div class="col" data-label="Python" data-lang="py" data-file="user.py" data-type="async def get_user(id: str) -> dict"><script type="text/plain">
+        # Runs in the browser, so this uses an
+        # async fetch helper instead of requests.
+
+        class NotFound(Exception):
+            pass
+
+        async def get_user(id):
+            res = await fetch(f"/users/{id}")
+            if res.status_code == 404:
+                raise NotFound(id)
+            return res.json()
+
+        # Nothing tells the caller about NotFound.
+        user = await get_user("99")
+        print("Got user:", user)
+      </script></div>
+      <div class="col" data-label="Effect" data-lang="effect" data-file="user.ts" data-type="getUser: (id: string) => Effect<User, NotFound, never>"><script type="text/plain">
+        class NotFound extends Data.TaggedError("NotFound") {}
+
+        const getUser = (id) => Effect.gen(function* () {
+          const res = yield* Effect.promise(() =>
+            fetch(`/users/${id}`))
+          if (res.status === 404)
+            return yield* new NotFound({ id })
+          return yield* Effect.promise(() => res.json())
+        })
+
+        const program = getUser("99").pipe(
+          // Delete this in a .ts file and the compiler
+          // says NotFound is no longer handled.
+          Effect.catchTag("NotFound", (e) =>
+            Effect.succeed({ id: e.id, name: "Guest" })),
+        )
+
+        const user = await Effect.runPromise(program)
+        console.log("Got user:", user)
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span> and <span class="lang l-py">Python</span>: the error is hidden from the type. You find out when the program crashes.</li>
+      <li><span class="lang l-effect">Effect</span>: the error is part of the type, so your editor knows <code>NotFound</code> can happen and checks that you handle it.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="e2">
+    <h3>2. Retry and timeout</h3>
+    <div class="prose"><p>Each version tries up to 3 times, gives up on any try after 2 seconds, and waits a little longer between tries. The fake server starts out slow, so most tries time out. Under each version, the timeline shows its requests. The dashed line marks where that try's 2-second timeout fired.</p></div>
+    <div class="cmp" data-env="server" data-timeline="2000" data-server="slow">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="retry.js" data-type="getUserWithRetry: (id: string) => Promise<any>"><script type="text/plain">
+        async function getUser(id) {
+          const res = await fetch(`/users/${id}`)
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          return res.json()
+        }
+
+        async function getUserWithRetry(id) {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              return await Promise.race([
+                getUser(id),
+                new Promise((_, reject) => setTimeout(
+                  () => reject(new Error("timeout")), 2000)),
+              ])
+            } catch (e) {
+              console.log(`attempt ${attempt + 1}:`, e.message)
+              if (attempt === 2) throw e
+              await new Promise((r) =>
+                setTimeout(r, 100 * 2 ** attempt))
+            }
+          }
+        }
+
+        const user = await getUserWithRetry("42")
+        console.log("Got user:", user)
+      </script></div>
+      <div class="col" data-label="Python" data-lang="py" data-file="retry.py" data-type="async def get_user_with_retry(id: str) -> dict"><script type="text/plain">
+        import asyncio
+
+        async def get_user(id):
+            res = await fetch(f"/users/{id}")
+            if res.status_code != 200:
+                raise Exception(f"HTTP {res.status_code}")
+            return res.json()
+
+        async def get_user_with_retry(id):
+            for attempt in range(3):
+                try:
+                    return await asyncio.wait_for(
+                        get_user(id), timeout=2)
+                except Exception as e:
+                    print(f"attempt {attempt + 1}:", repr(e))
+                    if attempt == 2:
+                        raise
+                    await asyncio.sleep(0.1 * 2 ** attempt)
+
+        # Real projects often use the tenacity library.
+        user = await get_user_with_retry("42")
+        print("Got user:", user)
+      </script></div>
+      <div class="col" data-label="Effect" data-lang="effect" data-file="retry.ts" data-type="program: Effect<User, ServerError | TimeoutException, never>"><script type="text/plain">
+        const ServerError = Data.TaggedError("ServerError")
+
+        const getUser = (id) => Effect.gen(function* () {
+          // Effect passes an AbortSignal so it can
+          // cancel the request.
+          const res = yield* Effect.promise((signal) =>
+            fetch(`/users/${id}`, { signal }))
+          if (!res.ok)
+            return yield* new ServerError({ status: res.status })
+          return yield* Effect.promise(() => res.json())
+        })
+
+        const program = getUser("42").pipe(
+          Effect.timeout("2 seconds"),
+          Effect.tapError((e) => Effect.sync(() =>
+            console.log("attempt failed:", e._tag))),
+          Effect.retry({
+            times: 2,
+            schedule: Schedule.exponential("100 millis"),
+          }),
+        )
+
+        const user = await Effect.runPromise(program)
+        console.log("Got user:", user)
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span>: you write the loop by hand. A timed-out request keeps running anyway, so its bar carries on past the dashed line. A Promise can't be cancelled.</li>
+      <li><span class="lang l-py">Python</span>: also a hand-written loop, but <code>asyncio</code> cancels the request when it times out.</li>
+      <li><span class="lang l-effect">Effect</span>: a few lines describe what you want. Requests are cancelled, and both possible errors show up in the type.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="e3">
+    <h3>3. Dependencies and testing</h3>
+    <div class="prose"><p>The code needs a database, and tests should use a fake one. In the Effect version, try deleting one of the <code>.pipe(Effect.provideService(…))</code> calls.</p></div>
+    <div class="cmp" data-env="server">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="user.js" data-type="getUser: (id: string) => Promise<User>"><script type="text/plain">
+        // Imagine this lives in its own module, db.js
+        const db = {
+          async findUser(id) {
+            return { id, name: "Alice (real db)" }
+          },
+        }
+
+        async function getUser(id) {
+          return db.findUser(id)  // hard-wired to the real db
+        }
+
+        console.log("production:", await getUser("42"))
+
+        // A test swaps the module behind the scenes,
+        // like jest.mock does:
+        db.findUser = async (id) => ({ id, name: "Fake user" })
+        console.log("test:", await getUser("42"))
+        // Forget the mock and the test uses the real db.
+      </script></div>
+      <div class="col" data-label="Python" data-lang="py" data-file="user.py" data-type="def get_user(id: str) -> dict"><script type="text/plain">
+        from unittest.mock import patch
+
+        class Database:
+            def find_user(self, id):
+                return {"id": id, "name": "Alice (real db)"}
+
+        db = Database()  # imagine this lives in db.py
+
+        def get_user(id):
+            return db.find_user(id)  # hard-wired
+
+        print("production:", get_user("42"))
+
+        # A test patches the module behind the scenes:
+        fake = {"id": "42", "name": "Fake user"}
+        with patch.object(db, "find_user", return_value=fake):
+            print("test:", get_user("42"))
+      </script></div>
+      <div class="col" data-label="Effect" data-lang="effect" data-file="user.ts" data-type="getUser: (id: string) => Effect<User, never, Database>"><script type="text/plain">
+        class Database extends Context.Tag("Database")() {}
+
+        const getUser = (id) => Effect.gen(function* () {
+          const db = yield* Database  // "I need a Database"
+          return yield* db.findUser(id)
+        })
+
+        const realDb = { findUser: (id) =>
+          Effect.succeed({ id, name: "Alice (real db)" }) }
+        const fakeDb = { findUser: (id) =>
+          Effect.succeed({ id, name: "Fake user" }) }
+
+        const prod = await Effect.runPromise(getUser("42").pipe(
+          Effect.provideService(Database, realDb)))
+        console.log("production:", prod)
+
+        const test = await Effect.runPromise(getUser("42").pipe(
+          Effect.provideService(Database, fakeDb)))
+        console.log("test:", test)
+
+        // Remove a .pipe(...) above. In TypeScript that's a
+        // compile error; here it's a runtime error.
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span> and <span class="lang l-py">Python</span>: the database is a hidden import. Tests swap it out from the outside with mocking.</li>
+      <li><span class="lang l-effect">Effect</span>: the database is part of the type. You pass in the real one or a fake one, and if you forget, the code won't compile.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="e-sum">
+    <h3>Summary</h3>
+    <div class="tablewrap"><table>
+      <tr><th></th><th><span class="lang l-js">JavaScript</span></th><th><span class="lang l-py">Python</span></th><th><span class="lang l-effect">Effect</span></th></tr>
+      <tr><td>Possible errors</td><td>Hidden, found at runtime</td><td>Hidden, found at runtime</td><td class="good">Listed in the type</td></tr>
+      <tr><td>Retry and timeout</td><td>Hand-written loops</td><td>Loops or <code>tenacity</code></td><td class="good">One line each</td></tr>
+      <tr><td>Cancel on timeout</td><td class="meh">No, keeps running</td><td class="good">Yes, with asyncio</td><td class="good">Yes</td></tr>
+      <tr><td>Dependencies</td><td>Imports and mocking</td><td>Imports and patching</td><td class="good">In the type, passed in</td></tr>
+      <tr><td>Learning cost</td><td class="good">Familiar</td><td class="good">Familiar</td><td class="meh">High, lots of new syntax</td></tr>
+    </table></div>
+    <div class="two">
+      <div><h4>Worth it for</h4><ul><li>Backends with many I/O calls, retries, timeouts and failure modes</li><li>Large codebases where "what can fail here?" really matters</li><li>Code that needs easy testing with swappable dependencies</li><li>Complex concurrency: queues, workers, pipelines</li></ul></div>
+      <div><h4>Not worth it for</h4><ul><li>Small scripts and simple apps, where async/await is fine</li><li>Teams that don't want to learn what is almost a new dialect of TypeScript</li><li>Frontends where every kilobyte counts</li></ul></div>
+    </div>
+    <p class="prose">Effect is to async/await what TypeScript is to JavaScript: more syntax up front, and the compiler catches mistakes that would otherwise only show up at runtime.</p>
+  </section>
+</div></section>
+
+<!-- ============================================================ IAC -->
+<section class="part" id="iac"><div class="wrap">
+  <h2>Terraform and Alchemy</h2>
+  <div class="prose">
+    <p>Both are infrastructure-as-code tools. Instead of clicking around a cloud dashboard, you write code that says what should exist, and the tool makes it so.</p>
+    <p><span class="lang l-tf">Terraform</span> is the industry standard. It has its own config language, HCL, and a command-line tool. <span class="lang l-alc">Alchemy</span> is a newer TypeScript library: your infrastructure is a normal <code>.ts</code> file that you run.</p>
+    <p>Each lesson has its own fake Cloudflare account. The table under each lesson shows what exists in that account, and the bottom row of each column shows what that tool remembers, called its state.</p>
+  </div>
+
+  <section class="lesson" id="i1">
+    <h3>1. Create a storage bucket</h3>
+    <div class="prose"><p>Make an R2 bucket, Cloudflare's file storage. Run all three twice. The script fails the second time, while Terraform and Alchemy see that the bucket already exists and do nothing.</p></div>
+    <div class="cmp" data-env="cloud">
+      <div class="col" data-label="Script" data-kind="script">
+        <script type="text/plain" data-lang="js" data-file="create-bucket.js">
+          const api = "https://api.cloudflare.com/client/v4"
+            + `/accounts/${ACCOUNT}`
+
+          const res = await fetch(`${api}/r2/buckets`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${TOKEN}` },
+            body: JSON.stringify({ name: "uploads-js" }),
+          })
+          console.log(res.status, await res.json())
+        </script>
+        <script type="text/plain" data-lang="py" data-file="create_bucket.py">
+          import requests
+
+          api = ("https://api.cloudflare.com/client/v4"
+                 f"/accounts/{ACCOUNT}")
+
+          res = requests.post(
+              f"{api}/r2/buckets",
+              headers={"Authorization": f"Bearer {TOKEN}"},
+              json={"name": "uploads-py"},
+          )
+          print(res.status_code, res.json())
+        </script>
+      </div>
+      <div class="col" data-label="Terraform" data-lang="tf" data-file="main.tf"><script type="text/plain">
+        variable "account_id" {
+          default = "demo-account"
+        }
+
+        resource "cloudflare_r2_bucket" "uploads" {
+          account_id = var.account_id
+          name       = "uploads-tf"
+        }
+      </script></div>
+      <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
+        // import alchemy from "alchemy"
+        // import { R2Bucket } from "alchemy/cloudflare"
+
+        const app = await alchemy("my-app")
+
+        const uploads = await R2Bucket("uploads", {
+          name: "uploads-alchemy",
+        })
+        console.log("bucket:", uploads.name)
+
+        await app.finalize()
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">Scripts</span> mean "do this now". They don't remember anything, so a second run fails.</li>
+      <li><span class="lang l-tf">Terraform</span> and <span class="lang l-alc">Alchemy</span> mean "make sure this exists", so running twice is safe. Open their state to see what they remember.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="i2">
+    <h3>2. Change or delete something</h3>
+    <div class="prose"><p>This account starts with the bucket from lesson 1 already created by each tool. Now rename it. Terraform shows its plan before making changes. In Alchemy, also try deleting the <code>R2Bucket</code> call, then deleting <code>finalize()</code>.</p></div>
+    <div class="cmp" data-env="cloud" data-seed="renamed">
+      <div class="col" data-label="Script" data-kind="script">
+        <script type="text/plain" data-lang="js" data-file="rename-bucket.js">
+          // Rename uploads-js to uploads-js-v2.
+          // A script must do every step itself.
+          const api = "https://api.cloudflare.com/client/v4"
+            + `/accounts/${ACCOUNT}`
+          const base = `${api}/r2/buckets`
+          const headers = { Authorization: `Bearer ${TOKEN}` }
+
+          // 1. What exists right now?
+          const res = await fetch(base, { headers })
+          const list = (await res.json()).result.buckets
+          const names = list.map((b) => b.name)
+          console.log("existing:", names)
+
+          // 2. Compare with what we want, then act.
+          if (!names.includes("uploads-js-v2")) {
+            await fetch(base, { method: "POST", headers,
+              body: JSON.stringify({ name: "uploads-js-v2" }) })
+            console.log("created uploads-js-v2")
+          }
+          if (names.includes("uploads-js")) {
+            await fetch(`${base}/uploads-js`,
+              { method: "DELETE", headers })
+            console.log("deleted uploads-js")
+          }
+        </script>
+        <script type="text/plain" data-lang="py" data-file="rename_bucket.py">
+          import requests
+
+          # Rename uploads-py to uploads-py-v2.
+          # A script must do every step itself.
+          api = ("https://api.cloudflare.com/client/v4"
+                 f"/accounts/{ACCOUNT}")
+          base = f"{api}/r2/buckets"
+          headers = {"Authorization": f"Bearer {TOKEN}"}
+
+          # 1. What exists right now?
+          res = requests.get(base, headers=headers).json()
+          names = [b["name"] for b in res["result"]["buckets"]]
+          print("existing:", names)
+
+          # 2. Compare with what we want, then act.
+          if "uploads-py-v2" not in names:
+              requests.post(base, headers=headers,
+                            json={"name": "uploads-py-v2"})
+              print("created uploads-py-v2")
+          if "uploads-py" in names:
+              requests.delete(f"{base}/uploads-py",
+                              headers=headers)
+              print("deleted uploads-py")
+        </script>
+      </div>
+      <div class="col" data-label="Terraform" data-lang="tf" data-file="main.tf"><script type="text/plain">
+        variable "account_id" {
+          default = "demo-account"
+        }
+
+        # Same main.tf as lesson 1, with one edit:
+        # the bucket was renamed. Also try deleting
+        # this whole resource block.
+        resource "cloudflare_r2_bucket" "uploads" {
+          account_id = var.account_id
+          name       = "uploads-tf-v2"
+        }
+      </script></div>
+      <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
+        const app = await alchemy("my-app")
+
+        // Same file as lesson 1, with one edit:
+        // the bucket was renamed.
+        const uploads = await R2Bucket("uploads", {
+          name: "uploads-alchemy-v2",
+        })
+
+        // finalize() deletes anything that's in the
+        // state but wasn't declared during this run.
+        await app.finalize()
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">Scripts</span>: you write the "check what exists, compare, create, delete" logic yourself, for every resource.</li>
+      <li><span class="lang l-tf">Terraform</span>: you edit the description, and it prints exactly what will change before changing it.</li>
+      <li><span class="lang l-alc">Alchemy</span>: you edit the file and run it again. <code>finalize()</code> removes anything that's no longer in your code.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="i3">
+    <h3>3. Connect two things</h3>
+    <div class="prose"><p>Deploy a Worker (server code) that can read and write the bucket. The bucket has to exist first. Try moving the script's step 2 above step 1, or the worker block above the bucket block in Terraform, then press <em>Start over</em> and run again.</p></div>
+    <div class="cmp" data-env="cloud">
+      <div class="col" data-label="Script" data-kind="script">
+        <script type="text/plain" data-lang="js" data-file="deploy.js">
+          const api = "https://api.cloudflare.com/client/v4"
+            + `/accounts/${ACCOUNT}`
+          const headers = { Authorization: `Bearer ${TOKEN}` }
+
+          // Step 1: the bucket must exist first...
+          const b = await fetch(`${api}/r2/buckets`, {
+            method: "POST", headers,
+            body: JSON.stringify({ name: "uploads-js" }),
+          })
+          console.log("bucket:", b.status)
+
+          // Step 2: ...so the worker can use it.
+          // (The real API takes a multipart upload.)
+          const w = await fetch(`${api}/workers/scripts/api-js`, {
+            method: "PUT", headers,
+            body: JSON.stringify({
+              main: "worker.js",
+              bindings: [{ type: "r2_bucket", name: "UPLOADS",
+                           bucket_name: "uploads-js" }],
+            }),
+          })
+          console.log("worker:", w.status, await w.json())
+        </script>
+        <script type="text/plain" data-lang="py" data-file="deploy.py">
+          import requests
+
+          api = ("https://api.cloudflare.com/client/v4"
+                 f"/accounts/{ACCOUNT}")
+          headers = {"Authorization": f"Bearer {TOKEN}"}
+
+          # Step 1: the bucket must exist first...
+          b = requests.post(f"{api}/r2/buckets", headers=headers,
+                            json={"name": "uploads-py"})
+          print("bucket:", b.status_code)
+
+          # Step 2: ...so the worker can use it.
+          w = requests.put(f"{api}/workers/scripts/api-py",
+              headers=headers, json={
+                  "main": "worker.py",
+                  "bindings": [{"type": "r2_bucket",
+                                "name": "UPLOADS",
+                                "bucket_name": "uploads-py"}],
+              })
+          print("worker:", w.status_code, w.json())
+        </script>
+      </div>
+      <div class="col" data-label="Terraform" data-lang="tf" data-file="main.tf"><script type="text/plain">
+        variable "account_id" {
+          default = "demo-account"
+        }
+
+        resource "cloudflare_r2_bucket" "uploads" {
+          account_id = var.account_id
+          name       = "uploads-tf"
+        }
+
+        resource "cloudflare_workers_script" "api" {
+          account_id  = var.account_id
+          script_name = "api-tf"
+          content     = file("worker.js")
+
+          bindings = [{
+            type        = "r2_bucket"
+            name        = "UPLOADS"
+            # a reference: Terraform creates the bucket first
+            bucket_name = cloudflare_r2_bucket.uploads.name
+          }]
+        }
+
+        output "worker_id" {
+          value = cloudflare_workers_script.api.id
+        }
+      </script></div>
+      <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
+        const app = await alchemy("my-app")
+
+        const uploads = await R2Bucket("uploads", {
+          name: "uploads-alchemy",
+        })
+
+        const api = await Worker("api", {
+          name: "api-alchemy",
+          entrypoint: "./src/worker.ts",
+          bindings: { UPLOADS: uploads },  // just a variable
+        })
+        console.log("deployed:", api.url)
+
+        await app.finalize()
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">Scripts</span>: you get the order right yourself and pass names between calls.</li>
+      <li><span class="lang l-tf">Terraform</span>: the reference <code>cloudflare_r2_bucket.uploads.name</code> tells it what depends on what, so the order of blocks in the file doesn't matter.</li>
+      <li><span class="lang l-alc">Alchemy</span>: ordinary TypeScript. <code>await</code> sets the order, and variables pass values along.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="i-how">
+    <h3>How both work</h3>
+    <div class="prose"><p>Terraform and Alchemy run the same loop:</p></div>
+    <ol class="steps">
+      <li>Read your code <span>to learn what should exist.</span></li>
+      <li>Read the state <span>to learn what it created last time.</span></li>
+      <li>Compare the two <span>to get a list of things to create, update and delete.</span></li>
+      <li>Call the cloud's APIs <span>to make those changes.</span></li>
+      <li>Save the new state <span>for next time.</span></li>
+    </ol>
+    <div class="prose">
+      <p>The state is the key piece. It's the tool's memory. Scripts skip steps 2, 3 and 5, which is why they can't tell "create this" from "this already exists".</p>
+      <p><span class="lang l-tf">Terraform</span> does steps 1 to 3 for everything at once and shows you the whole plan. Its state lives in <code>terraform.tfstate</code>, which teams usually store remotely, for example in S3.</p>
+      <p><span class="lang l-alc">Alchemy</span> does steps 2 to 5 one resource at a time, as your code reaches each <code>await</code>. Its state is JSON files in <code>.alchemy/</code> by default.</p>
+    </div>
+  </section>
+
+  <section class="lesson" id="i-sum">
+    <h3>Summary</h3>
+    <div class="tablewrap"><table>
+      <tr><th></th><th><span class="lang l-js">Scripts</span></th><th><span class="lang l-tf">Terraform</span></th><th><span class="lang l-alc">Alchemy</span></th></tr>
+      <tr><td>Language</td><td>JavaScript, Python</td><td>HCL, its own language</td><td>TypeScript</td></tr>
+      <tr><td>Safe to run twice</td><td class="meh">No</td><td class="good">Yes</td><td class="good">Yes</td></tr>
+      <tr><td>Remembers what it made</td><td class="meh">No</td><td class="good">State file</td><td class="good">State files</td></tr>
+      <tr><td>Preview before changes</td><td class="meh">No</td><td class="good"><code>terraform plan</code></td><td>Less central</td></tr>
+      <tr><td>Ecosystem</td><td></td><td class="good">Huge, industry standard</td><td>Small, newer, Cloudflare-focused</td></tr>
+      <tr><td>Custom resources</td><td></td><td>Write a provider in Go</td><td class="good">Write a TypeScript function</td></tr>
+    </table></div>
+    <div class="two">
+      <div><h4>Pick Terraform</h4><p>The safe default, especially on AWS, GCP or Azure, or on teams where ops people already know it.</p></div>
+      <div><h4>Pick Alchemy</h4><p>TypeScript projects, especially on Cloudflare, where you want infrastructure in the same language as your app.</p></div>
+    </div>
+  </section>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  Effect and Python run for real: Effect is loaded from esm.sh and Python from Pyodide, the first time you use them. The server, the Cloudflare account, Terraform and Alchemy are simulations that run in this page. Their API shapes, field names and default naming are simplified and change between versions, so check the real docs before copying code into a project.
+</div></footer>
+
+<script type="module">
+// ================================================================ helpers
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+const deepEq = (a, b) => {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  const ka = Object.keys(a), kb = Object.keys(b)
+  return ka.length === kb.length && ka.every((k) => deepEq(a[k], b[k]))
+}
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+
+// ================================================================ syntax highlighting
+const KW = {
+  js: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this',
+  py: 'def class async await return if elif else for in while try except finally raise import from as with pass lambda not and or is',
+  tf: 'resource variable output provider terraform locals module data',
+}
+const LIT = { js: 'true false null undefined', py: 'True False None', tf: 'true false null' }
+function rulesFor(L) {
+  const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
+  const base = [['kw', words(KW[L])], ['lit', words(LIT[L])], ['num', /\b\d+(?:\.\d+)?\b/y]]
+  if (L === 'py') return [
+    ['com', /#[^\n]*/y],
+    ['str', /[fFrRbB]?(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')/y],
+    ...base, ['type', /[A-Z]\w*/y], ['fn', /[A-Za-z_]\w*(?=\s*\()/y], ['id', /[A-Za-z_]\w*/y],
+  ]
+  if (L === 'tf') return [
+    ['com', /(?:#|\/\/)[^\n]*|\/\*[\s\S]*?\*\//y], ['str', /"(?:\\.|[^"\\\n])*"/y],
+    ...base, ['prop', /[A-Za-z_][\w-]*(?=\s*=(?!=))/y], ['fn', /[A-Za-z_][\w-]*(?=\s*\()/y], ['id', /[A-Za-z_][\w-]*/y],
+  ]
+  return [
+    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
+    ['str', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+    ...base, ['type', /[A-Z][\w$]*/y], ['fn', /[A-Za-z_$][\w$]*(?=\s*\()/y], ['id', /[A-Za-z_$][\w$]*/y],
+  ]
+}
+const ruleCache = {}
+function hl(code, lang) {
+  const L = lang === 'py' || lang === 'tf' ? lang : 'js'
+  const rules = (ruleCache[L] ||= rulesFor(L))
+  const lead = rules.filter(([c]) => c === 'com' || c === 'str')
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of lead) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    const c = code[i]
+    if (/[\s.,;:(){}\[\]=+\-*\/<>!?&|%^~@]/.test(c)) { out += esc(c); i++; continue }
+    for (const [cls, re] of rules) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(c); i++
+  }
+  return out
+}
+
+// ================================================================ editor
+function makeEditor(code, lang, onRun) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false; ta.wrap = 'off'
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off')
+  inner.append(pre, ta); wrap.append(inner)
+  let curLang = lang
+  const render = () => { pre.innerHTML = hl(ta.value, curLang) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun(); return }
+    if (e.key === 'Tab' && !e.shiftKey) {
+      e.preventDefault()
+      if (!document.execCommand('insertText', false, '  ')) { ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); render() }
+    }
+  })
+  render()
+  return { wrap, ta, get value() { return ta.value }, set(v, l) { if (l) curLang = l; ta.value = v; render() }, label(t) { ta.setAttribute('aria-label', t) } }
+}
+
+// ================================================================ output
+function show(v, depth = 0) {
+  if (v === null) return 'null'
+  if (v === undefined) return 'undefined'
+  if (typeof v === 'string') return depth ? JSON.stringify(v) : v
+  if (typeof v === 'function') return '[function]'
+  if (typeof v !== 'object') return String(v)
+  if (v instanceof Error) return fmtErr(v)
+  if (depth > 4) return '…'
+  if (Array.isArray(v)) return '[' + v.map((x) => show(x, depth + 1)).join(', ') + ']'
+  const keys = Object.keys(v)
+  if (!keys.length) return '{}'
+  return '{ ' + keys.map((k) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}: ${show(v[k], depth + 1)}`).join(', ') + ' }'
+}
+function fmtErr(e) {
+  if (e && e._tag) {
+    const f = Object.keys(e).filter((k) => !['_tag', 'message', 'stack', 'name', 'cause'].includes(k))
+    return e._tag + (f.length ? ' ' + show(Object.fromEntries(f.map((k) => [k, e[k]])), 1) : '')
+  }
+  if (e instanceof Error) return `${e.name}: ${e.message}`.split('\n')[0].replace(/ \(defined at .*$/, '')
+  return show(e)
+}
+class Con {
+  constructor(box, timing) {
+    this.box = box; this.timing = timing; this.t0 = performance.now()
+    const mk = (k) => (...a) => this.out(k, a)
+    this.api = { log: mk('log'), info: mk('info'), warn: mk('warn'), error: mk('err'), debug: mk('log'), table: mk('log') }
+  }
+  reset() { this.box.innerHTML = ''; this.t0 = performance.now() }
+  mark() { this.t0 = performance.now() }
+  out(kind, args, ts = this.timing) {
+    const row = el('div', 'ln ln-' + kind)
+    if (ts) row.append(el('span', 'ts', ((performance.now() - this.t0) / 1000).toFixed(1) + 's'))
+    const m = el('span'); m.textContent = args.map((a) => show(a)).join(' ')
+    row.append(m); this.box.append(row); this.box.scrollTop = this.box.scrollHeight
+  }
+  log(...a) { this.out('log', a) }
+  info(...a) { this.out('info', a) }
+  warn(...a) { this.out('warn', a) }
+  err(...a) { this.out('err', a) }
+  ok(...a) { this.out('ok', a) }
+  raw(text, kind = 'log') { this.out(kind, [text], false) }
+}
+
+// ================================================================ JS runner
+const AsyncFunction = (async function () {}).constructor
+async function runJS(code, globals) {
+  let fn
+  try { fn = new AsyncFunction(...Object.keys(globals), code) }
+  catch (e) { throw Object.assign(new SyntaxError(e.message), { name: 'SyntaxError' }) }
+  return fn(...Object.values(globals))
+}
+const mkResponse = (status, body) => ({
+  status, ok: status >= 200 && status < 300,
+  json: async () => structuredClone(body),
+  text: async () => JSON.stringify(body),
+})
+
+// ================================================================ fake HTTP server
+const SERVER = {
+  fast: { latency: 300, fail: 0, text: 'Responses take 0.15 to 0.45 seconds.' },
+  slow: { latency: 2500, fail: 0, text: 'Responses take 1.25 to 3.75 seconds, so many tries hit the 2-second timeout.' },
+  unreliable: { latency: 300, fail: 0.5, text: 'Responses are fast, but half of them are HTTP 500 errors.' },
+}
+const USERS = { 1: { id: '1', name: 'Ada' }, 2: { id: '2', name: 'Grace' }, 42: { id: '42', name: 'Alice' } }
+function makeRecorder(getCfg, onChange) {
+  const rec = { start: performance.now(), end: null, reqs: [] }
+  rec.fetch = (url, opts = {}) => {
+    url = String(url)
+    const cfg = getCfg()
+    const r = { n: rec.reqs.length + 1, url, start: performance.now() - rec.start, end: null, state: 'pending' }
+    rec.reqs.push(r); onChange()
+    const dur = cfg.latency * (0.5 + Math.random())
+    const failed = Math.random() < cfg.fail
+    return new Promise((resolve) => {
+      const t = setTimeout(() => {
+        r.end = performance.now() - rec.start
+        const m = /^\/users\/([^/]+)$/.exec(url)
+        const user = m && USERS[m[1]]
+        const status = failed ? 500 : user ? 200 : 404
+        r.state = String(status); onChange()
+        resolve(mkResponse(status, failed ? { error: 'Internal Server Error' } : user ?? { error: 'Not found' }))
+      }, dur)
+      // Aborting stops the request. The promise never settles,
+      // because whoever aborted it has stopped listening.
+      opts.signal?.addEventListener('abort', () => {
+        if (r.end != null) return
+        clearTimeout(t); r.end = performance.now() - rec.start; r.state = 'cancelled'; onChange()
+      })
+    })
+  }
+  rec.finish = () => { rec.end = performance.now() - rec.start; onChange() }
+  return rec
+}
+
+// ================================================================ Effect
+let effectP = null, effectLoaded = false
+const loadEffect = () => effectP ||= import('https://esm.sh/effect@3')
+  .then((m) => { effectLoaded = true; return m })
+  .catch((e) => { effectP = null; throw new Error('Could not load Effect from esm.sh. Check your connection and run again. ' + e.message) })
+async function runEffect(code, con, fetch) {
+  const E = await loadEffect()
+  try {
+    await runJS(code, {
+      console: con.api, fetch,
+      Effect: E.Effect, Data: E.Data, Schedule: E.Schedule, Context: E.Context, Layer: E.Layer,
+      Duration: E.Duration, Either: E.Either, Option: E.Option,
+    })
+  } catch (e) {
+    if (E.Runtime.isFiberFailure?.(e)) throw E.Cause.squash(e[E.Runtime.FiberFailureCauseId])
+    throw e
+  }
+}
+
+// ================================================================ Python (Pyodide)
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
+const pyCtx = { fetch: null, account: null }
+let pyP = null, pyQ = Promise.resolve()
+function loadPy() {
+  return pyP ||= (async () => {
+    const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs')
+    const py = await loadPyodide({ indexURL: PYODIDE })
+    py.registerJsModule('_playground', {
+      server_fetch: (url, signal) => pyCtx.fetch(url, { signal }),
+      cloud_request: (m, u, b) => pyCtx.account.api(m, u, b ?? null, 'Python script'),
+    })
+    return py
+  })().catch((e) => { pyP = null; throw new Error('Could not load Python (Pyodide). Check your connection and run again. ' + e.message) })
+}
+const PY_SERVER = `
+import asyncio, json as _json
+from js import AbortController as _AbortController
+from _playground import server_fetch as _server_fetch
+
+class _Response:
+    def __init__(self, status, text):
+        self.status_code = status
+        self.text = text
+    def json(self):
+        return _json.loads(self.text)
+
+async def fetch(url):
+    ctrl = _AbortController.new()
+    try:
+        res = await _server_fetch(url, ctrl.signal)
+        text = await res.text()
+    except asyncio.CancelledError:
+        ctrl.abort()
+        raise
+    return _Response(res.status, text)
+`
+const PY_CLOUD = `
+import json as _json, sys as _sys, types as _types
+from _playground import cloud_request as _cloud_request
+ACCOUNT = "demo-account"
+TOKEN = "demo-token"
+
+class _Response:
+    def __init__(self, status, text):
+        self.status_code = status
+        self.text = text
+    def json(self):
+        return _json.loads(self.text)
+
+def _request(method, url, headers=None, json=None, **_):
+    r = _cloud_request(method, url, None if json is None else _json.dumps(json))
+    return _Response(r.status, r.text)
+
+requests = _types.ModuleType("requests")
+requests.get = lambda url, **kw: _request("GET", url, **kw)
+requests.post = lambda url, **kw: _request("POST", url, **kw)
+requests.put = lambda url, **kw: _request("PUT", url, **kw)
+requests.delete = lambda url, **kw: _request("DELETE", url, **kw)
+_sys.modules["requests"] = requests
+`
+function runPython(code, con, prelude, setup) {
+  const job = pyQ.then(async () => {
+    if (!pyP) con.info('Starting Python in your browser. The first run takes a few seconds.')
+    const py = await loadPy()
+    py.setStdout({ batched: (s) => con.log(s) })
+    py.setStderr({ batched: (s) => con.warn(s) })
+    const g = py.globals.get('dict')()
+    const cleanup = setup?.()
+    try {
+      await py.runPythonAsync(prelude, { globals: g })
+      try { await py.runPythonAsync(code, { globals: g }) }
+      catch (e) {
+        const last = String(e.message || e).trim().split('\n').at(-1)
+        throw Object.assign(new Error(last), { pyLast: last })
+      }
+    } finally { cleanup?.(); g.destroy() }
+  })
+  pyQ = job.catch(() => {})
+  return job
+}
+
+// ================================================================ fake Cloudflare account
+class CloudError extends Error {
+  constructor(status, message, hint) { super(message); this.name = 'Error'; this.status = status; this.hint = hint }
+}
+const byText = (o) => o.endsWith('script') ? 'The ' + o : o
+function makeAccount() {
+  const A = { buckets: new Map(), workers: new Map(), tf: { serial: 0, resources: {} }, alc: { state: new Map(), seq: 0 }, onChange: () => {} }
+  A.ops = {
+    listBuckets() { return [...A.buckets.values()].map((b) => ({ name: b.name, creation_date: b.created })) },
+    createBucket(name, by) {
+      if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(name))
+        throw new CloudError(400, 'Bucket names must be 3 to 63 characters: lowercase letters, numbers and hyphens')
+      if (A.buckets.has(name)) {
+        const owner = A.buckets.get(name).by
+        throw new CloudError(409, `The bucket "${name}" already exists`,
+          owner === by ? undefined : `${byText(owner)} created it. Each tool only knows about what it created itself. Rename yours, or press Start over.`)
+      }
+      const b = { name, by, created: new Date().toISOString() }
+      A.buckets.set(name, b); A.onChange()
+      return { name, creation_date: b.created }
+    },
+    deleteBucket(name) {
+      if (!A.buckets.has(name)) throw new CloudError(404, `The bucket "${name}" does not exist`)
+      A.buckets.delete(name); A.onChange()
+    },
+    putWorker(name, cfg, by) {
+      if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new CloudError(400, 'Worker names must be lowercase letters, numbers and hyphens')
+      const bindings = Array.isArray(cfg.bindings) ? cfg.bindings : []
+      for (const b of bindings)
+        if (b.type === 'r2_bucket' && !A.buckets.has(b.bucket_name))
+          throw new CloudError(400, `Binding ${b.name}: the bucket "${b.bucket_name}" does not exist`)
+      const url = `https://${name}.demo-account.workers.dev`
+      A.workers.set(name, { name, by, bindings, main: cfg.main, url }); A.onChange()
+      return { id: name, url }
+    },
+    deleteWorker(name) {
+      if (!A.workers.has(name)) throw new CloudError(404, `The worker "${name}" does not exist`)
+      A.workers.delete(name); A.onChange()
+    },
+  }
+  A.api = (method, url, body, actor) => {
+    method = String(method).toUpperCase(); url = String(url)
+    const ok = (result) => ({ status: 200, text: JSON.stringify({ success: true, errors: [], result }) })
+    const bad = (status, message) => ({ status, text: JSON.stringify({ success: false, errors: [{ message }], result: null }) })
+    const m = /^https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/([^/]+)(\/[^?]*)/.exec(url)
+    if (!m) return bad(404, 'Unknown URL. This demo only fakes /accounts/{id}/r2/buckets and /accounts/{id}/workers/scripts/{name}')
+    let data = {}
+    try { data = body ? JSON.parse(body) : {} } catch { return bad(400, 'The request body is not valid JSON') }
+    const path = m[2].replace(/\/$/, '')
+    let mm
+    try {
+      if (path === '/r2/buckets' && method === 'GET') return ok({ buckets: A.ops.listBuckets() })
+      if (path === '/r2/buckets' && method === 'POST') return ok(A.ops.createBucket(data.name, actor))
+      if ((mm = /^\/r2\/buckets\/([^/]+)$/.exec(path)) && method === 'DELETE') { A.ops.deleteBucket(decodeURIComponent(mm[1])); return ok({}) }
+      if ((mm = /^\/workers\/scripts\/([^/]+)$/.exec(path)) && method === 'PUT') return ok(A.ops.putWorker(decodeURIComponent(mm[1]), data, actor))
+      if ((mm = /^\/workers\/scripts\/([^/]+)$/.exec(path)) && method === 'DELETE') { A.ops.deleteWorker(decodeURIComponent(mm[1])); return ok({}) }
+      return bad(405, `${method} ${path} isn't supported by this demo`)
+    } catch (e) {
+      if (e instanceof CloudError) return bad(e.status, e.message)
+      throw e
+    }
+  }
+  return A
+}
+const cloudFetch = (A, actor) => async (url, opts = {}) => {
+  await sleep(100)
+  const r = A.api(opts.method || 'GET', url, opts.body ?? null, actor)
+  return mkResponse(r.status, JSON.parse(r.text))
+}
+const KINDS = {
+  bucket: {
+    label: 'R2Bucket', forceNew: ['name'],
+    exists: (A, a) => A.buckets.has(a.name),
+    create: (A, a, by) => (A.ops.createBucket(a.name, by), { id: a.name }),
+    update: (A, a) => ({ id: a.name }),
+    delete: (A, a) => A.ops.deleteBucket(a.name),
+  },
+  worker: {
+    label: 'Worker', forceNew: ['script_name'],
+    exists: (A, a) => A.workers.has(a.script_name),
+    create: (A, a, by) => A.ops.putWorker(a.script_name, { main: a.main ?? a.content, bindings: a.bindings ?? [] }, by),
+    update: (A, a, by) => A.ops.putWorker(a.script_name, { main: a.main ?? a.content, bindings: a.bindings ?? [] }, by),
+    delete: (A, a) => A.ops.deleteWorker(a.script_name),
+  },
+}
+function safeDelete(A, kind, attrs) { try { KINDS[kind].delete(A, attrs) } catch (e) { if (e.status !== 404) throw e } }
+
+// ================================================================ Terraform (small HCL subset)
+class HclError extends Error { constructor(msg, line) { super(line ? `${msg}\non main.tf line ${line}` : msg); this.name = 'Error' } }
+function tokenizeHCL(src) {
+  const toks = []; let i = 0, line = 1
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '\n') { line++; i++; continue }
+    if (/\s/.test(c)) { i++; continue }
+    if (c === '#' || (c === '/' && src[i + 1] === '/')) { while (i < src.length && src[i] !== '\n') i++; continue }
+    if (c === '/' && src[i + 1] === '*') {
+      const j = src.indexOf('*/', i + 2), seg = src.slice(i, j < 0 ? src.length : j + 2)
+      line += (seg.match(/\n/g) || []).length; i += seg.length; continue
+    }
+    if (c === '"') {
+      let j = i + 1, s = ''
+      while (j < src.length && src[j] !== '"') {
+        if (src[j] === '\n') throw new HclError('Unterminated string', line)
+        if (src[j] === '\\') { s += src[j + 1]; j += 2 } else s += src[j++]
+      }
+      if (j >= src.length) throw new HclError('Unterminated string', line)
+      toks.push({ t: 'str', v: s, line }); i = j + 1; continue
+    }
+    if (/\d/.test(c)) { const m = /^\d+(\.\d+)?/.exec(src.slice(i)); toks.push({ t: 'num', v: +m[0], line }); i += m[0].length; continue }
+    if (/[A-Za-z_]/.test(c)) { const m = /^[A-Za-z_][\w-]*/.exec(src.slice(i)); toks.push({ t: 'id', v: m[0], line }); i += m[0].length; continue }
+    if ('{}[]=,.()'.includes(c)) { toks.push({ t: c, v: c, line }); i++; continue }
+    throw new HclError(`Invalid character "${c}"`, line)
+  }
+  toks.push({ t: 'eof', v: 'end of file', line })
+  return toks
+}
+function parseHCL(src) {
+  const toks = tokenizeHCL(src); let p = 0
+  const peek = () => toks[p], next = () => toks[p++]
+  const desc = (k) => k.t === 'eof' ? 'the end of the file' : `"${k.v}"`
+  const expect = (t) => { const k = next(); if (k.t !== t) throw new HclError(`Expected "${t}" but found ${desc(k)}`, k.line); return k }
+  function body(end) {
+    const attrs = {}, blocks = []
+    while (peek().t !== end) {
+      const k = next()
+      if (k.t !== 'id') throw new HclError(`Expected an attribute or block name, found ${desc(k)}`, k.line)
+      if (peek().t === '=') { next(); attrs[k.v] = expr(); continue }
+      const labels = []
+      while (peek().t === 'str') labels.push(next().v)
+      expect('{'); const b = body('}'); expect('}')
+      blocks.push({ type: k.v, labels, ...b, line: k.line })
+    }
+    return { attrs, blocks }
+  }
+  function expr() {
+    const k = next()
+    if (k.t === 'str' || k.t === 'num') return { k: 'lit', v: k.v }
+    if (k.t === '[') {
+      const items = []
+      while (peek().t !== ']') { items.push(expr()); if (peek().t === ',') next(); else break }
+      expect(']'); return { k: 'list', items }
+    }
+    if (k.t === '{') {
+      const fields = {}
+      while (peek().t !== '}') {
+        const key = next()
+        if (key.t !== 'id' && key.t !== 'str') throw new HclError(`Expected an object key, found ${desc(key)}`, key.line)
+        expect('='); fields[key.v] = expr()
+        if (peek().t === ',') next()
+      }
+      expect('}'); return { k: 'obj', fields }
+    }
+    if (k.t === 'id') {
+      if (k.v === 'true' || k.v === 'false') return { k: 'lit', v: k.v === 'true' }
+      if (k.v === 'null') return { k: 'lit', v: null }
+      if (peek().t === '(') {
+        next(); const args = []
+        while (peek().t !== ')') { args.push(expr()); if (peek().t === ',') next(); else break }
+        expect(')'); return { k: 'call', name: k.v, args, line: k.line }
+      }
+      const parts = [k.v]
+      while (peek().t === '.') { next(); const n = next(); if (n.t !== 'id') throw new HclError('Expected a name after "."', n.line); parts.push(n.v) }
+      return { k: 'ref', parts, line: k.line }
+    }
+    throw new HclError(`Unexpected ${desc(k)}`, k.line)
+  }
+  return body('eof')
+}
+const UNKNOWN = Symbol('(known after apply)')
+const TF_TYPES = {
+  cloudflare_r2_bucket: { kind: 'bucket', required: ['account_id', 'name'], computed: ['id'] },
+  cloudflare_workers_script: { kind: 'worker', required: ['account_id', 'script_name', 'content'], computed: ['id'] },
+}
+function walkRefs(ex, fn) {
+  if (!ex) return
+  if (ex.k === 'ref') fn(ex)
+  else if (ex.k === 'list') ex.items.forEach((i) => walkRefs(i, fn))
+  else if (ex.k === 'obj') Object.values(ex.fields).forEach((v) => walkRefs(v, fn))
+  else if (ex.k === 'call') ex.args.forEach((a) => walkRefs(a, fn))
+}
+function evalExpr(ex, resolve) {
+  switch (ex.k) {
+    case 'lit': return ex.v
+    case 'list': return ex.items.map((i) => evalExpr(i, resolve))
+    case 'obj': return Object.fromEntries(Object.entries(ex.fields).map(([k, v]) => [k, evalExpr(v, resolve)]))
+    case 'ref': return resolve(ex)
+    case 'call':
+      if (ex.name === 'file') return `<contents of ${evalExpr(ex.args[0], resolve)}>`
+      throw new HclError(`Call to unknown function "${ex.name}". This demo only knows file()`, ex.line)
+  }
+}
+function tfLoad(src) {
+  const ast = parseHCL(src)
+  if (Object.keys(ast.attrs).length) throw new HclError(`Unexpected top-level attribute "${Object.keys(ast.attrs)[0]}"`)
+  const vars = {}, res = {}, outputs = {}
+  for (const b of ast.blocks) {
+    if (b.type === 'variable') {
+      if (b.labels.length !== 1) throw new HclError('A variable block needs one label: its name', b.line)
+      vars[b.labels[0]] = b.attrs.default ? evalExpr(b.attrs.default, (r) => { throw new HclError("Variables can't reference other values", r.line) }) : undefined
+    } else if (b.type === 'resource') {
+      if (b.labels.length !== 2) throw new HclError('A resource block needs two labels: a type and a name', b.line)
+      const [type, name] = b.labels
+      if (!TF_TYPES[type]) throw new HclError(`The provider cloudflare/cloudflare does not support resource type "${type}". This demo knows ${Object.keys(TF_TYPES).join(' and ')}`, b.line)
+      const addr = `${type}.${name}`
+      if (res[addr]) throw new HclError(`Duplicate resource "${addr}"`, b.line)
+      for (const r of TF_TYPES[type].required) if (!(r in b.attrs)) throw new HclError(`The argument "${r}" is required, but no definition was found in ${addr}`, b.line)
+      res[addr] = { addr, type, name, exprs: b.attrs, deps: new Set() }
+    } else if (b.type === 'output') {
+      if (!b.attrs.value) throw new HclError('An output block needs a value', b.line)
+      outputs[b.labels[0]] = b.attrs.value
+    } else if (!['terraform', 'provider', 'locals'].includes(b.type)) throw new HclError(`Unsupported block type "${b.type}"`, b.line)
+  }
+  const check = (owner) => (ref) => {
+    if (ref.parts[0] === 'var') {
+      if (!(ref.parts[1] in vars)) throw new HclError(`Reference to undeclared input variable "${ref.parts[1]}"`, ref.line)
+      return
+    }
+    const a = ref.parts.slice(0, 2).join('.')
+    if (!res[a]) throw new HclError(`Reference to undeclared resource "${a}"`, ref.line)
+    if (ref.parts.length < 3) throw new HclError(`Refer to an attribute, for example ${a}.name`, ref.line)
+    if (owner) { if (a === owner.addr) throw new HclError('A resource cannot refer to itself', ref.line); owner.deps.add(a) }
+  }
+  for (const r of Object.values(res)) Object.values(r.exprs).forEach((ex) => walkRefs(ex, check(r)))
+  Object.values(outputs).forEach((ex) => walkRefs(ex, check(null)))
+  const order = [], seen = {}
+  const visit = (a, path) => {
+    if (seen[a] === 2) return
+    if (seen[a] === 1) throw new HclError(`Cycle: ${[...path, a].join(' -> ')}`)
+    seen[a] = 1; for (const d of res[a].deps) visit(d, [...path, a]); seen[a] = 2; order.push(a)
+  }
+  Object.keys(res).forEach((a) => visit(a, []))
+  return { vars, res, outputs, order }
+}
+const resolver = (cfg, values) => (ref) => {
+  if (ref.parts[0] === 'var') return cfg.vars[ref.parts[1]]
+  const a = ref.parts.slice(0, 2).join('.'), attr = ref.parts[2], v = values[a]
+  if (!v || !(attr in v)) throw new HclError(`Unsupported attribute "${attr}" on ${a}`, ref.line)
+  return v[attr]
+}
+const evalAttrs = (r, resolve) => Object.fromEntries(Object.entries(r.exprs).map(([k, ex]) => [k, evalExpr(ex, resolve)]))
+function tfPlan(cfg, cur) {
+  const values = {}, actions = []
+  for (const addr of cfg.order) {
+    const r = cfg.res[addr], spec = TF_TYPES[r.type], prev = cur[addr]
+    const attrs = evalAttrs(r, resolver(cfg, values))
+    let action = 'create', changed = []
+    if (prev) {
+      changed = [...new Set([...Object.keys(prev.attrs), ...Object.keys(attrs)])].filter((k) => !deepEq(prev.attrs[k], attrs[k]))
+      action = !changed.length ? 'noop' : changed.some((k) => KINDS[spec.kind].forceNew.includes(k)) ? 'replace' : 'update'
+    }
+    const comp = Object.fromEntries(spec.computed.map((c) => [c, action === 'noop' || action === 'update' ? prev.outputs[c] : UNKNOWN]))
+    values[addr] = { ...attrs, ...comp }
+    actions.push({ addr, r, spec, action, attrs, prev, changed, comp })
+  }
+  const want = new Set(cfg.order)
+  const deletes = Object.keys(cur).filter((a) => !want.has(a)).reverse().map((addr) => ({ addr, prev: cur[addr] }))
+  const n = { add: 0, change: 0, destroy: deletes.length }
+  for (const a of actions) {
+    if (a.action === 'create') n.add++
+    if (a.action === 'update') n.change++
+    if (a.action === 'replace') { n.add++; n.destroy++ }
+  }
+  return { actions, deletes, n, empty: !n.add && !n.change && !n.destroy }
+}
+function fv(v) {
+  if (v === UNKNOWN) return '(known after apply)'
+  if (v === undefined || v === null) return 'null'
+  if (typeof v === 'string') return JSON.stringify(v)
+  if (Array.isArray(v)) return '[' + v.map(fv).join(', ') + ']'
+  if (typeof v === 'object') return '{ ' + Object.entries(v).map(([k, x]) => `${k} = ${fv(x)}`).join(', ') + ' }'
+  return String(v)
+}
+function printPlan(con, plan) {
+  const P = (t, c) => con.raw(t, c)
+  if (plan.empty) { P('No changes. Your infrastructure matches the configuration.', 'ok'); return }
+  P('Terraform will perform the following actions:'); P('')
+  const block = (sym, cls, type, name, rows) => {
+    P(`  ${sym} resource "${type}" "${name}" {`, cls)
+    const w = Math.max(...rows.map((r) => r[1].length))
+    for (const [s, k, txt] of rows) P(`      ${s} ${k.padEnd(w)} = ${txt}`, cls)
+    P('    }', cls); P('')
+  }
+  for (const d of plan.deletes) {
+    const all = { ...d.prev.attrs, ...d.prev.outputs }
+    P(`  # ${d.addr} will be destroyed`, 'info')
+    block('-', 'del', d.prev.type, d.prev.name, Object.keys(all).sort().map((k) => ['-', k, `${fv(all[k])} -> null`]))
+  }
+  for (const a of plan.actions) {
+    const all = { ...a.attrs, ...a.comp }
+    if (a.action === 'create') {
+      P(`  # ${a.addr} will be created`, 'info')
+      block('+', 'add', a.r.type, a.r.name, Object.keys(all).sort().map((k) => ['+', k, fv(all[k])]))
+    } else if (a.action === 'update') {
+      P(`  # ${a.addr} will be updated in-place`, 'info')
+      block('~', 'chg', a.r.type, a.r.name, a.changed.map((k) => ['~', k, `${fv(a.prev.attrs[k])} -> ${fv(a.attrs[k])}`]))
+    } else if (a.action === 'replace') {
+      P(`  # ${a.addr} must be replaced`, 'info')
+      const fn = KINDS[a.spec.kind].forceNew
+      block('-/+', 'rep', a.r.type, a.r.name, [
+        ...a.changed.map((k) => ['~', k, `${fv(a.prev.attrs[k])} -> ${fv(a.attrs[k])}${fn.includes(k) ? '  # forces replacement' : ''}`]),
+        ['~', 'id', `${fv(a.prev.outputs.id)} -> (known after apply)`],
+      ])
+    }
+  }
+  P(`Plan: ${plan.n.add} to add, ${plan.n.change} to change, ${plan.n.destroy} to destroy.`, 'bold')
+}
+function tfError(con, msg, addr) {
+  con.raw('')
+  String(msg).split('\n').forEach((l, i) => con.raw(`${i ? '  ' : 'Error: '}${l.trim()}`, 'err'))
+  if (addr) con.raw(`  with ${addr}`, 'err')
+}
+async function tfApply(A, src, con) {
+  let cfg
+  try { cfg = tfLoad(src) } catch (e) { tfError(con, e.message); return }
+  const cur = structuredClone(A.tf.resources)
+  const drift = Object.keys(cur).filter((a) => !KINDS[TF_TYPES[cur[a].type].kind].exists(A, cur[a].attrs))
+  if (drift.length) {
+    con.raw('Note: Objects have changed outside of Terraform', 'warn')
+    drift.forEach((a) => { con.raw(`  # ${a} has been deleted`, 'warn'); delete cur[a] })
+    con.raw('')
+  }
+  let plan
+  try { plan = tfPlan(cfg, cur) } catch (e) { tfError(con, e.message); return }
+  printPlan(con, plan)
+  const live = Object.fromEntries(Object.entries(cur).map(([a, r]) => [a, { ...r.attrs, ...r.outputs }]))
+  let doing = null
+  const done = { add: 0, change: 0, destroy: 0 }
+  try {
+    if (!plan.empty) con.raw('')
+    for (const d of plan.deletes) {
+      doing = d.addr; con.raw(`${d.addr}: Destroying...`, 'del'); await sleep(200)
+      safeDelete(A, TF_TYPES[d.prev.type].kind, d.prev.attrs)
+      delete cur[d.addr]; delete live[d.addr]; done.destroy++
+      con.raw(`${d.addr}: Destruction complete`, 'del')
+    }
+    for (const a of plan.actions) {
+      if (a.action === 'noop') continue
+      doing = a.addr
+      const K = KINDS[a.spec.kind]
+      const attrs = evalAttrs(a.r, resolver(cfg, live))
+      if (a.action === 'replace') {
+        con.raw(`${a.addr}: Destroying...`, 'del'); await sleep(200)
+        safeDelete(A, a.spec.kind, a.prev.attrs); delete cur[a.addr]; done.destroy++
+        con.raw(`${a.addr}: Destruction complete`, 'del')
+      }
+      const upd = a.action === 'update'
+      con.raw(`${a.addr}: ${upd ? 'Modifying' : 'Creating'}...`, upd ? 'chg' : 'add'); await sleep(200)
+      const out = upd ? K.update(A, attrs, 'Terraform') : K.create(A, attrs, 'Terraform')
+      const outputs = Object.fromEntries(a.spec.computed.map((c) => [c, out[c]]))
+      cur[a.addr] = { type: a.r.type, name: a.r.name, attrs, outputs }
+      live[a.addr] = { ...attrs, ...outputs }
+      upd ? done.change++ : done.add++
+      con.raw(`${a.addr}: ${upd ? 'Modifications' : 'Creation'} complete [id=${outputs.id}]`, upd ? 'chg' : 'add')
+    }
+    doing = null
+    if (!plan.empty) { con.raw(''); con.raw(`Apply complete! Resources: ${done.add} added, ${done.change} changed, ${done.destroy} destroyed.`, 'ok') }
+    const outs = Object.entries(cfg.outputs)
+    if (outs.length) {
+      con.raw(''); con.raw('Outputs:')
+      for (const [k, ex] of outs) con.raw(`${k} = ${fv(evalExpr(ex, resolver(cfg, live)))}`)
+    }
+  } catch (e) {
+    tfError(con, e.message, doing)
+    if (e.hint) con.raw(e.hint, 'info')
+  } finally {
+    A.tf.resources = cur; A.tf.serial++; A.onChange()
+  }
+}
+
+// ================================================================ Alchemy (simulated)
+function makeAlchemy(A, con) {
+  let app = null
+  const S = A.alc.state
+  const orphans = () => [...S.values()].filter((e) => e.app === app.name && e.stage === app.stage && !app.seen.has(e.id)).sort((a, b) => b.seq - a.seq)
+  async function alchemy(name, opts = {}) {
+    if (typeof name !== 'string' || !name) throw new Error('alchemy() needs an app name, for example alchemy("my-app")')
+    app = { name, stage: opts.stage || 'dev', seen: new Set(), finalized: false }
+    return { name, stage: app.stage, finalize }
+  }
+  async function resource(kind, id, props) {
+    if (!app) throw new Error('Call const app = await alchemy("my-app") before creating resources')
+    if (typeof id !== 'string' || !id) throw new Error('Every resource needs an id string as its first argument')
+    if (app.seen.has(id)) throw new Error(`The resource id "${id}" is used twice in this app`)
+    app.seen.add(id)
+    const key = `${app.name}/${app.stage}/${id}`, K = KINDS[kind]
+    let prev = S.get(key)
+    if (prev && !KINDS[prev.kind].exists(A, prev.props)) { con.warn(`${K.label}("${id}"): deleted outside Alchemy, creating it again`); prev = null }
+    let out, verb
+    await sleep(120)
+    if (prev && prev.kind === kind && deepEq(prev.props, props)) { out = prev.output; verb = 'no changes' }
+    else if (!prev) { out = K.create(A, props, 'Alchemy'); verb = 'created' }
+    else if (prev.kind !== kind || K.forceNew.some((k) => !deepEq(prev.props[k], props[k]))) {
+      out = K.create(A, props, 'Alchemy'); await sleep(120); safeDelete(A, prev.kind, prev.props); verb = 'replaced'
+    } else { out = K.update(A, props, 'Alchemy'); verb = 'updated' }
+    S.set(key, { app: app.name, stage: app.stage, id, kind, props, output: out, seq: prev?.seq ?? ++A.alc.seq })
+    A.onChange()
+    con[verb === 'no changes' ? 'info' : 'ok'](`${K.label}("${id}"): ${verb}`)
+    const result = { ...props, ...out }
+    if (kind === 'worker') result.name = props.script_name
+    Object.defineProperty(result, '__kind', { value: kind })
+    return result
+  }
+  async function finalize() {
+    if (!app) return
+    const os = orphans()
+    for (const e of os) {
+      await sleep(120)
+      safeDelete(A, e.kind, e.props)
+      S.delete(`${e.app}/${e.stage}/${e.id}`); A.onChange()
+      con.warn(`${KINDS[e.kind].label}("${e.id}"): deleted, because it's no longer in the code`)
+    }
+    app.finalized = true
+    con.info(os.length ? `finalize(): removed ${os.length} resource(s)` : 'finalize(): nothing to remove')
+  }
+  const R2Bucket = (id, props = {}) => resource('bucket', id, { name: props.name ?? id })
+  const Worker = (id, props = {}) => {
+    const bindings = Object.entries(props.bindings ?? {}).map(([name, v]) => {
+      if (v && v.__kind === 'bucket') return { type: 'r2_bucket', name, bucket_name: v.name }
+      if (typeof v === 'string') return { type: 'plain_text', name, text: v }
+      throw new Error(`Binding "${name}": pass a resource such as an R2Bucket, or a string`)
+    })
+    return resource('worker', id, { script_name: props.name ?? id, main: props.entrypoint ?? './src/worker.ts', bindings })
+  }
+  function check() {
+    if (!app || app.finalized) return
+    const os = orphans()
+    if (os.length) con.warn(`app.finalize() was never called, so these resources are no longer in the code but still exist: ${os.map((o) => o.id).join(', ')}`)
+  }
+  return { alchemy, R2Bucket, Worker, check }
+}
+
+// ================================================================ lesson grids
+const LABEL = { js: 'JavaScript', py: 'Python' }
+const COMMAND = { js: 'node', py: 'python', effect: 'tsx', alc: 'bun' }
+function seedRenamed(A) {
+  A.ops.createBucket('uploads-js', 'JS script')
+  A.ops.createBucket('uploads-py', 'Python script')
+  A.ops.createBucket('uploads-tf', 'Terraform')
+  A.tf.resources['cloudflare_r2_bucket.uploads'] = { type: 'cloudflare_r2_bucket', name: 'uploads', attrs: { account_id: 'demo-account', name: 'uploads-tf' }, outputs: { id: 'uploads-tf' } }
+  A.tf.serial = 1
+  A.ops.createBucket('uploads-alchemy', 'Alchemy')
+  A.alc.state.set('my-app/dev/uploads', { app: 'my-app', stage: 'dev', id: 'uploads', kind: 'bucket', props: { name: 'uploads-alchemy' }, output: { id: 'uploads-alchemy' }, seq: ++A.alc.seq })
+}
+
+function mountCmp(root) {
+  const env = root.dataset.env
+  const timeout = root.dataset.timeline ? +root.dataset.timeline : 0
+  const cols = $$(':scope > .col', root).map((node) => {
+    const variants = $$('script', node).map((s) => ({
+      lang: s.dataset.lang || node.dataset.lang,
+      file: s.dataset.file || node.dataset.file,
+      code: dedent(s.textContent),
+    }))
+    return { label: node.dataset.label, type: node.dataset.type, script: node.dataset.kind === 'script', variants, original: variants.map((v) => v.code), v: 0 }
+  })
+  const hasType = cols.some((c) => c.type)
+  const rows = 3 + (hasType ? 1 : 0) + (timeout ? 1 : 0) + (env === 'cloud' ? 1 : 0)
+  root.style.setProperty('--rows', rows)
+  root.style.setProperty('--cols', cols.length)
+
+  const ctx = { mode: root.dataset.server || 'fast', account: null }
+  const cfg = () => SERVER[ctx.mode]
+
+  // actions above the grid
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', 'Run all three')
+  const resetCode = el('button', 'btn', 'Reset code')
+  actions.append(runAll, resetCode)
+  let startOver
+  if (env === 'cloud') { startOver = el('button', 'btn', 'Start over'); actions.append(startOver) }
+  if (root.dataset.server) {
+    const label = el('span', 'seg-label', 'Fake server')
+    const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Fake server speed')
+    const desc = el('div', 'server-desc')
+    const sync = () => {
+      $$('button', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === ctx.mode)))
+      desc.textContent = cfg().text
+    }
+    for (const [k, name] of [['fast', 'Fast'], ['slow', 'Slow'], ['unreliable', 'Unreliable']]) {
+      const b = el('button', '', name); b.dataset.mode = k
+      b.onclick = () => { ctx.mode = k; sync() }
+      seg.append(b)
+    }
+    actions.append(label, seg, desc); sync()
+  }
+  root.before(actions)
+
+  let accountBox
+  if (env === 'cloud') { accountBox = el('div', 'account'); root.after(accountBox) }
+
+  root.innerHTML = ''
+  for (const c of cols) {
+    const col = el('div', 'col')
+    const lang0 = c.variants[0].lang
+    col.style.setProperty('--c', `var(--${lang0})`)
+    const head = el('div', 'col-head')
+    head.append(el('span', 'name', esc(c.label)))
+    if (c.variants.length > 1) {
+      const vg = el('div', 'variant'); vg.setAttribute('role', 'group'); vg.setAttribute('aria-label', 'Script language')
+      c.variants.forEach((v, i) => {
+        const b = el('button', '', LABEL[v.lang]); b.setAttribute('aria-pressed', String(i === 0))
+        b.onclick = () => {
+          if (c.v === i) return
+          c.variants[c.v].code = c.editor.value
+          c.v = i
+          $$('button', vg).forEach((x, j) => x.setAttribute('aria-pressed', String(j === i)))
+          col.style.setProperty('--c', `var(--${v.lang})`)
+          c.editor.set(v.code, v.lang); c.editor.label(`${c.label} code, ${LABEL[v.lang]}`)
+          c.con.reset()
+        }
+        vg.append(b)
+      })
+      head.append(vg)
+    }
+    c.runBtn = el('button', 'run', 'Run'); c.runBtn.onclick = () => runCol(c); head.append(c.runBtn)
+    col.append(head)
+    c.editor = makeEditor(c.variants[0].code, lang0, () => runCol(c))
+    c.editor.label(`${c.label} code`)
+    col.append(c.editor.wrap)
+    if (hasType) {
+      const tr = el('div', 'typerow')
+      if (c.type) tr.innerHTML = `<small>${lang0 === 'py' ? 'Type hints say' : 'TypeScript says'}</small>${hl(c.type, lang0)}`
+      col.append(tr)
+    }
+    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); col.append(out)
+    c.con = new Con(out, !!timeout)
+    if (timeout) { c.timeline = el('div', 'timeline'); col.append(c.timeline) }
+    if (env === 'cloud') { c.state = el('div', 'state'); col.append(c.state) }
+    root.append(col)
+  }
+
+  // ---------- timelines (lesson 2)
+  let tlTimer = 0
+  function renderTimelines() {
+    const now = performance.now()
+    const recs = cols.map((c) => c.rec).filter(Boolean)
+    const ends = recs.flatMap((r) => [...r.reqs.map((q) => q.end ?? now - r.start), r.end ?? now - r.start])
+    const total = Math.max(4000, ...ends) * 1.03
+    const pct = (ms) => (Math.max(0, ms) / total * 100).toFixed(2) + '%'
+    for (const c of cols) {
+      const box = c.timeline, rec = c.rec
+      if (!rec) { box.innerHTML = '<p class="tl-empty">Requests appear here when you run it.</p>'; continue }
+      let h = '<div class="tl-axis">'
+      for (let s = 0; s * 1000 < total * 0.97; s += total > 9000 ? 2 : 1) h += `<span style="left:${pct(s * 1000)}">${s}s</span>`
+      h += '</div>'
+      if (!rec.reqs.length) h += `<p class="tl-empty">${rec.end == null ? 'Waiting…' : 'No requests.'}</p>`
+      for (const q of rec.reqs) {
+        const end = q.end ?? now - rec.start
+        const cls = q.state === 'pending' ? 'pending' : q.state === 'cancelled' ? 'cancelled' : 's' + q.state
+        const late = q.state !== 'pending' && q.state !== 'cancelled' && q.end - q.start > timeout
+        const at = ((q.end ?? 0) / 1000).toFixed(1)
+        const text = q.state === 'pending' ? 'waiting for a response'
+          : q.state === 'cancelled' ? `cancelled at ${at}s`
+          : late ? `HTTP ${q.state} at ${at}s, after its timeout; nobody used it`
+          : `HTTP ${q.state} at ${at}s`
+        h += `<div class="tl-row"><div class="tl-track"><span class="tl-bar ${cls}" style="left:${pct(q.start)};width:${pct(end - q.start)}"></span><span class="tl-to" style="left:${pct(q.start + timeout)}"></span></div><div class="tl-label${late ? ' late' : ''}">Request ${q.n}: ${text}</div></div>`
+      }
+      box.innerHTML = h
+    }
+    const active = recs.some((r) => r.end == null || r.reqs.some((q) => q.end == null))
+    if (active && !tlTimer) tlTimer = setInterval(renderTimelines, 60)
+    if (!active && tlTimer) { clearInterval(tlTimer); tlTimer = 0 }
+  }
+  if (timeout) renderTimelines()
+
+  // ---------- account and state (Terraform and Alchemy lessons)
+  function renderAccount() {
+    const A = ctx.account
+    const rows = [
+      ...[...A.buckets.values()].map((b) => [b.name, 'R2 bucket', b.by]),
+      ...[...A.workers.values()].map((w) => [w.name, 'Worker' + (w.bindings.length ? ', uses ' + w.bindings.map((b) => b.bucket_name ?? b.text).join(', ') : ''), w.by]),
+    ]
+    accountBox.innerHTML = '<h4>In the account now</h4>' + (rows.length
+      ? `<table><tr><th>Name</th><th>Type</th><th>Created by</th></tr>${rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</table>`
+      : '<p>The account is empty.</p>')
+    for (const c of cols) {
+      const lang = c.variants[c.v].lang
+      const wasOpen = c.state.querySelector('details')?.open ?? false
+      if (c.script) c.state.innerHTML = '<p>A script keeps no record of what it created.</p>'
+      else if (lang === 'tf') {
+        const res = Object.values(A.tf.resources)
+        c.state.innerHTML = !A.tf.serial ? '<p>No terraform.tfstate yet.</p>'
+          : `<details${wasOpen ? ' open' : ''}><summary>terraform.tfstate, ${res.length} resource${res.length === 1 ? '' : 's'}</summary><pre>${hl(JSON.stringify({
+            version: 4, serial: A.tf.serial,
+            resources: res.map((r) => ({ mode: 'managed', type: r.type, name: r.name, instances: [{ attributes: { ...r.attrs, ...r.outputs } }] })),
+          }, null, 2), 'js')}</pre></details>`
+      } else if (lang === 'alc') {
+        const es = [...A.alc.state.values()].sort((a, b) => a.seq - b.seq)
+        c.state.innerHTML = !es.length ? '<p>No .alchemy state yet.</p>'
+          : `<details${wasOpen ? ' open' : ''}><summary>.alchemy/, ${es.length} file${es.length === 1 ? '' : 's'}</summary>${es.map((e) => `<pre>${hl(`// .alchemy/${e.app}/${e.stage}/${e.id}.json\n` + JSON.stringify({ kind: `cloudflare::${KINDS[e.kind].label}`, id: e.id, props: e.props, output: e.output }, null, 2), 'js')}</pre>`).join('')}</details>`
+      }
+    }
+  }
+  function newAccount() {
+    ctx.account = makeAccount()
+    if (root.dataset.seed === 'renamed') seedRenamed(ctx.account)
+    ctx.account.onChange = renderAccount
+    renderAccount()
+  }
+  if (env === 'cloud') newAccount()
+
+  // ---------- running
+  async function execute(c) {
+    const v = c.variants[c.v], code = c.editor.value, con = c.con
+    con.raw('$ ' + (v.lang === 'tf' ? 'terraform apply' : `${COMMAND[v.lang]} ${v.file}`), 'cmd')
+    if (env === 'server') {
+      const startRec = () => {
+        con.mark()
+        c.rec = makeRecorder(cfg, () => { if (timeout) renderTimelines() })
+        if (timeout) renderTimelines()
+        return c.rec
+      }
+      if (v.lang === 'js') {
+        const rec = startRec()
+        try { await runJS(code, { console: con.api, fetch: rec.fetch }) } finally { rec.finish() }
+      } else if (v.lang === 'effect') {
+        if (!effectLoaded) { con.info('Loading Effect…'); await loadEffect() }
+        const rec = startRec()
+        try { await runEffect(code, con, rec.fetch) } finally { rec.finish() }
+      } else if (v.lang === 'py') {
+        await runPython(code, con, PY_SERVER, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() })
+      }
+      return
+    }
+    const A = ctx.account
+    if (v.lang === 'js') await runJS(code, { console: con.api, fetch: cloudFetch(A, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token' })
+    else if (v.lang === 'py') await runPython(code, con, PY_CLOUD, () => { pyCtx.account = A })
+    else if (v.lang === 'tf') await tfApply(A, code, con)
+    else if (v.lang === 'alc') {
+      const API = makeAlchemy(A, con)
+      await runJS(code, { console: con.api, alchemy: API.alchemy, R2Bucket: API.R2Bucket, Worker: API.Worker })
+      API.check()
+    }
+  }
+  async function runCol(c) {
+    if (c.busy) return
+    c.busy = true; c.runBtn.disabled = true; c.runBtn.textContent = 'Running'
+    c.con.reset()
+    try { await execute(c) }
+    catch (e) {
+      c.con.err(e.pyLast ?? fmtErr(e))
+      if (e.hint) c.con.raw(e.hint, 'info')
+    } finally { c.busy = false; c.runBtn.disabled = false; c.runBtn.textContent = 'Run' }
+  }
+  runAll.onclick = async () => {
+    runAll.disabled = true
+    try { await Promise.allSettled(cols.map(runCol)) } finally { runAll.disabled = false }
+  }
+  resetCode.onclick = () => cols.forEach((c) => {
+    c.variants.forEach((v, i) => (v.code = c.original[i]))
+    c.editor.set(c.variants[c.v].code, c.variants[c.v].lang)
+  })
+  if (startOver) startOver.onclick = () => { newAccount(); cols.forEach((c) => c.con.reset()) }
+}
+$$('.cmp').forEach(mountCmp)
+
+// warm up Effect so the first run is quick
+setTimeout(() => loadEffect().catch(() => {}), 1000)
+</script>
+</body>
+</html>

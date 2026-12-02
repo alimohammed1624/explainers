@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeltaDB compared with Git and jj</title>
+<meta name="description" content="Zed's DeltaDB compared with Git and Jujutsu: what each records, how references survive edits, and how concurrent edits combine. Hands-on, in your browser.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --git:#d4571e; --jj:#2f7d6d; --ddb:#6e56cf;
+  --you:#0b5cad; --agent:#a3368c; --base:#5b6475;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:40px 0 40px}
+.back{display:inline-block;font-size:15px;color:var(--muted);margin-bottom:40px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
+.sim-note{margin:22px 0 0;max-width:72ch;font-size:15.5px;color:var(--muted);border-left:3px solid var(--ddb);padding:2px 0 2px 14px}
+.fig{margin:48px 0 0}
+.fig-grid{display:grid;grid-template-columns:1fr 1fr 1.5fr;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.fig-col{border-left:1px solid var(--rule);min-width:0}
+.fig-col:first-child{border-left:0}
+.fig-col h2{font-size:16px;margin:0;padding:10px 14px;border-top:3px solid var(--c);display:flex;justify-content:space-between;gap:8px}
+.fig-col h2 span{font-weight:400;color:var(--muted)}
+.fig-col pre{margin:0;padding:12px 14px;font:12.5px/1.7 var(--mono);background:var(--code);border-top:1px solid var(--rule);white-space:pre-wrap;overflow-wrap:anywhere;min-height:100%}
+.fig figcaption{margin-top:16px;color:var(--muted);max-width:70ch}
+.c-git{--c:var(--git)} .c-jj{--c:var(--jj)} .c-ddb{--c:var(--ddb)}
+.toc{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:40px;padding-top:24px;border-top:1px solid var(--rule)}
+.toc a{font-size:15.5px}
+
+/* ---------- parts and lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:56px 0 16px}
+.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.lesson{padding:40px 0 8px}
+.lesson h3{font-size:25px;margin:0 0 10px}
+.takeaways{max-width:74ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.who-you{color:var(--you);font-weight:600} .who-agent{color:var(--agent);font-weight:600}
+
+/* ---------- shared working copy ---------- */
+.shared{margin:22px 0 12px;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.shared-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.shared-head .title{font:500 14px var(--mono)}
+.shared-head .hint{color:var(--muted);font-size:14px}
+.shared-body{display:grid;grid-template-columns:repeat(var(--panes,1),minmax(0,1fr))}
+.pane{min-width:0;border-left:1px solid var(--rule)}
+.pane:first-child{border-left:0}
+.pane label{display:block;font-size:13.5px;color:var(--muted);padding:8px 14px 0}
+textarea.file{display:block;width:100%;border:0;resize:vertical;background:var(--code);font:13px/1.6 var(--mono);color:#1f2328;padding:12px 14px;min-height:120px;tab-size:2}
+textarea.file:focus{outline:0;box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.linesel{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;border-top:1px solid var(--rule);font-size:14px;color:var(--muted)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--rule);align-items:center}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#30394c}
+.btn.small{padding:3px 10px;font-size:13px;border-radius:5px}
+.btn[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- comparison grid ---------- */
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 3;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-top:3px solid var(--c)}
+.col-head .name{font-weight:600;margin-right:auto}
+.term{margin:0;border-top:1px solid var(--rule);background:var(--code);padding:12px 14px;font:12.5px/1.6 var(--mono);color:#1f2328;white-space:pre;max-height:560px;overflow:auto}
+.term .cmd{color:var(--faint)} .term .dim{color:var(--faint)} .term .err{color:var(--bad)} .term .okc{color:var(--ok)} .term .warn{color:var(--warn)}
+.term .hl{background:#fff3c4;border-radius:2px}
+.term .you{color:var(--you)} .term .agent{color:var(--agent)}
+.term .del{color:var(--faint);text-decoration:line-through}
+.colnote{border-top:1px solid var(--rule);padding:10px 14px 12px;font-size:14.5px;color:var(--muted)}
+.colnote p{margin:0}
+.colnote strong{color:var(--ink);font-weight:600}
+.ok-t{color:var(--ok);font-weight:600} .bad-t{color:var(--bad);font-weight:600}
+
+/* thread */
+.thread{list-style:none;margin:0;padding:0}
+.thread li{padding:10px 14px;border-top:1px solid var(--rule);display:flex;gap:12px;align-items:flex-start}
+.thread li:first-child{border-top:0}
+.thread li.future{opacity:.45}
+.thread li.undone .msg{color:var(--muted)}
+.thread li.current{background:#f3f6fb}
+.thread .msg{flex:1;font-size:15px}
+.thread .msg b{font-weight:600}
+.thread .msg small{display:block;color:var(--muted);font-size:13.5px}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.good{color:var(--ok)} .meh{color:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 40px;max-width:1100px}
+.two h4{margin:18px 0 6px;font-size:17px}
+.two p{margin:0}
+.sources{padding-left:20px}
+.sources li{margin:4px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .fig-grid{grid-template-columns:1fr}
+  .fig-col{border-left:0;border-top:1px solid var(--rule)}
+  .fig-col:first-child{border-top:0}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+  .shared-body{grid-template-columns:1fr}
+  .pane{border-left:0;border-top:1px solid var(--rule)}
+  .pane:first-child{border-top:0}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <a class="back" href="index.html">All explainers</a>
+  <h1>DeltaDB compared with Git and jj</h1>
+  <p class="lede">Git records the snapshots you commit. jj also snapshots your files every time you run a jj command. DeltaDB, from the makers of the Zed editor, records every single edit as it happens, along with who made it.</p>
+  <p class="sim-note">The Git and jj columns behave like the real tools: their output was checked against git and jj 0.47.1. The DeltaDB column is a small simulation of the design Zed has published, not DeltaDB itself, which is closed source and runs inside Zed's Delta app (public beta). Sources are listed at the end.</p>
+
+  <figure class="fig">
+    <div class="fig-grid">
+      <div class="fig-col c-git"><h2>Git <span>1 entry</span></h2><pre>4f1c2ab Retry 5 times</pre></div>
+      <div class="fig-col c-jj"><h2>jj <span>3 operations</span></h2><pre>commit 9a1f03c2…   args: jj commit
+snapshot working copy   args: jj commit
+snapshot working copy   args: jj status</pre></div>
+      <div class="fig-col c-ddb"><h2>DeltaDB <span>9 deltas</span></h2><pre><span style="color:var(--you)">you/7</span>    insert "s" at 30
+<span style="color:var(--you)">you/6</span>    insert "e" at 29
+<span style="color:var(--agent)">agent/0</span>  replace "3" with "5" at 21
+<span style="color:var(--you)">you/5</span>    insert "m" at 28
+<span style="color:var(--you)">you/4</span>    insert "i" at 27
+<span style="color:var(--you)">you/3</span>    insert "t" at 26
+<span style="color:var(--you)">you/2</span>    insert " " at 25
+<span style="color:var(--you)">you/1</span>    delete "s" at 24
+<span style="color:var(--you)">you/0</span>    open notes.txt</pre></div>
+    </div>
+    <figcaption>One short session, newest entry first: you typed a word, an agent changed a number, you ran <code>jj status</code> once and committed once. Git keeps the commit. jj keeps a snapshot from each command. DeltaDB keeps each edit and its author. The figure is illustrative and condensed; lesson 1 lets you make your own.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents">
+    <a href="#d1">1. What gets recorded</a><a href="#d2">2. References that survive edits</a>
+    <a href="#d3">3. Two writers at once</a><a href="#d4">4. Agent conversations</a>
+    <a href="#fit">How it fits together</a><a href="#status">Status</a><a href="#sum">Summary</a>
+  </nav>
+</div></header>
+
+<main>
+<section class="part" id="lessons"><div class="wrap">
+  <h2>Hands-on</h2>
+  <div class="prose"><p>Each lesson has one shared file that you edit. The three columns show what each system records about the same edits.</p></div>
+
+  <section class="lesson" id="d1">
+    <h3>1. What gets recorded</h3>
+    <div class="prose"><p>Type in the file, or press <em>Agent edit</em> to let an agent change it. Git notices nothing until you commit. jj takes a snapshot whenever you run any jj command. DeltaDB records each edit the moment it happens.</p></div>
+    <div id="demo1"></div>
+    <ul class="takeaways">
+      <li><span class="lang c-git">Git</span> only knows about the moments you commit. Everything typed in between is gone from history.</li>
+      <li><span class="lang c-jj">jj</span> snapshots the working copy at the start of every jj command, so <code>jj st</code> is enough to save your progress. Edits between two commands still get merged into one snapshot.</li>
+      <li><span class="lang c-ddb">DeltaDB</span> keeps every edit as a delta with an identity, an author and the version it builds on. There is nothing to stage or commit.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="d2">
+    <h3>2. References that survive edits</h3>
+    <div class="prose"><p>A reviewer has commented on line 2. Now change the file: add lines above it, edit the commented line, or delete it. Each column shows what its kind of reference points at now.</p></div>
+    <div id="demo2"></div>
+    <ul class="takeaways">
+      <li><span class="lang c-git">Git</span>: a permalink names a commit and a line number. It always opens the old snapshot, so it never breaks, but it never follows the code either.</li>
+      <li><span class="lang c-jj">jj</span>: a change ID always means the latest version of that change. After a snapshot the same line number can point at different code.</li>
+      <li><span class="lang c-ddb">DeltaDB</span>: the comment is attached to the characters themselves, so it moves with them. Deleted text stays in history, invisible, so the comment can still show what it was about.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="d3">
+    <h3>3. Two writers at once</h3>
+    <div class="prose"><p>You and an agent start from the same file and edit it at the same time. Change either copy, then press <em>Combine both copies</em>. Try editing the same line, then different lines.</p></div>
+    <div id="demo3"></div>
+    <ul class="takeaways">
+      <li><span class="lang c-git">Git</span>: each writer works in their own copy and merges later. When both changed the same lines, the merge stops and asks you to resolve it.</li>
+      <li><span class="lang c-jj">jj</span>: the merge always finishes. The conflict is saved inside the commit, marked <code>(conflict)</code>, and you resolve it whenever you like.</li>
+      <li><span class="lang c-ddb">DeltaDB</span>: every copy applies everyone's deltas and ends up with the same text, in a fixed order. That never stops you, but the combined text isn't always what either writer meant, so someone still has to read it.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="d4">
+    <h3>4. Agent conversations</h3>
+    <div class="prose"><p>Play a short conversation with a coding agent. Each reply edits <code>retry.js</code>. Use the Git and jj buttons whenever you like, then try going back to the file as it was after an earlier message.</p></div>
+    <div id="demo4"></div>
+    <ul class="takeaways">
+      <li><span class="lang c-git">Git</span> and <span class="lang c-jj">jj</span> can only return to versions they recorded. The conversation itself lives in another tool.</li>
+      <li><span class="lang c-ddb">DeltaDB</span> stores the messages and the edits they caused in the same history, so any message is a point you can go back to. Going back adds new deltas; nothing is erased.</li>
+    </ul>
+  </section>
+</div></section>
+
+<section class="part" id="fit"><div class="wrap">
+  <h2>How it fits together</h2>
+  <div class="prose">
+    <p>DeltaDB doesn't replace Git. Zed's description: commits, branches and remotes stay in Git; DeltaDB keeps everything in between. A Delta project needs a Git remote, and teammates who never open Delta still see a normal Git repository.</p>
+    <p>jj is Git-compatible too. By default it keeps a normal <code>.git</code> folder next to its own <code>.jj</code> folder, and it pushes and fetches ordinary Git commits. So the three can sit on the same repository: Git as the shared format, jj as a nicer way to shape commits, and DeltaDB as a record of the edits and agent conversations that led to them.</p>
+    <p>Under the hood, DeltaDB is built on CRDTs (data types that let copies merge without a central coordinator), loosely based on the diamond-types library and adapted to work with Git. Edits are ordered by a causal graph with Lamport timestamps, ties are broken by actor ID, and each character remembers which delta created it. Every client holds a replica, and deltas sync as you type. Each agent thread gets its own isolated worktree, which can be forked.</p>
+  </div>
+</div></section>
+
+<section class="part" id="status"><div class="wrap">
+  <h2>Status, as of December 2026</h2>
+  <div class="prose">
+    <ul>
+      <li>DeltaDB runs inside Zed's Delta app, in public beta since 16 September 2026 on macOS, Linux, Windows and the web. It is free during the beta.</li>
+      <li>DeltaDB's source code has not been published. Zed said in 2025 that it planned to open-source it; there's no date yet.</li>
+      <li>There is a beta <code>delta</code> command-line tool for threads and worktrees, for example <code>delta thread fork</code>, <code>delta worktree mount</code> and <code>delta thread share</code>. There is no command for individual edits; they're recorded automatically.</li>
+      <li>The agent plugin currently supports Claude Code. Others are on the roadmap.</li>
+      <li>"Agent Blame" and "Code Annotations" are listed as coming soon. Zed hasn't published how DeltaDB merges in detail, or its wire format.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="part" id="sum"><div class="wrap">
+  <h2>Summary</h2>
+  <div class="tablewrap"><table>
+    <tr><th></th><th><span class="lang c-git">Git</span></th><th><span class="lang c-jj">jj</span></th><th><span class="lang c-ddb">DeltaDB</span></th></tr>
+    <tr><td>What it records</td><td>Commits you make</td><td>Commits, plus a snapshot at every jj command</td><td>Every edit, message and comment, as deltas</td></tr>
+    <tr><td>Granularity</td><td>Whole snapshots</td><td>Whole snapshots</td><td>Characters</td></tr>
+    <tr><td>Who made each edit</td><td>Per commit (and per line with blame)</td><td>Per change (and per line with <code>jj file annotate</code>)</td><td>Per character</td></tr>
+    <tr><td>References</td><td>Commit and line number</td><td>Change ID and line number</td><td>Anchored to the characters</td></tr>
+    <tr><td>Same lines edited at once</td><td>Merge stops with a conflict</td><td>Conflict stored in the commit</td><td>Copies converge automatically</td></tr>
+    <tr><td>Agent conversations</td><td>Outside version control</td><td>Outside version control</td><td>In the same history</td></tr>
+    <tr><td>Availability</td><td class="good">Everywhere, open source</td><td class="good">Open source, works on any Git repo</td><td>Public beta inside Delta, closed source</td></tr>
+  </table></div>
+  <div class="two">
+    <div><h4>Git</h4><p>The shared format every host and tool understands. Everything else here builds on it.</p></div>
+    <div><h4>jj</h4><p>For shaping commits more easily on top of Git: no staging area, undo for everything, conflicts that don't block you.</p></div>
+    <div><h4>DeltaDB</h4><p>For teams working closely with coding agents who want the edits, the conversations and the review comments kept together, and live.</p></div>
+  </div>
+  <h3 style="margin-top:40px;font-size:20px">Sources</h3>
+  <ul class="sources">
+    <li><a href="https://zed.dev/blog/introducing-deltadb">Introducing DeltaDB</a> (Zed blog, June 2026)</li>
+    <li><a href="https://delta.dev/deltadb">How DeltaDB works</a> (delta.dev)</li>
+    <li><a href="https://zed.dev/blog/delta-public-beta">Delta public beta</a> (Zed blog, September 2026)</li>
+    <li><a href="https://delta.dev/cli">Delta CLI</a> and <a href="https://delta.dev/roadmap">roadmap</a> (delta.dev)</li>
+    <li><a href="https://docs.jj-vcs.dev/latest/">Jujutsu documentation</a></li>
+  </ul>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  Git and jj output on this page is generated by small simulations whose formats were checked against git and jj 0.47.1; hashes and IDs are made up. The DeltaDB column uses a simple RGA-style CRDT to illustrate Zed's published design. DeltaDB's real data structures are based on diamond-types, so its exact ordering of simultaneous inserts can differ. <a href="index.html">All explainers</a>.
+</div></footer>
+
+<script type="module">
+// ================================================================ helpers
+const $ = (s, r = document) => r.querySelector(s)
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+const btn = (label, cls = 'btn small') => { const b = el('button', cls, esc(label)); b.type = 'button'; return b }
+const span = (cls, text) => `<span class="${cls}">${esc(text)}</span>`
+const show = (s) => JSON.stringify(s).slice(1, -1).replace(/\\"/g, '"')
+const quote = (s, max = 40) => { const q = show(s); return '"' + (q.length > max ? q.slice(0, max - 1) + '…' : q) + '"' }
+
+// deterministic fake identifiers
+function fnv(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
+function hex(seed, n) { let out = '', i = 0; while (out.length < n) out += fnv(seed + '|' + i++).toString(16).padStart(8, '0'); return out.slice(0, n) }
+function changeId(seed) { const L = 'klmnopqrstuvwxyz'; let out = '', i = 0; while (out.length < 8) { const h = fnv(seed + '#' + i++); for (let k = 0; k < 8 && out.length < 8; k++) out += L[(h >>> (k * 4)) & 15] } return out }
+function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` }
+const EMAIL = { you: 'you@example.com', agent: 'agent@example.com' }
+let uid = 0
+const nextSeed = (s) => `${s}:${++uid}:${Date.now()}`
+
+// text helpers
+function diffEdit(a, b) {
+  let p = 0
+  while (p < a.length && p < b.length && a[p] === b[p]) p++
+  let s = 0
+  while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++
+  return { pos: p, del: a.length - p - s, ins: b.slice(p, b.length - s) }
+}
+const toLines = (t) => (t.endsWith('\n') ? t.slice(0, -1) : t).split('\n')
+const fromLines = (ls, nl = true) => ls.join('\n') + (nl && ls.length ? '\n' : '')
+
+// ================================================================ CRDT (RGA-style list with Lamport ids)
+// Each character has a unique id {ts, actor}. Inserts name the character they follow.
+// Siblings are ordered by (ts, actor) descending, so every replica that applies the same
+// deltas ends with the same order. Deleted characters stay as invisible tombstones.
+const cmpId = (a, b) => (a.ts !== b.ts ? a.ts - b.ts : a.actor < b.actor ? -1 : a.actor > b.actor ? 1 : 0)
+const key = (id) => `${id.actor}:${id.ts}`
+class Doc {
+  constructor() { this.seq = []; this.map = new Map(); this.clock = 0; this.deltas = []; this.counts = {}; this.frontier = [] }
+  clone() {
+    const d = new Doc()
+    d.clock = this.clock; d.counts = { ...this.counts }; d.frontier = [...this.frontier]; d.deltas = this.deltas.slice()
+    for (const e of this.seq) { const c = { ...e }; d.seq.push(c); d.map.set(key(c.id), c) }
+    return d
+  }
+  text() { let s = ''; for (const e of this.seq) if (!e.del) s += e.ch; return s }
+  visible() { return this.seq.filter((e) => !e.del) }
+  integrate(op, deltaId) {
+    if (op.type === 'ins') {
+      if (this.map.has(key(op.id))) return
+      let i = op.parent ? this.seq.indexOf(this.map.get(key(op.parent))) + 1 : 0
+      while (i < this.seq.length && cmpId(this.seq[i].id, op.id) > 0) i++
+      const e = { id: op.id, ch: op.ch, del: false, delta: deltaId, parent: op.parent, delDelta: null }
+      this.seq.splice(i, 0, e); this.map.set(key(op.id), e)
+      this.clock = Math.max(this.clock, op.id.ts)
+    } else {
+      const e = this.map.get(key(op.target))
+      if (e && !e.del) { e.del = true; e.delDelta = deltaId }
+      this.clock = Math.max(this.clock, op.ts)
+    }
+  }
+  newDelta(actor, extra) {
+    const n = (this.counts[actor] = (this.counts[actor] ?? -1) + 1)
+    return { id: `${actor}/${n}`, author: actor, base: [...this.frontier], ops: [], ...extra }
+  }
+  edit(actor, pos, delCount, text, extra = {}) {
+    if (!delCount && !text) return null
+    const vis = this.visible()
+    const removed = vis.slice(pos, pos + delCount)
+    const d = this.newDelta(actor, { kind: 'edit', pos, removed: removed.map((e) => e.ch).join(''), inserted: text, ...extra })
+    for (const e of removed) d.ops.push({ type: 'del', target: e.id, ts: ++this.clock })
+    let parent = pos > 0 ? vis[pos - 1].id : null
+    for (const ch of text) { const id = { ts: ++this.clock, actor }; d.ops.push({ type: 'ins', id, parent, ch }); parent = id }
+    d.lamport = d.ops[0].type === 'ins' ? d.ops[0].id.ts : d.ops[0].ts
+    this.apply(d)
+    return d
+  }
+  setText(actor, next, extra) { const e = diffEdit(this.text(), next); return this.edit(actor, e.pos, e.del, e.ins, extra) }
+  note(actor, kind, text) { const d = this.newDelta(actor, { kind, text, lamport: ++this.clock }); this.apply(d); return d }
+  apply(d) {
+    if (this.deltas.some((x) => x.id === d.id)) return false
+    for (const op of d.ops) this.integrate(op, d.id)
+    if (d.lamport) this.clock = Math.max(this.clock, d.lamport)
+    this.deltas.push(d)
+    this.frontier = this.frontier.filter((f) => !d.base.includes(f)).concat(d.id)
+    const [a, n] = d.id.split('/'); this.counts[a] = Math.max(this.counts[a] ?? -1, +n)
+    return true
+  }
+  receive(other) { let n = 0; for (const d of other.deltas) if (this.apply(d)) n++; return n }
+}
+function describeDelta(d) {
+  if (d.kind === 'message') return `message ${quote(d.text, 60)}`
+  if (d.kind === 'open' || d.kind === 'comment' || d.kind === 'action') return d.text
+  const at = ` at ${d.pos}`
+  if (d.removed && d.inserted) return `replace ${quote(d.removed)} with ${quote(d.inserted)}${at}`
+  if (d.inserted) return `insert ${quote(d.inserted)}${at}`
+  return `delete ${quote(d.removed)}${at}`
+}
+function deltaLines(deltas, limit = 14) {
+  const out = []
+  const list = deltas.slice().reverse()
+  const w = Math.max(...list.slice(0, limit).map((d) => d.id.length))
+  for (const d of list.slice(0, limit)) {
+    out.push(`<span class="${d.author}">${esc(d.id.padEnd(w))}</span>  ${esc(describeDelta(d))}${d.base.length ? span('dim', `  after ${d.base.join(' + ')}`) : ''}`)
+  }
+  if (list.length > limit) out.push(span('dim', `… ${list.length - limit} older deltas`))
+  return out.join('\n')
+}
+
+// ================================================================ line-based 3-way merge (for Git and jj)
+function lcs(a, b) {
+  const n = a.length, m = b.length
+  const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1))
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+  const pairs = []; let i = 0, j = 0
+  while (i < n && j < m) { if (a[i] === b[j]) { pairs.push([i, j]); i++; j++ } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++ }
+  return pairs
+}
+const same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i])
+function merge3(base, ours, theirs) {
+  const mo = new Map(lcs(base, ours)), mt = new Map(lcs(base, theirs))
+  const chunks = []; let bi = 0, oi = 0, ti = 0
+  for (let i = 0; i <= base.length; i++) {
+    const end = i === base.length
+    if (!end && !(mo.has(i) && mt.has(i) && mo.get(i) >= oi && mt.get(i) >= ti)) continue
+    const oe = end ? ours.length : mo.get(i), te = end ? theirs.length : mt.get(i)
+    const B = base.slice(bi, i), O = ours.slice(oi, oe), T = theirs.slice(ti, te)
+    if (B.length || O.length || T.length) {
+      if (same(O, B)) chunks.push({ ok: T })
+      else if (same(T, B)) chunks.push({ ok: O })
+      else if (same(O, T)) chunks.push({ ok: O })
+      else chunks.push({ conflict: { B, O, T } })
+    }
+    if (!end) chunks.push({ ok: [base[i]] })
+    bi = i + 1; oi = oe + 1; ti = te + 1
+  }
+  return chunks
+}
+function lineDiff(a, b) {
+  const pairs = lcs(a, b); const out = []; let i = 0, j = 0
+  for (const [pi, pj] of [...pairs, [a.length, b.length]]) {
+    while (i < pi) out.push('-' + a[i++])
+    while (j < pj) out.push('+' + b[j++])
+    if (pi < a.length) { out.push(' ' + a[pi]); i = pi + 1; j = pj + 1 }
+  }
+  return out
+}
+
+// ================================================================ shared building blocks
+function makeShared(container, { title, hint, panes }) {
+  const box = el('div', 'shared')
+  const head = el('div', 'shared-head', `<span class="title">${esc(title)}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}`)
+  const body = el('div', 'shared-body'); body.style.setProperty('--panes', panes.length)
+  const areas = panes.map((p) => {
+    const pane = el('div', 'pane')
+    const id = 'ta-' + Math.random().toString(36).slice(2, 8)
+    if (p.label) pane.append(el('label', '', `${esc(p.label)}`))
+    const ta = el('textarea', 'file'); ta.id = id; ta.spellcheck = false; ta.value = p.value ?? ''; ta.rows = p.rows ?? 6
+    ta.setAttribute('aria-label', p.aria ?? p.label ?? title)
+    if (p.label) pane.querySelector('label').htmlFor = id
+    pane.append(ta); body.append(pane)
+    return ta
+  })
+  const row = el('div', 'btnrow')
+  box.append(head, body, row); container.append(box)
+  return { box, head, areas, row }
+}
+function makeCmp(container) {
+  const cmp = el('div', 'cmp')
+  const cols = {}
+  for (const [k, name] of [['git', 'Git'], ['jj', 'jj'], ['ddb', 'DeltaDB']]) {
+    const col = el('div', `col c-${k}`)
+    const head = el('div', 'col-head', `<span class="name">${name}</span>`)
+    const term = el('pre', 'term'); term.setAttribute('aria-live', 'polite'); term.tabIndex = 0
+    term.setAttribute('aria-label', `${name} output`)
+    const note = el('div', 'colnote')
+    col.append(head, term, note); cmp.append(col)
+    cols[k] = { col, head, term, note }
+  }
+  container.append(cmp)
+  return cols
+}
+
+// ---------- a tiny Git model: commits on one branch, plus a working copy
+class GitRepo {
+  constructor(file, text, msg = 'Add ' + file) { this.file = file; this.commits = []; this.commit(text, msg) }
+  commit(text, msg) { const h = hex(nextSeed('git' + text), 40); this.commits.push({ hash: h, short: h.slice(0, 7), msg, text }); return this.commits.at(-1) }
+  get head() { return this.commits.at(-1) }
+  logOneline() { return this.commits.slice().reverse().map((c) => `${span('warn', c.short)} ${esc(c.msg)}`).join('\n') }
+}
+
+// ---------- a tiny jj model: one working-copy change, snapshots and an operation log
+class JjRepo {
+  constructor(file, text, desc) {
+    this.file = file; this.ops = []
+    this.parent = { change: changeId(nextSeed('p')), commit: hex(nextSeed('pc'), 8), desc, text }
+    this.newWorkingCopy()
+    this.snapText = text
+    this.op('add workspace \'default\'', null)
+  }
+  newWorkingCopy() { this.wc = { change: changeId(nextSeed('wc')), commit: hex(nextSeed('wcc'), 8), desc: '' } }
+  op(desc, args) { this.ops.push({ id: hex(nextSeed('op'), 12), desc, args, at: Date.now() }) }
+  // Every jj command starts by snapshotting the working copy if files changed.
+  snapshot(text, args) {
+    if (text === this.snapText) return false
+    this.wc.commit = hex(nextSeed('snap' + text), 8)
+    this.snapText = text
+    this.op('snapshot working copy', args)
+    return true
+  }
+  opLog(limit = 4) {
+    const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 1 ? 'now' : s === 1 ? '1 second ago' : s < 60 ? `${s} seconds ago` : `${Math.round(s / 60)} minutes ago` }
+    const list = this.ops.slice().reverse().slice(0, limit)
+    const lines = []
+    list.forEach((o, i) => {
+      const sym = i === 0 ? '@' : '○', bar = i === list.length - 1 && this.ops.length <= limit ? ' ' : '│'
+      const ws = o.desc.startsWith('add workspace') ? '' : ' default@'
+      lines.push(`${sym}  ${span('warn', o.id)} you@laptop${ws} ${ago(o.at)}, lasted ${o.desc.startsWith('add workspace') || o.desc.startsWith('commit') ? 'less than a microsecond' : '1 millisecond'}`)
+      lines.push(`${bar}  ${esc(o.desc)}`)
+      if (o.args) lines.push(`${bar}  ${span('dim', 'args: ' + o.args)}`)
+    })
+    return lines.join('\n')
+  }
+}
+
+// ================================================================ Lesson 1: what gets recorded
+function lesson1() {
+  const root = $('#demo1')
+  const START = 'Plan for the fetcher:\n- call the API\n- retry 3 times\n'
+  const AGENT_EDITS = [
+    (t) => t.replace('retry 3 times', 'retry 5 times'),
+    (t) => t + '- log every failure\n',
+    (t) => t.replace('call the API', 'call the API with a timeout'),
+  ]
+  let doc, git, jj, agentStep, lastText, lastGitOut, lastJjOut
+  const shared = makeShared(root, { title: 'notes.txt', hint: 'Shared working copy. Type here.', panes: [{ aria: 'notes.txt, editable', rows: 6 }] })
+  const ta = shared.areas[0]
+  const agentBtn = btn('Agent edit', 'btn'), resetBtn = btn('Start over', 'btn')
+  shared.row.append(agentBtn, resetBtn)
+  const cols = makeCmp(root)
+  const gitCommit = btn('git commit'), jjSt = btn('jj st'), jjCommit = btn('jj commit')
+  cols.git.head.append(gitCommit); cols.jj.head.append(jjSt, jjCommit)
+  cols.ddb.head.append(el('span', 'dim', '<small style="color:var(--muted)">Nothing to press</small>'))
+
+  function reset() {
+    doc = new Doc(); doc.note('you', 'open', 'open notes.txt'); doc.setText('you', START, { note: 'initial text' })
+    git = new GitRepo('notes.txt', START, 'Add notes')
+    jj = new JjRepo('notes.txt', START, 'Add notes')
+    agentStep = 0; lastText = START; ta.value = START
+    lastGitOut = ''; lastJjOut = ''
+    render()
+  }
+  function edited(actor) {
+    const t = ta.value
+    if (t === lastText) return
+    const e = diffEdit(lastText, t)
+    doc.edit(actor, e.pos, e.del, e.ins)
+    lastText = t
+    render()
+  }
+  ta.addEventListener('input', () => edited('you'))
+  agentBtn.onclick = () => {
+    const before = ta.value
+    let after = AGENT_EDITS[agentStep % AGENT_EDITS.length](before)
+    if (after === before) after = before + (before && !before.endsWith('\n') ? '\n' : '') + `- agent note ${agentStep + 1}\n`
+    agentStep++
+    ta.value = after
+    edited('agent')
+  }
+  resetBtn.onclick = reset
+  gitCommit.onclick = () => {
+    const t = ta.value
+    if (t === git.head.text) lastGitOut = `${span('cmd', '$ git commit -am "Update notes"')}\nOn branch main\nnothing to commit, working tree clean`
+    else {
+      const c = git.commit(t, 'Update notes')
+      const d = lineDiff(toLines(git.commits.at(-2).text), toLines(t))
+      const ins = d.filter((l) => l[0] === '+').length, del = d.filter((l) => l[0] === '-').length
+      const parts = ['1 file changed']
+      if (ins) parts.push(`${ins} insertion${ins === 1 ? '' : 's'}(+)`)
+      if (del) parts.push(`${del} deletion${del === 1 ? '' : 's'}(-)`)
+      lastGitOut = `${span('cmd', '$ git commit -am "Update notes"')}\n[main ${c.short}] Update notes\n ${parts.join(', ')}`
+    }
+    render()
+  }
+  jjSt.onclick = () => {
+    const t = ta.value
+    const changed = jj.snapshot(t, 'jj status')
+    const head = `Working copy  (@) : ${jj.wc.change} ${jj.wc.commit} ${jj.wc.desc || '(no description set)'}\nParent commit (@-): ${jj.parent.change} ${jj.parent.commit} ${jj.parent.desc}`
+    lastJjOut = `${span('cmd', '$ jj st')}\n` + (t !== jj.parent.text ? `Working copy changes:\nM notes.txt\n` : 'The working copy has no changes.\n') + esc(head)
+    if (!changed) lastJjOut += '\n' + span('dim', '(files unchanged since the last command, so no new snapshot)')
+    render()
+  }
+  jjCommit.onclick = () => {
+    const t = ta.value
+    jj.snapshot(t, "jj commit -m 'Update notes'")
+    jj.op(`commit ${jj.wc.commit}${hex(jj.wc.commit, 32)}`, "jj commit -m 'Update notes'")
+    const described = { change: jj.wc.change, commit: hex(nextSeed('desc' + t), 8), desc: 'Update notes', text: t }
+    jj.parent = described
+    jj.newWorkingCopy()
+    jj.snapText = t
+    lastJjOut = `${span('cmd', "$ jj commit -m 'Update notes'")}\n` + esc(`Working copy  (@) now at: ${jj.wc.change} ${jj.wc.commit} (empty) (no description set)\nParent commit (@-)      : ${described.change} ${described.commit} Update notes`)
+    render()
+  }
+  function render() {
+    const t = ta.value
+    const dirty = t !== git.head.text
+    cols.git.term.innerHTML = `${span('cmd', '$ git log --oneline')}\n${git.logOneline()}\n\n${span('cmd', '$ git status --short')}\n${dirty ? ' M notes.txt' : span('dim', '(clean)')}` + (lastGitOut ? `\n\n${lastGitOut}` : '')
+    cols.git.note.innerHTML = `<p><strong>${git.commits.length} commit${git.commits.length === 1 ? '' : 's'}</strong>. ${dirty ? 'Your latest edits exist only in the file on disk.' : 'Everything is committed.'}</p>`
+    const snapshots = jj.ops.filter((o) => o.desc === 'snapshot working copy').length
+    cols.jj.term.innerHTML = `${span('cmd', '$ jj op log --limit 4')}\n${jj.opLog(4)}` + (lastJjOut ? `\n\n${lastJjOut}` : '')
+    const pending = t !== jj.snapText
+    cols.jj.note.innerHTML = `<p><strong>${snapshots} snapshot${snapshots === 1 ? '' : 's'}</strong> so far. ${pending ? 'Your latest edits will be snapshotted by the next jj command.' : 'The last snapshot matches the file.'}</p>`
+    const edits = doc.deltas.filter((d) => d.kind === 'edit').length
+    cols.ddb.term.innerHTML = deltaLines(doc.deltas)
+    cols.ddb.note.innerHTML = `<p><strong>${doc.deltas.length} deltas</strong>, ${edits} of them edits: ${doc.deltas.filter((d) => d.author === 'you' && d.kind === 'edit').length} by <span class="who-you">you</span>, ${doc.deltas.filter((d) => d.author === 'agent').length} by <span class="who-agent">agent</span>. Each records its author and the deltas it builds on.</p>`
+  }
+  reset()
+}
+
+// ================================================================ Lesson 2: references that survive edits
+function lesson2() {
+  const root = $('#demo2')
+  const START = 'function retry(fn) {\n  for (let i = 0; i < 3; i++) {\n    try { return fn() } catch {}\n  }\n}\n'
+  let doc, git, jjChange, jjCommitAtComment, jjSnap, line, anchor, lastText, commentGit, commentText
+  const shared = makeShared(root, { title: 'retry.js', hint: 'Edit freely, or use the buttons.', panes: [{ aria: 'retry.js, editable', rows: 7 }] })
+  const ta = shared.areas[0]
+  const sel = el('div', 'linesel')
+  shared.box.insertBefore(sel, shared.row)
+  const addTop = btn('Add 2 lines at the top', 'btn'), editIn = btn('Edit the commented line', 'btn'), delLine = btn('Delete the commented line', 'btn'), reset = btn('Start over', 'btn')
+  shared.row.append(addTop, editIn, delLine, reset)
+  const cols = makeCmp(root)
+  const gitCommit = btn('git commit'), jjSt = btn('jj st')
+  cols.git.head.append(gitCommit); cols.jj.head.append(jjSt)
+
+  function anchorRange() {
+    const ids = [anchor.start, anchor.end].map((id) => doc.seq.indexOf(doc.map.get(key(id))))
+    return doc.seq.slice(ids[0], ids[1] + 1)
+  }
+  function renderSel() {
+    const n = toLines(START).length
+    sel.innerHTML = '<span>Comment "Why 3 tries?" on line:</span>'
+    for (let i = 1; i <= n; i++) {
+      const b = btn(String(i)); b.setAttribute('aria-pressed', String(i === line)); b.setAttribute('aria-label', `Comment on line ${i}`)
+      b.onclick = () => { comment(i) }
+      sel.append(b)
+    }
+    sel.append(el('span', '', '<small>(picking a line starts over)</small>'))
+  }
+  function comment(n) {
+    doc = new Doc(); doc.setText('you', START, { note: 'initial text' })
+    lastText = START; ta.value = START
+    git = new GitRepo('retry.js', START, 'Add retry helper')
+    commentGit = git.head
+    jjChange = changeId(nextSeed('l2'))
+    jjCommitAtComment = hex(nextSeed('l2c'), 8)
+    jjSnap = { commit: jjCommitAtComment, text: START }
+    line = n
+    commentText = toLines(START)[n - 1]
+    // anchor to the first and last character of the line (not the newline)
+    const vis = doc.visible()
+    let off = 0; for (let i = 0; i < n - 1; i++) off += toLines(START)[i].length + 1
+    const len = Math.max(1, commentText.length)
+    anchor = { start: vis[off].id, end: vis[off + len - 1].id }
+    doc.note('reviewer', 'comment', `comment "Why 3 tries?" anchored to ${quote(commentText.trim())}`)
+    renderSel(); render()
+  }
+  function applyEdit(pos, del, ins) {
+    const t = ta.value
+    ta.value = t.slice(0, pos) + ins + t.slice(pos + del)
+    doc.edit('you', pos, del, ins); lastText = ta.value; render()
+  }
+  function edited() {
+    const t = ta.value
+    if (t === lastText) return
+    const e = diffEdit(lastText, t)
+    doc.edit('you', e.pos, e.del, e.ins); lastText = t; render()
+  }
+  ta.addEventListener('input', edited)
+  addTop.onclick = () => applyEdit(0, 0, '// Retries a flaky call.\n// Used by the fetcher.\n')
+  editIn.onclick = () => {
+    const r = anchorRange().filter((e) => !e.del)
+    if (!r.length) return
+    const vis = doc.visible()
+    const idx = vis.indexOf(r[0]), seg = r.map((e) => e.ch).join('')
+    const nums = [...seg.matchAll(/\d+/g)]
+    if (nums.length) { const m = nums.at(-1); applyEdit(idx + m.index, m[0].length, String(+m[0] + 2)) }
+    else applyEdit(idx + seg.length, 0, ' // edited')
+  }
+  delLine.onclick = () => {
+    const r = anchorRange().filter((e) => !e.del)
+    if (!r.length) return
+    const vis = doc.visible(), t = ta.value
+    let a = vis.indexOf(r[0]), b = vis.indexOf(r.at(-1)) + 1
+    while (a > 0 && t[a - 1] !== '\n') a--
+    while (b < t.length && t[b] !== '\n') b++
+    if (b < t.length) b++
+    applyEdit(a, b - a, '')
+  }
+  reset.onclick = () => comment(2)
+  gitCommit.onclick = () => { if (ta.value !== git.head.text) git.commit(ta.value, 'Update retry helper'); render() }
+  jjSt.onclick = () => { if (ta.value !== jjSnap.text) jjSnap = { commit: hex(nextSeed('l2s' + ta.value), 8), text: ta.value }; render() }
+  const lineAt = (text, n) => toLines(text)[n - 1]
+  function render() {
+    const t = ta.value
+    const atHead = lineAt(git.head.text, line)
+    const moved = atHead !== commentText
+    cols.git.term.innerHTML = `${span('dim', 'Comment saved as a permalink:')}\ngithub.com/you/app/blob/${span('warn', commentGit.short)}/retry.js#L${line}\n\n${span('dim', 'Opens (the file as of ' + commentGit.short + '):')}\n${line}  ${esc(commentText)}\n\n${span('dim', `Line ${line} at the latest commit (${git.head.short}):`)}\n${atHead === undefined ? span('dim', '(file has fewer lines)') : `${line}  <span class="${moved ? 'hl' : ''}">${esc(atHead)}</span>`}`
+    cols.git.note.innerHTML = git.commits.length === 1
+      ? `<p>The permalink is pinned to commit <code>${commentGit.short}</code>. Your edits aren't committed yet, so nothing has changed for Git. Press <em>git commit</em>.</p>`
+      : `<p>The permalink still opens the old snapshot. ${moved ? '<span class="bad-t">Line ' + line + ' in the latest commit is different code.</span>' : 'Line ' + line + ' in the latest commit happens to be the same code.'}</p>`
+    const now = lineAt(jjSnap.text, line), jmoved = now !== commentText
+    cols.jj.term.innerHTML = `${span('dim', 'Comment refers to change')} ${span('warn', jjChange)}${span('dim', ', line ' + line)}\n\n${span('dim', `$ jj file show -r ${jjChange} retry.js`)}\n${span('dim', '(latest version of the change, line ' + line + ')')}\n${now === undefined ? span('dim', '(file has fewer lines)') : `${line}  <span class="${jmoved ? 'hl' : ''}">${esc(now)}</span>`}\n\n${span('dim', `$ jj file show -r ${jjCommitAtComment} retry.js`)}\n${span('dim', '(the exact commit that was reviewed, line ' + line + ')')}\n${line}  ${esc(commentText)}`
+    cols.jj.note.innerHTML = jjSnap.text === START
+      ? `<p>You're editing the working-copy change <code>${jjChange}</code>. Nothing is snapshotted until a jj command runs. Press <em>jj st</em>.</p>`
+      : `<p>The change ID follows the change as it's rewritten, but line numbers don't follow code. ${jmoved ? '<span class="bad-t">Line ' + line + ' is now different code.</span>' : 'Line ' + line + ' is still the same code.'} The old commit ID still shows the reviewed version.</p>`
+    // DeltaDB: resolve the anchor through the characters
+    const range = anchorRange(), live = range.filter((e) => !e.del)
+    let html
+    if (live.length && live.some((e) => e.ch.trim())) {
+      const before = doc.visible().indexOf(live[0])
+      const lineNo = doc.text().slice(0, before).split('\n').length
+      const lines = toLines(doc.text())
+      const lastLine = doc.text().slice(0, doc.visible().indexOf(live.at(-1))).split('\n').length
+      const shown = []
+      for (let i = lineNo; i <= lastLine; i++) shown.push(`${i}  ${esc(lines[i - 1])}`)
+      html = `${span('dim', 'Comment anchored to the characters of')}\n${quote(commentText.trim())}\n\n${span('dim', 'Those characters are now at:')}\n<span class="hl">${shown.join('\n')}</span>`
+      const changed = live.map((e) => e.ch).join('') !== commentText || range.length !== live.length
+      cols.ddb.note.innerHTML = `<p><span class="ok-t">The comment follows the code</span> to line ${lineNo}. ${changed ? 'The anchored text was edited; the comment stays on what remains of it.' : ''}</p>`
+    } else {
+      const killer = range.find((e) => e.delDelta && e.ch.trim())?.delDelta ?? range.find((e) => e.delDelta)?.delDelta
+      const lastSeen = range.filter((e) => e.delDelta === killer)
+      const writers = [...new Set(lastSeen.map((e) => e.delta))].join(' and ')
+      html = `${span('dim', 'Comment anchored to the characters of')}\n${quote(commentText.trim())}\n\n${span('err', live.length ? 'Only whitespace from them is left.' : 'Those characters are deleted now.')}\n${span('dim', 'History still has them, as they were when deleted:')}\n<span class="del">${esc(lastSeen.map((e) => e.ch).join(''))}</span>\n${span('dim', `written by ${writers}, deleted by ${killer}`)}`
+      cols.ddb.note.innerHTML = '<p>The text is gone from the file, but it is kept invisibly in history, so the comment can still show exactly what it was about and which edit removed it.</p>'
+    }
+    cols.ddb.term.innerHTML = html
+  }
+  comment(2)
+}
+
+// ================================================================ Lesson 3: two writers at once
+function lesson3() {
+  const root = $('#demo3')
+  const BASE = 'name = "fetcher"\nretries = 3\nbackoff = "100ms"\ntimeout = "2s"\n'
+  const PRESETS = {
+    same: { you: 'name = "fetcher"\nretries = 5\nbackoff = "100ms"\ntimeout = "2s"\n', agent: 'name = "fetcher"\nretries = 10\nbackoff = "100ms"\ntimeout = "2s"\n' },
+    different: { you: 'name = "fetcher"\nretries = 5\nbackoff = "100ms"\ntimeout = "2s"\n', agent: 'name = "fetcher"\nretries = 3\nbackoff = "100ms"\ntimeout = "10s"\n' },
+  }
+  let baseDoc, you, agent, lastYou, lastAgent, ids
+  const shared = makeShared(root, { title: 'config.toml', hint: 'Both copies start from the same version.', panes: [
+    { label: 'Your copy', rows: 5 }, { label: "Agent's copy", rows: 5 },
+  ] })
+  const [taYou, taAgent] = shared.areas
+  const go = btn('Combine both copies', 'btn primary'), sameB = btn('Example: same line', 'btn'), diffB = btn('Example: different lines', 'btn')
+  shared.row.append(go, sameB, diffB)
+  const cols = makeCmp(root)
+
+  function load(p) {
+    baseDoc = new Doc(); baseDoc.setText('base', BASE, { note: 'shared starting version' })
+    you = baseDoc.clone(); agent = baseDoc.clone()
+    taYou.value = BASE; taAgent.value = BASE; lastYou = BASE; lastAgent = BASE
+    taYou.value = p.you; typed(taYou)
+    taAgent.value = p.agent; typed(taAgent)
+    ids = {
+      base: { change: changeId(nextSeed('b')), commit: hex(nextSeed('bc'), 8) },
+      you: { change: changeId(nextSeed('y')), commit: hex(nextSeed('yc'), 8), git: hex(nextSeed('yg'), 7) },
+      agent: { change: changeId(nextSeed('a')), commit: hex(nextSeed('ac'), 8), git: hex(nextSeed('ag'), 7) },
+      merge: { change: changeId(nextSeed('m')), commit: hex(nextSeed('mc'), 8) },
+    }
+    idle()
+  }
+  function typed(ta) {
+    const mine = ta === taYou
+    const d = mine ? you : agent, prev = mine ? lastYou : lastAgent
+    if (ta.value === prev) return
+    const e = diffEdit(prev, ta.value)
+    d.edit(mine ? 'you' : 'agent', e.pos, e.del, e.ins)
+    if (mine) lastYou = ta.value; else lastAgent = ta.value
+  }
+  taYou.addEventListener('input', () => { typed(taYou); idle() })
+  taAgent.addEventListener('input', () => { typed(taAgent); idle() })
+  sameB.onclick = () => load(PRESETS.same)
+  diffB.onclick = () => load(PRESETS.different)
+  function idle() {
+    for (const k of ['git', 'jj', 'ddb']) cols[k].note.innerHTML = '<p>Press <em>Combine both copies</em>.</p>'
+    cols.git.term.innerHTML = `${span('dim', 'Two branches:')}\n  main   ${span('warn', ids.you.git)} Your edit\n  agent  ${span('warn', ids.agent.git)} Agent edit`
+    cols.jj.term.innerHTML = `${span('dim', 'Two changes on the same parent:')}\n  ${ids.you.change} Your edit\n  ${ids.agent.change} Agent edit`
+    cols.ddb.term.innerHTML = `${span('dim', 'Two replicas, each with its own deltas:')}\n<span class="you">you</span>    ${you.deltas.filter((d) => d.author === 'you').length} deltas not yet sent\n<span class="agent">agent</span>  ${agent.deltas.filter((d) => d.author === 'agent').length} deltas not yet sent`
+  }
+  go.onclick = () => {
+    const B = toLines(BASE), O = toLines(taYou.value), T = toLines(taAgent.value)
+    const chunks = merge3(B, O, T)
+    const conflicts = chunks.filter((c) => c.conflict)
+    // ---------- Git
+    let g = `${span('cmd', '$ git merge agent')}\n`
+    const stat = (from, to) => {
+      const d = lineDiff(from, to), ins = d.filter((l) => l[0] === '+').length, del = d.filter((l) => l[0] === '-').length
+      const parts = ['1 file changed']; if (ins) parts.push(`${ins} insertion${ins === 1 ? '' : 's'}(+)`); if (del) parts.push(`${del} deletion${del === 1 ? '' : 's'}(-)`)
+      return ins + del ? ` config.toml | ${ins + del} ${'+'.repeat(ins)}${'-'.repeat(del)}\n ${parts.join(', ')}` : ''
+    }
+    if (same(T, B)) {
+      g += 'Already up to date.'
+      cols.git.note.innerHTML = '<p>The agent changed nothing, so there is nothing to merge.</p>'
+    } else if (same(O, B)) {
+      g += `Updating ${ids.you.git}..${ids.agent.git}\nFast-forward\n${stat(O, T)}\n\n${span('cmd', '$ cat config.toml')}\n${esc(fromLines(T))}`
+      cols.git.note.innerHTML = '<p><span class="ok-t">Fast-forward.</span> You changed nothing, so Git just moves to the agent\'s version.</p>'
+    } else if (!conflicts.length) {
+      const merged = chunks.flatMap((c) => c.ok)
+      const st = stat(O, merged)
+      g += "Auto-merging config.toml\nMerge made by the 'ort' strategy." + (st ? '\n' + st : '')
+      g += `\n\n${span('cmd', '$ cat config.toml')}\n${merged.length && merged.join('') !== '' ? esc(fromLines(merged)) : span('dim', '(empty file)')}`
+      cols.git.note.innerHTML = same(O, T)
+        ? '<p><span class="ok-t">Merged cleanly.</span> Both copies made the same change.</p>'
+        : '<p><span class="ok-t">Merged cleanly.</span> The two writers changed lines that aren\'t next to each other.</p>'
+    } else {
+      g += `Auto-merging config.toml\n${span('err', 'CONFLICT (content): Merge conflict in config.toml')}\nAutomatic merge failed; fix conflicts and then commit the result.\n\n${span('cmd', '$ cat config.toml')}\n`
+      g += chunks.map((c) => c.ok ? esc(c.ok.map((l) => l + '\n').join('')) : span('err', '<<<<<<< HEAD') + '\n' + esc(c.conflict.O.map((l) => l + '\n').join('')) + span('err', '=======') + '\n' + esc(c.conflict.T.map((l) => l + '\n').join('')) + span('err', '>>>>>>> agent') + '\n').join('')
+      cols.git.note.innerHTML = '<p><span class="bad-t">The merge stopped.</span> Git is now mid-merge: you have to fix the file, <code>git add</code> it and commit before doing anything else. Changes on neighbouring lines conflict too.</p>'
+    }
+    cols.git.term.innerHTML = g
+    // ---------- jj
+    const conflicted = conflicts.length > 0
+    const t = stamp()
+    let j = `${span('cmd', `$ jj new ${ids.you.change} ${ids.agent.change} -m "Merge"`)}\n`
+    j += esc(`Working copy  (@) now at: ${ids.merge.change} ${ids.merge.commit} ${conflicted ? '(conflict) ' : ''}(empty) Merge\nParent commit (@-)      : ${ids.you.change} ${ids.you.commit} Your edit\nParent commit (@-)      : ${ids.agent.change} ${ids.agent.commit} Agent edit\n`)
+    if (conflicted) j += `${span('warn', 'Warning: There are unresolved conflicts at these paths:')}\nconfig.toml    2-sided conflict\n`
+    j += `\n${span('cmd', '$ jj log')}\n`
+    j += esc(`@    ${ids.merge.change} you@example.com ${t} ${ids.merge.commit}${conflicted ? ' (conflict)' : ''}\n├─╮  (empty) Merge\n│ ○  ${ids.agent.change} agent@example.com ${t} ${ids.agent.commit}\n│ │  Agent edit\n○ │  ${ids.you.change} you@example.com ${t} ${ids.you.commit}\n├─╯  Your edit\n○  ${ids.base.change} you@example.com ${t} ${ids.base.commit}\n│  Add config\n◆  zzzzzzzz root() 00000000\n`)
+    j += `\n${span('cmd', '$ cat config.toml')}\n`
+    let k = 0
+    j += chunks.map((c) => {
+      if (c.ok) return esc(c.ok.map((l) => l + '\n').join(''))
+      k++
+      const { B: cb, O: co, T: ct } = c.conflict
+      return span('err', `<<<<<<< conflict ${k} of ${conflicts.length}`) + '\n' +
+        esc(`%%%%%%% diff from: ${ids.base.change} ${ids.base.commit} "Add config"\n\\\\\\\\\\\\\\        to: ${ids.you.change} ${ids.you.commit} "Your edit"\n`) +
+        esc(lineDiff(cb, co).map((l) => l + '\n').join('')) +
+        esc(`+++++++ ${ids.agent.change} ${ids.agent.commit} "Agent edit"\n`) + esc(ct.map((l) => l + '\n').join('')) +
+        span('err', `>>>>>>> conflict ${k} of ${conflicts.length} ends`) + '\n'
+    }).join('')
+    cols.jj.term.innerHTML = j
+    cols.jj.note.innerHTML = conflicted
+      ? '<p><span class="bad-t">The merge commit holds the conflict</span>, but jj didn\'t stop. You can keep working and resolve it later, then <code>jj squash</code> the fix in.</p>'
+      : '<p><span class="ok-t">Merged cleanly</span> into a new merge commit.</p>'
+    // ---------- DeltaDB
+    const a = you.clone(), b = agent.clone()
+    const sentY = a.receive(agent), sentA = b.receive(you)
+    const ta = a.text(), tb = b.text()
+    const youOnly = you.deltas.filter((d) => d.author === 'you'), agentOnly = agent.deltas.filter((d) => d.author === 'agent')
+    let h = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receives ${sentY}: ${esc(agentOnly.map((d) => d.id).join(', ') || 'none')}\n<span class="agent">agent</span> receives ${sentA}: ${esc(youOnly.map((d) => d.id).join(', ') || 'none')}\n\n`
+    h += `${span('dim', 'Both replicas now read' + (ta === tb ? ' the same text:' : ' (mismatch!)'))}\n`
+    h += a.visible().map((e) => e.delta.startsWith('base') ? esc(e.ch) : `<span class="${e.delta.split('/')[0]}">${esc(e.ch)}</span>`).join('')
+    // explain the first place where both inserted after the same character
+    const tie = findSiblingRace(a)
+    if (tie) {
+      const [first, second] = tie
+      const reason = first.id.ts !== second.id.ts
+        ? `the insert by "${first.id.actor}" has the higher Lamport timestamp (${first.id.ts} vs ${second.id.ts}), so it goes first`
+        : `both have Lamport timestamp ${first.id.ts}, so the tie is broken by actor ID: "${first.id.actor}" sorts before "${second.id.actor}"`
+      h += `\n${span('dim', `Both inserted text in the same place. Each insert's first character has an ID (timestamp, actor); ${reason}.`)}`
+    }
+    cols.ddb.term.innerHTML = h
+    const sameText = ta === tb
+    const retyped = [['you', O, youOnly], ['agent', T, agentOnly]].filter(([, L, ds]) => same(L, B) && ds.length).map(([w]) => w)
+    cols.ddb.note.innerHTML = `<p>${sameText ? '<span class="ok-t">Both copies converged</span> on identical text, whatever order the deltas arrive in.' : '<span class="bad-t">The copies differ.</span>'} ${conflicted ? 'Converging isn\'t the same as being right, though: read the combined line before trusting it.' : ''}${retyped.length ? ` The ${retyped.join(' and ')} copy looks unchanged, but it was edited and changed back. Git and jj compare snapshots, so they see no change; DeltaDB recorded the retyped characters as new edits.` : ''}</p>`
+  }
+  function findSiblingRace(d) {
+    const firstByDelta = new Map()
+    for (const e of d.seq) { if (e.del || e.delta.startsWith('base')) continue; if (!firstByDelta.has(e.delta)) firstByDelta.set(e.delta, e) }
+    const heads = [...firstByDelta.values()]
+    for (let i = 0; i < heads.length; i++) for (let j = i + 1; j < heads.length; j++) {
+      const x = heads[i], y = heads[j]
+      if (x.id.actor === y.id.actor) continue
+      const px = x.parent ? key(x.parent) : 'root', py = y.parent ? key(y.parent) : 'root'
+      if (px === py) return cmpId(x.id, y.id) > 0 ? [x, y] : [y, x]
+    }
+    return null
+  }
+  load(PRESETS.same)
+}
+
+// ================================================================ Lesson 4: agent conversations
+function lesson4() {
+  const root = $('#demo4')
+  const STEPS = [
+    { ask: 'Add a retry helper to retry.js.', reply: 'Added retry() with 3 attempts.',
+      edit: () => 'export async function retry(fn) {\n  for (let i = 0; i < 3; i++) {\n    try { return await fn() } catch (e) {}\n  }\n}\n' },
+    { ask: 'Wait a bit between attempts.', reply: 'Added a 100 ms pause after each failure.',
+      edit: (t) => t.replace('catch (e) {}', 'catch (e) { await sleep(100) }') },
+    { ask: 'Log every failure too.', reply: 'Each failure is now logged before the pause.',
+      edit: (t) => t.replace('catch (e) { await sleep(100) }', 'catch (e) {\n      console.warn(e)\n      await sleep(100)\n    }') },
+  ]
+  let doc, states, pos, git, jjSnaps, lastAction, played, jjChange, jjEmpty
+  const box = el('div', 'shared')
+  const head = el('div', 'shared-head', '<span class="title">Thread with a coding agent</span><span class="hint">retry.js starts out empty.</span>')
+  const body = el('div', 'shared-body'); body.style.setProperty('--panes', 2)
+  const tpane = el('div', 'pane'), fpane = el('div', 'pane')
+  const list = el('ol', 'thread'); tpane.append(list)
+  fpane.append(el('label', '', 'retry.js (read-only here)'))
+  const file = el('pre', 'term'); file.style.borderTop = '0'; file.style.minHeight = '140px'; file.setAttribute('aria-live', 'polite'); file.setAttribute('aria-label', 'retry.js contents')
+  fpane.append(file)
+  body.append(tpane, fpane)
+  const row = el('div', 'btnrow')
+  const play = btn('Play next message', 'btn primary'), reset = btn('Start over', 'btn')
+  row.append(play, reset)
+  box.append(head, body, row); root.append(box)
+  const cols = makeCmp(root)
+  const gitCommit = btn('git commit'), jjSt = btn('jj st')
+  cols.git.head.append(gitCommit); cols.jj.head.append(jjSt)
+
+  function start() {
+    doc = new Doc(); doc.note('you', 'open', 'open thread "retry helper"')
+    states = ['']; pos = 0; git = []; jjSnaps = []; lastAction = null; played = 0
+    jjChange = changeId(nextSeed('l4c')); jjEmpty = { commit: hex(nextSeed('l4e'), 8), op: hex(nextSeed('l4eo'), 12), at: stamp() }
+    render()
+  }
+  play.onclick = () => {
+    if (pos >= STEPS.length) return
+    const s = STEPS[pos]
+    doc.note('you', 'message', s.ask)
+    const next = s.edit(doc.text())
+    doc.setText('agent', next)
+    doc.note('agent', 'message', s.reply)
+    pos++; states[pos] = doc.text(); lastAction = null
+    played = Math.max(played, pos)
+    render()
+  }
+  reset.onclick = start
+  gitCommit.onclick = () => {
+    const t = doc.text()
+    if (!git.length || git.at(-1).text !== t) git.push({ short: hex(nextSeed('l4' + t), 7), text: t, msg: `Agent work after message ${pos}` })
+    render()
+  }
+  jjSt.onclick = () => {
+    const t = doc.text()
+    if (!jjSnaps.length ? t !== '' : jjSnaps.at(-1).text !== t) jjSnaps.push({ commit: hex(nextSeed('l4j' + t), 8), op: hex(nextSeed('l4o'), 12), at: stamp(), text: t })
+    render()
+  }
+  function revert(n) {
+    const target = states[n]
+    const g = git.find((c) => c.text === target), j = jjSnaps.find((c) => c.text === target)
+    lastAction = { n, g: g ?? null, j: j ?? null }
+    doc.note('you', 'action', `revert worktree to message ${n}`)
+    doc.setText('you', target, { note: 'revert' })
+    pos = n
+    render()
+  }
+  function render() {
+    list.innerHTML = ''
+    STEPS.forEach((s, i) => {
+      const li = el('li', i < pos ? '' : i < played ? 'undone' : 'future')
+      if (i === pos - 1) li.classList.add('current')
+      const status = i < pos ? esc(s.reply) : i < played ? `${esc(s.reply)} <em>(undone; still in DeltaDB's history)</em>` : 'not sent yet'
+      li.append(el('div', 'msg', `<b>${i + 1}. <span class="who-you">You:</span></b> ${esc(s.ask)}<small><span class="who-agent">Agent:</span> ${status}</small>`))
+      const r = btn('Go back here')
+      r.disabled = i + 1 > played
+      r.setAttribute('aria-label', `Go back to the file after message ${i + 1}`)
+      r.onclick = () => revert(i + 1)
+      li.append(r); list.append(li)
+    })
+    play.disabled = pos >= STEPS.length
+    file.innerHTML = doc.text() ? esc(doc.text()) : span('dim', '(empty file)')
+    // Git
+    let g = `${span('cmd', '$ git log --oneline')}\n` + (git.length ? git.slice().reverse().map((c) => `${span('warn', c.short)} ${esc(c.msg)}`).join('\n') : span('dim', '(no commits yet)'))
+    let gn = `<p>${git.length} commit${git.length === 1 ? '' : 's'}. The conversation itself lives in the agent's chat, not in Git.</p>`
+    if (lastAction) {
+      g += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`
+      if (lastAction.g) g += span('okc', `$ git restore --source=${lastAction.g.short} retry.js`)
+      else g += span('err', 'No commit has that version.')
+      gn = lastAction.g ? '<p><span class="ok-t">Possible</span>, because you committed at that moment.</p>' : '<p><span class="bad-t">Not possible from Git.</span> Nobody committed at that moment, so you would rebuild it by hand.</p>'
+    }
+    cols.git.term.innerHTML = g; cols.git.note.innerHTML = gn
+    // jj
+    const evo = jjSnaps.map((c) => ({ ...c, desc: '(no description set)', what: 'snapshot working copy' })).reverse()
+      .concat({ ...jjEmpty, desc: '(empty) (no description set)', what: 'new empty commit' })
+    let j = `${span('cmd', '$ jj evolog')}\n` + evo.map((c, i) => {
+      const last = i === evo.length - 1, bar = last ? ' ' : '│'
+      return `${i === 0 ? '@' : '○'}  ${jjChange}${i ? '/' + i : ''} you@example.com ${c.at} ${span('warn', c.commit)}${i ? span('dim', ' (hidden)') : ''}\n${bar}  ${c.desc}\n${bar}  ${span('dim', `-- operation ${c.op} ${c.what}`)}`
+    }).join('\n')
+    if (!jjSnaps.length) j += '\n' + span('dim', '(no snapshots yet: no jj command has run)')
+    let jn = '<p>A snapshot is taken only when a jj command runs. Agents that only edit files don\'t create any.</p>'
+    if (lastAction) {
+      j += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`
+      if (lastAction.j) j += span('okc', `$ jj restore --from ${lastAction.j.commit}`)
+      else j += span('err', 'No snapshot has that version.')
+      jn = lastAction.j ? '<p><span class="ok-t">Possible</span>, because a jj command ran at that moment and snapshotted it.</p>' : '<p><span class="bad-t">Not possible from jj.</span> No jj command ran while the file looked like that.</p>'
+    }
+    cols.jj.term.innerHTML = j; cols.jj.note.innerHTML = jn
+    // DeltaDB
+    cols.ddb.term.innerHTML = deltaLines(doc.deltas, 12)
+    cols.ddb.note.innerHTML = lastAction
+      ? `<p><span class="ok-t">Always possible.</span> Messages are deltas too, so every message marks a point in history. Going back to message ${lastAction.n} added new deltas; the later messages and edits are still in history.</p>`
+      : '<p>Messages and the edits they caused sit in one history. Every message is a point you can go back to.</p>'
+  }
+  start()
+}
+
+lesson1(); lesson2(); lesson3(); lesson4()
+</script>
+</body>
+</html>
