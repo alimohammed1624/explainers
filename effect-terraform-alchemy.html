@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Effect, Terraform and Alchemy, side by side</title>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -146,6 +147,14 @@ th{font-weight:600}
 
 footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
 
+.sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .a b{color:var(--ok)} .sig-legend .e b{color:var(--bad)} .sig-legend .r b{color:var(--need)}
+@media (max-width:760px){
+  .sig-line.after{padding-bottom:0}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
 @media (max-width:980px){
   .wrap{padding:0 18px}
   .cmp{grid-template-columns:1fr;grid-template-rows:none}
@@ -166,7 +175,8 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   <figure class="sig">
     <div class="sig-line before">getUser(id): Promise&lt;User&gt;</div>
     <div class="sig-line after">getUser(id): Effect&lt;<span class="p a"><b>User</b><span>what you get</span></span>,&nbsp;<span class="p e"><b>NotFound</b><span>how it can fail</span></span>,&nbsp;<span class="p r"><b>Database</b><span>what it needs</span></span>&gt;</div>
-    <figcaption>A Promise type only says what you get when things go well. An Effect type also says how it can fail and what it needs to run, and TypeScript checks all three.</figcaption>
+    <ul class="sig-legend"><li class="a"><b>User</b>: what you get</li><li class="e"><b>NotFound</b>: how it can fail</li><li class="r"><b>Database</b>: what it needs</li></ul>
+    <figcaption>A Promise type only says what you get when things go well. An Effect type also lists how it can fail and what it needs to run. TypeScript keeps that list accurate as you handle errors, and won't let you run an Effect until everything it needs has been provided.</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents">
@@ -185,7 +195,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   <h2>Effect</h2>
   <div class="prose">
     <p>Effect is a TypeScript library. Its core idea: every function should say what it returns, how it can fail, and what it needs to run.</p>
-    <p>Effect is meant for TypeScript, but the code here is plain JavaScript so it can run in your browser. The row under each piece of code shows what TypeScript would tell you about it.</p>
+    <p>The Effect examples are TypeScript using Effect 4, the current major version. (Effect 3 code spells the service tag in lesson 3 <code>Context.Tag</code> instead of <code>Context.Service</code>.) Your browser can't check types, so they're removed before the code runs. The row under each piece of code shows what TypeScript infers for the original example, as checked with <code>tsc</code>.</p>
   </div>
 
   <section class="lesson" id="e0">
@@ -219,7 +229,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
         # RuntimeError, a coroutine runs only once
       </script></div>
       <div class="col" data-label="Effect" data-lang="effect" data-file="recipe.ts" data-type="cook: Effect<string, never, never>"><script type="text/plain">
-        // import { Effect } from "effect"  (loaded for you)
+        import { Effect } from "effect"
 
         const cook = Effect.sync(() => {
           console.log("Effect: cooking now")
@@ -274,19 +284,27 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
         print("Got user:", user)
       </script></div>
       <div class="col" data-label="Effect" data-lang="effect" data-file="user.ts" data-type="getUser: (id: string) => Effect<User, NotFound, never>"><script type="text/plain">
-        class NotFound extends Data.TaggedError("NotFound") {}
+        import { Data, Effect } from "effect"
 
-        const getUser = (id) => Effect.gen(function* () {
+        type User = { id: string; name: string }
+
+        class NotFound extends Data.TaggedError("NotFound")<{
+          id: string
+        }> {}
+
+        const getUser = (id: string) => Effect.gen(function* () {
           const res = yield* Effect.promise(() =>
             fetch(`/users/${id}`))
           if (res.status === 404)
             return yield* new NotFound({ id })
-          return yield* Effect.promise(() => res.json())
+          return yield* Effect.promise(() =>
+            res.json() as Promise<User>)
         })
 
         const program = getUser("99").pipe(
-          // Delete this in a .ts file and the compiler
-          // says NotFound is no longer handled.
+          // Handled here, so program's error type is never.
+          // Delete this line and the type becomes
+          // Effect<User, NotFound>: the failure stays visible.
           Effect.catchTag("NotFound", (e) =>
             Effect.succeed({ id: e.id, name: "Guest" })),
         )
@@ -297,7 +315,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     </div>
     <ul class="takeaways">
       <li><span class="lang l-js">JavaScript</span> and <span class="lang l-py">Python</span>: the error is hidden from the type. You find out when the program crashes.</li>
-      <li><span class="lang l-effect">Effect</span>: the error is part of the type, so your editor knows <code>NotFound</code> can happen and checks that you handle it.</li>
+      <li><span class="lang l-effect">Effect</span>: the error is part of the type, so your editor shows that <code>NotFound</code> can happen. After <code>catchTag</code> handles it, the type changes to say nothing can fail. TypeScript doesn't force you to handle every error, but you can always see which ones are left.</li>
     </ul>
   </section>
 
@@ -356,17 +374,24 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
         user = await get_user_with_retry("42")
         print("Got user:", user)
       </script></div>
-      <div class="col" data-label="Effect" data-lang="effect" data-file="retry.ts" data-type="program: Effect<User, ServerError | TimeoutException, never>"><script type="text/plain">
-        const ServerError = Data.TaggedError("ServerError")
+      <div class="col" data-label="Effect" data-lang="effect" data-file="retry.ts" data-type="program: Effect<User, ServerError | Cause.TimeoutError, never>"><script type="text/plain">
+        import { Data, Effect, Schedule } from "effect"
 
-        const getUser = (id) => Effect.gen(function* () {
+        type User = { id: string; name: string }
+
+        class ServerError extends Data.TaggedError("ServerError")<{
+          status: number
+        }> {}
+
+        const getUser = (id: string) => Effect.gen(function* () {
           // Effect passes an AbortSignal so it can
           // cancel the request.
           const res = yield* Effect.promise((signal) =>
             fetch(`/users/${id}`, { signal }))
           if (!res.ok)
             return yield* new ServerError({ status: res.status })
-          return yield* Effect.promise(() => res.json())
+          return yield* Effect.promise(() =>
+            res.json() as Promise<User>)
         })
 
         const program = getUser("42").pipe(
@@ -434,16 +459,22 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
             print("test:", get_user("42"))
       </script></div>
       <div class="col" data-label="Effect" data-lang="effect" data-file="user.ts" data-type="getUser: (id: string) => Effect<User, never, Database>"><script type="text/plain">
-        class Database extends Context.Tag("Database")() {}
+        import { Context, Effect } from "effect"
 
-        const getUser = (id) => Effect.gen(function* () {
+        type User = { id: string; name: string }
+
+        class Database extends Context.Service<Database, {
+          findUser: (id: string) => Effect.Effect<User>
+        }>()("Database") {}
+
+        const getUser = (id: string) => Effect.gen(function* () {
           const db = yield* Database  // "I need a Database"
           return yield* db.findUser(id)
         })
 
-        const realDb = { findUser: (id) =>
+        const realDb = { findUser: (id: string) =>
           Effect.succeed({ id, name: "Alice (real db)" }) }
-        const fakeDb = { findUser: (id) =>
+        const fakeDb = { findUser: (id: string) =>
           Effect.succeed({ id, name: "Fake user" }) }
 
         const prod = await Effect.runPromise(getUser("42").pipe(
@@ -455,7 +486,8 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
         console.log("test:", test)
 
         // Remove a .pipe(...) above. In TypeScript that's a
-        // compile error; here it's a runtime error.
+        // compile error; here, with types removed, it fails
+        // when it runs.
       </script></div>
     </div>
     <ul class="takeaways">
@@ -478,7 +510,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
       <div><h4>Worth it for</h4><ul><li>Backends with many I/O calls, retries, timeouts and failure modes</li><li>Large codebases where "what can fail here?" really matters</li><li>Code that needs easy testing with swappable dependencies</li><li>Complex concurrency: queues, workers, pipelines</li></ul></div>
       <div><h4>Not worth it for</h4><ul><li>Small scripts and simple apps, where async/await is fine</li><li>Teams that don't want to learn what is almost a new dialect of TypeScript</li><li>Frontends where every kilobyte counts</li></ul></div>
     </div>
-    <p class="prose">Effect is to async/await what TypeScript is to JavaScript: more syntax up front, and the compiler catches mistakes that would otherwise only show up at runtime.</p>
+    <p class="prose">Effect is to async/await what TypeScript is to JavaScript: more syntax up front, and in return the types show failures and dependencies that would otherwise only show up at runtime.</p>
   </section>
 </div></section>
 
@@ -487,7 +519,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   <h2>Terraform and Alchemy</h2>
   <div class="prose">
     <p>Both are infrastructure-as-code tools. Instead of clicking around a cloud dashboard, you write code that says what should exist, and the tool makes it so.</p>
-    <p><span class="lang l-tf">Terraform</span> is the industry standard. It has its own config language, HCL, and a command-line tool. <span class="lang l-alc">Alchemy</span> is a newer TypeScript library: your infrastructure is a normal <code>.ts</code> file that you run.</p>
+    <p><span class="lang l-tf">Terraform</span> is the industry standard. It has its own config language, HCL, and a command-line tool. <span class="lang l-alc">Alchemy</span> is a newer TypeScript library built on Effect, the library from part 1. Your infrastructure is a normal <code>.ts</code> file that exports a stack, and the <code>alchemy</code> command deploys it. The examples use Alchemy v2, which is in beta; the older async/await version is documented at <a href="https://v1.alchemy.run">v1.alchemy.run</a>.</p>
     <p>Each lesson has its own fake Cloudflare account. The table under each lesson shows what exists in that account, and the bottom row of each column shows what that tool remembers, called its state.</p>
   </div>
 
@@ -532,17 +564,23 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
         }
       </script></div>
       <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
-        // import alchemy from "alchemy"
-        // import { R2Bucket } from "alchemy/cloudflare"
+        import * as Alchemy from "alchemy"
+        import * as Cloudflare from "@alchemy.run/cloudflare"
+        import * as Effect from "effect/Effect"
 
-        const app = await alchemy("my-app")
-
-        const uploads = await R2Bucket("uploads", {
-          name: "uploads-alchemy",
-        })
-        console.log("bucket:", uploads.name)
-
-        await app.finalize()
+        export default Alchemy.Stack(
+          "MyApp",
+          {
+            providers: Cloudflare.providers(),
+            state: Cloudflare.state(),
+          },
+          Effect.gen(function* () {
+            const bucket = yield* Cloudflare.R2.Bucket("Uploads", {
+              name: "uploads-alchemy",
+            })
+            return { bucketName: bucket.bucketName }
+          }),
+        )
       </script></div>
     </div>
     <ul class="takeaways">
@@ -553,7 +591,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 
   <section class="lesson" id="i2">
     <h3>2. Change or delete something</h3>
-    <div class="prose"><p>This account starts with the bucket from lesson 1 already created by each tool. Now rename it. Terraform shows its plan before making changes. In Alchemy, also try deleting the <code>R2Bucket</code> call, then deleting <code>finalize()</code>.</p></div>
+    <div class="prose"><p>This account starts with the bucket from lesson 1 already created by each tool. Now rename it. Terraform and Alchemy both print their plan before making changes. In Alchemy, also try deleting the bucket's declaration (and the line that returns it). Or keep the name and change the ID <code>"Uploads"</code> to <code>"Files"</code>: first on its own, then with <code>.pipe(Alchemy.renamedFrom("Uploads"))</code> after the declaration.</p></div>
     <div class="cmp" data-env="cloud" data-seed="renamed">
       <div class="col" data-label="Script" data-kind="script">
         <script type="text/plain" data-lang="js" data-file="rename-bucket.js">
@@ -622,29 +660,37 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
         }
       </script></div>
       <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
-        const app = await alchemy("my-app")
+        import * as Alchemy from "alchemy"
+        import * as Cloudflare from "@alchemy.run/cloudflare"
+        import * as Effect from "effect/Effect"
 
-        // Same file as lesson 1, with one edit:
-        // the bucket was renamed.
-        const uploads = await R2Bucket("uploads", {
-          name: "uploads-alchemy-v2",
-        })
-
-        // finalize() deletes anything that's in the
-        // state but wasn't declared during this run.
-        await app.finalize()
+        export default Alchemy.Stack(
+          "MyApp",
+          {
+            providers: Cloudflare.providers(),
+            state: Cloudflare.state(),
+          },
+          Effect.gen(function* () {
+            // Same file as lesson 1, with one edit:
+            // the bucket's name changed.
+            const bucket = yield* Cloudflare.R2.Bucket("Uploads", {
+              name: "uploads-alchemy-v2",
+            })
+            return { bucketName: bucket.bucketName }
+          }),
+        )
       </script></div>
     </div>
     <ul class="takeaways">
       <li><span class="lang l-js">Scripts</span>: you write the "check what exists, compare, create, delete" logic yourself, for every resource.</li>
       <li><span class="lang l-tf">Terraform</span>: you edit the description, and it prints exactly what will change before changing it.</li>
-      <li><span class="lang l-alc">Alchemy</span>: you edit the file and run it again. <code>finalize()</code> removes anything that's no longer in your code.</li>
+      <li><span class="lang l-alc">Alchemy</span>: you edit the file and deploy again. Anything no longer declared is deleted, and <code>Alchemy.renamedFrom</code> tells it that a changed ID is a rename, not a new resource.</li>
     </ul>
   </section>
 
   <section class="lesson" id="i3">
     <h3>3. Connect two things</h3>
-    <div class="prose"><p>Deploy a Worker (server code) that can read and write the bucket. The bucket has to exist first. Try moving the script's step 2 above step 1, or the worker block above the bucket block in Terraform, then press <em>Start over</em> and run again.</p></div>
+    <div class="prose"><p>Deploy a Worker (server code) that can read and write the bucket. The bucket has to exist first. Try moving the script's step 2 above step 1, the worker block above the bucket block in Terraform, or the Worker's <code>yield*</code> above the bucket's in Alchemy. Then press <em>Start over</em> and run again.</p></div>
     <div class="cmp" data-env="cloud">
       <div class="col" data-label="Script" data-kind="script">
         <script type="text/plain" data-lang="js" data-file="deploy.js">
@@ -722,26 +768,41 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
         }
       </script></div>
       <div class="col" data-label="Alchemy" data-lang="alc" data-file="alchemy.run.ts"><script type="text/plain">
-        const app = await alchemy("my-app")
+        import * as Alchemy from "alchemy"
+        import * as Cloudflare from "@alchemy.run/cloudflare"
+        import * as Effect from "effect/Effect"
 
-        const uploads = await R2Bucket("uploads", {
+        export const Uploads = Cloudflare.R2.Bucket("Uploads", {
           name: "uploads-alchemy",
         })
 
-        const api = await Worker("api", {
+        export const Api = Cloudflare.Worker("Api", {
           name: "api-alchemy",
-          entrypoint: "./src/worker.ts",
-          bindings: { UPLOADS: uploads },  // just a variable
+          main: "./src/worker.ts",
+          env: { Uploads },  // bind the bucket to the Worker
         })
-        console.log("deployed:", api.url)
 
-        await app.finalize()
+        export default Alchemy.Stack(
+          "MyApp",
+          {
+            providers: Cloudflare.providers(),
+            state: Cloudflare.state(),
+          },
+          Effect.gen(function* () {
+            const bucket = yield* Uploads
+            const worker = yield* Api
+            return {
+              bucketName: bucket.bucketName,
+              url: worker.url,
+            }
+          }),
+        )
       </script></div>
     </div>
     <ul class="takeaways">
       <li><span class="lang l-js">Scripts</span>: you get the order right yourself and pass names between calls.</li>
       <li><span class="lang l-tf">Terraform</span>: the reference <code>cloudflare_r2_bucket.uploads.name</code> tells it what depends on what, so the order of blocks in the file doesn't matter.</li>
-      <li><span class="lang l-alc">Alchemy</span>: ordinary TypeScript. <code>await</code> sets the order, and variables pass values along.</li>
+      <li><span class="lang l-alc">Alchemy</span>: the Worker's <code>env</code> refers to the bucket, so Alchemy creates the bucket first, whatever order the code mentions them in.</li>
     </ul>
   </section>
 
@@ -758,7 +819,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     <div class="prose">
       <p>The state is the key piece. It's the tool's memory. Scripts skip steps 2, 3 and 5, which is why they can't tell "create this" from "this already exists".</p>
       <p><span class="lang l-tf">Terraform</span> does steps 1 to 3 for everything at once and shows you the whole plan. Its state lives in <code>terraform.tfstate</code>, which teams usually store remotely, for example in S3.</p>
-      <p><span class="lang l-alc">Alchemy</span> does steps 2 to 5 one resource at a time, as your code reaches each <code>await</code>. Its state is JSON files in <code>.alchemy/</code> by default.</p>
+      <p><span class="lang l-alc">Alchemy</span> also plans everything first: <code>alchemy plan</code> prints the plan without changing anything, and <code>alchemy deploy</code> prints it and then applies it. With <code>Cloudflare.state()</code> its state is kept in your Cloudflare account; <code>State.localState()</code> keeps it in <code>.alchemy/</code> on disk instead.</p>
     </div>
   </section>
 
@@ -766,23 +827,23 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     <h3>Summary</h3>
     <div class="tablewrap"><table>
       <tr><th></th><th><span class="lang l-js">Scripts</span></th><th><span class="lang l-tf">Terraform</span></th><th><span class="lang l-alc">Alchemy</span></th></tr>
-      <tr><td>Language</td><td>JavaScript, Python</td><td>HCL, its own language</td><td>TypeScript</td></tr>
+      <tr><td>Language</td><td>JavaScript, Python</td><td>HCL, its own language</td><td>TypeScript, with Effect</td></tr>
       <tr><td>Safe to run twice</td><td class="meh">No</td><td class="good">Yes</td><td class="good">Yes</td></tr>
-      <tr><td>Remembers what it made</td><td class="meh">No</td><td class="good">State file</td><td class="good">State files</td></tr>
-      <tr><td>Preview before changes</td><td class="meh">No</td><td class="good"><code>terraform plan</code></td><td>Less central</td></tr>
-      <tr><td>Ecosystem</td><td></td><td class="good">Huge, industry standard</td><td>Small, newer, Cloudflare-focused</td></tr>
-      <tr><td>Custom resources</td><td></td><td>Write a provider in Go</td><td class="good">Write a TypeScript function</td></tr>
+      <tr><td>Remembers what it made</td><td class="meh">No</td><td class="good">State file</td><td class="good">State store</td></tr>
+      <tr><td>Preview before changes</td><td class="meh">No</td><td class="good"><code>terraform plan</code></td><td class="good"><code>alchemy plan</code></td></tr>
+      <tr><td>Ecosystem</td><td></td><td class="good">Huge, industry standard</td><td>Small and newer; v2 is in beta</td></tr>
+      <tr><td>Custom resources</td><td></td><td>Write a provider in Go</td><td class="good">Write a provider in TypeScript</td></tr>
     </table></div>
     <div class="two">
       <div><h4>Pick Terraform</h4><p>The safe default, especially on AWS, GCP or Azure, or on teams where ops people already know it.</p></div>
-      <div><h4>Pick Alchemy</h4><p>TypeScript projects, especially on Cloudflare, where you want infrastructure in the same language as your app.</p></div>
+      <div><h4>Pick Alchemy</h4><p>TypeScript projects, especially on Cloudflare, where you want infrastructure in the same language as your app and are comfortable with Effect.</p></div>
     </div>
   </section>
 </div></section>
 </main>
 
 <footer><div class="wrap prose">
-  Effect and Python run for real: Effect is loaded from esm.sh and Python from Pyodide, the first time you use them. The server, the Cloudflare account, Terraform and Alchemy are simulations that run in this page. Their API shapes, field names and default naming are simplified and change between versions, so check the real docs before copying code into a project.
+  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide, the first time you use them. TypeScript types are removed with sucrase before code runs. The server, the Cloudflare account, Terraform and the Alchemy CLI are simulations that run in this page; the Alchemy stacks themselves run on the real Effect library. API shapes, field names and output are simplified and change between versions, so check the real docs before copying code into a project.
 </div></footer>
 
 <script type="module">
@@ -864,10 +925,6 @@ function makeEditor(code, lang, onRun) {
   ta.addEventListener('input', render)
   ta.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun(); return }
-    if (e.key === 'Tab' && !e.shiftKey) {
-      e.preventDefault()
-      if (!document.execCommand('insertText', false, '  ')) { ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); render() }
-    }
   })
   render()
   return { wrap, ta, get value() { return ta.value }, set(v, l) { if (l) curLang = l; ta.value = v; render() }, label(t) { ta.setAttribute('aria-label', t) } }
@@ -876,6 +933,7 @@ function makeEditor(code, lang, onRun) {
 // ================================================================ output
 function show(v, depth = 0) {
   if (v === null) return 'null'
+  if (v && typeof v === 'object' && v[ALC_TOKEN]) return '(known after apply)'
   if (v === undefined) return 'undefined'
   if (typeof v === 'string') return depth ? JSON.stringify(v) : v
   if (typeof v === 'function') return '[function]'
@@ -889,7 +947,7 @@ function show(v, depth = 0) {
 }
 function fmtErr(e) {
   if (e && e._tag) {
-    const f = Object.keys(e).filter((k) => !['_tag', 'message', 'stack', 'name', 'cause'].includes(k))
+    const f = Object.keys(e).filter((k) => !['_tag', 'message', 'stack', 'name', 'cause'].includes(k) && !k.startsWith('~'))
     return e._tag + (f.length ? ' ' + show(Object.fromEntries(f.map((k) => [k, e[k]])), 1) : '')
   }
   if (e instanceof Error) return `${e.name}: ${e.message}`.split('\n')[0].replace(/ \(defined at .*$/, '')
@@ -970,19 +1028,35 @@ function makeRecorder(getCfg, onChange) {
 
 // ================================================================ Effect
 let effectP = null, effectLoaded = false
-const loadEffect = () => effectP ||= import('https://esm.sh/effect@3')
+const loadEffect = () => effectP ||= import('https://esm.sh/effect@4')
   .then((m) => { effectLoaded = true; return m })
   .catch((e) => { effectP = null; throw new Error('Could not load Effect from esm.sh. Check your connection and run again. ' + e.message) })
+// TypeScript syntax is accepted: types are stripped (not checked) before running, like tsx does.
+let sucraseP = null
+async function stripTypes(code) {
+  sucraseP ||= import('https://esm.sh/sucrase@3').catch(() => { sucraseP = null; return null })
+  const S = await sucraseP
+  if (!S) throw new Error('Could not load the TypeScript type stripper (sucrase) from esm.sh. Check your connection and run again.')
+  try { return S.transform(code, { transforms: ['typescript'], disableESTransforms: true }).code }
+  catch (e) { throw Object.assign(new SyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, '')), { name: 'SyntaxError' }) }
+}
+function effectModules(E) {
+  return (spec) => {
+    if (spec === 'effect') return E
+    if (spec.startsWith('effect/') && E[spec.slice(7)]) return E[spec.slice(7)]
+    throw new PlaygroundNote(`This page can't load "${spec}". Effect examples here can import from "effect" and "effect/<Module>".`)
+  }
+}
 async function runEffect(code, con, fetch) {
   const E = await loadEffect()
-  try {
-    await runJS(code, {
-      console: con.api, fetch,
-      Effect: E.Effect, Data: E.Data, Schedule: E.Schedule, Context: E.Context, Layer: E.Layer,
-      Duration: E.Duration, Either: E.Either, Option: E.Option,
-    })
-  } catch (e) {
-    if (E.Runtime.isFiberFailure?.(e)) throw E.Cause.squash(e[E.Runtime.FiberFailureCauseId])
+  code = rewriteModules(await stripTypes(code))
+  const globals = { console: con.api, fetch, __mod: effectModules(E), __exports: {} }
+  // Without imports, the common modules are provided so short snippets still run.
+  if (!/__mod\("effect/.test(code)) Object.assign(globals, { Effect: E.Effect, Data: E.Data, Schedule: E.Schedule, Context: E.Context, Layer: E.Layer, Cause: E.Cause, Duration: E.Duration })
+  try { await runJS(code, globals) }
+  catch (e) {
+    // Effect 4 rejects with the error itself; Effect 3 wrapped it in a FiberFailure.
+    if (E.Runtime?.isFiberFailure?.(e)) throw E.Cause.squash(e[E.Runtime.FiberFailureCauseId])
     throw e
   }
 }
@@ -1239,9 +1313,11 @@ function parseHCL(src) {
   return body('eof')
 }
 const UNKNOWN = Symbol('(known after apply)')
+class PlaygroundNote extends Error { constructor(msg) { super(msg); this.name = 'Playground' } }
+const META_ARGS = ['count', 'for_each', 'depends_on', 'provider']
 const TF_TYPES = {
-  cloudflare_r2_bucket: { kind: 'bucket', required: ['account_id', 'name'], computed: ['id'] },
-  cloudflare_workers_script: { kind: 'worker', required: ['account_id', 'script_name', 'content'], computed: ['id'] },
+  cloudflare_r2_bucket: { kind: 'bucket', required: ['account_id', 'name'], args: ['account_id', 'name'], computed: ['id'] },
+  cloudflare_workers_script: { kind: 'worker', required: ['account_id', 'script_name', 'content'], args: ['account_id', 'script_name', 'content', 'bindings'], computed: ['id'] },
 }
 function walkRefs(ex, fn) {
   if (!ex) return
@@ -1275,12 +1351,22 @@ function tfLoad(src) {
       if (!TF_TYPES[type]) throw new HclError(`The provider cloudflare/cloudflare does not support resource type "${type}". This demo knows ${Object.keys(TF_TYPES).join(' and ')}`, b.line)
       const addr = `${type}.${name}`
       if (res[addr]) throw new HclError(`Duplicate resource "${addr}"`, b.line)
+      for (const k of Object.keys(b.attrs)) {
+        if (META_ARGS.includes(k)) throw new PlaygroundNote(`The "${k}" meta-argument isn't simulated, so nothing was planned. Remove it to run this demo (${addr}).`)
+        if (!TF_TYPES[type].args.includes(k)) throw new PlaygroundNote(`This demo only knows these arguments for ${type}: ${TF_TYPES[type].args.join(', ')}. "${k}" isn't simulated, so nothing was planned.`)
+      }
+      for (const nb of b.blocks) {
+        if (['lifecycle', 'provisioner', 'connection', 'dynamic'].includes(nb.type)) throw new PlaygroundNote(`"${nb.type}" blocks aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`)
+        throw new HclError(`Blocks of type "${nb.type}" are not expected here.`, nb.line)
+      }
       for (const r of TF_TYPES[type].required) if (!(r in b.attrs)) throw new HclError(`The argument "${r}" is required, but no definition was found in ${addr}`, b.line)
       res[addr] = { addr, type, name, exprs: b.attrs, deps: new Set() }
     } else if (b.type === 'output') {
       if (!b.attrs.value) throw new HclError('An output block needs a value', b.line)
       outputs[b.labels[0]] = b.attrs.value
-    } else if (!['terraform', 'provider', 'locals'].includes(b.type)) throw new HclError(`Unsupported block type "${b.type}"`, b.line)
+    } else if (['data', 'module', 'locals', 'moved', 'import', 'removed', 'check'].includes(b.type)) {
+      throw new PlaygroundNote(`"${b.type}" blocks aren't simulated in this demo, so nothing was planned.`)
+    } else if (!['terraform', 'provider'].includes(b.type)) throw new HclError(`Unsupported block type "${b.type}"`, b.line)
   }
   const check = (owner) => (ref) => {
     if (ref.parts[0] === 'var') {
@@ -1378,12 +1464,14 @@ function printPlan(con, plan) {
 }
 function tfError(con, msg, addr) {
   con.raw('')
+  if (msg instanceof PlaygroundNote) { con.raw('Playground: ' + msg.message, 'warn'); return }
+  if (msg instanceof Error) msg = msg.message
   String(msg).split('\n').forEach((l, i) => con.raw(`${i ? '  ' : 'Error: '}${l.trim()}`, 'err'))
   if (addr) con.raw(`  with ${addr}`, 'err')
 }
 async function tfApply(A, src, con) {
   let cfg
-  try { cfg = tfLoad(src) } catch (e) { tfError(con, e.message); return }
+  try { cfg = tfLoad(src) } catch (e) { tfError(con, e); return }
   const cur = structuredClone(A.tf.resources)
   const drift = Object.keys(cur).filter((a) => !KINDS[TF_TYPES[cur[a].type].kind].exists(A, cur[a].attrs))
   if (drift.length) {
@@ -1392,7 +1480,7 @@ async function tfApply(A, src, con) {
     con.raw('')
   }
   let plan
-  try { plan = tfPlan(cfg, cur) } catch (e) { tfError(con, e.message); return }
+  try { plan = tfPlan(cfg, cur) } catch (e) { tfError(con, e); return }
   printPlan(con, plan)
   const live = Object.fromEntries(Object.entries(cur).map(([a, r]) => [a, { ...r.attrs, ...r.outputs }]))
   let doing = null
@@ -1432,78 +1520,291 @@ async function tfApply(A, src, con) {
       for (const [k, ex] of outs) con.raw(`${k} = ${fv(evalExpr(ex, resolver(cfg, live)))}`)
     }
   } catch (e) {
-    tfError(con, e.message, doing)
+    tfError(con, e, doing)
     if (e.hint) con.raw(e.hint, 'info')
   } finally {
     A.tf.resources = cur; A.tf.serial++; A.onChange()
   }
 }
 
-// ================================================================ Alchemy (simulated)
-function makeAlchemy(A, con) {
-  let app = null
-  const S = A.alc.state
-  const orphans = () => [...S.values()].filter((e) => e.app === app.name && e.stage === app.stage && !app.seen.has(e.id)).sort((a, b) => b.seq - a.seq)
-  async function alchemy(name, opts = {}) {
-    if (typeof name !== 'string' || !name) throw new Error('alchemy() needs an app name, for example alchemy("my-app")')
-    app = { name, stage: opts.stage || 'dev', seen: new Set(), finalized: false }
-    return { name, stage: app.stage, finalize }
-  }
-  async function resource(kind, id, props) {
-    if (!app) throw new Error('Call const app = await alchemy("my-app") before creating resources')
-    if (typeof id !== 'string' || !id) throw new Error('Every resource needs an id string as its first argument')
-    if (app.seen.has(id)) throw new Error(`The resource id "${id}" is used twice in this app`)
-    app.seen.add(id)
-    const key = `${app.name}/${app.stage}/${id}`, K = KINDS[kind]
-    let prev = S.get(key)
-    if (prev && !KINDS[prev.kind].exists(A, prev.props)) { con.warn(`${K.label}("${id}"): deleted outside Alchemy, creating it again`); prev = null }
-    let out, verb
-    await sleep(120)
-    if (prev && prev.kind === kind && deepEq(prev.props, props)) { out = prev.output; verb = 'no changes' }
-    else if (!prev) { out = K.create(A, props, 'Alchemy'); verb = 'created' }
-    else if (prev.kind !== kind || K.forceNew.some((k) => !deepEq(prev.props[k], props[k]))) {
-      out = K.create(A, props, 'Alchemy'); await sleep(120); safeDelete(A, prev.kind, prev.props); verb = 'replaced'
-    } else { out = K.update(A, props, 'Alchemy'); verb = 'updated' }
-    S.set(key, { app: app.name, stage: app.stage, id, kind, props, output: out, seq: prev?.seq ?? ++A.alc.seq })
-    A.onChange()
-    con[verb === 'no changes' ? 'info' : 'ok'](`${K.label}("${id}"): ${verb}`)
-    const result = { ...props, ...out }
-    if (kind === 'worker') result.name = props.script_name
-    Object.defineProperty(result, '__kind', { value: kind })
-    return result
-  }
-  async function finalize() {
-    if (!app) return
-    const os = orphans()
-    for (const e of os) {
-      await sleep(120)
-      safeDelete(A, e.kind, e.props)
-      S.delete(`${e.app}/${e.stage}/${e.id}`); A.onChange()
-      con.warn(`${KINDS[e.kind].label}("${e.id}"): deleted, because it's no longer in the code`)
+// ================================================================ ES modules in the playground
+// Rewrites `import ... from "x"` into lookups through __mod("x") and
+// `export` statements into plain declarations, keeping line numbers stable.
+function rewriteModules(code) {
+  code = code.replace(/^[ \t]*import\s+([\s\S]*?)\s+from\s+(["'])([^"']+)\2\s*;?/gm, (all, clause, _q, spec) => {
+    const lines = all.split('\n').length - 1
+    const parts = []
+    clause = clause.trim()
+    const ns = /^\*\s+as\s+([A-Za-z_$][\w$]*)$/.exec(clause)
+    if (ns) parts.push(`const ${ns[1]} = __mod(${JSON.stringify(spec)});`)
+    else {
+      const m = /^(?:([A-Za-z_$][\w$]*)\s*,?\s*)?(?:\{([\s\S]*)\})?$/.exec(clause)
+      if (!m) throw new SyntaxError(`Unsupported import syntax: import ${clause} from "${spec}"`)
+      if (m[1]) parts.push(`const ${m[1]} = __mod(${JSON.stringify(spec)}).default;`)
+      if (m[2] !== undefined) {
+        const names = m[2].split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+          const r = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(x)
+          if (!r) throw new SyntaxError(`Unsupported import name: ${x}`)
+          return r[2] ? `${r[1]}: ${r[2]}` : r[1]
+        })
+        if (names.length) parts.push(`const { ${names.join(', ')} } = __mod(${JSON.stringify(spec)});`)
+      }
     }
-    app.finalized = true
-    con.info(os.length ? `finalize(): removed ${os.length} resource(s)` : 'finalize(): nothing to remove')
+    return parts.join(' ') + '\n'.repeat(lines)
+  })
+  code = code.replace(/^[ \t]*import\s+(["'])([^"']+)\1\s*;?/gm, (_a, _q, spec) => `__mod(${JSON.stringify(spec)});`)
+  code = code.replace(/^([ \t]*)export\s+default\s+/gm, '$1__exports.default = ')
+  code = code.replace(/^([ \t]*)export\s+(?=(?:const|let|var|function|async\s+function|class)\b)/gm, '$1')
+  code = code.replace(/^[ \t]*export\s*\{[^}]*\}\s*;?[ \t]*$/gm, '')
+  return code
+}
+function proxyModule(name, members, supported) {
+  return new Proxy(members, {
+    get(t, k) {
+      if (typeof k === 'symbol' || k === 'then' || k in t) return t[k]
+      throw new PlaygroundNote(`${name}.${String(k)} isn't simulated on this page. It supports ${supported}.`)
+    },
+  })
+}
+
+// ================================================================ Alchemy v2 (simulated on the real Effect runtime)
+// Alchemy v2 programs are Effects. Here the Stack runs on the real Effect
+// library; only the cloud, the state store and the CLI are simulated.
+const ALC_TOKEN = Symbol('alchemy output')
+const ALC_STACK = Symbol('alchemy stack')
+const ALC_KINDS = {
+  bucket: { type: 'Cloudflare.R2.Bucket', props: ['name'],
+    real: ['name', 'storageClass', 'jurisdiction', 'locationHint', 'domains', 'publicAccess', 'lifecycleRules', 'cors', 'locks', 'localUploads', 'forceDestroy'] },
+  worker: { type: 'Cloudflare.Worker', props: ['name', 'main', 'env'],
+    real: ['name', 'namespace', 'version', 'preview', 'workersDev', 'access', 'assets', 'vite', 'source', 'logpush', 'observability', 'cache', 'entrypoints', 'tags', 'main', 'script', 'compatibility', 'limits', 'placement', 'codeUpdateStrategy', 'exports', 'env', 'crons', 'tailConsumers', 'streamingTailConsumers', 'domain', 'routes', 'build', 'bundle', 'rules', 'dev'] },
+}
+const fnvHex = (str, n) => {
+  let h = 0x811c9dc5, out = ''
+  for (let round = 0; out.length < n; round++) {
+    for (const ch of str + round) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 }
+    out += h.toString(16).padStart(8, '0')
   }
-  const R2Bucket = (id, props = {}) => resource('bucket', id, { name: props.name ?? id })
-  const Worker = (id, props = {}) => {
-    const bindings = Object.entries(props.bindings ?? {}).map(([name, v]) => {
-      if (v && v.__kind === 'bucket') return { type: 'r2_bucket', name, bucket_name: v.name }
-      if (typeof v === 'string') return { type: 'plain_text', name, text: v }
-      throw new Error(`Binding "${name}": pass a resource such as an R2Bucket, or a string`)
+  return out.slice(0, n)
+}
+const alcDefaultName = (stack, id, n) => `${stack}-${id}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-') + '-' + fnvHex(`${stack}/${id}`, n)
+function fmtOutputs(v, indent = '') {
+  if (typeof v === 'string') return JSON.stringify(v)
+  if (Array.isArray(v)) return '[' + v.map((x) => fmtOutputs(x, indent)).join(', ') + ']'
+  if (v && typeof v === 'object') {
+    const keys = Object.keys(v)
+    if (!keys.length) return '{}'
+    return '{\n' + keys.map((k) => `${indent}  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}: ${fmtOutputs(v[k], indent + '  ')},`).join('\n') + `\n${indent}}`
+  }
+  return String(v)
+}
+
+function makeAlchemyRuntime(E, A, con) {
+  const decls = new WeakMap()   // resource Effect -> its declaration
+  let collecting = null         // Map id -> declaration while the Stack runs
+  const token = (id, key) => {
+    const t = {}
+    Object.defineProperty(t, ALC_TOKEN, { value: [id, key] })
+    Object.defineProperty(t, 'toString', { value: () => '(known after apply)' })
+    return t
+  }
+  const outputsOf = (d) => d.kind === 'bucket'
+    ? { bucketName: token(d.id, 'bucketName') }
+    : { url: token(d.id, 'url'), workerName: token(d.id, 'workerName') }
+  function register(d) {
+    if (!collecting) throw new PlaygroundNote('Resources only run inside Alchemy.Stack(...) during a deploy.')
+    const had = collecting.get(d.id)
+    if (had && had !== d) {
+      if (!deepEq(had.props, d.props) || had.kind !== d.kind) throw new Error(`Resource "${d.id}" is declared twice with different properties.`)
+    } else if (!had) {
+      collecting.set(d.id, d)
+      for (const dep of d.deps) register(dep)   // bound resources deploy too
+    }
+    return outputsOf(d)
+  }
+  function makeResource(d) {
+    const eff = E.Effect.sync(() => register(d))
+    decls.set(eff, d)
+    return eff
+  }
+  function declare(kind, id, props, extra) {
+    const K = ALC_KINDS[kind]
+    if (typeof id !== 'string' || !id) throw new TypeError(`${K.type}(id, props): the first argument must be a logical ID string, such as "Uploads".`)
+    if (extra !== undefined) throw new PlaygroundNote(`Effect-style ${K.type} (a third argument with the Worker's runtime code) isn't simulated. Use the async style: main plus env.`)
+    if (props !== undefined && (typeof props !== 'object' || props === null || E.Effect.isEffect?.(props))) throw new PlaygroundNote(`${K.type} props must be a plain object in this playground.`)
+    props = { ...(props ?? {}) }
+    for (const k of Object.keys(props)) {
+      if (!K.real.includes(k)) throw new TypeError(`"${k}" is not an option of ${K.type}, so TypeScript would reject this declaration.`)
+      if (!K.props.includes(k)) throw new PlaygroundNote(`${K.type} option "${k}" isn't simulated. This page supports: ${K.props.join(', ')}.`)
+    }
+    if ('name' in props && typeof props.name !== 'string') throw new PlaygroundNote(`${K.type} "name" must be a string in this playground.`)
+    const deps = []
+    if (kind === 'worker') {
+      if (props.main !== undefined && typeof props.main !== 'string') throw new PlaygroundNote('Worker "main" must be a file path string in this playground.')
+      const env = props.env ?? {}
+      if (typeof env !== 'object' || env === null) throw new PlaygroundNote('Worker "env" must be an object of bindings.')
+      for (const [key, v] of Object.entries(env)) {
+        if (typeof v === 'string') continue
+        const dep = decls.get(v)
+        if (!dep) throw new PlaygroundNote(`Worker env "${key}" must be a resource declared on this page (such as an R2 bucket) or a string.`)
+        if (dep.kind !== 'bucket') throw new PlaygroundNote(`Worker env "${key}": only R2 bucket bindings are simulated.`)
+        deps.push(dep)
+      }
+    }
+    return makeResource({ kind, id, props, deps, renamedFrom: [] })
+  }
+  const Alchemy = proxyModule('Alchemy', {
+    Stack(name, options, program) {
+      if (typeof name !== 'string' || !name) throw new TypeError('Alchemy.Stack(name, options, program): the stack name must be a string.')
+      if (!options || typeof options !== 'object') throw new TypeError('Alchemy.Stack needs options with providers and state.')
+      for (const k of Object.keys(options)) if (!['providers', 'state'].includes(k)) throw new PlaygroundNote(`Stack option "${k}" isn't simulated. This page supports: providers, state.`)
+      if (!E.Effect.isEffect?.(program)) throw new PlaygroundNote('The third argument to Alchemy.Stack must be an Effect, such as Effect.gen(function* () { ... }).')
+      return { [ALC_STACK]: true, name, options, program }
+    },
+    renamedFrom: (...ids) => (self) => {
+      const d = decls.get(self)
+      if (!d) throw new PlaygroundNote('Alchemy.renamedFrom can only decorate a resource declaration on this page.')
+      if (!ids.length || ids.some((x) => typeof x !== 'string')) throw new PlaygroundNote('Alchemy.renamedFrom takes the former logical IDs as strings on this page.')
+      return makeResource({ ...d, renamedFrom: ids })
+    },
+  }, 'Alchemy.Stack and Alchemy.renamedFrom')
+  const PROVIDERS = { cloudflareProviders: true }
+  const R2 = proxyModule('Cloudflare.R2', { Bucket: (id, props, extra) => declare('bucket', id, props, extra) }, 'Cloudflare.R2.Bucket')
+  const Cloudflare = proxyModule('Cloudflare', {
+    providers: () => PROVIDERS,
+    state: () => ({ store: 'cloudflare' }),
+    R2,
+    Worker: (id, props, extra) => declare('worker', id, props, extra),
+  }, 'Cloudflare.providers, Cloudflare.state, Cloudflare.R2.Bucket and Cloudflare.Worker')
+  const State = proxyModule('State', { localState: () => ({ store: 'local' }) }, 'State.localState')
+  function mod(spec) {
+    if (spec === 'alchemy') return Alchemy
+    if (spec === '@alchemy.run/cloudflare') return Cloudflare
+    if (spec === 'alchemy/State') return State
+    if (spec === 'effect') return E
+    if (spec.startsWith('effect/') && E[spec.slice(7)]) return E[spec.slice(7)]
+    throw new PlaygroundNote(`This page can't load "${spec}". Alchemy examples here can import alchemy, alchemy/State, @alchemy.run/cloudflare and effect.`)
+  }
+
+  // ---- the `alchemy deploy --yes` command
+  async function deploy(stack) {
+    if (!stack || !stack[ALC_STACK]) throw new Error('alchemy.run.ts must export the stack as its default export: export default Alchemy.Stack(...)')
+    if (stack.options.providers !== PROVIDERS) throw new Error(`Stack "${stack.name}" needs providers: Cloudflare.providers() to create Cloudflare resources.`)
+    const store = stack.options.state?.store
+    if (!store) throw new Error(`Stack "${stack.name}" needs a state store, for example state: Cloudflare.state().`)
+    // 1. run the program to learn what should exist
+    collecting = new Map()
+    let result, desired
+    try { result = await E.Effect.runPromise(stack.program) }
+    finally { desired = collecting; collecting = null }
+    // 2. read the state
+    const S = A.alc.state
+    const rowsOf = new Map([...S.values()].filter((r) => r.stack === stack.name).map((r) => [r.id, r]))
+    // dependency order: bound resources before the resources that use them
+    const order = []
+    const visit = (d) => { if (order.includes(d)) return; d.deps.forEach((x) => visit(desired.get(x.id) ?? x)); order.push(d) }
+    for (const d of desired.values()) visit(d)
+    // 3. compare
+    const physical = (d) => d.props.name ?? alcDefaultName(stack.name, d.id, d.kind === 'bucket' ? 10 : 6)
+    const normalized = (d) => d.kind === 'bucket'
+      ? { name: physical(d) }
+      : { name: physical(d), main: d.props.main ?? null, env: Object.fromEntries(Object.entries(d.props.env ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v : { bucket: physical(decls.get(v)) }])) }
+    const claimed = new Set()
+    const steps = order.map((d) => {
+      let prev = rowsOf.get(d.id), renamed = null
+      if (!prev) for (const old of d.renamedFrom) {
+        const r = rowsOf.get(old)
+        if (r && r.kind === d.kind && !claimed.has(old)) { prev = r; renamed = old; break }
+      }
+      if (prev) claimed.add(prev.id)
+      const want = normalized(d)
+      let action = 'create'
+      if (prev && prev.kind !== d.kind) throw new Error(`A state row of a different type already occupies "${d.id}". Delete or rename that resource first, then deploy again.`)
+      if (prev) action = prev.props.name !== want.name ? 'replace' : !deepEq(prev.props, want) || renamed ? 'update' : 'noop'
+      return { d, prev, want, renamed, action }
     })
-    return resource('worker', id, { script_name: props.name ?? id, main: props.entrypoint ?? './src/worker.ts', bindings })
+    const deletes = [...rowsOf.values()].filter((r) => !claimed.has(r.id) && !desired.has(r.id)).sort((a, b) => b.seq - a.seq)
+    // 4. print the plan
+    const typeOf = (kind) => ALC_KINDS[kind].type
+    const counts = { create: 0, update: 0, delete: deletes.length, replace: 0 }
+    for (const st of steps) if (st.action !== 'noop') counts[st.action]++
+    const parts = ['create', 'update', 'delete', 'replace'].filter((k) => counts[k]).map((k) => `${counts[k]} to ${k}`)
+    if (!parts.length) con.raw('Plan: no changes', 'info')
+    else {
+      con.raw(`Plan: ${parts.join(', ')}`, 'bold')
+      const SYM = { create: ['+', 'add'], update: ['~', 'chg'], replace: ['±', 'rep'], noop: ['•', 'info'] }
+      for (const st of steps.filter((x) => x.action !== 'noop')) {
+        const [sym, cls] = SYM[st.action]
+        const envKeys = st.d.kind === 'worker' ? Object.keys(st.d.props.env ?? {}).sort() : []
+        const bind = st.action === 'create' && envKeys.length ? ` (${envKeys.length} bindings)` : ''
+        con.raw(`${sym} ${st.d.id} (${typeOf(st.d.kind)})${bind}${st.renamed ? ` (renamed from ${st.renamed})` : ''}`, cls)
+        if (bind) envKeys.forEach((k) => con.raw(`  + ${k}`, cls))
+      }
+      deletes.forEach((r) => con.raw(`- ${r.id} (${typeOf(r.kind)})`, 'del'))
+      steps.filter((x) => x.action === 'noop').forEach((st) => con.raw(`• ${st.d.id} (${typeOf(st.d.kind)})`, 'info'))
+    }
+    // 5. apply in dependency order, then delete what's gone, saving state as it goes
+    const outputs = new Map()
+    const save = (st, output) => {
+      if (st.prev && st.prev.id !== st.d.id) S.delete(`${stack.name}/${st.prev.id}`)
+      S.set(`${stack.name}/${st.d.id}`, { stack: stack.name, id: st.d.id, kind: st.d.kind, props: st.want, output, store, seq: st.prev?.seq ?? ++A.alc.seq })
+      outputs.set(st.d.id, output)
+      A.onChange()
+    }
+    const bindingsFor = (want) => Object.entries(want.env ?? {}).map(([k, v]) => typeof v === 'string' ? { type: 'plain_text', name: k, text: v } : { type: 'r2_bucket', name: k, bucket_name: v.bucket })
+    const createIt = (kind, want) => kind === 'bucket'
+      ? (A.ops.createBucket(want.name, 'Alchemy'), { bucketName: want.name })
+      : (({ url }) => ({ url, workerName: want.name }))(A.ops.putWorker(want.name, { main: want.main, bindings: bindingsFor(want) }, 'Alchemy'))
+    const size = (want) => (1 + (want.main ?? '').length / 40 + Object.keys(want.env ?? {}).length * 0.11).toFixed(2)
+    for (const st of steps) {
+      const label = `${st.d.id} (${typeOf(st.d.kind)})`
+      if (st.action === 'noop') { outputs.set(st.d.id, st.prev.output); if (parts.length) con.raw(`• ${label} no change`, 'info'); continue }
+      await sleep(150)
+      try {
+        if (st.action === 'create') {
+          save(st, createIt(st.d.kind, st.want))
+          con.raw(`✓ ${label} created`, 'add')
+          if (st.d.kind === 'worker') { con.raw(`  • Uploading worker (${size(st.want)} KB) ...`, 'info'); con.raw('  • Enabling workers.dev subdomain...', 'info') }
+        } else if (st.action === 'update') {
+          const out = st.d.kind === 'worker' ? createIt('worker', st.want) : { bucketName: st.want.name }
+          save(st, out)
+          con.raw(`✓ ${label} updated`, 'chg')
+          if (st.d.kind === 'worker') con.raw(`  • Uploading worker (${size(st.want)} KB) ...`, 'info')
+        } else if (st.action === 'replace') {
+          const out = createIt(st.d.kind, st.want)        // the new one first...
+          await sleep(120)
+          safeDelete(A, st.d.kind, st.d.kind === 'bucket' ? { name: st.prev.props.name } : { script_name: st.prev.props.name })   // ...then the old one
+          save(st, out)
+          con.raw(`✓ ${label} replaced`, 'rep')
+        }
+      } catch (e) {
+        con.raw('')
+        con.err(`Error: ${label} failed: ${e.message}`)
+        if (e instanceof CloudError && e.status === 409) con.raw('Playground: real Alchemy checks who owns an existing resource before taking it over; this page stops instead. Pick another name, or use Alchemy.renamedFrom if you renamed the logical ID.', 'warn')
+        else if (e.hint) con.raw(e.hint, 'info')
+        return
+      }
+    }
+    for (const r of deletes) {
+      await sleep(150)
+      safeDelete(A, r.kind, r.kind === 'bucket' ? { name: r.props.name } : { script_name: r.props.name })
+      S.delete(`${stack.name}/${r.id}`); A.onChange()
+      con.raw(`✗ ${r.id} (${typeOf(r.kind)}) deleted`, 'del')
+    }
+    // 6. print the stack outputs
+    const resolve = (v) => {
+      if (v && v[ALC_TOKEN]) { const [id, key] = v[ALC_TOKEN]; return outputs.get(id)?.[key] }
+      if (Array.isArray(v)) return v.map(resolve)
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]))
+      return v
+    }
+    if (result !== undefined) fmtOutputs(resolve(result)).split('\n').forEach((l) => con.raw(l))
   }
-  function check() {
-    if (!app || app.finalized) return
-    const os = orphans()
-    if (os.length) con.warn(`app.finalize() was never called, so these resources are no longer in the code but still exist: ${os.map((o) => o.id).join(', ')}`)
-  }
-  return { alchemy, R2Bucket, Worker, check }
+  return { mod, deploy }
 }
 
 // ================================================================ lesson grids
 const LABEL = { js: 'JavaScript', py: 'Python' }
-const COMMAND = { js: 'node', py: 'python', effect: 'tsx', alc: 'bun' }
+const COMMAND = { js: 'node', py: 'python', effect: 'tsx' }
 function seedRenamed(A) {
   A.ops.createBucket('uploads-js', 'JS script')
   A.ops.createBucket('uploads-py', 'Python script')
@@ -1511,7 +1812,7 @@ function seedRenamed(A) {
   A.tf.resources['cloudflare_r2_bucket.uploads'] = { type: 'cloudflare_r2_bucket', name: 'uploads', attrs: { account_id: 'demo-account', name: 'uploads-tf' }, outputs: { id: 'uploads-tf' } }
   A.tf.serial = 1
   A.ops.createBucket('uploads-alchemy', 'Alchemy')
-  A.alc.state.set('my-app/dev/uploads', { app: 'my-app', stage: 'dev', id: 'uploads', kind: 'bucket', props: { name: 'uploads-alchemy' }, output: { id: 'uploads-alchemy' }, seq: ++A.alc.seq })
+  A.alc.state.set('MyApp/Uploads', { stack: 'MyApp', id: 'Uploads', kind: 'bucket', props: { name: 'uploads-alchemy' }, output: { bucketName: 'uploads-alchemy' }, store: 'cloudflare', seq: ++A.alc.seq })
 }
 
 function mountCmp(root) {
@@ -1591,7 +1892,7 @@ function mountCmp(root) {
     col.append(c.editor.wrap)
     if (hasType) {
       const tr = el('div', 'typerow')
-      if (c.type) tr.innerHTML = `<small>${lang0 === 'py' ? 'Type hints say' : 'TypeScript says'}</small>${hl(c.type, lang0)}`
+      if (c.type) tr.innerHTML = `<small>${lang0 === 'py' ? 'For the original code, the type hints say' : 'For the original code, TypeScript infers'}</small>${hl(c.type, lang0)}`
       col.append(tr)
     }
     const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); col.append(out)
@@ -1658,8 +1959,11 @@ function mountCmp(root) {
           }, null, 2), 'js')}</pre></details>`
       } else if (lang === 'alc') {
         const es = [...A.alc.state.values()].sort((a, b) => a.seq - b.seq)
-        c.state.innerHTML = !es.length ? '<p>No .alchemy state yet.</p>'
-          : `<details${wasOpen ? ' open' : ''}><summary>.alchemy/, ${es.length} file${es.length === 1 ? '' : 's'}</summary>${es.map((e) => `<pre>${hl(`// .alchemy/${e.app}/${e.stage}/${e.id}.json\n` + JSON.stringify({ kind: `cloudflare::${KINDS[e.kind].label}`, id: e.id, props: e.props, output: e.output }, null, 2), 'js')}</pre>`).join('')}</details>`
+        const where = es.some((e) => e.store === 'local')
+          ? 'State.localState() keeps this in .alchemy/ on disk.'
+          : 'Cloudflare.state() keeps this in your Cloudflare account.'
+        c.state.innerHTML = !es.length ? '<p>No Alchemy state yet.</p>'
+          : `<details${wasOpen ? ' open' : ''}><summary>Alchemy state, ${es.length} resource${es.length === 1 ? '' : 's'}</summary><pre>${hl(`// Simplified view. ${where}\n` + JSON.stringify(es.map((e) => ({ stack: e.stack, id: e.id, type: ALC_KINDS[e.kind].type, props: e.props, output: e.output })), null, 2), 'js')}</pre></details>`
       }
     }
   }
@@ -1674,7 +1978,7 @@ function mountCmp(root) {
   // ---------- running
   async function execute(c) {
     const v = c.variants[c.v], code = c.editor.value, con = c.con
-    con.raw('$ ' + (v.lang === 'tf' ? 'terraform apply' : `${COMMAND[v.lang]} ${v.file}`), 'cmd')
+    con.raw('$ ' + (v.lang === 'tf' ? 'terraform apply' : v.lang === 'alc' ? 'alchemy deploy --yes' : `${COMMAND[v.lang]} ${v.file}`), 'cmd')
     if (env === 'server') {
       const startRec = () => {
         con.mark()
@@ -1699,9 +2003,12 @@ function mountCmp(root) {
     else if (v.lang === 'py') await runPython(code, con, PY_CLOUD, () => { pyCtx.account = A })
     else if (v.lang === 'tf') await tfApply(A, code, con)
     else if (v.lang === 'alc') {
-      const API = makeAlchemy(A, con)
-      await runJS(code, { console: con.api, alchemy: API.alchemy, R2Bucket: API.R2Bucket, Worker: API.Worker })
-      API.check()
+      const E = await loadEffect()
+      const RT = makeAlchemyRuntime(E, A, con)
+      const __exports = {}
+      const js = rewriteModules(await stripTypes(code))
+      await runJS(js, { console: con.api, __mod: RT.mod, __exports })
+      await RT.deploy(__exports.default)
     }
   }
   async function runCol(c) {
@@ -1721,6 +2028,8 @@ function mountCmp(root) {
   resetCode.onclick = () => cols.forEach((c) => {
     c.variants.forEach((v, i) => (v.code = c.original[i]))
     c.editor.set(c.variants[c.v].code, c.variants[c.v].lang)
+    c.con.reset()
+    if (timeout) { c.rec = null; renderTimelines() }
   })
   if (startOver) startOver.onclick = () => { newAccount(); cols.forEach((c) => c.con.reset()) }
 }
