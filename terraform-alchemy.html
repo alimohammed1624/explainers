@@ -657,10 +657,10 @@ function nodeStack(e, file) {
   const head = `${e.name}: ${e.message}`
   const frames = String(e.stack ?? '').split('\n').map((l) => /^\s+at (?:(\S+) \()?eval at [^)]*\), <anonymous>:(\d+):(\d+)\)?$/.exec(l) || /^\s+at (?:(\S+) \()?.*<anonymous>:(\d+):(\d+)\)?$/.exec(l)).filter(Boolean)
   const lines = frames.map(([, fn, ln, col]) => {
-    const loc = `${fileUrl(file)}:${+ln - 2}:${col}`
+    const loc = `${fileUrl(file)}:${+ln - 2}:${+ln - 2 === 1 ? Math.max(1, col - 14) : col}`
     return !fn || fn === 'eval' || fn === 'anonymous' ? `    at ${loc}` : `    at ${fn} (${loc})`
   })
-  return { text: [head, ...lines].join('\n'), top: frames[0] ? { line: +frames[0][2] - 2, col: +frames[0][3] } : null }
+  return { text: [head, ...lines].join('\n'), top: frames[0] ? { line: +frames[0][2] - 2, col: +frames[0][2] - 2 === 1 ? Math.max(1, +frames[0][3] - 14) : +frames[0][3] } : null }
 }
 function formatArgs(args, file) {
   if (!NI) return args.map((a) => typeof a === 'string' ? a : inspect(a)).join(' ')
@@ -668,17 +668,33 @@ function formatArgs(args, file) {
   return NI.formatWithOptions({}, ...args)
 }
 // What Node prints when a script ends with an uncaught exception or rejection.
-function nodeUncaught(e, file, code) {
+// What Node 24 prints when a script ends with an uncaught exception. ES modules (import/export or
+// top-level await) show file:// URLs and the ESM loader frames; CommonJS shows plain paths.
+const ESM_FRAMES = ['    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)', '    at async node:internal/modules/esm/loader:647:26', '    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)']
+const CJS_FRAMES = ['    at Module._compile (node:internal/modules/cjs/loader:1929:14)', '    at Object..js (node:internal/modules/cjs/loader:2060:10)', '    at Module.load (node:internal/modules/cjs/loader:1651:32)', '    at Module._load (node:internal/modules/cjs/loader:1443:12)', '    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)', '    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)', '    at node:internal/main/run_main_module:33:47']
+function nodeUncaught(e, file, code, esm = true) {
+  const where = esm ? fileUrl(file) : `/home/you/demo/${file}`
   if (e instanceof Error) {
     const st = nodeStack(e, file)
+    let lines = st.text.split('\n')
+    if (!esm) lines = lines.map((l) => l.replace(`at ${fileUrl(file)}:`, `at Object.<anonymous> (/home/you/demo/${file}:`).replace(/^(    at Object\.<anonymous> \(.*:\d+:\d+)$/, '$1)').replaceAll(fileUrl(file), `/home/you/demo/${file}`))
+    const text = [...lines, ...(st.top ? (esm ? ESM_FRAMES : CJS_FRAMES) : [])].join('\n')
     const out = []
-    if (st.top) out.push(`${fileUrl(file)}:${st.top.line}`, code.split('\n')[st.top.line - 1] ?? '', ' '.repeat(Math.max(0, st.top.col - 1)) + '^', '')
-    out.push(NI ? NI.inspect(Object.assign(e, { stack: st.text })) : st.text, '', `Node.js ${NODE_VERSION}`)
+    if (st.top) out.push(`${where}:${st.top.line}`, code.split('\n')[st.top.line - 1] ?? '', ' '.repeat(Math.max(0, st.top.col - 1)) + '^', '')
+    out.push(NI ? NI.inspect(Object.assign(e, { stack: text })) : text, '', `Node.js ${NODE_VERSION}`)
     return out
   }
   const shown = typeof e === 'string' ? e : NI ? NI.inspect(e) : inspect(e)
+  const prim = e === null || typeof e !== 'object'
+  if (!esm) {
+    // CommonJS points at the throw statement itself; only a single top-level `throw` can be located here.
+    const at = code.split('\n').map((l, i) => [i, l]).filter(([, l]) => /^\s*throw\b/.test(l))
+    if (at.length !== 1) throw new PlaygroundNote(`the script threw ${shown}; the exact location Node prints for it isn't simulated.`)
+    const [i, l] = at[0]
+    return ['', `${where}:${i + 1}`, l, ' '.repeat(l.search(/\S/)) + '^', shown, ...(prim ? ['(Use `node --trace-uncaught ...` to show where the exception was thrown)'] : []), '', `Node.js ${NODE_VERSION}`]
+  }
   return ['', 'node:internal/modules/run_main:107', '    triggerUncaughtException(', '    ^', shown,
-    ...(e === null || typeof e !== 'object' ? ['(Use `node --trace-uncaught ...` to show where the exception was thrown)'] : []), '', `Node.js ${NODE_VERSION}`]
+    ...(prim ? ['(Use `node --trace-uncaught ...` to show where the exception was thrown)'] : []), '', `Node.js ${NODE_VERSION}`]
 }
 
 class Con {
@@ -687,7 +703,17 @@ class Con {
     const mk = (k) => (...a) => this.out(k, a)
     this.api = { log: mk('log'), info: mk('log'), warn: mk('err'), error: mk('err'), debug: mk('log'), table: mk('log') }
   }
-  reset() { this.box.innerHTML = '' }
+  reset() { this.gen = (this.gen ?? 0) + 1; this.box.innerHTML = '' }
+  // A view for one run: once the console is reset (Start over, Reset code, switching language),
+  // anything that run still prints is dropped instead of landing in the next transcript.
+  view() {
+    const con = this, gen = this.gen ?? 0, v = Object.create(con)
+    v.out = (kind, args) => { if ((con.gen ?? 0) === gen) Con.prototype.out.call(v, kind, args) }
+    v.raw = (text, kind) => { if ((con.gen ?? 0) === gen) Con.prototype.raw.call(v, text, kind) }
+    const mk = (k) => (...a) => v.out(k, a)
+    v.api = { log: mk('log'), info: mk('log'), warn: mk('err'), error: mk('err'), debug: mk('log'), table: mk('log') }
+    return v
+  }
   out(kind, args) {
     for (const line of formatArgs(args, this.file).split('\n')) {
       const row = el('div', 'ln ln-' + kind)
@@ -704,9 +730,16 @@ class Con {
 
 // ================================================================ JS runner
 const AsyncFunction = (async function () {}).constructor
-async function runJS(code, globals) {
+// Node 24 runs a .js file as an ES module when it uses import/export or top-level await (module
+// syntax detection); modules are always strict, so assigning to an undeclared name is a ReferenceError.
+function isModuleSyntax(code) {
+  if (/^[ \t]*(import\s*[\w*{"']|export\s)/m.test(code)) return true
+  try { new Function(code); return false } catch { try { new AsyncFunction(code); return true } catch { return false } }
+}
+async function runJS(code, globals, strict = false) {
   let fn
-  try { fn = new AsyncFunction(...Object.keys(globals), code) }
+  // Both prefixes are 14 characters so line-1 columns can be corrected the same way.
+  try { fn = new AsyncFunction(...Object.keys(globals), (strict ? '"use strict"; ' : ';             ') + code) }
   catch (e) { throw Object.assign(new SyntaxError(e.message), { name: 'SyntaxError', compile: true }) }
   return fn(...Object.values(globals))
 }
@@ -956,6 +989,25 @@ const mkResponse = (status, text) => ({
   text: async () => text,
 })
 const FETCH_OPTS = ['method', 'headers', 'body']
+// Node built-in modules a script column can import. Only node:util's inspect/format are simulated.
+const NODE_UTIL_SIM = ['inspect', 'format', 'formatWithOptions']
+function nodeModule(spec) {
+  if (spec === 'node:util' || spec === 'util') return Object.fromEntries(NODE_UTIL_SIM.map((k) => [k, NI ? NI[k] : undefined]))
+  throw new PlaygroundNote(`importing "${spec}" isn't simulated. Scripts here can import node:util; everything else stops the run.`)
+}
+function nodeNamed(spec, name) {
+  const m = nodeModule(spec)
+  if (name in m) return m[name]
+  throw new PlaygroundNote(`${spec}'s "${name}" isn't simulated. This page provides inspect, format and formatWithOptions from node:util.`)
+}
+class Abandoned extends Error { constructor() { super('run abandoned') } }
+function guardAccount(A, run) {
+  const G = Object.create(A)
+  const check = () => { if (!run.alive) throw new Abandoned() }
+  G.ops = Object.fromEntries(Object.entries(A.ops).map(([k, f]) => [k, (...a) => { check(); return f(...a) }]))
+  G.api = (...a) => { check(); return A.api(...a) }
+  return G
+}
 const cloudFetch = (A, actor) => async (url, opts = {}) => {
   if (!String(url).startsWith(API_BASE + '/')) throw new PlaygroundNote(`requests to ${String(url)} aren't simulated. This page only simulates the Cloudflare API under ${API_BASE}/.`)
   for (const k of Object.keys(opts ?? {})) if (!FETCH_OPTS.includes(k)) throw new PlaygroundNote(`the fetch option "${k}" isn't simulated. This page supports method, headers and body.`)
@@ -990,7 +1042,7 @@ const TF_TYPES = {
     simulated: ['account_id', 'name', 'storage_class', 'jurisdiction', 'location'],
     optional: ['jurisdiction', 'location', 'storage_class'],
     computedOnly: ['creation_date', 'id'],
-    forceNew: ['account_id', 'name', 'jurisdiction', 'location'], context: ['id', 'name'],
+    forceNew: ['account_id', 'name'], context: ['id', 'name'],
   },
   cloudflare_workers_script: {
     kind: 'worker', required: ['account_id', 'script_name'],
@@ -1011,7 +1063,7 @@ const SIM_FILES = { 'worker.js': 'export default {}\n' }
 const CF_RESOURCE_TYPES = new Set('access_rule account account_dns_settings account_dns_settings_internal_view account_member account_subscription account_token address_map ai_gateway ai_gateway_dynamic_routing ai_search_instance ai_search_namespace ai_search_token ai_security ai_security_custom_topics api_shield api_shield_discovery_operation api_shield_operation api_shield_operation_schema_validation_settings api_shield_schema api_shield_schema_validation_settings api_token argo_smart_routing argo_tiered_caching authenticated_origin_pulls authenticated_origin_pulls_certificate authenticated_origin_pulls_hostname_certificate authenticated_origin_pulls_settings bot_management byo_ip_prefix calls_sfu_app calls_turn_app certificate_authorities_hostname_associations certificate_pack client_certificate cloud_connector_rules cloudforce_one_request cloudforce_one_request_asset cloudforce_one_request_message cloudforce_one_request_priority connectivity_directory_service content_scanning content_scanning_expression ct_alerting custom_csr custom_hostname custom_hostname_fallback_origin custom_origin_trust_store custom_page_asset custom_pages custom_ssl d1_database dls_prefix_binding dns_firewall dns_record dns_zone_transfers_acl dns_zone_transfers_incoming dns_zone_transfers_outgoing dns_zone_transfers_peer dns_zone_transfers_tsig email_routing_address email_routing_catch_all email_routing_dns email_routing_rule email_routing_settings email_security_allow_policy email_security_block_sender email_security_domain email_security_impersonation_registry email_security_trusted_domains email_sending_subdomain field_extractor filter firewall_rule flagship_app flagship_flag google_tag_gateway healthcheck hostname_tls_setting hyperdrive_config image image_variant keyless_certificate leaked_credential_check leaked_credential_check_rule list list_item load_balancer load_balancer_monitor load_balancer_monitor_group load_balancer_pool log_explorer_dataset logpull_retention logpush_job logpush_ownership_challenge magic_network_monitoring_configuration magic_network_monitoring_rule magic_transit_cf1_site magic_transit_connector magic_transit_site magic_transit_site_acl magic_transit_site_lan magic_transit_site_wan magic_wan_bgp_filter_profile magic_wan_gre_tunnel magic_wan_ipsec_tunnel magic_wan_static_route managed_transforms monetization_rules moq_relay mtls_certificate nel_setting notification_policy notification_policy_webhooks oauth_client observatory_scheduled_test organization organization_profile origin_ca_certificate origin_cloud_region origin_tls_compliance_modes page_rule page_shield_policy pages_domain pages_project pipeline pipeline_sink pipeline_stream precursor queue queue_consumer r2_bucket r2_bucket_cors r2_bucket_event_notification r2_bucket_lifecycle r2_bucket_lock r2_bucket_sippy r2_custom_domain r2_data_catalog r2_managed_domain rate_limit regional_hostname regional_tiered_cache ruleset schema_validation_operation_settings schema_validation_schemas schema_validation_settings secrets_store secrets_store_secret share share_recipient share_resource snippet snippet_rules snippets spectrum_application sso_connector stream stream_audio_track stream_caption_language stream_download stream_key stream_live_input stream_watermark stream_webhook tiered_cache token_validation_config token_validation_rules total_tls turnstile_widget universal_ssl_setting url_normalization_settings user user_agent_blocking_rule user_group user_group_members vulnerability_scanner_credential vulnerability_scanner_credential_set vulnerability_scanner_target_environment waiting_room waiting_room_event waiting_room_rules waiting_room_settings web3_hostname web_analytics_rule web_analytics_site worker worker_version workers_cron_trigger workers_custom_domain workers_deployment workers_for_platforms_dispatch_namespace workers_kv workers_kv_namespace workers_route workers_script workers_script_subdomain workflow zero_trust_access_ai_controls_mcp_portal zero_trust_access_ai_controls_mcp_server zero_trust_access_application zero_trust_access_custom_page zero_trust_access_group zero_trust_access_identity_provider zero_trust_access_infrastructure_target zero_trust_access_key_configuration zero_trust_access_mtls_certificate zero_trust_access_mtls_hostname_settings zero_trust_access_policy zero_trust_access_service_token zero_trust_access_short_lived_certificate zero_trust_access_tag zero_trust_casb_finding_type zero_trust_casb_integration zero_trust_casb_policy zero_trust_casb_webhook zero_trust_connectivity_settings zero_trust_cws_basic_auth_credential zero_trust_cws_basic_auth_secret zero_trust_cws_deployment zero_trust_cws_domain_acl zero_trust_cws_policy zero_trust_cws_policy_set zero_trust_cws_rego_metadata zero_trust_cws_rego_module zero_trust_cws_tenant_structure zero_trust_cws_tenant_structure_node zero_trust_cws_workload zero_trust_device_custom_profile zero_trust_device_custom_profile_local_domain_fallback zero_trust_device_default_profile zero_trust_device_default_profile_certificates zero_trust_device_default_profile_local_domain_fallback zero_trust_device_deployment_groups zero_trust_device_ip_profile zero_trust_device_managed_networks zero_trust_device_posture_integration zero_trust_device_posture_rule zero_trust_device_settings zero_trust_device_subnet zero_trust_dex_rule zero_trust_dex_test zero_trust_dlp_custom_entry zero_trust_dlp_custom_profile zero_trust_dlp_data_class zero_trust_dlp_data_tag zero_trust_dlp_data_tag_category zero_trust_dlp_dataset zero_trust_dlp_entry zero_trust_dlp_integration_entry zero_trust_dlp_predefined_entry zero_trust_dlp_predefined_profile zero_trust_dlp_proximity_validator zero_trust_dlp_sensitivity_group zero_trust_dlp_sensitivity_level zero_trust_dlp_sensitivity_level_order zero_trust_dlp_settings zero_trust_dns_location zero_trust_gateway_certificate zero_trust_gateway_logging zero_trust_gateway_pacfile zero_trust_gateway_policy zero_trust_gateway_proxy_endpoint zero_trust_gateway_settings zero_trust_list zero_trust_network_hostname_route zero_trust_organization zero_trust_organization_trust_settings zero_trust_resource_library_application zero_trust_risk_behavior zero_trust_risk_scoring_integration zero_trust_tunnel_cloudflared zero_trust_tunnel_cloudflared_config zero_trust_tunnel_cloudflared_route zero_trust_tunnel_cloudflared_virtual_network zero_trust_tunnel_warp_connector zero_trust_tunnel_warp_connector_config zone zone_auto_origin_tls_kex zone_cache_reserve zone_cache_variants zone_dns_settings zone_dnssec zone_hold zone_lockdown zone_setting zone_subscription zone_tracing zone_tracing_rules'.split(' ').map((x) => 'cloudflare_' + x))
 const CF_DATA_TYPES = new Set('access_rule access_rules account account_api_token_permission_groups account_api_token_permission_groups_list account_dns_settings account_dns_settings_internal_view account_dns_settings_internal_views account_member account_members account_permission_group account_permission_groups account_role account_roles account_subscription account_token account_tokens accounts address_map address_maps ai_gateway ai_gateway_dynamic_routing ai_gateways ai_search_instance ai_search_instances ai_search_namespace ai_search_namespaces ai_search_token ai_search_tokens ai_security ai_security_custom_topics api_shield api_shield_discovery_operations api_shield_operation api_shield_operation_schema_validation_settings api_shield_operations api_shield_schema api_shield_schema_validation_settings api_shield_schemas api_token api_token_permission_groups_list api_tokens argo_smart_routing argo_tiered_caching authenticated_origin_pulls authenticated_origin_pulls_certificate authenticated_origin_pulls_certificates authenticated_origin_pulls_hostname_certificate authenticated_origin_pulls_hostname_certificates authenticated_origin_pulls_settings bot_management botnet_feed_config_asn byo_ip_prefix byo_ip_prefixes calls_sfu_app calls_sfu_apps calls_turn_app calls_turn_apps certificate_authorities_hostname_associations certificate_pack certificate_packs client_certificate client_certificates cloud_connector_rules cloudforce_one_request cloudforce_one_request_asset cloudforce_one_request_message cloudforce_one_request_priority cloudforce_one_requests connectivity_directory_service connectivity_directory_services content_scanning content_scanning_expressions ct_alerting custom_csr custom_csrs custom_hostname custom_hostname_fallback_origin custom_hostnames custom_origin_trust_store custom_origin_trust_stores custom_page_asset custom_page_assets custom_pages custom_pages_list custom_ssl custom_ssls d1_database d1_databases dcv_delegation dls_prefix_binding dls_prefix_bindings dns_firewall dns_firewalls dns_record dns_records dns_zone_transfers_acl dns_zone_transfers_acls dns_zone_transfers_incoming dns_zone_transfers_outgoing dns_zone_transfers_peer dns_zone_transfers_peers dns_zone_transfers_tsig dns_zone_transfers_tsigs email_routing_address email_routing_addresses email_routing_catch_all email_routing_dns email_routing_rule email_routing_rules email_routing_settings email_security_allow_policies email_security_allow_policy email_security_block_sender email_security_block_senders email_security_domain email_security_domains email_security_impersonation_registries email_security_impersonation_registry email_security_trusted_domains email_security_trusted_domains_list email_sending_subdomain email_sending_subdomains field_extractor filter filters firewall_rule firewall_rules flagship_app flagship_apps flagship_flag flagship_flags google_tag_gateway healthcheck healthchecks hostname_tls_setting hostname_tls_settings hyperdrive_config hyperdrive_configs image image_variant images ip_ranges keyless_certificate keyless_certificates leaked_credential_check leaked_credential_check_rule leaked_credential_check_rules list list_item list_items lists load_balancer load_balancer_monitor load_balancer_monitor_group load_balancer_monitor_groups load_balancer_monitors load_balancer_pool load_balancer_pools load_balancers log_explorer_datasets logpull_retention logpush_dataset_field logpush_dataset_job logpush_job logpush_jobs magic_network_monitoring_configuration magic_network_monitoring_rule magic_network_monitoring_rules magic_transit_cf1_site magic_transit_cf1_sites magic_transit_connector magic_transit_connectors magic_transit_site magic_transit_site_acl magic_transit_site_acls magic_transit_site_lan magic_transit_site_lans magic_transit_site_wan magic_transit_site_wans magic_transit_sites magic_wan_bgp_filter_profile magic_wan_bgp_filter_profiles magic_wan_gre_tunnel magic_wan_ipsec_tunnel magic_wan_static_route managed_transforms monetization_rules moq_relay moq_relays mtls_certificate mtls_certificate_associations mtls_certificates nel_setting notification_policies notification_policy notification_policy_webhooks notification_policy_webhooks_list oauth_client oauth_clients oauth_scopes observatory_scheduled_test organization organization_profile organizations origin_ca_certificate origin_ca_certificates origin_cloud_region origin_cloud_regions origin_tls_compliance_modes page_rule page_shield_connections page_shield_connections_list page_shield_cookies page_shield_cookies_list page_shield_policies page_shield_policy page_shield_scripts page_shield_scripts_list pages_domain pages_domains pages_project pages_projects pipeline pipeline_sink pipeline_sinks pipeline_stream pipeline_streams precursor queue queue_consumer queue_consumers queues r2_bucket r2_bucket_cors r2_bucket_event_notification r2_bucket_lifecycle r2_bucket_lock r2_bucket_sippy r2_custom_domain r2_data_catalog rate_limit regional_hostname regional_hostnames regional_tiered_cache resource_group resource_groups ruleset rulesets schema_validation_operation_settings schema_validation_operation_settings_list schema_validation_schemas schema_validation_schemas_list schema_validation_settings secrets_store secrets_store_secret secrets_store_secrets secrets_stores share share_recipient share_recipients share_resource share_resources shares snippet snippet_list snippet_rules snippet_rules_list snippets snippets_list spectrum_application spectrum_applications spectrum_protocols sso_connector sso_connectors stream stream_audio_track stream_caption_language stream_download stream_key stream_live_input stream_watermark stream_watermarks stream_webhook streams tiered_cache token_validation_config token_validation_configs token_validation_rules token_validation_rules_list total_tls turnstile_widget turnstile_widgets universal_ssl_setting url_normalization_settings user user_agent_blocking_rule user_agent_blocking_rules user_group user_group_members user_groups vulnerability_scanner_credential vulnerability_scanner_credential_set vulnerability_scanner_credential_sets vulnerability_scanner_credentials vulnerability_scanner_target_environment vulnerability_scanner_target_environments waiting_room waiting_room_event waiting_room_events waiting_room_rules waiting_room_settings waiting_rooms web3_hostname web3_hostnames web_analytics_site web_analytics_sites worker worker_version worker_versions workers workers_cron_trigger workers_custom_domain workers_custom_domains workers_deployment workers_deployments workers_for_platforms_dispatch_namespace workers_for_platforms_dispatch_namespaces workers_kv workers_kv_namespace workers_kv_namespaces workers_route workers_routes workers_script workers_script_subdomain workers_scripts workflow workflows zero_trust_access_ai_controls_mcp_portal zero_trust_access_ai_controls_mcp_portals zero_trust_access_ai_controls_mcp_server zero_trust_access_ai_controls_mcp_servers zero_trust_access_application zero_trust_access_applications zero_trust_access_custom_page zero_trust_access_custom_pages zero_trust_access_group zero_trust_access_groups zero_trust_access_identity_provider zero_trust_access_identity_providers zero_trust_access_infrastructure_target zero_trust_access_infrastructure_targets zero_trust_access_key_configuration zero_trust_access_mtls_certificate zero_trust_access_mtls_certificates zero_trust_access_mtls_hostname_settings zero_trust_access_policies zero_trust_access_policy zero_trust_access_service_token zero_trust_access_service_tokens zero_trust_access_short_lived_certificate zero_trust_access_short_lived_certificates zero_trust_access_tag zero_trust_access_tags zero_trust_casb_finding_type zero_trust_casb_finding_types zero_trust_casb_integration zero_trust_casb_integrations zero_trust_casb_policies zero_trust_casb_policy zero_trust_casb_webhook zero_trust_casb_webhooks zero_trust_connectivity_settings zero_trust_cws_basic_auth_credential zero_trust_cws_basic_auth_credentials zero_trust_cws_basic_auth_secret zero_trust_cws_basic_auth_secrets zero_trust_cws_deployment zero_trust_cws_deployments zero_trust_cws_domain_acl zero_trust_cws_domain_acls zero_trust_cws_policies zero_trust_cws_policy zero_trust_cws_policy_set zero_trust_cws_policy_sets zero_trust_cws_rego_metadata zero_trust_cws_rego_metadata_list zero_trust_cws_rego_module zero_trust_cws_rego_modules zero_trust_cws_tenant_structure zero_trust_cws_tenant_structure_node zero_trust_cws_tenant_structure_nodes zero_trust_cws_tenant_structures zero_trust_cws_workload zero_trust_cws_workloads zero_trust_device_custom_profile zero_trust_device_custom_profile_local_domain_fallback zero_trust_device_custom_profiles zero_trust_device_default_profile zero_trust_device_default_profile_certificates zero_trust_device_default_profile_local_domain_fallback zero_trust_device_deployment_groups zero_trust_device_deployment_groups_list zero_trust_device_ip_profile zero_trust_device_ip_profiles zero_trust_device_managed_networks zero_trust_device_managed_networks_list zero_trust_device_posture_integration zero_trust_device_posture_integrations zero_trust_device_posture_rule zero_trust_device_posture_rules zero_trust_device_settings zero_trust_device_subnet zero_trust_dex_rule zero_trust_dex_rules zero_trust_dex_test zero_trust_dex_tests zero_trust_dlp_custom_entries zero_trust_dlp_custom_entry zero_trust_dlp_custom_profile zero_trust_dlp_custom_prompt_topic zero_trust_dlp_custom_prompt_topics zero_trust_dlp_data_class zero_trust_dlp_data_classes zero_trust_dlp_data_tag zero_trust_dlp_data_tag_categories zero_trust_dlp_data_tag_category zero_trust_dlp_data_tags zero_trust_dlp_dataset zero_trust_dlp_datasets zero_trust_dlp_entries zero_trust_dlp_entry zero_trust_dlp_integration_entries zero_trust_dlp_integration_entry zero_trust_dlp_predefined_entries zero_trust_dlp_predefined_entry zero_trust_dlp_predefined_profile zero_trust_dlp_proximity_validator zero_trust_dlp_proximity_validators zero_trust_dlp_sensitivity_group zero_trust_dlp_sensitivity_groups zero_trust_dlp_sensitivity_level zero_trust_dlp_sensitivity_level_order zero_trust_dlp_sensitivity_levels zero_trust_dlp_settings zero_trust_dns_location zero_trust_dns_locations zero_trust_gateway_app_types_list zero_trust_gateway_categories_list zero_trust_gateway_certificate zero_trust_gateway_certificates zero_trust_gateway_dns_destination_ips_list zero_trust_gateway_logging zero_trust_gateway_pacfile zero_trust_gateway_pacfiles zero_trust_gateway_policies zero_trust_gateway_policy zero_trust_gateway_proxy_endpoint zero_trust_gateway_proxy_endpoints zero_trust_gateway_settings zero_trust_list zero_trust_lists zero_trust_network_hostname_route zero_trust_network_hostname_routes zero_trust_organization zero_trust_organization_trust_settings zero_trust_resource_library_application zero_trust_resource_library_applications zero_trust_resource_library_categories zero_trust_resource_library_category zero_trust_risk_behavior zero_trust_risk_scoring_integration zero_trust_risk_scoring_integrations zero_trust_tunnel_cloudflared zero_trust_tunnel_cloudflared_config zero_trust_tunnel_cloudflared_route zero_trust_tunnel_cloudflared_routes zero_trust_tunnel_cloudflared_token zero_trust_tunnel_cloudflared_virtual_network zero_trust_tunnel_cloudflared_virtual_networks zero_trust_tunnel_cloudflareds zero_trust_tunnel_warp_connector zero_trust_tunnel_warp_connector_config zero_trust_tunnel_warp_connector_token zero_trust_tunnel_warp_connectors zone zone_auto_origin_tls_kex zone_cache_reserve zone_cache_variants zone_dns_settings zone_dnssec zone_hold zone_lockdown zone_lockdowns zone_setting zone_subscription zone_tracing zone_tracing_rules zones'.split(' ').map((x) => 'cloudflare_' + x))
 const TOP_BLOCKS = ['terraform', 'provider', 'variable', 'locals', 'output', 'module', 'resource', 'data', 'moved', 'import', 'check', 'removed', 'ephemeral']
-const VALID_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/
+const VALID_NAME = /^[\p{ID_Start}_][\p{ID_Continue}-]*$/u
 const NAME_RULE = 'A name must start with a letter or underscore and may contain only letters, digits, underscores, and dashes.'
 // Terraform's "Did you mean" helper: the closest candidate with an edit distance below 3.
 function levenshtein(a, b) {
@@ -1048,7 +1100,7 @@ const isPrimT = (t) => t === 'string' || t === 'number' || t === 'bool'
 function typeOfValue(v) {
   if (v === null || v === UNKNOWN) return 'dynamic'
   if (typeof v === 'string') return 'string'
-  if (typeof v === 'number') return 'number'
+  if (typeof v === 'number' || isBig(v)) return 'number'
   if (typeof v === 'boolean') return 'bool'
   if (Array.isArray(v)) return { k: 'tuple', es: v.map(typeOfValue) }
   return { k: 'object', attrs: Object.fromEntries(Object.entries(v).map(([a, x]) => [a, typeOfValue(x)])) }
@@ -1096,11 +1148,22 @@ function mismatch(g, w) {
 class ConvError extends Error {}
 const ctyPath = (path) => path.map((s) => typeof s === 'number' ? `[${s}]` : s.attr ? `.${s.attr}` : `[${JSON.stringify(s.key)}]`).join('')
 const NUM_RE = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/
+// A number JavaScript can't hold exactly (an integer beyond 2^53). Terraform keeps all numbers exact.
+class BigNum { constructor(s) { this.s = s } toString() { return this.s } }
+function numLit(str) {
+  str = str.replace(/^\+/, '')
+  if (/^-?\d+$/.test(str) && !Number.isSafeInteger(Number(str))) {
+    const s = BigInt(str).toString()
+    return BigInt(Number(s)).toString() === s ? Number(s) : new BigNum(s)
+  }
+  return Number(str)
+}
+const isBig = (v) => v instanceof BigNum
 function convertValue(v, w, path) {
   const fail = (msg) => { throw new ConvError(path.length ? `${ctyPath(path)}: ${msg}` : msg) }
   if (v === null || v === UNKNOWN || w === 'dynamic') return v
   if (w === 'string') return typeof v === 'string' ? v : String(v)
-  if (w === 'number') { if (typeof v === 'number') return v; if (typeof v === 'string' && NUM_RE.test(v)) return Number(v); fail('a number is required') }
+  if (w === 'number') { if (typeof v === 'number' || isBig(v)) return v; if (typeof v === 'string' && NUM_RE.test(v)) return numLit(v); fail('a number is required') }
   if (w === 'bool') { if (typeof v === 'boolean') return v; if (v === 'true' || v === 'false') return v === 'true'; fail('a bool is required') }
   if (w.k === 'list' || w.k === 'tuple') return v.map((x, i) => convertValue(x, w.k === 'list' ? w.e : w.es[i], [...path, i]))
   if (w.k === 'set') {
@@ -1201,8 +1264,8 @@ function hclLex(src, from = 0, to = src.length, line0 = 1, col0 = 1) {
     if (c === '"') { toks.push({ t: 'str', parts: lexTemplate(), ...at, endCol: col }); continue }
     if (c === '<' && src[i + 1] === '<') throw new PlaygroundNote('heredoc strings (<<EOT) aren\'t simulated. Use a quoted string.')
     let m
-    if ((m = /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(src.slice(i, to)))) { toks.push({ t: 'num', v: Number(m[0]), ...at }); adv(m[0].length); continue }
-    if ((m = /^[A-Za-z_][A-Za-z0-9_-]*/.exec(src.slice(i, to)))) { toks.push({ t: 'id', v: m[0], ...at, endCol: col + m[0].length }); adv(m[0].length); continue }
+    if ((m = /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(src.slice(i, to)))) { toks.push({ t: 'num', v: numLit(m[0]), ...at }); adv(m[0].length); continue }
+    if ((m = /^[\p{ID_Start}_][\p{ID_Continue}-]*/u.exec(src.slice(i, to)))) { toks.push({ t: 'id', v: m[0], ...at, endCol: col + m[0].length }); adv(m[0].length); continue }
     const two = src.slice(i, i + 3) === '...' ? '...' : src.slice(i, i + 2)
     if (['==', '!=', '<=', '>=', '&&', '||', '=>', '...'].includes(two)) { toks.push({ t: 'op', v: two, ...at }); adv(two.length); continue }
     if ('{}[]()=,.:'.includes(c)) { toks.push({ t: c, v: c, ...at }); adv(); continue }
@@ -1296,7 +1359,7 @@ function makeParser(toks) {
     const t = next()
     if (t.t === 'str') return { k: 'tmpl', parts: t.parts, line: t.line }
     if (t.t === 'num') return { k: 'lit', v: t.v }
-    if (t.t === 'op' && t.v === '-' && peek().t === 'num') return { k: 'lit', v: -next().v }
+    if (t.t === 'op' && t.v === '-' && peek().t === 'num') { const n = next().v; return { k: 'lit', v: isBig(n) ? new BigNum(n.s.startsWith('-') ? n.s.slice(1) : '-' + n.s) : -n } }
     if (t.t === 'op') throw opNote(t)
     if (t.t === '(') { const e = expr(); if (next().t !== ')') throw new TfDiag('Missing close parenthesis', 'Expected a closing parenthesis to terminate the expression.', t.line); return e }
     if (t.t === '[') {
@@ -1500,7 +1563,7 @@ function ctxAtLine(src, line) {
   const lines = src.split('\n')
   for (let n = 0; n < line - 1 && n < lines.length; n++) {
     const text = lines[n].replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/(#|\/\/).*$/, '')
-    if (depth === 0) { const m = /^\s*([A-Za-z_][\w-]*)((?:\s+"[^"]*")*)\s*\{/.exec(lines[n]); if (m) ctx = blockCtx(m[1], [...m[2].matchAll(/"([^"]*)"/g)].map((x) => x[1])) }
+    if (depth === 0) { const m = /^\s*([\p{ID_Start}_][\p{ID_Continue}-]*)((?:\s+"[^"]*")*)\s*\{/u.exec(lines[n]); if (m) ctx = blockCtx(m[1], [...m[2].matchAll(/"([^"]*)"/g)].map((x) => x[1])) }
     for (const ch of text) { if (ch === '{') depth++; else if (ch === '}') depth-- }
     if (depth <= 0) { depth = 0; if (n < line - 1 && !/\{/.test(text)) ctx = null }
   }
@@ -1883,7 +1946,7 @@ function evalExpr(ex, resolve) {
         const v = evalExpr(part.expr, resolve)
         if (v === UNKNOWN) return UNKNOWN
         if (v === null) throw new TfDiag('Invalid template interpolation value', 'The expression result is null. Cannot include a null value in a string template.', ex.line)
-        if (typeof v === 'object') throw new TfDiag('Invalid template interpolation value', 'Cannot include the given value in a string template: string required.', ex.line)
+        if (typeof v === 'object' && !isBig(v)) throw new TfDiag('Invalid template interpolation value', 'Cannot include the given value in a string template: string required.', ex.line)
         out += String(v)
       }
       return out
@@ -2007,7 +2070,7 @@ const CONSTRAINT_RE = /^\s*(=|!=|>=|<=|>|<|~>)?\s*v?\d+(\.\d+){0,2}(-[0-9A-Za-z.
 const validConstraint = (s) => typeof s === 'string' && s.split(',').every((c) => CONSTRAINT_RE.test(c))
 
 // ---------- plan rendering (matches Terraform's human-readable plan)
-const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v) && !isBig(v)
 // Sensitive values (like a plain_text binding's text) are hidden in plans, as Terraform does.
 const SENS = Symbol('(sensitive value)')
 function maskSensitive(type, attrs) {
@@ -2138,7 +2201,7 @@ function renderPlan(P, plan) {
       const spec = TF_TYPES[type]
       const shown = new Set(it.changed)
       if (replace) for (const k of Object.keys(it.after)) if (it.after[k] === UNKNOWN) shown.add(k)
-      const ctxKeys = replace ? [] : spec.context.filter((k) => !shown.has(k) && it.before[k] != null)
+      const ctxKeys = spec.context.filter((k) => !shown.has(k) && it.before[k] != null)
       const keys = [...new Set([...shown, ...ctxKeys])].sort()
       const w = Math.max(...keys.map((k) => k.length))
       const cls = replace ? 'rep' : 'chg'
@@ -2158,11 +2221,12 @@ function renderPlan(P, plan) {
 }
 // ---------- output values: how Terraform renders them in plans, after apply, and in the state file
 const sp = (n) => ' '.repeat(n)
-const isColl = (v) => v !== null && typeof v === 'object'
-const hclKey = (k) => /^[A-Za-z_][A-Za-z0-9_-]*$/.test(k) ? k : JSON.stringify(k)
+const isColl = (v) => v !== null && typeof v === 'object' && !isBig(v)
+const hclKey = (k) => VALID_NAME.test(k) ? k : JSON.stringify(k)
 function tfType(v) {
   if (v === null || v === undefined) return 'dynamic'
   if (Array.isArray(v)) return ['tuple', v.map(tfType)]
+  if (isBig(v)) return 'number'
   if (typeof v === 'object') return ['object', Object.fromEntries(Object.keys(v).sort().map((k) => [k, tfType(v[k])]))]
   return typeof v === 'boolean' ? 'bool' : typeof v === 'number' ? 'number' : 'string'
 }
@@ -2271,6 +2335,8 @@ function outVal(v, ind = 0) {
   }
   return fvScalar(v)
 }
+// JSON for the state file: exact big numbers are written as plain JSON numbers.
+const stateJson = (obj) => JSON.stringify(obj, (k, v) => (isBig(v) ? `\u0000BIG${v.s}\u0000` : v), 2).replace(/"\\u0000BIG(-?\d+)\\u0000"/g, '$1')
 function renderDiag(con, d, srcLines, severity = 'Error') {
   const cls = severity === 'Error' ? 'box' : 'wbox'
   const L = (s) => con.raw(s, cls)
@@ -2298,7 +2364,7 @@ function renderDiag(con, d, srcLines, severity = 'Error') {
 const tfCompute = {
   bucket: (attrs, out) => ({ account_id: attrs.account_id, creation_date: out.creation_date, id: attrs.name, jurisdiction: attrs.jurisdiction ?? 'default', location: attrs.location ?? out.location, name: attrs.name, storage_class: attrs.storage_class ?? 'Standard' }),
   worker: (attrs, out) => ({
-    account_id: attrs.account_id, annotations: null, bindings: attrs.bindings ?? null, body_part: null, compatibility_date: attrs.compatibility_date ?? '', compatibility_flags: null,
+    account_id: attrs.account_id, annotations: null, bindings: attrs.bindings ?? null, body_part: 'script', compatibility_date: attrs.compatibility_date ?? '', compatibility_flags: [],
     content: attrs.content, created_on: out.created_on, etag: out.etag, handlers: out.handlers, has_assets: out.has_assets, has_modules: out.has_modules, id: attrs.script_name,
     last_deployed_from: null, logpush: attrs.logpush ?? false, migration_tag: null, modified_on: out.modified_on, named_handlers: null, placement: null, placement_mode: null,
     placement_status: null, script_name: attrs.script_name, startup_time_ms: 1, tail_consumers: null, usage_model: attrs.usage_model ?? 'standard',
@@ -2339,7 +2405,7 @@ async function tfApply(A, src, con) {
     const exists = r.type === 'cloudflare_r2_bucket' ? A.buckets.has(r.attrs.name) : A.workers.has(r.attrs.script_name)
     if (!exists) { gone.push({ addr, line: r.line, ctx: `resource "${r.type}" "${r.name}"` }); delete cur[addr] }
   }
-  if (Object.keys(A.tf.resources).length) P('')
+  P('')
   // plan
   const values = {}, items = []
   try {
@@ -2356,7 +2422,20 @@ async function tfApply(A, src, con) {
       if (!prev) after = { ...CREATE_TEMPLATE[kind], ...given }
       else {
         const desired = { ...prev.attrs }
-        for (const k of r.spec.simulated) desired[k] = k in given ? given[k] : (CREATE_TEMPLATE[kind][k] !== UNKNOWN && k in CREATE_TEMPLATE[kind] ? CREATE_TEMPLATE[kind][k] : null)
+        // Left out of the config: an attribute with a provider default goes back to that default; an
+        // optional+computed attribute without one (e.g. a bucket's location) keeps the value already in state.
+        for (const k of r.spec.simulated) {
+          const tpl = CREATE_TEMPLATE[kind]
+          desired[k] = k in given ? given[k]
+            : tpl[k] === UNKNOWN ? (prev.attrs[k] ?? null)
+            : k in tpl ? tpl[k] : null
+        }
+        if (kind === 'bucket') {
+          // The provider only uses `location` when it creates a bucket; later edits plan no change.
+          desired.location = prev.attrs.location ?? null
+          if (!deepEq(prev.attrs.jurisdiction ?? null, desired.jurisdiction ?? null))
+            throw new PlaygroundNote(`moving an existing bucket to another jurisdiction ("${prev.attrs.jurisdiction}" to "${desired.jurisdiction}") isn't simulated, so nothing was planned or changed.`)
+        }
         changed = r.spec.simulated.filter((k) => !deepEq(prev.attrs[k] ?? null, desired[k] ?? null))
         if (!changed.length) { action = 'noop'; after = prev.attrs }
         else if (changed.some((k) => r.spec.forceNew.includes(k))) {
@@ -2438,6 +2517,8 @@ async function tfApply(A, src, con) {
     for (const it of items.filter((x) => x.action === 'delete')) await run(it)
     for (const it of items.filter((x) => x.action !== 'delete' && x.action !== 'noop')) { failed = it; await run(it); failed = null }
   } catch (e) {
+    // a stopped run keeps what it already did, like an interrupted `terraform apply`
+    if (e instanceof Abandoned) { A.tf.resources = cur; A.tf.serial++; A.onChange(); throw e }
     if (!(e instanceof TfDiag)) throw e
     if (failed) { e.withAddr = failed.addr; e.line = failed.r.line; e.ctx = failed.r.ctx }
     renderDiag(con, e, srcLines)
@@ -2476,6 +2557,23 @@ function unsimulated(path, kind, pkg) {
     get(t, k) { if (k === Symbol.toStringTag) return undefined; if (typeof k === 'symbol') return undefined; note() },
     apply: note, construct: note, has: note, ownKeys: note, getOwnPropertyDescriptor: note, set: note,
   })
+}
+// Frames alchemy@2.0.0-beta.87's CLI prints under an error thrown while building the stack
+// (captured from a real `alchemy deploy`; only the project path differs).
+const ALC_BUILD_FRAMES = [
+  'Alchemist.build (/home/you/demo/node_modules/alchemy/src/Alchemist/Operations.ts:280:24)',
+  'Alchemist.build (definition) (/home/you/demo/node_modules/alchemy/src/Alchemist/Operations.ts:110:34)',
+  'Alchemist.plan (/home/you/demo/node_modules/alchemy/src/Cli/commands/deploy.ts:185:15)',
+  'Alchemist.plan (definition) (/home/you/demo/node_modules/alchemy/src/Alchemist/Operations.ts:267:28)',
+  'Effect.fn (/home/you/demo/node_modules/alchemy/src/Cli/commands/instrument.ts:46:50)',
+  'Effect.fn (definition) (/home/you/demo/node_modules/alchemy/src/Cli/commands/deploy.ts:152:25)',
+  'cli.deploy (/home/you/demo/node_modules/alchemy/src/Cli/commands/instrument.ts:47:14)',
+]
+function alcErrorFrames(e) {
+  const m = /<anonymous>:(\d+):(\d+)/.exec(String(e?.stack ?? ''))
+  if (!m) return []
+  const line = +m[1] - 2, col = line === 1 ? Math.max(1, +m[2] - 14) : +m[2]
+  return [`    at <anonymous> (/home/you/demo/alchemy.run.ts:${line}:${col})`, ...ALC_BUILD_FRAMES.map((f) => `    at ${f}`)]
 }
 const ALC_TOKEN = Symbol('alchemy output')
 const ALC_STACK = Symbol('alchemy stack')
@@ -2607,18 +2705,19 @@ function makeAlchemyRuntime(E, A, con) {
     if (!store) planningFailed()
     if (!store) throw new PlaygroundNote(`stack "${stack.name}" needs a state store on this page, such as state: Cloudflare.state().`)
     log('Resolving stack services', 'info'); await sleep(60)
-    log('Loading stack state', 'info'); await sleep(60)
-    log('Computing plan', 'info'); await sleep(120)
-    // 1. run the program to learn what should exist
+    // 1. run the program to learn what should exist (the real CLI does this while resolving services)
     collecting = new Map()
     let result, desired
     try { result = await E.Effect.runPromise(stack.program) }
     catch (e) {
-      planningFailed()
-      if (e instanceof PlaygroundNote) throw e
-      con.raw(`[${clock()}] ERROR (#1): ${e?.name ?? 'Error'}: ${e?.message ?? String(e)}`, 'err')
+      if (e instanceof PlaygroundNote) { planningFailed(); throw e }
+      // the real CLI prints the error with its stack: the stack file's frame, then Alchemy's own frames
+      con.raw(`[${clock()}] ERROR (#1): ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`, 'err')
+      alcErrorFrames(e).forEach((l) => con.raw(l, 'err'))
       return
     } finally { desired = collecting; collecting = null }
+    log('Loading stack state', 'info'); await sleep(60)
+    log('Computing plan', 'info'); await sleep(120)
     // 2. read the state; 3. compare
     // Each state store (Cloudflare.state(), State.localState()) is separate: switching stores starts from an empty state.
     const S = A.alc.state, stage = 'dev'
@@ -2786,7 +2885,7 @@ function mountCmp(root) {
           $$('button', vg).forEach((x, j) => x.setAttribute('aria-pressed', String(j === i)))
           col.style.setProperty('--c', `var(--${v.lang})`)
           c.editor.set(v.code, v.lang); c.editor.label(`${c.label} code, ${LABEL[v.lang]}`)
-          c.con.reset()
+          abandon(c, `when you switched to ${LABEL[v.lang]}`)
         }
         vg.append(b)
       })
@@ -2826,7 +2925,7 @@ function mountCmp(root) {
       else if (lang === 'tf') {
         const res = Object.entries(A.tf.resources)
         html = !A.tf.serial ? '<p>No terraform.tfstate yet.</p>'
-          : `<details${wasOpen ? ' open' : ''}><summary>terraform.tfstate, ${res.length} resource${res.length === 1 ? '' : 's'}</summary><pre tabindex="0" aria-label="terraform.tfstate contents">${hl(JSON.stringify({
+          : `<details${wasOpen ? ' open' : ''}><summary>terraform.tfstate, ${res.length} resource${res.length === 1 ? '' : 's'}</summary><pre tabindex="0" aria-label="terraform.tfstate contents">${hl(stateJson({
             version: 4, terraform_version: TF_VERSION, serial: A.tf.serial, lineage: A.tf.lineage,
             outputs: Object.fromEntries(Object.keys(A.tf.outputs).sort().map((k) => [k, { value: A.tf.outputs[k], type: tfType(A.tf.outputs[k]) }])),
             resources: res.map(([, r]) => ({ mode: 'managed', type: r.type, name: r.name, provider: 'provider["registry.terraform.io/cloudflare/cloudflare"]', instances: [{ schema_version: 500, attributes: r.attrs }] })),
@@ -2857,13 +2956,18 @@ function mountCmp(root) {
   newAccount()
 
   // ---------- running
-  async function execute(c) {
-    const v = c.variants[c.v], code = c.editor.value, con = c.con
-    const A = ctx.account
+  async function execute(c, run) {
+    const v = c.variants[c.v], code = c.editor.value, con = run.con, A = run.A
     con.file = v.file
     if (v.lang === 'js' || v.lang === 'alc') await loadInspect()
     con.raw('$ ' + (v.lang === 'tf' ? 'terraform apply -auto-approve' : v.lang === 'alc' ? 'alchemy deploy --yes --no-input --stage dev' : `${COMMAND[v.lang]} ${v.file}`), 'cmd')
-    if (v.lang === 'js') await runJS(code, { console: con.api, fetch: cloudFetch(A, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token' })
+    if (v.lang === 'js') {
+      const esm = isModuleSyntax(code)
+      const __exports = {}
+      const require = (spec) => { if (esm) throw new ReferenceError('require is not defined in ES module scope, you can use import instead'); return nodeModule(spec) }
+      run.esm = esm
+      await runJS(esm ? rewriteModules(code) : code, { console: con.api, fetch: cloudFetch(A, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token', __mod: nodeModule, __named: nodeNamed, __exports, require }, esm)
+    }
     else if (v.lang === 'py') await runPython(code, con, v.file, () => { pyCtx.account = A })
     else if (v.lang === 'tf') await tfApply(A, code, con)
     else if (v.lang === 'alc') {
@@ -2871,7 +2975,7 @@ function mountCmp(root) {
       const RT = makeAlchemyRuntime(E, A, con)
       RT.begin('dev')
       const __exports = {}
-      try { await runJS(rewriteModules(await stripTypes(code)), { console: con.api, __mod: RT.modules, __named: RT.named, __exports }) }
+      try { await runJS(rewriteModules(await stripTypes(code)), { console: con.api, __mod: RT.modules, __named: RT.named, __exports }, true) }
       catch (e) { RT.planningFailed(); throw e }
       await RT.deploy(__exports.default)
     }
@@ -2879,16 +2983,32 @@ function mountCmp(root) {
   const setBusy = (btn, busy, label, name) => { btn.setAttribute('aria-disabled', String(busy)); btn.textContent = label; if (name) btn.setAttribute('aria-label', `${label} ${name}`) }
   async function runCol(c) {
     if (c.busy) return
-    c.busy = true; setBusy(c.runBtn, true, 'Running', c.label)
+    // Each run gets a token. Start over, Reset code and switching language abandon it: its later
+    // output is dropped and any account change it still tries to make is refused.
+    const run = { alive: true }
+    c.run = run; c.busy = true; setBusy(c.runBtn, true, 'Running', c.label)
     c.con.reset()
-    try { await execute(c) }
+    run.con = c.con.view()
+    run.A = guardAccount(ctx.account, run)
+    try { await execute(c, run) }
     catch (e) {
-      if (e instanceof PlaygroundNote) c.con.note(e.message)
-      else if (e?.pyLast) e.pyLast.forEach((l) => c.con.raw(l, 'err'))
-      else if (c.variants[c.v].lang === 'js' && !(e instanceof SyntaxError && e.compile)) nodeUncaught(e, c.variants[c.v].file, c.editor.value).forEach((l) => c.con.raw(l, 'err'))
-      else c.con.raw(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${inspect(e)}`, 'err')
-      if (e?.hint) c.con.note(e.hint)
-    } finally { c.busy = false; setBusy(c.runBtn, false, 'Run', c.label) }
+      if (!run.alive || e instanceof Abandoned) return
+      const con = run.con
+      if (e instanceof PlaygroundNote) con.note(e.message)
+      else if (e?.pyLast) e.pyLast.forEach((l) => con.raw(l, 'err'))
+      else if (c.variants[c.v].lang === 'js' && !(e instanceof SyntaxError && e.compile)) nodeUncaught(e, c.variants[c.v].file, c.editor.value, run.esm !== false).forEach((l) => con.raw(l, 'err'))
+      else con.raw(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${inspect(e)}`, 'err')
+      if (e?.hint) con.note(e.hint)
+    } finally {
+      if (c.run === run) { c.run = null; c.busy = false; setBusy(c.runBtn, false, 'Run', c.label) }
+    }
+  }
+  function abandon(c, why) {
+    const r = c.run
+    c.con.reset()
+    if (!r) return
+    r.alive = false; c.run = null; c.busy = false; setBusy(c.runBtn, false, 'Run', c.label)
+    c.con.note(`the run in progress was stopped ${why}. Nothing it prints or changes from now on is kept.`)
   }
   runAll.onclick = async () => {
     if (runAll.getAttribute('aria-disabled') === 'true') return
@@ -2898,9 +3018,9 @@ function mountCmp(root) {
   resetCode.onclick = () => cols.forEach((c) => {
     c.variants.forEach((v, i) => (v.code = c.original[i]))
     c.editor.set(c.variants[c.v].code, c.variants[c.v].lang)
-    c.con.reset()
+    abandon(c, 'by Reset code')
   })
-  startOver.onclick = () => { newAccount(); cols.forEach((c) => c.con.reset()) }
+  startOver.onclick = () => { cols.forEach((c) => abandon(c, 'by Start over')); newAccount() }
 }
 $$('.cmp').forEach(mountCmp)
 

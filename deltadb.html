@@ -179,7 +179,7 @@ snapshot working copy   args: jj status</pre></div>
 <section class="part" id="lessons"><div class="wrap">
   <h2>Hands-on</h2>
   <div class="prose"><p>Each lesson has one shared file that you edit. The three columns show what each system records about the same edits.</p>
-  <p>Two things about the text boxes: browsers turn pasted Windows line endings (CRLF) into plain newlines, so every column compares the text exactly as you see it; and invisible control characters are shown as symbols, such as ␀ for a NUL byte.</p></div>
+  <p>About the text boxes: pasted text keeps its line endings, so Windows line endings (CRLF) reach Git, jj and DeltaDB unchanged, and the box shows each carriage return as ␍. Other invisible control characters are shown as symbols too, such as ␀ for a NUL byte. Undo and redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z; ⌘ on a Mac) are recorded like any other edit.</p></div>
 
   <section class="lesson" id="d1">
     <h3>1. What gets recorded</h3>
@@ -354,20 +354,103 @@ function locateEdit(prev, next, caret, sel) {
   while (q < A.length - p && q < B.length - p && A[A.length - 1 - q] === B[B.length - 1 - q]) q++
   return { pos: p, del: A.length - p - q, ins: B.slice(p, B.length - q).join('') }
 }
-function trackEdits(ta, getPrev, onEdit) {
-  let sel = null, composing = false
+// Each text box keeps its real text (the "model") separately from what it shows: a <textarea>
+// can't hold a carriage return (browsers turn CRLF into LF), so the box shows CR as ␍, one
+// character for one character, and every column reads the model. Pasted, cut, copied and dragged
+// text keeps its CRs; undo and redo come from the page's own history, recorded as deltas.
+const toView = (t) => t.replace(/\r/g, '\u240d')
+const txt = (ta) => ta._model ?? ta.value
+function setTxt(ta, t) { ta._model = t; ta.value = toView(t) }
+const u16At = (s, cp) => cps(s).slice(0, cp).join('').length
+function setCaret(ta, cp) { const i = u16At(ta.value, cp); ta.setSelectionRange(i, i) }
+const normEol = (s) => s.replace(/\r\n?/g, '\n')
+function trackEdits(ta, getPrev, onEdit, hist) {
+  let sel = null, composing = false, dropRaw = null, dragModel = null, lastGroup = null
+  const undoStack = [], redoStack = []
+  const fam = (type) => type === 'insertText' ? 'type' : type === 'deleteContentBackward' ? 'back' : type === 'deleteContentForward' ? 'fwd' : null
+  // Consecutive typing, or consecutive Backspace/Delete presses, at the same spot undo together.
+  function record(d, type, e) {
+    if (!d) return
+    redoStack.length = 0
+    const f = fam(type), doc = hist.doc(), g = lastGroup
+    const joins = g && g === undoStack.at(-1) && g.doc === doc && f && g.fam === f && (
+      f === 'type' ? !e.del && e.pos === g.end :
+      f === 'back' ? !e.ins && e.pos + e.del === g.start :
+      !e.ins && e.pos === g.start)
+    if (joins) { g.ids.push(d.id); if (f === 'type') g.end = e.pos + cps(e.ins).length; else if (f === 'back') g.start = e.pos }
+    else { lastGroup = { doc, ids: [d.id], fam: f, start: e.pos, end: e.pos + cps(e.ins).length }; undoStack.push(lastGroup) }
+  }
+  function step(from, to, tag) {
+    lastGroup = null; sel = null
+    const doc = hist.doc()
+    while (from.length) {
+      const g = from.pop()
+      if (g.doc !== doc) { from.length = 0; to.length = 0; return }
+      const d = doc.invert(hist.actor, g.ids, { [tag]: g.ids.slice() })
+      if (!d) continue
+      to.push({ doc, ids: [d.id], fam: null })
+      setTxt(ta, doc.text()); setCaret(ta, d.pos + cps(d.inserted).length)
+      hist.after(d)
+      return
+    }
+  }
   const snap = (type) => { sel = { s: cpIndex(ta.value, ta.selectionStart), e: cpIndex(ta.value, ta.selectionEnd), text: ta.value, type } }
   const settle = () => {
-    const prev = getPrev(), next = ta.value
+    const prevModel = getPrev(), prev = toView(prevModel), next = ta.value
     const before = sel && sel.text === prev ? sel : null
+    const type = before?.type ?? ''
     sel = null
     if (next === prev) return
-    onEdit(locateEdit(prev, next, cpIndex(next, ta.selectionEnd), before))
+    const e = locateEdit(prev, next, cpIndex(next, ta.selectionEnd), before)
+    if (type === 'deleteByDrag') dragModel = cps(prevModel).slice(e.pos, e.pos + e.del).join('') || dragModel
+    if (type === 'insertFromDrop' && e.ins) {
+      if (dragModel != null && toView(dragModel) === e.ins) e.ins = dragModel
+      else if (dropRaw && normEol(dropRaw) === e.ins) e.ins = dropRaw
+      dropRaw = null; dragModel = null
+    }
+    const model = spliceText(prevModel, e.pos, e.del, e.ins)
+    ta._model = model
+    if (toView(model) !== next) { const a = ta.selectionStart, b = ta.selectionEnd; ta.value = toView(model); ta.setSelectionRange(a, b) }
+    record(onEdit(e), type, e)
   }
-  ta.addEventListener('beforeinput', (ev) => { if (!composing) snap(ev.inputType) })
+  const selModel = () => {
+    const v = ta.value, s = cpIndex(v, ta.selectionStart), en = cpIndex(v, ta.selectionEnd)
+    return { s, en, text: cps(getPrev()).slice(s, en).join('') }
+  }
+  function replaceSel(raw, type) {
+    const m = selModel(), e = { pos: m.s, del: m.en - m.s, ins: raw }
+    setTxt(ta, spliceText(getPrev(), m.s, m.en - m.s, raw)); setCaret(ta, m.s + cps(raw).length)
+    record(onEdit(e), type, e)
+  }
+  ta.addEventListener('keydown', (ev) => {
+    if (composing || ev.isComposing || ev.altKey || !(ev.ctrlKey || ev.metaKey)) return
+    const k = ev.key.toLowerCase()
+    if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); step(undoStack, redoStack, 'undo') }
+    else if ((k === 'z' && ev.shiftKey) || (k === 'y' && !ev.shiftKey)) { ev.preventDefault(); step(redoStack, undoStack, 'redo') }
+  })
+  ta.addEventListener('beforeinput', (ev) => {
+    if (ev.inputType === 'historyUndo') { ev.preventDefault(); step(undoStack, redoStack, 'undo'); return }
+    if (ev.inputType === 'historyRedo') { ev.preventDefault(); step(redoStack, undoStack, 'redo'); return }
+    if (!composing) snap(ev.inputType)
+  })
+  // Text containing CR is inserted by the page itself, since the browser would turn it into LF.
+  ta.addEventListener('paste', (ev) => {
+    const raw = ev.clipboardData?.getData('text/plain')
+    if (!raw || !raw.includes('\r')) return
+    ev.preventDefault(); sel = null; replaceSel(raw, 'insertFromPaste')
+  })
+  ta.addEventListener('copy', (ev) => { const m = selModel(); if (!m.text.includes('\r') || !ev.clipboardData) return; ev.preventDefault(); ev.clipboardData.setData('text/plain', m.text) })
+  ta.addEventListener('cut', (ev) => {
+    const m = selModel(); if (!m.text.includes('\r') || !ev.clipboardData) return
+    ev.preventDefault(); ev.clipboardData.setData('text/plain', m.text); sel = null; replaceSel('', 'deleteByCut')
+  })
+  ta.addEventListener('dragstart', () => { const m = selModel(); dragModel = m.text })
+  ta.addEventListener('dragend', () => { dragModel = null })
+  ta.addEventListener('drop', (ev) => { dropRaw = ev.dataTransfer?.getData('text/plain') ?? null })
   ta.addEventListener('compositionstart', () => { snap('insertCompositionText'); composing = true })
   ta.addEventListener('compositionend', () => { composing = false; settle() })
   ta.addEventListener('input', (ev) => { if (composing || ev.isComposing) return; settle() })
+  return { clear() { undoStack.length = 0; redoStack.length = 0; lastGroup = null } }
 }
 // An agent's edit: replace the first occurrence of `from` with `to`, as the smallest change inside
 // that occurrence, in code points. Returns null when `from` isn't in the text.
@@ -408,12 +491,16 @@ const diffText = (d) => d.map((l) => l.endsWith('\n') ? l : l + '\n\\ No newline
 // deltas ends with the same order. Deleted characters stay as invisible tombstones.
 const cmpId = (a, b) => (a.ts !== b.ts ? a.ts - b.ts : a.actor < b.actor ? -1 : a.actor > b.actor ? 1 : 0)
 const key = (id) => `${id.actor}:${id.ts}`
+function refreshDel(e) {
+  const live = [...e.dels].filter((x) => !e.undone.has(x))
+  e.del = live.length > 0; e.delDelta = e.del ? live.at(-1) : null
+}
 class Doc {
   constructor() { this.seq = []; this.map = new Map(); this.clock = 0; this.deltas = []; this.counts = {}; this.frontier = [] }
   clone() {
     const d = new Doc()
     d.clock = this.clock; d.counts = { ...this.counts }; d.frontier = [...this.frontier]; d.deltas = this.deltas.slice()
-    for (const e of this.seq) { const c = { ...e }; d.seq.push(c); d.map.set(key(c.id), c) }
+    for (const e of this.seq) { const c = { ...e, dels: new Set(e.dels), undone: new Set(e.undone) }; d.seq.push(c); d.map.set(key(c.id), c) }
     return d
   }
   text() { let s = ''; for (const e of this.seq) if (!e.del) s += e.ch; return s }
@@ -423,12 +510,14 @@ class Doc {
       if (this.map.has(key(op.id))) return
       let i = op.parent ? this.seq.indexOf(this.map.get(key(op.parent))) + 1 : 0
       while (i < this.seq.length && cmpId(this.seq[i].id, op.id) > 0) i++
-      const e = { id: op.id, ch: op.ch, del: false, delta: deltaId, parent: op.parent, delDelta: null }
+      const e = { id: op.id, ch: op.ch, del: false, delta: deltaId, parent: op.parent, delDelta: null, dels: new Set(), undone: new Set() }
       this.seq.splice(i, 0, e); this.map.set(key(op.id), e)
       this.clock = Math.max(this.clock, op.id.ts)
     } else {
+      // A character is hidden while at least one delete of it hasn't been undone. Deletes and
+      // undos are sets, so replicas that apply the same deltas in any causal order agree.
       const e = this.map.get(key(op.target))
-      if (e && !e.del) { e.del = true; e.delDelta = deltaId }
+      if (e) { if (op.type === 'undel') e.undone.add(op.undoes); else e.dels.add(deltaId); refreshDel(e) }
       this.clock = Math.max(this.clock, op.ts)
     }
   }
@@ -450,6 +539,40 @@ class Doc {
     this.apply(d)
     return d
   }
+  // Undo and redo: a new delta that reverses earlier ones by character identity, never by position.
+  // Inserted characters are deleted again; deleted characters come back as themselves (so anything
+  // anchored to them survives), by undoing the specific delete that hid them.
+  invert(actor, ids, extra) {
+    const srcs = ids.map((id) => this.deltas.find((x) => x.id === id)).filter(Boolean).reverse()
+    const hidden = new Map()
+    const isHidden = (e) => hidden.has(e) ? hidden.get(e) : e.del
+    const ops = []
+    for (const s of srcs) for (const op of [...s.ops].reverse()) {
+      const e = this.map.get(key(op.type === 'ins' ? op.id : op.target))
+      if (!e) continue
+      if (op.type === 'del') {
+        if (e.dels.has(s.id) && !e.undone.has(s.id) && !ops.some((o) => o.type === 'undel' && o.undoes === s.id && o.target === e.id)) {
+          ops.push({ type: 'undel', target: e.id, undoes: s.id })
+          hidden.set(e, [...e.dels].some((x) => x !== s.id && !e.undone.has(x)))
+        }
+      } else if (!isHidden(e)) { ops.push({ type: 'del', target: e.id }); hidden.set(e, true) }
+    }
+    if (!ops.length) return null
+    const visBefore = this.visible()
+    const d = this.newDelta(actor, { kind: 'edit', ...extra })
+    for (const op of ops) d.ops.push({ ...op, ts: ++this.clock })
+    d.lamport = d.ops[0].ts
+    const gone = ops.filter((o) => o.type === 'del').map((o) => this.map.get(key(o.target)))
+    this.apply(d)
+    const visAfter = this.visible()
+    const back = ops.filter((o) => o.type === 'undel').map((o) => this.map.get(key(o.target))).filter((e) => !e.del)
+    const gi = gone.map((e) => visBefore.indexOf(e)).filter((i) => i >= 0).sort((a, b) => a - b)
+    const bi = back.map((e) => visAfter.indexOf(e)).filter((i) => i >= 0).sort((a, b) => a - b)
+    d.pos = Math.min(gi[0] ?? Infinity, bi[0] ?? Infinity)
+    if (d.pos === Infinity) d.pos = 0
+    d.removed = gi.map((i) => visBefore[i].ch).join(''); d.inserted = bi.map((i) => visAfter[i].ch).join('')
+    return d
+  }
   setText(actor, next, extra) { const e = diffEdit(this.text(), next); return this.edit(actor, e.pos, e.del, e.ins, extra) }
   note(actor, kind, text) { const d = this.newDelta(actor, { kind, text, lamport: ++this.clock }); this.apply(d); return d }
   apply(d) {
@@ -467,6 +590,8 @@ function describeDelta(d) {
   if (d.kind === 'message') return `message ${quote(d.text, 60)}`
   if (d.kind === 'open' || d.kind === 'comment' || d.kind === 'action') return d.text
   const at = ` at ${d.pos}`
+  const tag = d.undo ? `undo ${d.undo.join(' + ')}: ` : d.redo ? `redo ${d.redo.join(' + ')}: ` : ''
+  if (tag) return tag + (d.removed && d.inserted ? `delete ${quote(d.removed)}, restore ${quote(d.inserted)}` : d.inserted ? `restore ${quote(d.inserted)}` : `delete ${quote(d.removed)}`) + at
   if (d.removed && d.inserted) return `replace ${quote(d.removed)} with ${quote(d.inserted)}${at}`
   if (d.inserted) return `insert ${quote(d.inserted)}${at}`
   return `delete ${quote(d.removed)}${at}`
@@ -557,7 +682,7 @@ function makeShared(container, { title, hint, panes }) {
     const pane = el('div', 'pane')
     const id = 'ta-' + Math.random().toString(36).slice(2, 8)
     if (p.label) pane.append(el('label', '', `${esc(p.label)}`))
-    const ta = el('textarea', 'file'); ta.id = id; ta.spellcheck = false; ta.value = p.value ?? ''; ta.rows = p.rows ?? 6
+    const ta = el('textarea', 'file'); ta.id = id; ta.spellcheck = false; setTxt(ta, p.value ?? ''); ta.rows = p.rows ?? 6
     ta.setAttribute('aria-label', p.aria ?? p.label ?? title)
     if (p.label) pane.querySelector('label').htmlFor = id
     pane.append(ta); body.append(pane)
@@ -654,27 +779,28 @@ function lesson1() {
     doc = new Doc(); doc.note('you', 'open', 'open notes.txt'); doc.setText('you', START, { note: 'initial text' })
     git = new GitRepo('notes.txt', START, 'Add notes')
     jj = new JjRepo('notes.txt', START, 'Add notes')
-    agentStep = 0; lastText = START; ta.value = START
+    agentStep = 0; lastText = START; setTxt(ta, START)
     lastGitOut = ''; lastJjOut = ''
     render()
   }
   function edited(actor, e) {
-    if (e.del || e.ins) doc.edit(actor, e.pos, e.del, e.ins)
-    lastText = ta.value
+    const d = e.del || e.ins ? doc.edit(actor, e.pos, e.del, e.ins) : null
+    lastText = txt(ta)
     render()
+    return d
   }
-  trackEdits(ta, () => lastText, (e) => edited('you', e))
+  trackEdits(ta, () => lastText, (e) => edited('you', e), { doc: () => doc, actor: 'you', after: () => { lastText = txt(ta); render() } })
   agentBtn.onclick = () => {
-    const before = ta.value
+    const before = txt(ta)
     let e = AGENT_EDITS[agentStep % AGENT_EDITS.length](before)
     if (!e) e = { pos: cps(before).length, del: 0, ins: (before && !before.endsWith('\n') ? '\n' : '') + `- agent note ${agentStep + 1}\n` }
     agentStep++
-    ta.value = spliceText(before, e.pos, e.del, e.ins)
+    setTxt(ta, spliceText(before, e.pos, e.del, e.ins))
     edited('agent', e)
   }
   resetBtn.onclick = reset
   gitCommit.onclick = () => {
-    const t = ta.value
+    const t = txt(ta)
     if (t === git.head.text) lastGitOut = `${span('cmd', '$ git commit -am "Update notes"')}\nOn branch main\nnothing to commit, working tree clean`
     else {
       const c = git.commit(t, 'Update notes')
@@ -686,7 +812,7 @@ function lesson1() {
     render()
   }
   jjSt.onclick = () => {
-    const t = ta.value
+    const t = txt(ta)
     const changed = jj.snapshot(t, 'jj status')
     // like real jj: a commit whose files equal its parent's is marked (empty)
     const head = `Working copy  (@) : ${jj.wc.change} ${jj.wc.commit} ${t === jj.parent.text ? '(empty) ' : ''}${jj.wc.desc || '(no description set)'}\nParent commit (@-): ${jj.parent.change} ${jj.parent.commit} ${jj.parent.empty ? '(empty) ' : ''}${jj.parent.desc}`
@@ -695,7 +821,7 @@ function lesson1() {
     render()
   }
   jjCommit.onclick = () => {
-    const t = ta.value
+    const t = txt(ta)
     jj.snapshot(t, "jj commit -m 'Update notes'")
     jj.op(`commit ${jj.wc.commit}${hex(jj.wc.commit, 32)}`, "jj commit -m 'Update notes'")
     const described = { change: jj.wc.change, commit: hex(nextSeed('desc' + t), 8), desc: 'Update notes', text: t, empty: t === jj.parent.text }
@@ -706,7 +832,7 @@ function lesson1() {
     render()
   }
   function render() {
-    const t = ta.value
+    const t = txt(ta)
     const dirty = t !== git.head.text
     cols.git.term.innerHTML = `${span('cmd', '$ git log --oneline')}\n${git.logOneline()}\n\n${span('cmd', '$ git status --short')}\n${dirty ? ' M notes.txt' : span('dim', '(no output: nothing has changed since the last commit)')}` + (lastGitOut ? `\n\n${lastGitOut}` : '')
     cols.git.note.innerHTML = `<p><strong>${git.commits.length} commit${git.commits.length === 1 ? '' : 's'}</strong>. ${dirty ? 'Your latest edits exist only in the file on disk.' : 'Everything is committed.'}</p>`
@@ -753,7 +879,7 @@ function lesson2() {
   }
   function comment(n) {
     doc = new Doc(); doc.setText('you', START, { note: 'initial text' })
-    lastText = START; ta.value = START
+    lastText = START; setTxt(ta, START)
     git = new GitRepo('retry.js', START, 'Add retry helper')
     commentGit = git.head
     jjChange = changeId(nextSeed('l2'))
@@ -770,13 +896,14 @@ function lesson2() {
     renderSel(); render()
   }
   function applyEdit(pos, del, ins) {
-    ta.value = spliceText(ta.value, pos, del, ins)
-    doc.edit('you', pos, del, ins); lastText = ta.value; render()
+    setTxt(ta, spliceText(txt(ta), pos, del, ins))
+    doc.edit('you', pos, del, ins); lastText = txt(ta); render()
   }
   trackEdits(ta, () => lastText, (e) => {
-    if (e.del || e.ins) doc.edit('you', e.pos, e.del, e.ins)
-    lastText = ta.value; render()
-  })
+    const d = e.del || e.ins ? doc.edit('you', e.pos, e.del, e.ins) : null
+    lastText = txt(ta); render()
+    return d
+  }, { doc: () => doc, actor: 'you', after: () => { lastText = txt(ta); render() } })
   addTop.onclick = () => applyEdit(0, 0, '// Retries a flaky call.\n// Used by the fetcher.\n')
   editIn.onclick = () => {
     const r = anchorRange().filter((e) => !e.del)
@@ -799,11 +926,11 @@ function lesson2() {
     applyEdit(a, b - a, '')
   }
   reset.onclick = () => comment(2)
-  gitCommit.onclick = () => { if (ta.value !== git.head.text) git.commit(ta.value, 'Update retry helper'); render() }
-  jjSt.onclick = () => { if (ta.value !== jjSnap.text) jjSnap = { commit: hex(nextSeed('l2s' + ta.value), 8), text: ta.value }; render() }
+  gitCommit.onclick = () => { const t = txt(ta); if (t !== git.head.text) git.commit(t, 'Update retry helper'); render() }
+  jjSt.onclick = () => { const t = txt(ta); if (t !== jjSnap.text) jjSnap = { commit: hex(nextSeed('l2s' + t), 8), text: t }; render() }
   const lineAt = (text, n) => textLines(text)[n - 1]
   function render() {
-    const t = ta.value
+    const t = txt(ta)
     const atHead = lineAt(git.head.text, line)
     const moved = atHead !== commentText
     cols.git.term.innerHTML = `${span('dim', 'Comment saved as a permalink:')}\ngithub.com/you/app/blob/${span('warn', commentGit.short)}/retry.js#L${line}\n\n${span('dim', 'Opens (the file as of ' + commentGit.short + '):')}\n${line}  ${esc(commentText)}\n\n${span('dim', `Line ${line} at the latest commit (${git.head.short}):`)}\n${atHead === undefined ? span('dim', '(file has fewer lines)') : `${line}  <span class="${moved ? 'hl' : ''}">${esc(atHead)}</span>`}`
@@ -860,9 +987,9 @@ function lesson3() {
   function load(p) {
     baseDoc = new Doc(); baseDoc.setText('base', BASE, { note: 'shared starting version' })
     you = baseDoc.clone(); agent = baseDoc.clone()
-    taYou.value = BASE; taAgent.value = BASE; lastYou = BASE; lastAgent = BASE
-    taYou.value = p.you; typed(taYou)
-    taAgent.value = p.agent; typed(taAgent)
+    setTxt(taYou, BASE); setTxt(taAgent, BASE); lastYou = BASE; lastAgent = BASE
+    setTxt(taYou, p.you); typed(taYou)
+    setTxt(taAgent, p.agent); typed(taAgent)
     ids = {
       base: { change: changeId(nextSeed('b')), commit: hex(nextSeed('bc'), 8), git: hex(nextSeed('bg'), 7) },
       you: { change: changeId(nextSeed('y')), commit: hex(nextSeed('yc'), 8), git: hex(nextSeed('yg'), 7) },
@@ -874,24 +1001,26 @@ function lesson3() {
   function typed(ta) {
     const mine = ta === taYou
     const d = mine ? you : agent, prev = mine ? lastYou : lastAgent
-    if (ta.value === prev) return
-    const e = diffEdit(prev, ta.value)
+    if (txt(ta) === prev) return
+    const e = diffEdit(prev, txt(ta))
     d.edit(mine ? 'you' : 'agent', e.pos, e.del, e.ins)
-    if (mine) lastYou = ta.value; else lastAgent = ta.value
+    if (mine) lastYou = txt(ta); else lastAgent = txt(ta)
   }
-  trackEdits(taYou, () => lastYou, (e) => { if (e.del || e.ins) you.edit('you', e.pos, e.del, e.ins); lastYou = taYou.value; idle() })
-  trackEdits(taAgent, () => lastAgent, (e) => { if (e.del || e.ins) agent.edit('agent', e.pos, e.del, e.ins); lastAgent = taAgent.value; idle() })
+  trackEdits(taYou, () => lastYou, (e) => { const d = e.del || e.ins ? you.edit('you', e.pos, e.del, e.ins) : null; lastYou = txt(taYou); idle(); return d },
+    { doc: () => you, actor: 'you', after: () => { lastYou = txt(taYou); idle() } })
+  trackEdits(taAgent, () => lastAgent, (e) => { const d = e.del || e.ins ? agent.edit('agent', e.pos, e.del, e.ins) : null; lastAgent = txt(taAgent); idle(); return d },
+    { doc: () => agent, actor: 'agent', after: () => { lastAgent = txt(taAgent); idle() } })
   sameB.onclick = () => load(PRESETS.same)
   diffB.onclick = () => load(PRESETS.different)
   function idle() {
     for (const k of ['git', 'jj', 'ddb']) cols[k].note.innerHTML = '<p>Press <em>Combine both copies</em>.</p>'
-    const youSame = taYou.value === BASE, agentSame = taAgent.value === BASE
+    const youSame = txt(taYou) === BASE, agentSame = txt(taAgent) === BASE
     cols.git.term.innerHTML = `${span('dim', 'Two branches:')}\n  main   ${youSame ? span('warn', ids.base.git) + ' Add config' : span('warn', ids.you.git) + ' Your edit'}\n  agent  ${agentSame ? span('warn', ids.base.git) + ' Add config' : span('warn', ids.agent.git) + ' Agent edit'}`
     cols.jj.term.innerHTML = `${span('dim', 'Two changes on the same parent:')}\n  ${ids.you.change} Your edit\n  ${ids.agent.change} Agent edit`
     cols.ddb.term.innerHTML = `${span('dim', 'Two replicas, each with its own deltas:')}\n<span class="you">you</span>    ${you.deltas.filter((d) => d.author === 'you').length} deltas not yet sent\n<span class="agent">agent</span>  ${agent.deltas.filter((d) => d.author === 'agent').length} deltas not yet sent`
   }
   go.onclick = () => {
-    const B = fileLines(BASE), O = fileLines(taYou.value), T = fileLines(taAgent.value)
+    const B = fileLines(BASE), O = fileLines(txt(taYou)), T = fileLines(txt(taAgent))
     const chunks = merge3(B, O, T)
     const conflicts = chunks.filter((c) => c.conflict)
     // ---------- Git
@@ -903,7 +1032,7 @@ function lesson3() {
       const d = lineDiff(from, to), ins = d.filter((l) => l[0] === '+').length, del = d.filter((l) => l[0] === '-').length
       return ` config.toml | ${ins + del} ${'+'.repeat(ins)}${'-'.repeat(del)}\n ${gitStatLine(ins, del, false)}`
     }
-    const binaryMerge = [BASE, taYou.value, taAgent.value].some(isBinary)
+    const binaryMerge = [BASE, txt(taYou), txt(taAgent)].some(isBinary)
     if (same(T, B)) {
       g += 'Already up to date.'
       cols.git.note.innerHTML = '<p>The agent changed nothing, so there is nothing to merge.</p>'
