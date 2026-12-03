@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust, explained with C as the context</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Rust for C programmers: the same task written in C and in Rust, side by side, compiled and run for real with gcc and rustc on Compiler Explorer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --c:#3b5998; --clang:#3b5998; --rust:#b7410e;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1500px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:40px 0 40px}
+.crumb{margin:0 0 40px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:64ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:22px}
+.sig-tag{flex:none;width:96px;font-size:14px;color:var(--muted)}
+.sig-line{font-family:var(--mono);font-size:clamp(15px,2vw,24px);line-height:1.35;white-space:pre-wrap}
+.sig-line.after{padding-bottom:44px}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c)}
+.sig-line .p span{position:absolute;left:0;top:calc(100% + 10px);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap;border-top:2px solid var(--c);padding-top:5px}
+.sig-line .p.q{--c:var(--bad)} .sig-line .p.b{--c:var(--need)} .sig-line .p.o{--c:var(--ok)}
+.sig-legend{display:none;margin:12px 0 0;font-size:15px}
+.sig-legend span{font:600 14px var(--mono)}
+.sig-legend .q{color:var(--bad)} .sig-legend .b{color:var(--need)} .sig-legend .o{color:var(--ok)}
+.sig figcaption{margin-top:20px;color:var(--muted);max-width:68ch}
+.toc{margin-top:48px;padding-top:24px;border-top:1px solid var(--rule)}
+.toc ol{margin:0;padding-left:22px;color:var(--muted)}
+.toc li{margin:3px 0}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:56px 0 16px}
+.lesson{padding:40px 0 8px}
+.lesson:first-child{padding-top:0}
+.lesson h2{font-size:27px;margin:0 0 10px}
+.takeaways{max-width:74ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-c{--c:var(--clang)} .l-rust{--c:var(--rust)}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+.actions .note{color:var(--muted);font-size:14px;margin-left:4px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#30394c}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c)}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.bar{border-top:1px solid var(--rule);background:var(--code);padding:8px 16px 2px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.build{font:12.5px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.build b{font-weight:500;color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;background:var(--paper);padding:3px 10px;font-size:13px;border-left:1px solid var(--rule)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.editor{background:var(--code);overflow-x:auto}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:10px 16px 14px;font:12.75px/1.6 var(--mono);letter-spacing:0;tab-size:4;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:#1f2328;pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-num,.t-lit{color:#0550ae}
+.t-type{color:#953800} .t-fn{color:#8250df} .t-pre{color:#116329}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:560px;overflow:auto}
+.out:empty:before{content:"Output appears here. Nothing runs until you press Run.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* compiler messages keep their columns (the ^^^ markers line up): they scroll sideways */
+.ln-out{white-space:pre;overflow-wrap:normal;width:max-content;min-width:100%}
+.ln-step{color:var(--ink);font:600 13.5px/1.6 var(--sans);margin-top:12px;border-top:1px dashed var(--rule);padding-top:8px}
+.ln-step:first-child{margin-top:0;border-top:0;padding-top:0}
+.ln-step span{font:400 12.5px/1.6 var(--mono);color:var(--muted);margin-left:8px}
+.ln-label{color:var(--faint);font:12.5px/1.6 var(--sans);margin-top:4px}
+.ln-ok{color:var(--ok);font:500 13.5px/1.6 var(--sans)} .ln-bad{color:var(--bad);font:500 13.5px/1.6 var(--sans)}
+.ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+.ln-wait{color:var(--muted);font:13.5px/1.6 var(--sans)}
+.a-b{font-weight:600} .a-red{color:#c0262d} .a-green{color:#1a7f37} .a-yellow{color:#9a6700} .a-blue{color:#0b5cad} .a-magenta{color:#8250df} .a-cyan{color:#1b7c83}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible,.out:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+.sum{border-collapse:collapse;width:100%;max-width:1100px;font-size:15.5px}
+.sum th,.sum td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+.sum th{font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:1000px}
+.two h3{margin:18px 0 6px;font-size:18px}
+.two ul{margin:0;padding-left:20px}
+.two li{margin:4px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:1000px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+@media (max-width:640px){
+  .sig-line .p span{display:none}
+  .sig-line.after{padding-bottom:0}
+  .sig-legend{display:block}
+  .sig-row{flex-direction:column;gap:2px}
+  /* every column stays visible: the table wraps instead of scrolling */
+  .sum{table-layout:fixed;font-size:14px}
+  .sum th,.sum td{padding:8px 8px 8px 0;overflow-wrap:anywhere}
+  .sum th:first-child,.sum td:first-child{width:34%}
+  /* code editors wrap long lines instead of scrolling sideways; the highlighted copy
+     underneath wraps the same way because it has the same width, font and padding */
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="crumb"><a href="./">All explainers</a></p>
+  <h1>Rust, explained with C as the context</h1>
+  <p class="lede">Rust compiles to native code like C, with no garbage collector and no runtime to speak of. What's different is how much the compiler checks. Below, each task is written in C and in Rust, side by side. You can edit both and compile and run them for real.</p>
+
+  <figure class="sig" aria-label="The C prototype char *first_word(char *s) leaves questions open; the Rust signature fn first_word(s: &amp;str) -> Option&lt;&amp;str&gt; answers them">
+    <div class="sig-row"><span class="sig-tag">C</span><div class="sig-line after"><span class="p q"><b>char *</b><span>NULL? who frees it? valid until when?</span></span>first_word(char *s);</div></div>
+    <div class="sig-row"><span class="sig-tag">Rust</span><div class="sig-line after">fn first_word(s: <span class="p b"><b>&amp;str</b><span>borrowed, read-only</span></span>) -&gt; <span class="p o"><b>Option&lt;&amp;str&gt;</b><span>may be missing, points into s</span></span></div></div>
+    <p class="sig-legend">In C, <span class="q">char *</span> doesn't say whether it can be NULL, who frees it or how long it stays valid. In Rust, <span class="b">&amp;str</span> is borrowed and read-only, and <span class="o">Option&lt;&amp;str&gt;</span> may be missing and points into <code>s</code>.</p>
+    <figcaption>In C, the answers to these questions live in comments and in your head. In Rust they're part of the type, and the compiler checks every use against them. Most of this page is about that.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents"><ol>
+    <li><a href="#l1">Build and run</a></li>
+    <li><a href="#l2">Ownership: who frees the memory</a></li>
+    <li><a href="#l3">Borrowing: pointers into data that moves</a></li>
+    <li><a href="#l4">Arrays and strings</a></li>
+    <li><a href="#l5">NULL and Option</a></li>
+    <li><a href="#l6">Errors: return codes and Result</a></li>
+    <li><a href="#l7">Tagged unions and enums</a></li>
+    <li><a href="#l8">Cleanup: goto and Drop</a></li>
+    <li><a href="#l9">Threads and data races</a></li>
+    <li><a href="#l10">unsafe and calling C</a></li>
+    <li><a href="#summary">Summary</a></li>
+  </ol></nav>
+</div></header>
+
+<main>
+<section class="part"><div class="wrap">
+  <div class="prose">
+    <p>Each <em>Run</em> button sends the code in its editor to <a href="https://godbolt.org">Compiler Explorer</a> (godbolt.org), a free public service. It compiles the code with the real compiler, runs the program on Linux x86-64, and sends back what the compiler and the program printed. C uses x86-64 gcc 16.2 and Rust uses rustc 1.100.0. The flags are shown above each editor.</p>
+    <p>Nothing is sent until you press <em>Run</em>. Where a column has two versions, such as <em>Rejected</em> and <em>Fixed</em>, the buttons above the editor switch between them.</p>
+  </div>
+
+  <section class="lesson" id="l1">
+    <h2>1. Build and run</h2>
+    <div class="prose"><p>A small program in each language. The shape is familiar: functions, a <code>main</code>, a loop, printing. The types come after the names, and variables can't be changed unless they're declared <code>mut</code>.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="C">
+        #include <stdio.h>
+
+        int square(int x) {
+            return x * x;
+        }
+
+        int main(void) {
+            int total = 0;
+            for (int i = 1; i <= 3; i++) {
+                total += square(i);
+            }
+            printf("total = %d\n", total);
+            printf("%d squared is %d\n", 7, square(7));
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rust">
+        fn square(x: i32) -> i32 {
+            x * x // no semicolon: the last expression is the return value
+        }
+
+        fn main() {
+            let mut total = 0; // the type, i32, is worked out from how it's used
+            for i in 1..=3 {
+                total += square(i);
+            }
+            println!("total = {total}");
+            println!("{} squared is {}", 7, square(7));
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: <code>gcc main.c -o main</code>, then <code>./main</code>. For anything bigger you add a Makefile or CMake, and find libraries yourself.</li>
+      <li><span class="lang l-rust">Rust</span>: <code>rustc main.rs</code> works the same way for one file. Real projects use Cargo: <code>cargo new hello</code> makes a folder with <code>Cargo.toml</code> and <code>src/main.rs</code>, and <code>cargo run</code> builds and runs it. Libraries (crates) are listed in <code>Cargo.toml</code> and downloaded for you.</li>
+      <li><code>println!</code> ends in <code>!</code> because it's a macro. It checks the format string against the arguments while compiling. Change <code>{total}</code> to <code>{totl}</code> and rustc stops with <code>cannot find value `totl` in this scope</code>. In C, pass <code>"7"</code> to the second <code>%d</code>: gcc warns, builds anyway, and the program prints a meaningless number.</li>
+      <li>There's no header file. Functions can be used before they're defined, and <code>main</code> returns nothing; the exit code is 0 unless the program panics or calls <code>std::process::exit</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l2">
+    <h2>2. Ownership: who frees the memory</h2>
+    <div class="prose"><p>Copy a pointer to heap memory, then free it through both copies. In C both pointers are equal, and nothing stops you. In Rust every value has exactly one owner. Assigning it to another variable <em>moves</em> it, and the old name can't be used again. When the owner goes out of scope, Rust runs its <code>Drop</code> code, once.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="C" data-flags="-std=c17 -Wall -g -fsanitize=address">
+        #include <stdio.h>
+        #include <stdlib.h>
+        #include <string.h>
+
+        struct buffer {
+            char *text;
+        };
+
+        void free_buffer(struct buffer *b) {
+            printf("freeing a buffer\n");
+            free(b->text);
+        }
+
+        int main(void) {
+            setvbuf(stdout, NULL, _IONBF, 0);  /* print each line right away */
+            struct buffer a = { malloc(16) };
+            strcpy(a.text, "hello");
+            struct buffer b = a;   /* copies the pointer, not the text */
+            printf("%s %s\n", a.text, b.text);
+
+            free_buffer(&a);
+            free_buffer(&b);       /* the same memory, freed a second time */
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rejected">
+        struct Buffer {
+            text: String,
+        }
+
+        impl Drop for Buffer {
+            // Runs by itself when the owner goes out of scope,
+            // like a free() you can't forget or repeat.
+            fn drop(&mut self) {
+                println!("freeing {}", self.text);
+            }
+        }
+
+        fn main() {
+            let a = Buffer { text: String::from("hello") };
+            let b = a; // the Buffer moves to b; a can't be used any more
+            println!("{} {}", a.text, b.text);
+        } // b goes out of scope here, so it's freed, once
+      </script><script type="text/plain" data-variant="Fixed">
+        struct Buffer {
+            text: String,
+        }
+
+        impl Drop for Buffer {
+            // Runs by itself when the owner goes out of scope,
+            // like a free() you can't forget or repeat.
+            fn drop(&mut self) {
+                println!("freeing {}", self.text);
+            }
+        }
+
+        fn main() {
+            let a = Buffer { text: String::from("hello") };
+            let b = a; // the Buffer moves to b; a can't be used any more
+            println!("{}", b.text);
+        } // b goes out of scope here, so it's freed, once
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: this compiles without a warning, because the two <code>free</code> calls are in another function. (gcc's <code>-Wall</code> does notice the simplest case, <code>free(p); free(p);</code> in one function.) AddressSanitizer (<code>-fsanitize=address</code>) catches it when the program runs and reports <code>attempting double-free</code>, with the lines where the memory was allocated and first freed. Without it, a double free may crash, corrupt the heap or seem fine.</li>
+      <li><span class="lang l-rust">Rust</span>: the rejected version doesn't compile: <code>error[E0382]: borrow of moved value: `a`</code>. The fixed version prints through <code>b</code> only, and <code>freeing hello</code> appears once, when <code>b</code> goes out of scope.</li>
+      <li><code>String</code>, <code>Vec</code> and <code>Box</code> (one value on the heap, like a <code>malloc</code>'d struct) already free their memory in <code>Drop</code>. You almost never write <code>free</code> yourself. For a second independent copy, call <code>.clone()</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l3">
+    <h2>3. Borrowing: pointers into data that moves</h2>
+    <div class="prose"><p>Keep a pointer to the first element of a growable array, then grow it. <code>realloc</code> may move the data to a new block and free the old one, so the pointer may now point at freed memory. In Rust, a pointer that doesn't own its data is a <em>reference</em>, or a <em>borrow</em>. While a borrow is in use, the compiler won't let anything change or move what it points to.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="C" data-flags="-std=c17 -Wall -g -fsanitize=address">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        int main(void) {
+            size_t len = 2;
+            int *nums = malloc(len * sizeof *nums);
+            nums[0] = 10;
+            nums[1] = 20;
+
+            int *first = &nums[0];    /* a pointer into the array */
+
+            nums = realloc(nums, (len + 1) * sizeof *nums);  /* may move it */
+            nums[len++] = 30;
+
+            printf("first = %d\n", *first);
+            free(nums);
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rejected">
+        fn main() {
+            let mut nums = vec![10, 20];
+            let first = &nums[0]; // a borrow: a reference into nums
+            nums.push(30);        // may move the data, so it needs nums to itself
+            println!("first = {first}");
+        }
+      </script><script type="text/plain" data-variant="Fixed">
+        fn main() {
+            let mut nums = vec![10, 20];
+            nums.push(30);
+            let first = &nums[0]; // borrowed after the last change
+            println!("first = {first}, all = {nums:?}");
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: gcc warns <code>pointer 'first' used after 'realloc'</code>, because it can see both lines in one function, and builds anyway. AddressSanitizer then reports a <code>heap-use-after-free</code> on the <code>printf</code> line. Without it, the program may print 10 or garbage, depending on whether <code>realloc</code> happened to move the block.</li>
+      <li><span class="lang l-rust">Rust</span>: <code>error[E0502]: cannot borrow `nums` as mutable because it is also borrowed as immutable</code>. The message points at all three lines: where the borrow starts, the change, and the later use.</li>
+      <li>The rule: at any moment you can have many <code>&amp;T</code> (shared, read-only) borrows, or one <code>&amp;mut T</code> (exclusive) borrow, but not both. A borrow ends after its last use. The same check stops a function from returning a pointer to one of its local variables.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l4">
+    <h2>4. Arrays and strings</h2>
+    <div class="prose"><p>A C array doesn't know its length, and a C string is a pointer to bytes that ends at the first NUL byte. Rust keeps the length with the pointer: a slice <code>&amp;[T]</code> and a string slice <code>&amp;str</code> are both a pointer plus a length, and every index is checked against that length. Both versions below read one element past the end.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="gcc">
+        #include <stdio.h>
+        #include <string.h>
+
+        int main(void) {
+            setvbuf(stdout, NULL, _IONBF, 0);  /* print each line right away */
+            char name[] = "Ferris";   /* 7 bytes: 6 letters, then a NUL */
+            printf("%s has %zu letters\n", name, strlen(name));
+
+            int scores[3] = {90, 85, 77};
+            for (int i = 0; i <= 3; i++)      /* <= goes one past the end */
+                printf("score %d: %d\n", i, scores[i]);
+            return 0;
+        }
+      </script><script type="text/plain" data-variant="AddressSanitizer" data-flags="-std=c17 -Wall -g -fsanitize=address">
+        #include <stdio.h>
+        #include <string.h>
+
+        int main(void) {
+            setvbuf(stdout, NULL, _IONBF, 0);  /* print each line right away */
+            char name[] = "Ferris";   /* 7 bytes: 6 letters, then a NUL */
+            printf("%s has %zu letters\n", name, strlen(name));
+
+            int scores[3] = {90, 85, 77};
+            for (int i = 0; i <= 3; i++)      /* <= goes one past the end */
+                printf("score %d: %d\n", i, scores[i]);
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rust">
+        fn main() {
+            let name = String::from("Ferris"); // stores its length; no NUL at the end
+            let start: &str = &name[..3];      // borrows part of it: pointer + length
+            println!("{name} has {} letters and starts with {start}", name.len());
+
+            let scores = [90, 85, 77];
+            for i in 0..=scores.len() {        // ..= includes the end: one too many
+                println!("score {i}: {}", scores[i]);
+            }
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: with plain gcc, the last line prints whatever is in the memory after the array, and the program exits normally. With AddressSanitizer it stops there with a <code>stack-buffer-overflow</code> report.</li>
+      <li><span class="lang l-rust">Rust</span>: the program <em>panics</em> at the bad index: <code>index out of bounds: the len is 3 but the index is 3</code>. A panic stops the thread before anything is read, and the exit code is 101.</li>
+      <li>Usually you don't index at all: <code>for s in scores</code> visits each element, and <code>scores.get(i)</code> returns an <code>Option</code> (lesson 5) instead of panicking.</li>
+      <li><code>String</code> owns its bytes and can grow; <code>&amp;str</code> borrows them. Both hold UTF-8 text and may contain NUL bytes. For C functions that expect a NUL-terminated string, Rust has <code>CString</code> and <code>CStr</code> (lesson 10).</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l5">
+    <h2>5. NULL and Option</h2>
+    <div class="prose"><p>Look up a user who doesn't exist. The C function returns NULL, and nothing makes the caller check. Rust references can't be null. A value that may be missing has the type <code>Option&lt;T&gt;</code>, which is either <code>Some(value)</code> or <code>None</code>, and you have to unpack it before you can use the value.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="C">
+        #include <stdio.h>
+
+        struct user {
+            int id;
+            const char *name;
+        };
+
+        /* returns NULL if there's no user with that id */
+        struct user *find_user(struct user *users, int n, int id) {
+            for (int i = 0; i < n; i++)
+                if (users[i].id == id)
+                    return &users[i];
+            return NULL;
+        }
+
+        int main(void) {
+            struct user users[] = { {1, "ada"}, {2, "linus"} };
+            struct user *u = find_user(users, 2, 3);
+            printf("found %s\n", u->name);
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rejected">
+        struct User {
+            id: u32,
+            name: &'static str,
+        }
+
+        // None if there's no user with that id
+        fn find_user(users: &[User], id: u32) -> Option<&User> {
+            users.iter().find(|u| u.id == id)
+        }
+
+        fn main() {
+            let users = [User { id: 1, name: "ada" }, User { id: 2, name: "linus" }];
+            let u = find_user(&users, 3);
+            println!("found {}", u.name);
+        }
+      </script><script type="text/plain" data-variant="Fixed">
+        struct User {
+            id: u32,
+            name: &'static str,
+        }
+
+        // None if there's no user with that id
+        fn find_user(users: &[User], id: u32) -> Option<&User> {
+            users.iter().find(|u| u.id == id)
+        }
+
+        fn main() {
+            let users = [User { id: 1, name: "ada" }, User { id: 2, name: "linus" }];
+            match find_user(&users, 3) {
+                Some(u) => println!("found {}", u.name),
+                None => println!("no user with id 3"),
+            }
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: it compiles cleanly and crashes when run: the program is killed by <code>SIGSEGV</code>, a segmentation fault, and prints nothing.</li>
+      <li><span class="lang l-rust">Rust</span>: <code>error[E0609]: no field `name` on type `Option&lt;&amp;User&gt;`</code>. An <code>Option&lt;&amp;User&gt;</code> isn't a <code>User</code>, so you can't reach its fields until you've handled <code>None</code>.</li>
+      <li><code>match</code>, <code>if let Some(u) = …</code>, and helpers like <code>.unwrap_or(…)</code> all unpack it. <code>.unwrap()</code> means "I'm sure it's there" and panics if it isn't: a clean stop, not a wild read.</li>
+      <li><code>Option&lt;&amp;User&gt;</code> is the same size as a C pointer: <code>None</code> is stored as address 0. The check costs nothing extra in memory.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l6">
+    <h2>6. Errors: return codes and Result</h2>
+    <div class="prose"><p>Read a port number from a config file. In C, the function returns -1 and leaves the reason in <code>errno</code>. In Rust it returns <code>Result&lt;T, E&gt;</code>, which is either <code>Ok(value)</code> or <code>Err(error)</code>, and <code>?</code> passes an error up to the caller. There's no <code>app.conf</code> on the server, so both take the error path. Both also call the function once and ignore the result.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="C">
+        #include <errno.h>
+        #include <stdio.h>
+        #include <string.h>
+
+        /* returns 0 on success, or -1 with errno set */
+        int read_port(const char *path, int *port) {
+            FILE *f = fopen(path, "r");
+            if (f == NULL)
+                return -1;
+            int ok = fscanf(f, "%d", port);
+            fclose(f);
+            if (ok != 1) {
+                errno = EINVAL;
+                return -1;
+            }
+            return 0;
+        }
+
+        int main(void) {
+            int port = 0;
+            read_port("other.conf", &port);  /* result ignored */
+
+            if (read_port("app.conf", &port) != 0) {
+                fprintf(stderr, "can't read app.conf: %s\n", strerror(errno));
+                return 1;
+            }
+            printf("port %d\n", port);
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rust">
+        use std::error::Error;
+        use std::fs;
+
+        // Ok(port) on success, Err(reason) on failure
+        fn read_port(path: &str) -> Result<u16, Box<dyn Error>> {
+            let text = fs::read_to_string(path)?; // on Err, return it right away
+            let port = text.trim().parse::<u16>()?;
+            Ok(port)
+        }
+
+        fn main() {
+            read_port("other.conf"); // result ignored
+
+            match read_port("app.conf") {
+                Ok(port) => println!("port {port}"),
+                Err(e) => {
+                    eprintln!("can't read app.conf: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: the ignored call compiles silently. The error path prints <code>can't read app.conf: No such file or directory</code> and exits with 1. Every caller has to remember to check the return value, and read <code>errno</code> before anything else changes it.</li>
+      <li><span class="lang l-rust">Rust</span>: rustc warns <code>unused `Result` that must be used</code> on the ignored call, and the program still runs. The error path prints <code>can't read app.conf: No such file or directory (os error 2)</code> and exits with 1.</li>
+      <li>The value and the error can't be mixed up: you can't use the <code>u16</code> without first deciding what to do with the <code>Err</code>. <code>?</code> is the <code>if (rc != 0) return rc;</code> you'd write after every call in C. A bad number in the file would also come back as an <code>Err</code>, from <code>parse</code>.</li>
+      <li>Panics (lesson 4) are for bugs. <code>Result</code> is for failures a program should expect, like a missing file.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l7">
+    <h2>7. Tagged unions and enums</h2>
+    <div class="prose"><p>A shape that is a circle, a rectangle or a triangle. In C that's a tag plus a union, and you keep the two in agreement yourself. A Rust <code>enum</code> is the tag and the union in one: each variant carries its own data, and <code>match</code> must cover every variant.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="C">
+        #include <stdio.h>
+
+        enum kind { CIRCLE, RECT, TRIANGLE };
+
+        struct shape {
+            enum kind kind;   /* says which member of the union is valid */
+            union {
+                struct { double r; } circle;
+                struct { double w, h; } rect;
+                struct { double base, height; } triangle;
+            };
+        };
+
+        double area(struct shape s) {
+            switch (s.kind) {
+            case CIRCLE: return 3.14159 * s.circle.r * s.circle.r;
+            case RECT:   return s.rect.w * s.rect.h;
+            }
+            return 0;
+        }
+
+        int main(void) {
+            struct shape t = { .kind = TRIANGLE, .triangle = { 3, 4 } };
+            struct shape oops = { .kind = CIRCLE, .rect = { 2, 5 } };
+            printf("triangle: %g\n", area(t));
+            printf("oops: %g\n", area(oops));
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rejected">
+        enum Shape {
+            Circle { r: f64 },
+            Rect { w: f64, h: f64 },
+            Triangle { base: f64, height: f64 },
+        }
+
+        fn area(s: &Shape) -> f64 {
+            match s {
+                Shape::Circle { r } => 3.14159 * r * r,
+                Shape::Rect { w, h } => w * h,
+            }
+        }
+
+        fn main() {
+            let c = Shape::Circle { r: 2.0 };
+            let r = Shape::Rect { w: 2.0, h: 5.0 };
+            let t = Shape::Triangle { base: 3.0, height: 4.0 };
+            println!("circle: {}, rect: {}", area(&c), area(&r));
+            println!("triangle: {}", area(&t));
+        }
+      </script><script type="text/plain" data-variant="Fixed">
+        enum Shape {
+            Circle { r: f64 },
+            Rect { w: f64, h: f64 },
+            Triangle { base: f64, height: f64 },
+        }
+
+        fn area(s: &Shape) -> f64 {
+            match s {
+                Shape::Circle { r } => 3.14159 * r * r,
+                Shape::Rect { w, h } => w * h,
+                Shape::Triangle { base, height } => 0.5 * base * height,
+            }
+        }
+
+        fn main() {
+            let c = Shape::Circle { r: 2.0 };
+            let r = Shape::Rect { w: 2.0, h: 5.0 };
+            let t = Shape::Triangle { base: 3.0, height: 4.0 };
+            println!("circle: {}, rect: {}", area(&c), area(&r));
+            println!("triangle: {}", area(&t));
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: with <code>-Wall</code>, gcc warns <code>enumeration value 'TRIANGLE' not handled in switch</code>, but builds anyway, and the triangle's area comes out as 0. <code>oops</code> has the tag <code>CIRCLE</code> with rectangle data, so its 2 is read as a radius.</li>
+      <li><span class="lang l-rust">Rust</span>: <code>error[E0004]: non-exhaustive patterns: `&amp;Shape::Triangle { .. }` not covered</code>. The fixed version prints <code>circle: 12.56636, rect: 10</code> and <code>triangle: 6</code>.</li>
+      <li>There's no way to write <code>oops</code> in Rust: a <code>Circle</code> holds only an <code>r</code>, and the only way to read it is a <code>match</code> arm for <code>Circle</code>. <code>Option</code> and <code>Result</code> are enums like this one.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l8">
+    <h2>8. Cleanup: goto and Drop</h2>
+    <div class="prose"><p>A function that opens a file and allocates a buffer, and may fail halfway. In C, every exit has to release what was acquired so far, usually with a ladder of <code>goto</code> labels. In Rust, each value is dropped when it goes out of scope, on every path out of the function, in reverse order of creation. This is RAII, as in C++.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="C">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        int process(int fail) {
+            int rc = -1;
+            char *buf = NULL;
+            FILE *f = tmpfile();
+            if (f == NULL)
+                goto out;
+            buf = malloc(4096);
+            if (buf == NULL)
+                goto close_file;
+
+            if (fail) {
+                printf("step failed\n");
+                goto free_buf;      /* each exit jumps to the right label */
+            }
+            printf("all steps done\n");
+            rc = 0;
+
+        free_buf:
+            free(buf);
+            printf("freed buffer\n");
+        close_file:
+            fclose(f);
+            printf("closed file\n");
+        out:
+            return rc;
+        }
+
+        int main(void) {
+            printf("result %d\n", process(0));
+            printf("result %d\n", process(1));
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rust">
+        // Prints when it's dropped, so you can see when cleanup runs.
+        struct Noisy(&'static str);
+
+        impl Drop for Noisy {
+            fn drop(&mut self) {
+                println!("{}", self.0);
+            }
+        }
+
+        fn process(fail: bool) -> Result<(), String> {
+            let _file = Noisy("closed file");  // stands in for a File
+            let _buf = Noisy("freed buffer");  // stands in for a Vec<u8>
+            if fail {
+                println!("step failed");
+                return Err(String::from("step failed")); // both dropped here
+            }
+            println!("all steps done");
+            Ok(())
+        } // ...and here: _buf first, then _file
+
+        fn main() {
+            println!("result {:?}", process(false));
+            println!("result {:?}", process(true));
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: correct, but only as long as every new early return jumps to the right label. Adding a step means adding a label and checking every <code>goto</code>.</li>
+      <li><span class="lang l-rust">Rust</span>: both runs print the same cleanup lines in the same order as C, without any cleanup code in <code>process</code>. <code>{:?}</code> prints a value's debug form, here <code>Ok(())</code> and <code>Err("step failed")</code>.</li>
+      <li>The standard library's <code>File</code> closes itself on drop, <code>Vec</code> frees its buffer, and a <code>MutexGuard</code> unlocks its mutex (lesson 9). <code>Noisy</code> is here only to make the drops visible.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l9">
+    <h2>9. Threads and data races</h2>
+    <div class="prose"><p>Two threads each add 1 to a shared counter a million times. <code>counter++</code> is a read, an add and a write, so when two threads do it at once, updates get lost. Rust won't compile code where two threads can change the same value without synchronization.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="gcc" data-flags="-std=c17 -Wall -g -pthread">
+        #include <pthread.h>
+        #include <stdio.h>
+
+        long counter = 0;
+
+        void *work(void *arg) {
+            for (int i = 0; i < 1000000; i++)
+                counter++;          /* not atomic, no lock */
+            return NULL;
+        }
+
+        int main(void) {
+            pthread_t a, b;
+            pthread_create(&a, NULL, work, NULL);
+            pthread_create(&b, NULL, work, NULL);
+            pthread_join(a, NULL);
+            pthread_join(b, NULL);
+            printf("counter = %ld (expected 2000000)\n", counter);
+            return 0;
+        }
+      </script><script type="text/plain" data-variant="ThreadSanitizer" data-flags="-std=c17 -Wall -g -pthread -fsanitize=thread">
+        #include <pthread.h>
+        #include <stdio.h>
+
+        long counter = 0;
+
+        void *work(void *arg) {
+            for (int i = 0; i < 1000000; i++)
+                counter++;          /* not atomic, no lock */
+            return NULL;
+        }
+
+        int main(void) {
+            pthread_t a, b;
+            pthread_create(&a, NULL, work, NULL);
+            pthread_create(&b, NULL, work, NULL);
+            pthread_join(a, NULL);
+            pthread_join(b, NULL);
+            printf("counter = %ld (expected 2000000)\n", counter);
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rejected">
+        use std::thread;
+
+        fn main() {
+            let mut counter = 0;
+            // scoped threads: both end before scope() returns
+            thread::scope(|s| {
+                s.spawn(|| for _ in 0..1_000_000 { counter += 1; });
+                s.spawn(|| for _ in 0..1_000_000 { counter += 1; });
+            });
+            println!("counter = {counter} (expected 2000000)");
+        }
+      </script><script type="text/plain" data-variant="Arc&lt;Mutex&gt;">
+        use std::sync::{Arc, Mutex};
+        use std::thread;
+
+        fn main() {
+            // Mutex: the counter can only be reached by locking it.
+            // Arc: shared ownership, so each thread can keep it alive.
+            let counter = Arc::new(Mutex::new(0));
+            let mut handles = Vec::new();
+            for _ in 0..2 {
+                let counter = Arc::clone(&counter);
+                handles.push(thread::spawn(move || {
+                    for _ in 0..1_000_000 {
+                        // lock, add 1, and unlock at the end of the statement
+                        *counter.lock().unwrap() += 1;
+                    }
+                }));
+            }
+            for h in handles {
+                h.join().unwrap();
+            }
+            println!("counter = {} (expected 2000000)", counter.lock().unwrap());
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: with plain gcc the total usually comes out short of 2,000,000, by an amount that depends on how the two threads happened to interleave. ThreadSanitizer (<code>-fsanitize=thread</code>) reports <code>WARNING: ThreadSanitizer: data race</code> on the <code>counter++</code> line and exits with 66. Neither catches anything at compile time.</li>
+      <li><span class="lang l-rust">Rust</span>: <code>error[E0499]: cannot borrow `counter` as mutable more than once at a time</code>. It's the same rule as lesson 3, one <code>&amp;mut</code> at a time, applied across threads. The <code>Arc&lt;Mutex&gt;</code> version prints exactly 2000000.</li>
+      <li>A Rust <code>Mutex</code> owns the data it protects. You can't touch the counter without <code>lock()</code>, and the lock is released when the guard is dropped. Types say whether they may cross threads (<code>Send</code>, <code>Sync</code>); <code>Rc</code>, the single-threaded <code>Arc</code>, can't. For a plain counter, <code>AtomicU64</code> would be faster.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l10">
+    <h2>10. unsafe and calling C</h2>
+    <div class="prose"><p>Some things the compiler can't check: what a C function does, or whether a raw pointer is valid. Rust puts them inside <code>unsafe { … }</code> blocks. There you may call C functions and other unsafe functions, read and write through raw pointers, and use mutable globals. Everything else is still checked, including bounds and the borrow rules for references.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain" data-variant="C">
+        #include <stdio.h>
+        #include <stdlib.h>
+        #include <string.h>
+
+        int main(void) {
+            printf("abs(-5) = %d, strlen = %zu\n", abs(-5), strlen("hello"));
+
+            int v[3] = {1, 2, 3};
+            int *p = v;
+            printf("third = %d\n", *(p + 2));
+            printf("eleventh = %d\n", v[10]);  /* not checked */
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="rust"><script type="text/plain" data-variant="Rust">
+        use std::ffi::{c_char, c_int};
+
+        // Functions from the C library. Rust can't see what they do,
+        // so calling them is unsafe.
+        unsafe extern "C" {
+            fn abs(x: c_int) -> c_int;
+            fn strlen(s: *const c_char) -> usize;
+        }
+
+        fn main() {
+            let n = unsafe { abs(-5) };
+            let len = unsafe { strlen(c"hello".as_ptr()) }; // c"…" ends in a NUL
+            println!("abs(-5) = {n}, strlen = {len}");
+
+            let v = vec![1, 2, 3];
+            let p = v.as_ptr(); // a raw pointer, like int * in C
+            unsafe {
+                println!("third = {}", *p.add(2)); // reading through it needs unsafe
+                println!("eleventh = {}", v[10]);  // still checked: panics
+            }
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: all of C is like one big <code>unsafe</code> block. <code>v[10]</code> prints whatever happens to be in that memory.</li>
+      <li><span class="lang l-rust">Rust</span>: the C functions and the raw pointer work as in C. <code>v[10]</code> inside the <code>unsafe</code> block still panics with <code>index out of bounds: the len is 3 but the index is 10</code>.</li>
+      <li><code>unsafe</code> doesn't switch checks off. It marks the places where you promise to uphold the rules yourself, so that's where to look when memory goes wrong. Libraries wrap unsafe code in safe functions, as <code>Vec</code> does.</li>
+      <li>Calling the other way works too: a Rust function marked <code>#[unsafe(no_mangle)] pub extern "C"</code> can be called from C. Tools such as <code>bindgen</code> and <code>cbindgen</code> write these declarations from C headers, or C headers from Rust.</li>
+    </ul>
+  </section>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: C concepts and their Rust counterparts"><table class="sum">
+    <tr><th><span class="lang l-c">C</span></th><th><span class="lang l-rust">Rust</span></th><th>What changes</th></tr>
+    <tr><td><code>gcc</code>, <code>make</code></td><td><code>rustc</code>, <code>cargo build</code>, <code>cargo run</code></td><td>Cargo builds, tests and fetches libraries</td></tr>
+    <tr><td><code>printf("%d", x)</code></td><td><code>println!("{x}")</code></td><td>Format strings checked while compiling</td></tr>
+    <tr><td><code>malloc</code> and <code>free</code></td><td><code>Box</code>, <code>Vec</code>, <code>String</code>, freed by <code>Drop</code></td><td>Freed once, when the owner goes out of scope</td></tr>
+    <tr><td>Copying a pointer</td><td>A move, a borrow (<code>&amp;</code>, <code>&amp;mut</code>) or <code>.clone()</code></td><td>Use after move or free is a compile error</td></tr>
+    <tr><td>Array and a separate length</td><td>Slice <code>&amp;[T]</code>, <code>Vec&lt;T&gt;</code></td><td>Indexes checked; a bad one panics</td></tr>
+    <tr><td><code>char *</code> ending in NUL</td><td><code>String</code>, <code>&amp;str</code> (<code>CString</code>, <code>CStr</code> for C)</td><td>Length stored, UTF-8</td></tr>
+    <tr><td><code>NULL</code></td><td><code>Option&lt;T&gt;</code></td><td>Must be handled before use</td></tr>
+    <tr><td>Return code and <code>errno</code></td><td><code>Result&lt;T, E&gt;</code> and <code>?</code></td><td>Ignoring one gets a warning</td></tr>
+    <tr><td>Tag plus <code>union</code>, <code>switch</code></td><td><code>enum</code> and <code>match</code></td><td>Every case must be handled</td></tr>
+    <tr><td><code>goto cleanup</code></td><td><code>Drop</code> (RAII)</td><td>Runs on every path out</td></tr>
+    <tr><td><code>pthread_mutex_t</code> beside the data</td><td><code>Mutex&lt;T&gt;</code>, <code>Arc&lt;T&gt;</code></td><td>Unsynchronized sharing is a compile error</td></tr>
+    <tr><td>Sanitizers, at run time</td><td>The compiler, at build time</td><td>Most of these bugs never reach a run</td></tr>
+    <tr><td>Anything goes, anywhere</td><td><code>unsafe { … }</code></td><td>The unchecked parts are marked</td></tr>
+  </table></div>
+  <div class="two">
+    <div><h3>C is still the simpler choice when</h3><ul>
+      <li>the target has a C compiler and no Rust support,</li>
+      <li>the code is small, and the existing tooling and team are C,</li>
+      <li>you need to change a large C codebase a little at a time (Rust can join it through <code>extern "C"</code>, one module at a time).</li>
+    </ul></div>
+    <div><h3>Rust is worth it when</h3><ul>
+      <li>memory bugs or data races would be costly, as in network-facing or concurrent code,</li>
+      <li>you want C's speed and control without a garbage collector,</li>
+      <li>you'd rather fight the compiler for an afternoon than a heisenbug for a week.</li>
+    </ul></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  The code on this page is compiled and run by <a href="https://godbolt.org">Compiler Explorer</a> when you press Run, and nothing else is sent. C uses x86-64 gcc 16.2 (compiler ID <code>cg162</code>) and Rust uses rustc 1.100.0 (<code>r11000</code>), with the flags shown above each editor; rustc builds without optimization, so integer overflow checks are on. What you see is what the service returns: compiler messages, then the program's standard output and standard error, which arrive separately, so they're shown as two blocks rather than interleaved. Standard output there is a pipe, not a terminal, so C's <code>printf</code> keeps it in a buffer until the program ends. A sanitizer stops the program without emptying that buffer, which is why the C examples that use one call <code>setvbuf</code> first: without it, the lines printed before the error would be lost. Compiler Explorer may return a saved result if the same code and flags ran recently. If the service can't be reached, is busy or is rate-limiting, the page says so and shows no output. Running a program has limits on time and output, set by Compiler Explorer.
+</div></footer>
+
+<script type="module">
+// ================================================================ compilers
+const COMPILERS = {
+  c: { id: 'cg162', name: 'gcc 16.2', label: 'C', flags: '-std=c17 -Wall -g' },
+  rust: { id: 'r11000', name: 'rustc 1.100.0', label: 'Rust', flags: '--edition 2024' },
+}
+const API = 'https://godbolt.org/api/compiler/'
+const TIMEOUT_MS = 60000
+
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+
+// ---------- ANSI colors (gcc and rustc color their messages) to HTML
+const ANSI_COLORS = { 1: 'red', 2: 'green', 3: 'yellow', 4: 'blue', 5: 'magenta', 6: 'cyan' }
+function ansiToHtml(text) {
+  let out = '', bold = false, color = null, last = 0
+  const emit = (s) => {
+    if (!s) return
+    s = s.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
+    const cls = [bold && 'a-b', color && 'a-' + color].filter(Boolean)
+    out += cls.length ? `<span class="${cls.join(' ')}">${esc(s)}</span>` : esc(s)
+  }
+  const re = /\x1b\[([0-9;]*)([A-Za-z])/g
+  let m
+  while ((m = re.exec(text))) {
+    emit(text.slice(last, m.index)); last = re.lastIndex
+    if (m[2] !== 'm') continue
+    for (const p of (m[1] === '' ? ['0'] : m[1].split(';')).map(Number)) {
+      if (p === 0) { bold = false; color = null }
+      else if (p === 1) bold = true
+      else if (p === 22) bold = false
+      else if (p === 39) color = null
+      else if ((p >= 30 && p <= 37) || (p >= 90 && p <= 97)) color = ANSI_COLORS[p % 10] || null
+    }
+  }
+  emit(text.slice(last))
+  return out
+}
+
+// ---------- highlighting
+function hlWith(code, rules) {
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re, cond] of rules) {
+      if (cond && !cond(code, i)) continue
+      re.lastIndex = i
+      const m = re.exec(code)
+      if (m && m[0].length) { out += cls ? `<span class="t-${cls}">${esc(m[0])}</span>` : esc(m[0]); i += m[0].length; continue outer }
+    }
+    const w = /[A-Za-z0-9_]+|[\s\S]/y; w.lastIndex = i
+    const m = w.exec(code); out += esc(m[0]); i += m[0].length
+  }
+  return out
+}
+const atLineStart = (s, i) => /^[ \t]*$/.test(s.slice(s.lastIndexOf('\n', i - 1) + 1, i))
+const NUM = /(?:0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)[A-Za-z0-9_]*/y
+const C_RULES = [
+  ['com', /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$(?![\s\S]))/y],
+  ['pre', /#[ \t]*[a-z]+(?:[ \t]*<[^>\n]*>)?/y, atLineStart],
+  ['str', /"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])'/y],
+  ['kw', /(?:return|if|else|for|while|do|switch|case|break|continue|goto|default|sizeof|struct|union|enum|typedef|const|static|extern|NULL)\b/y],
+  ['type', /(?:int|char|void|double|float|long|short|unsigned|signed|size_t|bool|FILE|pthread_t)\b/y],
+  ['num', NUM],
+  ['fn', /[A-Za-z_]\w*(?=\s*\()/y],
+]
+const RUST_RULES = [
+  ['com', /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$(?![\s\S]))/y],
+  ['str', /[bc]?"(?:\\[\s\S]|[^"\\])*"?|b?'(?:\\.|[^'\\\n])'/y],
+  ['lit', /'[A-Za-z_]\w*/y],
+  ['pre', /#!?\[[^\]\n]*\]/y],
+  ['fn', /[A-Za-z_]\w*!(?=\s*[(\[{])/y],
+  ['kw', /(?:fn|let|mut|if|else|for|in|while|loop|match|return|use|struct|enum|impl|trait|pub|mod|crate|self|super|as|move|ref|where|unsafe|extern|const|static|type|dyn|true|false|break|continue)\b/y],
+  ['type', /(?:[A-Z]\w*|i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|f32|f64|bool|char|str)\b/y],
+  ['num', NUM],
+  ['fn', /[a-z_]\w*(?=\s*(?:::<[^>]*>)?\s*\()/y],
+]
+function makeEditor(code, lang, onRun, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false; ta.wrap = 'off'
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hlWith(ta.value, lang === 'c' ? C_RULES : RUST_RULES) + '\n' }
+  ta.addEventListener('input', render)
+  // Tab is left alone so keyboard users can move on to the next control.
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() } })
+  render()
+  return { wrap, get value() { return ta.value }, set(v) { ta.value = v; render() } }
+}
+
+// ================================================================ Compiler Explorer
+class RunError extends Error {}
+// Sends the source exactly as it is in the editor. Returns the parsed JSON response, or
+// throws a RunError with a message that says what went wrong (never a made-up result).
+async function compileAndRun(compiler, source, flags) {
+  const body = {
+    source,
+    options: {
+      userArguments: flags,
+      executeParameters: { args: [], stdin: '' },
+      compilerOptions: { executorRequest: true },
+      filters: { execute: true },
+    },
+  }
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+  try {
+    let res
+    try {
+      res = await fetch(API + compiler.id + '/compile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      })
+    } catch (e) {
+      if (ctrl.signal.aborted) throw new RunError(`No answer from Compiler Explorer after ${TIMEOUT_MS / 1000} seconds, so the request was cancelled. There's no result to show. Try again in a little while.`)
+      throw new RunError('Couldn\'t reach godbolt.org: you may be offline, or something is blocking the request. Nothing was compiled, so there\'s no output to show.')
+    }
+    if (res.status === 429) {
+      const after = res.headers.get('Retry-After')
+      throw new RunError(`Compiler Explorer is limiting how often it accepts code right now (HTTP 429, too many requests). Nothing was compiled. ${after && /^\d+$/.test(after) ? `It asks to wait ${after} seconds` : 'Wait a minute'} and press Run again.`)
+    }
+    if (!res.ok) {
+      let detail = ''
+      try { detail = (await res.text()).trim().slice(0, 300) } catch {}
+      throw new RunError(`Compiler Explorer answered with HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}, not a result${detail ? `: ${detail}` : ''}. Try again later.`)
+    }
+    try { return await res.json() }
+    catch (e) {
+      if (ctrl.signal.aborted) throw new RunError(`Compiler Explorer took longer than ${TIMEOUT_MS / 1000} seconds to send its answer, so the request was cancelled. Try again in a little while.`)
+      throw new RunError('Compiler Explorer sent an answer this page couldn\'t read, so there\'s nothing to show.')
+    }
+  } finally { clearTimeout(timer) }
+}
+
+// Turns a Compiler Explorer response into output lines: the compile step, then the run step.
+function transcript(r, compiler, flags) {
+  const L = []
+  const stream = (items) => { for (const x of items || []) L.push({ k: 'out', html: ansiToHtml(x.text ?? '') }) }
+  L.push({ k: 'step', html: `Compile <span>${esc(compiler.name)} ${esc(flags)}</span>` })
+  const b = r.buildResult
+  if (!b) {
+    // no separate build result: show what came back and stop
+    stream(r.stdout); stream(r.stderr)
+    L.push({ k: 'note', html: `Compiler Explorer didn't report a build step${typeof r.code === 'number' ? ` (it returned code ${r.code})` : ''}, so this page can't tell whether the program ran.` })
+    return L
+  }
+  const bOut = [...(b.stdout || []), ...(b.stderr || [])]
+  stream(bOut)
+  if (b.timedOut) L.push({ k: 'bad', html: 'Compiler Explorer stopped the compiler because it took too long.' })
+  if (b.code !== 0) {
+    L.push({ k: 'bad', html: `Compile failed${typeof b.code === 'number' ? ` (exit code ${b.code})` : ''}, so there's nothing to run.` })
+    return L
+  }
+  L.push({ k: 'ok', html: bOut.length ? 'Compiled, with the messages above.' : 'Compiled, with no messages.' })
+  L.push({ k: 'step', html: 'Run' })
+  if (!r.didExecute) {
+    stream(r.stderr)
+    L.push({ k: 'note', html: 'Compiler Explorer compiled the program but didn\'t run it, so there\'s no program output.' })
+    return L
+  }
+  const out = r.stdout || [], err = r.stderr || []
+  if (out.length) { L.push({ k: 'label', html: 'standard output' }); stream(out) }
+  if (err.length) { L.push({ k: 'label', html: 'standard error' }); stream(err) }
+  if (!out.length && !err.length) L.push({ k: 'label', html: 'The program printed nothing.' })
+  if (r.truncated) L.push({ k: 'note', html: 'Compiler Explorer cut the output short.' })
+  if (r.timedOut) L.push({ k: 'bad', html: 'Compiler Explorer stopped the program because it ran too long.' })
+  const sig = err.map((x) => /Program terminated with signal (SIG\w+) \((\d+)\)/.exec(x.text || '')).find(Boolean)
+  if (sig) L.push({ k: 'bad', html: `Killed by signal ${esc(sig[1])} (${esc(sig[2])}); Compiler Explorer reports this as exit code ${esc(r.code)}.` })
+  else if (typeof r.code === 'number') L.push({ k: r.code === 0 ? 'ok' : 'bad', html: `Exited with code ${r.code}.` })
+  return L
+}
+
+// ================================================================ page
+function appendLines(c, lines) {
+  for (const l of lines) {
+    const d = el('div', 'ln ln-' + l.k)
+    d.innerHTML = l.html
+    c.out.append(d)
+  }
+}
+function mountCmp(root) {
+  const cols = $$(':scope > .col', root).map((node) => {
+    const lang = node.dataset.lang
+    const compiler = COMPILERS[lang]
+    const variants = $$('script[data-variant]', node).map((s) => ({
+      name: s.dataset.variant,
+      code: dedent(s.textContent) + '\n',
+      flags: s.dataset.flags || compiler.flags,
+    }))
+    for (const v of variants) v.text = v.code
+    return { lang, compiler, variants, cur: 0, busy: false }
+  })
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', 'Run both')
+  const reset = el('button', 'btn', 'Reset code')
+  actions.append(runAll, reset, el('span', 'note', 'Compiles and runs on godbolt.org.'))
+  root.before(actions)
+  root.innerHTML = ''
+  for (const c of cols) {
+    const col = el('div', 'col'); col.style.setProperty('--c', `var(--${c.lang === 'c' ? 'clang' : 'rust'})`)
+    const head = el('div', 'col-head'); head.append(el('span', 'name', esc(c.compiler.label)))
+    c.run = el('button', 'run', 'Run'); c.run.setAttribute('aria-label', `Compile and run the ${c.compiler.label} code`)
+    head.append(c.run)
+    col.append(head)
+    const bar = el('div', 'bar')
+    if (c.variants.length > 1) {
+      const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `${c.compiler.label} versions`)
+      c.segBtns = c.variants.map((v, i) => {
+        const b = el('button', '', esc(v.name)); b.type = 'button'
+        b.setAttribute('aria-pressed', String(i === 0))
+        b.onclick = () => choose(c, i)
+        seg.append(b); return b
+      })
+      bar.append(seg)
+    }
+    c.build = el('div', 'build')
+    bar.append(c.build)
+    col.append(bar)
+    c.editor = makeEditor(c.variants[0].text, c.lang, () => runCol(c), `${c.compiler.label} code`)
+    col.append(c.editor.wrap)
+    c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite')
+    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.compiler.label} output`)
+    col.append(c.out)
+    c.run.onclick = () => runCol(c)
+    root.append(col)
+    showBuild(c)
+  }
+  function showBuild(c) {
+    const v = c.variants[c.cur]
+    c.build.innerHTML = `<b>${esc(c.compiler.name)}</b> ${esc(v.flags)}`
+  }
+  function choose(c, i) {
+    if (c.busy || i === c.cur) return
+    c.variants[c.cur].text = c.editor.value
+    c.cur = i
+    c.editor.set(c.variants[i].text)
+    c.segBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)))
+    showBuild(c)
+    c.out.innerHTML = ''
+  }
+  function setBusy(c, v) {
+    c.busy = v
+    c.run.textContent = v ? 'Running…' : 'Run'
+    c.run.setAttribute('aria-disabled', String(v))
+    for (const b of c.segBtns || []) b.setAttribute('aria-disabled', String(v))
+    const any = cols.some((x) => x.busy)
+    runAll.setAttribute('aria-disabled', String(any)); reset.setAttribute('aria-disabled', String(any))
+  }
+  async function runCol(c) {
+    if (c.busy) return
+    const v = c.variants[c.cur]
+    const source = c.editor.value
+    setBusy(c, true)
+    c.out.innerHTML = ''
+    appendLines(c, [{ k: 'wait', html: `Sending the code to Compiler Explorer to compile with ${esc(c.compiler.name)} and run…` }])
+    try {
+      const r = await compileAndRun(c.compiler, source, v.flags)
+      c.out.innerHTML = ''
+      appendLines(c, transcript(r, c.compiler, v.flags))
+    } catch (e) {
+      c.out.innerHTML = ''
+      appendLines(c, [{ k: 'bad', html: esc(e instanceof RunError ? e.message : `Something went wrong on this page (${e.message}), so there's no result to show.`) }])
+      if (!(e instanceof RunError)) console.warn(e)
+    } finally { setBusy(c, false) }
+  }
+  runAll.onclick = () => { if (!cols.some((c) => c.busy)) cols.forEach(runCol) }
+  reset.onclick = () => {
+    if (cols.some((c) => c.busy)) return
+    for (const c of cols) {
+      for (const v of c.variants) v.text = v.code
+      c.cur = 0; c.editor.set(c.variants[0].text)
+      c.segBtns?.forEach((b, j) => b.setAttribute('aria-pressed', String(j === 0)))
+      showBuild(c); c.out.innerHTML = ''
+    }
+  }
+}
+$$('.cmp').forEach(mountCmp)
+</script>
+</body>
+</html>
