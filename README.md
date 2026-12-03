@@ -1,6 +1,6 @@
 # Explainers
 
-Developer tools explained by putting the familiar way and the new way side by side. The code on each page is editable and runs in your browser.
+Developer tools explained by putting the familiar way and the new way side by side. The code on each page is editable and runnable; most of it runs in your browser.
 
 **Live site:** https://alimohammed1624.github.io/explainers/
 
@@ -26,7 +26,7 @@ There is no build step and no server code of our own.
 
 ## Layout
 
-Each explainer is one self-contained HTML file. `index.html` lists them. `effect-terraform-alchemy.html` is a redirect page for an old URL.
+Each explainer is one self-contained HTML file. `index.html` lists them. `effect-terraform-alchemy.html` sits at an old URL and links to the two pages that replaced it.
 
 ## Running locally
 
