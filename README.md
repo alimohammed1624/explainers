@@ -11,6 +11,8 @@ Developer tools explained by putting the familiar way and the new way side by si
 | [Kubernetes](https://alimohammed1624.github.io/explainers/kubernetes.html) | Docker and Docker Compose |
 | [Jujutsu (jj)](https://alimohammed1624.github.io/explainers/jujutsu.html) | Git |
 | [DeltaDB](https://alimohammed1624.github.io/explainers/deltadb.html) | Git and jj |
+| [System calls](https://alimohammed1624.github.io/explainers/syscalls.html) | Python and C |
+| [tRPC and gRPC](https://alimohammed1624.github.io/explainers/trpc-grpc.html) | REST with fetch and Express |
 | [Haskell](https://alimohammed1624.github.io/explainers/haskell.html) | C |
 | [Rust](https://alimohammed1624.github.io/explainers/rust.html) | C |
 | [TypeScript](https://alimohammed1624.github.io/explainers/typescript.html) | Plain JavaScript |
@@ -20,9 +22,10 @@ Developer tools explained by putting the familiar way and the new way side by si
 
 There is no build step and no server code of our own.
 
-- **Real tools running in the browser, loaded from a CDN:** Effect (esm.sh), the TypeScript type checker, Python (Pyodide), GHC compiled to WebAssembly for Haskell, and Clang (YoWASP) for C and C++.
+- **Real tools running in the browser, loaded from a CDN:** Effect (esm.sh), tRPC, zod and protobufjs, the TypeScript type checker, Python (Pyodide), GHC compiled to WebAssembly for Haskell, and Clang (YoWASP) for C and C++.
 - **Real compiler, remote:** the Rust page compiles through the [Compiler Explorer](https://godbolt.org) API.
-- **Simulators:** Terraform, Alchemy, Docker, Compose, kubectl, Git, jj and DeltaDB are simulated in JavaScript. They were checked against the real tools. When you type a command or option a simulator doesn't model, it says so instead of guessing.
+- **Simulators:** Terraform, Alchemy, Docker, Compose, kubectl, Git, jj, DeltaDB, Express and the gRPC transport are simulated in JavaScript. They were checked against the real tools. When you type a command or option a simulator doesn't model, it says so instead of guessing.
+- **System call traces:** the system calls page shows `strace` output from a JavaScript model of what Linux, glibc and CPython do for its kind of program, checked against real `strace` runs. Code it doesn't model stops with a note instead of a made-up trace.
 
 ## Layout
 

@@ -1,0 +1,2873 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>System calls, side by side with Python and C</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="What print, printf and friends ask the Linux kernel to do. Python, C and raw system calls side by side, with editable code and a simulated strace checked against real runs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --py:#2f6fbf; --c:#5b6b82; --sys:#b45309;
+  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:rgba(11,92,173,.35); --code-ink:#1f2328;
+  --sel:rgba(11,92,173,.2);
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#8250df;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:rgba(106,168,236,.5); --code-ink:#e3e7ee;
+    --py:#5d95f7; --c:#7787a0; --sys:#e8913f;
+    --sel:rgba(106,168,236,.35);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-pre:#d2a8ff;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1500px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:72px 0 40px}
+.back{margin:0 0 28px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:14px}
+.sig-tag{flex:none;width:96px;font-size:14px;color:var(--muted)}
+.sig-line{font-family:var(--mono);font-size:clamp(16px,2.4vw,28px);line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
+.sig-line.before{color:var(--muted)}
+.sig-line b{font-weight:600;color:var(--k);border-bottom:2px solid var(--k)}
+.sig .k1{--k:var(--sys)} .sig .k2{--k:var(--need)} .sig .k3{--k:var(--ok)} .sig .k4{--k:var(--hl-type)}
+.sig-legend{list-style:none;margin:18px 0 0;padding:0;font-size:15.5px}
+.sig-legend li{margin:3px 0}
+.sig-legend b{font-family:var(--mono);font-weight:600;color:var(--k)}
+.sig figcaption{margin-top:24px;color:var(--muted);max-width:66ch}
+.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.toc h2{font-size:17px;margin:0 0 8px}
+.toc ol{margin:0;padding-left:22px;color:var(--muted)}
+.toc li{margin:3px 0}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:64px 0 16px}
+.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.part h3.sub{font-size:22px;margin:40px 0 10px}
+.lesson{padding:48px 0 8px}
+.lesson h3{font-size:25px;margin:0 0 10px}
+.takeaways{max-width:74ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600;white-space:nowrap}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--k);margin-right:7px;vertical-align:1px}
+.l-py{--k:var(--py)} .l-c{--k:var(--c)} .l-sys{--k:var(--sys)}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:22px 0 12px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+.mode{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14.5px}
+.mode legend{float:left;padding:0;margin-right:4px;color:var(--muted)}
+.mode label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.mode input{margin:0;accent-color:var(--ink)}
+
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
+.col-head .name{font-weight:600}
+.col-head .file{font:12.5px var(--mono);color:var(--muted)}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:4;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-num)}
+.t-type{color:var(--hl-type)} .t-pre{color:var(--hl-pre)}
+
+.pane{border-top:1px solid var(--rule);display:flex;flex-direction:column;min-width:0}
+.pane-label{font:13px/1.4 var(--sans);color:var(--muted);padding:8px 16px 0}
+.out{margin:0;padding:6px 16px 10px;font:12.5px/1.6 var(--mono);min-height:52px;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.out:empty:before{content:"Press Run to see what the program prints.";display:block;color:var(--muted);font-family:var(--sans);font-size:13.5px}
+.o-cmd{color:var(--muted)} .o-err{color:var(--bad)}
+.o-info{color:var(--muted);font-family:var(--sans);font-size:13.5px}
+.trace{padding:6px 0 12px;font:12px/1.55 var(--mono);min-height:52px;max-height:560px;overflow:auto;flex:1}
+.trace:empty:before{content:"Press Run to see the system calls.";display:block;padding:0 16px;color:var(--muted);font-family:var(--sans);font-size:13.5px}
+.tl{padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tl .sc{color:var(--hl-num)}
+.tl .er{color:var(--bad)}
+.tl .pe{color:var(--bad);font-style:italic}
+.tl.cmd{color:var(--muted)}
+.tl.meta{color:var(--muted)}
+.tl.note,.tl.stop{font:italic 13px/1.5 var(--sans);color:var(--muted);margin:3px 0}
+.tl.stop{color:var(--bad);font-style:normal;font-weight:500;margin-top:8px}
+.hid{margin:2px 0}
+.hid .tl.note{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.hid button{border:0;background:none;padding:0;font:500 13px var(--sans);color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+.hid-lines{border-left:2px solid var(--rule);margin-left:16px}
+.hid-lines .tl{padding-left:12px}
+.hid-lines[hidden]{display:none}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible{outline-offset:4px}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
+.two h4{margin:18px 0 6px;font-size:17px}
+.two ul{margin:0;padding-left:20px}
+.steps{max-width:74ch;padding-left:22px}
+.steps li{margin:8px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+footer p{margin:0 0 12px}
+
+@media (max-width:600px){
+  .editor{overflow-x:visible}
+  .ed-inner{width:auto}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+  table{font-size:13.5px;table-layout:fixed}
+  th,td{padding:7px 6px 7px 0;overflow-wrap:anywhere;hyphens:auto}
+  th:first-child,td:first-child{width:22%}
+  th .lang{white-space:normal}
+  td code{hyphens:none}
+  .sig-row{flex-direction:column;gap:2px}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="back"><a href="./">All explainers</a></p>
+  <h1>System calls, side by side with Python and C</h1>
+  <p class="lede">A program can't print a line, open a file, start another program or get more memory by itself. It asks the operating system's kernel, with a <em>system call</em>. Below, each task is written three times: in Python, in C with its standard library, and in C that makes the system calls itself. Next to each version you see the system calls it makes, as <code>strace</code> shows them on Linux.</p>
+
+  <figure class="sig">
+    <div class="sig-row"><span class="sig-tag">Python</span><div class="sig-line before">print("hi")</div></div>
+    <div class="sig-row"><span class="sig-tag">C library</span><div class="sig-line before">printf("hi\n");</div></div>
+    <div class="sig-row"><span class="sig-tag">Kernel</span><div class="sig-line"><span class="k1"><b>write</b></span>(<span class="k2"><b>1</b></span>, <span class="k3"><b>"hi\n"</b></span>, <span class="k4"><b>3</b></span>) = 3</div></div>
+    <ul class="sig-legend">
+      <li class="k1"><b>write</b>: the system call, a request to the kernel</li>
+      <li class="k2"><b>1</b>: file descriptor 1, standard output</li>
+      <li class="k3"><b>"hi\n"</b>: the bytes to write</li>
+      <li class="k4"><b>3</b>: how many bytes; the kernel returns how many it wrote</li>
+    </ul>
+    <figcaption>Python's <code>print</code> and C's <code>printf</code> are ordinary functions in a library. Both end in the same system call, which asks the kernel to put 3 bytes on standard output. The kernel then talks to the terminal for you.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>Lessons</h2>
+    <ol start="0">
+      <li><a href="#l0">Print a line</a></li>
+      <li><a href="#l1">Read a file</a></li>
+      <li><a href="#l2">Print 1000 lines</a></li>
+      <li><a href="#l3">Run another program</a></li>
+      <li><a href="#l4">Ask for memory</a></li>
+      <li><a href="#how">How a system call works</a></li>
+      <li><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+</div></header>
+
+<main>
+<section class="part" id="lessons"><div class="wrap">
+  <h2>Three ways to write it</h2>
+  <div class="prose">
+    <p>Each lesson has three columns:</p>
+    <ul>
+      <li><span class="lang l-py">Python</span>: Python 3.12. The interpreter, <code>python3</code>, is a C program, so in the end it makes the same kind of system calls as C.</li>
+      <li><span class="lang l-c">C</span>: C with the C standard library (<code>stdio.h</code>, <code>stdlib.h</code>). On Linux that library is usually glibc, which makes the system calls for you.</li>
+      <li><span class="lang l-sys">System calls</span>: C that calls the kernel itself through the thin wrappers in <code>unistd.h</code> and similar headers, such as <code>write</code>, <code>open</code> and <code>fork</code>. Each wrapper makes one system call.</li>
+    </ul>
+    <p>Under each program are two panes. <em>Output</em> is what the program prints. <em>System calls</em> is what <code>strace -f</code> shows on Linux: one line per system call, with its arguments and, after the <code>=</code>, what the kernel returned.</p>
+    <p>The Python column runs real Python in your browser (Pyodide), and the C column compiles your code with Clang to WebAssembly and runs it, the first time you press Run. Neither can show real Linux system calls: a browser has no Linux kernel. So the <em>System calls</em> panes are a simulation, a small model of what CPython, glibc and Linux do for this kind of program. It was checked against real <code>strace</code> runs (see the end of the page). If you write something it doesn't model, it says so and stops there instead of guessing. The <span class="lang l-sys">System calls</span> column is simulated completely, output included.</p>
+    <p>Each trace hides the calls that happen before your code starts, such as the dynamic loader loading the C library; press Show to see them for C. The switch above each lesson decides whether standard output is a terminal or a file in the traces, which matters in lesson 2. Addresses, process IDs and random bytes in the traces are those of one recorded run. On your machine they differ from run to run, because Linux places memory at random addresses.</p>
+  </div>
+
+  <section class="lesson" id="l0">
+    <h3>0. Print a line</h3>
+    <div class="prose"><p>Each version prints <code>hi</code>. Run them and compare the last pane of each: all three make the same <code>write</code>.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain">
+        print("hi")
+      </script></div>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+
+        int main(void) {
+            printf("hi\n");
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="sys"><script type="text/plain">
+        #include <unistd.h>
+
+        int main(void) {
+            write(1, "hi\n", 3);  // 1 is standard output
+            return 0;
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: <code>print</code> writes to <code>sys.stdout</code>, a Python object with a buffer. On a terminal it hands each finished line to the kernel with one <code>write</code>. Before your code runs, <code>python3</code> makes about 340 system calls to load itself; they are hidden.</li>
+      <li><span class="lang l-c">C</span>: <code>printf</code> formats the text into a buffer inside glibc. The first time standard output is used, glibc asks the kernel what it is with <code>fstat</code>, and its first <code>malloc</code>, for that buffer, gets memory with <code>getrandom</code> and <code>brk</code> (lesson 4). At the end of the line it calls <code>write</code>.</li>
+      <li><span class="lang l-sys">System calls</span>: <code>write(1, "hi\n", 3)</code> goes straight to the kernel: write 3 bytes to file descriptor 1. It returns the number of bytes written. Returning from <code>main</code> ends the process with <code>exit_group(0)</code>, which never returns, so strace shows <code>= ?</code>. The <code>+++ exited with 0 +++</code> line is strace's own note.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l1">
+    <h3>1. Read a file</h3>
+    <div class="prose"><p>The current directory has a file <code>notes.txt</code> with two lines. Each version opens it, reads it and prints it. Then change <code>notes.txt</code> to <code>missing.txt</code> in all three and run again.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain">
+        try:
+            with open("notes.txt") as f:
+                text = f.read()
+            print(text, end="")
+        except FileNotFoundError as e:
+            print("error:", e)
+      </script></div>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+
+        int main(void) {
+            FILE *f = fopen("notes.txt", "r");
+            if (f == NULL) {
+                perror("notes.txt");  // prints why, from errno
+                return 1;
+            }
+            char buf[100];
+            size_t n = fread(buf, 1, sizeof buf, f);
+            fwrite(buf, 1, n, stdout);
+            fclose(f);
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="sys"><script type="text/plain">
+        #include <fcntl.h>
+        #include <unistd.h>
+
+        int main(void) {
+            int fd = open("notes.txt", O_RDONLY);
+            if (fd == -1) {
+                write(2, "open failed\n", 12);  // errno says why
+                return 1;
+            }
+            char buf[100];
+            ssize_t n = read(fd, buf, sizeof buf);
+            write(1, buf, n);
+            close(fd);
+            return 0;
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: <code>open</code> becomes <code>openat</code> with <code>O_CLOEXEC</code>, so the file is closed if the program later starts another program. Python then checks the file with <code>fstat</code>, asks whether it's a terminal (<code>ioctl</code> with <code>TCGETS</code>, which fails with <code>ENOTTY</code>) and finds its position with <code>lseek</code>. <code>read()</code> asks for one byte more than the file's size, then reads once more to be sure it is at the end. A missing file comes back as <code>-1 ENOENT</code>, and Python raises <code>FileNotFoundError</code>. In your browser the message says <code>[Errno 44]</code>: Pyodide runs on Emscripten, which numbers <code>ENOENT</code> 44. On Linux it is 2.</li>
+      <li><span class="lang l-c">C</span>: <code>fopen</code> allocates a <code>FILE</code> with <code>malloc</code> and calls <code>openat</code>. The first <code>fread</code> fills a 4096-byte buffer with one <code>read</code>; a <code>read</code> that returns 0 means the end of the file. If <code>fopen</code> fails it returns <code>NULL</code> and leaves the reason in <code>errno</code>, and <code>perror</code> prints it as text. glibc's <code>perror</code> first tries a copy of file descriptor 2 (<code>dup</code>, then <code>fcntl</code> to see how it is open), can't use it, closes it and writes to 2 itself.</li>
+      <li><span class="lang l-sys">System calls</span>: <code>open</code> returns a <em>file descriptor</em>, a small number that indexes the process's table of open files. 0, 1 and 2 are already open (standard input, output and error), so the file gets 3, the lowest free number. glibc's <code>open</code> calls <code>openat</code> with <code>AT_FDCWD</code>, which means "relative to the current directory". When a call fails, the kernel returns a negative error number; the C wrapper returns -1 and puts the number in <code>errno</code>. strace prints the name, here <code>ENOENT</code>, which is 2 on Linux.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l2">
+    <h3>2. Print 1000 lines</h3>
+    <div class="prose"><p>Each version prints 1000 short lines. Run them with standard output on a terminal, then switch to a file and run again. Then add a flush inside the loop: <code>sys.stdout.flush()</code> after <code>import sys</code> in Python, or <code>fflush(stdout);</code> in C.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain">
+        for i in range(1000):
+            print("line", i)
+      </script></div>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+
+        int main(void) {
+            for (int i = 0; i < 1000; i++)
+                printf("line %d\n", i);
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="sys"><script type="text/plain">
+        #include <stdio.h>
+        #include <unistd.h>
+
+        int main(void) {
+            char buf[20];
+            for (int i = 0; i < 1000; i++) {
+                // snprintf only formats the text; it makes no system call
+                int n = snprintf(buf, sizeof buf, "line %d\n", i);
+                write(1, buf, n);
+            }
+            return 0;
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: on a terminal, <code>sys.stdout</code> writes each line as soon as it ends: 1000 <code>write</code> calls. Into a file it collects 8192 bytes before writing, so the 8890 bytes take 2. <code>print(…, flush=True)</code> or <code>sys.stdout.flush()</code> writes what it has at once.</li>
+      <li><span class="lang l-c">C</span>: glibc sets up standard output's buffer the first time it is used, from what <code>fstat</code> says. A terminal gets a line buffer, written at every newline; it is 1024 bytes here, the terminal's block size. Anything else gets a 4096-byte buffer that is written only when it is full, at <code>fflush</code> or at exit. So the same program makes 1000 writes on a terminal and 3 into a file. Standard error has no buffer.</li>
+      <li><span class="lang l-sys">System calls</span>: a <code>write</code> you call yourself isn't buffered: 1000 calls are 1000 system calls, whatever file descriptor 1 is. Each one switches the CPU into the kernel and back, which costs far more than an ordinary function call. Buffering is how the libraries avoid that.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l3">
+    <h3>3. Run another program</h3>
+    <div class="prose"><p>Each version runs <code>echo hello</code>, waits for it to finish and prints its exit status. A browser can't start processes, so in this lesson the output is simulated too. Lines from two processes are marked <code>[pid N]</code>; press Show to see the new program start up.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain">
+        import subprocess
+
+        result = subprocess.run(["echo", "hello"])
+        print("exit status", result.returncode)
+      </script></div>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+        #include <sys/wait.h>
+
+        int main(void) {
+            int status = system("echo hello");
+            printf("exit status %d\n", WEXITSTATUS(status));
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="sys"><script type="text/plain">
+        #include <stdio.h>
+        #include <sys/wait.h>
+        #include <unistd.h>
+
+        int main(void) {
+            pid_t pid = fork();
+            if (pid == 0) {
+                // the child: become /bin/echo
+                char *argv[] = {"echo", "hello", NULL};
+                char *envp[] = {NULL};
+                execve("/bin/echo", argv, envp);
+                _exit(127);  // only reached if execve failed
+            }
+            int status;
+            waitpid(pid, &status, 0);
+            printf("exit status %d\n", WEXITSTATUS(status));
+            return 0;
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: <code>subprocess.run</code> makes a pipe for reporting errors (<code>pipe2</code>), then calls <code>vfork</code>: the child shares the parent's memory, and the parent is paused until the child calls <code>execve</code>. The child resets its signal handlers, closes file descriptors it shouldn't keep (<code>close_range</code>) and tries <code>execve</code> in each directory of <code>PATH</code> until one works. The parent reads the pipe; getting no bytes means <code>execve</code> worked. Then <code>wait4</code> waits for the exit status.</li>
+      <li><span class="lang l-c">C</span>: <code>system</code> runs the command with the shell. glibc starts the child with <code>clone3</code> and <code>CLONE_VM|CLONE_VFORK</code>, which is a vfork, and the child runs <code>execve("/bin/sh", ["sh", "-c", "--", "echo hello"], …)</code>. On Ubuntu, <code>/bin/sh</code> is dash, whose <code>echo</code> is built in, so no third process starts. While it waits, <code>system</code> ignores Ctrl+C (<code>SIGINT</code>) and <code>SIGQUIT</code>: the <code>rt_sigaction</code> calls.</li>
+      <li><span class="lang l-sys">System calls</span>: <code>fork</code> copies the process, and both copies return from it: the child gets 0, the parent the child's process ID. glibc's <code>fork()</code> doesn't use the kernel's <code>fork</code> call; it calls <code>clone</code> with <code>SIGCHLD</code>, which does the same. <code>execve</code> replaces the child's program with <code>/bin/echo</code> and, if it works, never returns. <code>waitpid</code> is <code>wait4</code> in the kernel. When the child ends, the kernel sends the parent <code>SIGCHLD</code>. The two processes run at the same time, so a real trace can mix their lines in a different order from run to run.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l4">
+    <h3>4. Ask for memory</h3>
+    <div class="prose"><p>Each version takes a small block of memory and a 10 MB one, then gives the big one back. Try other sizes, such as 200000 or 100000, or take the big block first.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain">
+        small = bytearray(1000)
+        big = bytearray(10_000_000)
+        print(len(small), len(big))
+        del big
+      </script></div>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        int main(void) {
+            char *small = malloc(1000);
+            char *big = malloc(10000000);
+            free(big);
+            free(small);
+            printf("done\n");
+            return 0;
+        }
+      </script></div>
+      <div class="col" data-lang="sys"><script type="text/plain">
+        #include <sys/mman.h>
+        #include <unistd.h>
+
+        int main(void) {
+            sbrk(0);     // where does the heap end?
+            sbrk(4096);  // move the end up by one page
+            void *big = mmap(NULL, 10000000, PROT_READ | PROT_WRITE,
+                             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+            munmap(big, 10000000);
+            return 0;
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: objects of 512 bytes or less come from Python's own allocator, which takes memory from the kernel in large pieces. Bigger ones, like <code>bytearray(1000)</code>, come from glibc's <code>malloc</code>. The 10 MB bytearray gets its own <code>mmap</code>, and <code>del big</code> frees it at once, because nothing else refers to it: that's the <code>munmap</code>. Python's own <code>brk</code> calls are hidden; they depend on everything the interpreter allocated before your code ran.</li>
+      <li><span class="lang l-c">C</span>: the first <code>malloc</code> grows the <em>heap</em>, the memory just after the program's data, by 132 KiB with <code>brk</code>, so later small requests need no system call. A request of 128 KiB or more gets its own <code>mmap</code>, rounded up to whole 4096-byte pages, and <code>free</code> returns it with <code>munmap</code>. A small <code>free</code> keeps the memory for reuse; when more than 128 KiB is free at the end of the heap, glibc shrinks the heap with <code>brk</code>. Freeing an mmapped block raises the 128 KiB limit to that block's size (up to 32 MiB), so the next block that size comes from the heap.</li>
+      <li><span class="lang l-sys">System calls</span>: <code>brk</code> moves the end of the heap. <code>sbrk</code> is the C library's wrapper: it adds to the end and returns the old end, and the first call asks the kernel where the end is with <code>brk(NULL)</code>. <code>mmap</code> with <code>MAP_ANONYMOUS</code> asks for new memory, filled with zeros, anywhere in the address space; <code>munmap</code> gives it back. <code>malloc</code> is built on these two calls.</li>
+    </ul>
+  </section>
+</div></section>
+
+<section class="part" id="how"><div class="wrap">
+  <h2>How a system call works</h2>
+  <div class="prose">
+    <p>A program runs in <em>user mode</em>: the CPU doesn't let it touch devices, files or other programs' memory directly. Everything outside its own memory goes through the kernel, which runs in <em>kernel mode</em>. On x86-64 Linux a system call goes like this:</p>
+  </div>
+  <ol class="steps">
+    <li>The program puts the system call's number in the <code>rax</code> register (<code>write</code> is 1) and up to six arguments in <code>rdi</code>, <code>rsi</code>, <code>rdx</code>, <code>r10</code>, <code>r8</code> and <code>r9</code>. Usually a C library function such as <code>write()</code> does this for you.</li>
+    <li>It runs the <code>syscall</code> instruction. The CPU switches to kernel mode and jumps to the kernel's entry point.</li>
+    <li>The kernel looks up the number in its table of system calls, checks the arguments and does the work, for example copying the bytes to the terminal.</li>
+    <li>It puts the result in <code>rax</code> and returns to user mode, just after the <code>syscall</code> instruction. A result from -4095 to -1 is an error number, negated. The C library's wrapper turns it into -1 and sets <code>errno</code>.</li>
+  </ol>
+  <div class="prose">
+    <p><code>strace</code> uses the kernel's <code>ptrace</code> interface: the kernel stops the traced program as each system call starts and ends, and strace reads its registers and memory to print the call. That makes the traced program much slower, but it doesn't change which calls it makes. With <code>-f</code> it follows child processes too.</p>
+    <p>The manual has a section for each kind: <code>man 2 write</code> describes the system call and its wrapper, <code>man 3 printf</code> the library function.</p>
+  </div>
+
+  <h3 class="sub">The system calls on this page</h3>
+  <div class="tablewrap" role="region" aria-label="System calls on this page" tabindex="0"><table>
+    <tr><th>Call</th><th>Number on x86-64</th><th>What it does</th></tr>
+    <tr><td><code>read</code>, <code>write</code></td><td>0, 1</td><td>Copy bytes from or to an open file descriptor</td></tr>
+    <tr><td><code>openat</code>, <code>close</code></td><td>257, 3</td><td>Open a file and get a file descriptor; give the descriptor back</td></tr>
+    <tr><td><code>fstat</code>, <code>lseek</code>, <code>ioctl</code></td><td>5, 8, 16</td><td>Ask about an open file, move its position, talk to a device such as a terminal</td></tr>
+    <tr><td><code>brk</code></td><td>12</td><td>Move the end of the heap</td></tr>
+    <tr><td><code>mmap</code>, <code>munmap</code></td><td>9, 11</td><td>Map memory into the address space, or a file; unmap it</td></tr>
+    <tr><td><code>clone</code>, <code>clone3</code>, <code>vfork</code></td><td>56, 435, 58</td><td>Start a new process (or thread)</td></tr>
+    <tr><td><code>execve</code></td><td>59</td><td>Replace the process's program with another</td></tr>
+    <tr><td><code>wait4</code></td><td>61</td><td>Wait for a child process to end and get its exit status</td></tr>
+    <tr><td><code>pipe2</code></td><td>293</td><td>Make a pipe: two file descriptors connected to each other</td></tr>
+    <tr><td><code>exit_group</code></td><td>231</td><td>End the process (all its threads)</td></tr>
+  </table></div>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2>Summary</h2>
+  <div class="tablewrap" role="region" aria-label="Summary table" tabindex="0"><table>
+    <tr><th></th><th><span class="lang l-py">Python</span></th><th><span class="lang l-c">C library</span></th><th><span class="lang l-sys">System calls</span></th></tr>
+    <tr><td>Print</td><td><code>print()</code></td><td><code>printf()</code></td><td><code>write(1, …)</code></td></tr>
+    <tr><td>Buffering</td><td>8192 bytes; by line on a terminal</td><td>4096 bytes; by line on a terminal</td><td>None</td></tr>
+    <tr><td>Open a file</td><td><code>open()</code>, a file object</td><td><code>fopen()</code>, a <code>FILE *</code></td><td><code>openat</code>, a number</td></tr>
+    <tr><td>Errors</td><td>An exception</td><td><code>NULL</code> or -1, and <code>errno</code></td><td>-1 and <code>errno</code></td></tr>
+    <tr><td>Run a program</td><td><code>subprocess.run</code></td><td><code>system()</code></td><td><code>fork</code>, <code>execve</code>, <code>waitpid</code></td></tr>
+    <tr><td>Memory</td><td>Automatic</td><td><code>malloc</code>, <code>free</code></td><td><code>brk</code>, <code>mmap</code>, <code>munmap</code></td></tr>
+  </table></div>
+  <div class="two">
+    <div><h4>Use the library when</h4><ul><li>You print text or read files: buffering saves system calls for you</li><li>You want errors as exceptions, or as messages instead of numbers</li><li>The code should also run on Windows or macOS, where the system calls are different</li></ul></div>
+    <div><h4>Make the system call yourself when</h4><ul><li>You need something the library doesn't offer, such as <code>fork</code> on its own or a particular <code>open</code> flag</li><li>You need to know exactly when data reaches the kernel, as with a log written before a crash</li><li>You are debugging: <code>strace</code> shows what any program really asks the kernel, whatever language it is in</li></ul></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  <p><strong>How the simulated traces were checked.</strong> Each program on this page, plus variations of them (missing files, other sizes, flushes, more arguments, both terminal and file output), was run under <code>strace -f</code> in a Docker container: Ubuntu 24.04 with glibc 2.39, Python 3.12.3, GCC 13.3 and strace 6.8, on Linux 7.3.6, with address randomisation turned off (<code>setarch -R</code>) and no <code>LANG</code> set. Of 61 such programs, the simulator matched the real traces line for line for 57, with standard output both a terminal and a file. For 3 it says what it doesn't model (a float, and two sizes just above glibc's mmap threshold). In the last one, lesson 3's system call version with a longer argument list, everything matched except one pointer: the address of <code>envp</code> passed to <code>execve</code> depends on how the compiler laid out <code>main</code>, so after you edit that program it can differ from a real run. Only process IDs and random bytes were left out of the comparison. With two processes, each process's own lines were compared, since the way they mix varies from run to run.</p>
+  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; it runs in a Web Worker and is stopped after 10 seconds. C is compiled by Clang 22.1.6 for <code>wasm32-wasip1</code> from the <a href="https://yowasp.org/">YoWASP</a> project's <code>@yowasp/clang</code> package (about 23 MB the first time) and run with a small WASI layer on this page, which provides standard output and error and a read-only <code>notes.txt</code>. The system call simulator is plain JavaScript on this page.</p>
+</div></footer>
+
+<script type="module">
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+
+// ================================================================ highlighting
+function tokenizer(lead, words, pre) {
+  return (code) => {
+    let out = '', i = 0, lineStart = true
+    const span = (cls, text) => `<span class="t-${cls}">${esc(text)}</span>`
+    outer: while (i < code.length) {
+      const c = code[i]
+      if (pre && c === '#' && lineStart) {
+        pre.lastIndex = i; const m = pre.exec(code)
+        if (m) { out += span('pre', m[0]); i += m[0].length; lineStart = false; continue }
+      }
+      for (const [cls, re] of lead) {
+        re.lastIndex = i; const m = re.exec(code)
+        if (m) { out += span(cls, m[0]); i += m[0].length; lineStart = false; continue outer }
+      }
+      if (c === '\n') lineStart = true
+      else if (c !== ' ' && c !== '\t') lineStart = false
+      if (/\w/.test(c) && (i === 0 || !/\w/.test(code[i - 1]))) {
+        for (const [cls, re] of words) {
+          re.lastIndex = i; const m = re.exec(code)
+          if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : span(cls, m[0]); i += m[0].length; continue outer }
+        }
+      }
+      out += esc(c); i++
+    }
+    return out
+  }
+}
+const C_KW = 'auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while'
+const hlC = tokenizer(
+  [['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y], ['str', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y]],
+  [['kw', new RegExp(`(?:${C_KW.split(' ').join('|')})\\b`, 'y')], ['lit', /(?:NULL)\b/y],
+   ['num', /(?:0[xX][\da-fA-F]+|\d+)[uUlL]*\b/y], ['type', /(?:FILE|size_t|ssize_t|pid_t|[A-Z][A-Z_]+)\b/y], ['id', /[A-Za-z_]\w*/y]],
+  /#[ \t]*\w+(?:[ \t]*<[^>\n]*>)?/y)
+const PY_KW = 'and as assert break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'
+const hlPy = tokenizer(
+  [['com', /#[^\n]*/y], ['str', /[fFrRbB]{0,2}(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')/y]],
+  [['kw', new RegExp(`(?:${PY_KW.split(' ').join('|')})\\b`, 'y')], ['lit', /(?:None|True|False)\b/y],
+   ['num', /\d[\d_]*\b/y], ['type', /(?:[A-Z]\w*Error|print|len|range|open|bytearray|str|int)\b/y], ['id', /[A-Za-z_]\w*/y]])
+
+// ================================================================ editor
+function makeEditor(code, hl, onRun) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines (the highlighted copy wraps the same way, see the CSS);
+  // wider screens keep lines whole and scroll sideways.
+  const narrow = matchMedia('(max-width: 600px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off')
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() }
+  })
+  render()
+  return { wrap, get value() { return ta.value }, set(v) { ta.value = v; render() }, label(t) { ta.setAttribute('aria-label', t) } }
+}
+
+// ================================================================ program output pane
+class Term {
+  constructor(node) { this.node = node; this.reset() }
+  reset() {
+    this.node.textContent = ''
+    this.status = null
+    this.atLineStart = true
+    this.dec = { 1: new TextDecoder(), 2: new TextDecoder() }
+  }
+  write(text, cls = '') {
+    if (!text) return
+    this.clearStatus()
+    const last = this.node.lastChild
+    if (last && last.className === cls) last.append(text)
+    else { const s = el('span', cls); s.textContent = text; this.node.append(s) }
+    this.atLineStart = text.endsWith('\n')
+  }
+  newline() { if (!this.atLineStart) this.write('\n') }
+  line(text, cls) { this.newline(); this.write(text + '\n', cls) }
+  stream(fd, bytes) { this.write(this.dec[fd].decode(bytes, { stream: true }), fd === 2 ? 'o-err' : '') }
+  endStreams() { this.write(this.dec[1].decode()); this.write(this.dec[2].decode(), 'o-err') }
+  setStatus(text) {
+    if (!this.status) { this.newline(); this.status = el('span', 'o-info status'); this.node.append(this.status) }
+    this.status.textContent = text
+  }
+  clearStatus() { if (this.status) { this.status.remove(); this.status = null } }
+}
+
+// ================================================================ system call simulator
+// A small model of what Linux x86-64 (glibc 2.39, CPython 3.12) does for the programs on this
+// page, printed the way strace 6.8 prints it. It models a deliberately small part of C and Python.
+// Anything outside that part stops the simulation with a note instead of guessing.
+
+class NotModelled extends Error {}
+const nm = (msg) => { throw new NotModelled(msg) }
+
+// ---------------------------------------------------------------- strace formatting
+const ACOL = 40
+const enc8 = new TextEncoder()
+const toBytes = (s) => (s instanceof Uint8Array ? s : enc8.encode(s))
+function qstr(input, max = 32) {
+  const b = toBytes(input)
+  const n = Math.min(b.length, max)
+  let out = '"'
+  for (let i = 0; i < n; i++) {
+    const c = b[i]
+    if (c === 0x22) out += '\\"'
+    else if (c === 0x5c) out += '\\\\'
+    else if (c === 0x0a) out += '\\n'
+    else if (c === 0x09) out += '\\t'
+    else if (c === 0x0d) out += '\\r'
+    else if (c === 0x0c) out += '\\f'
+    else if (c === 0x0b) out += '\\v'
+    else if (c >= 0x20 && c < 0x7f) out += String.fromCharCode(c)
+    else {
+      const next = i + 1 < n ? b[i + 1] : -1
+      out += '\\' + (next >= 0x30 && next <= 0x37 ? c.toString(8).padStart(3, '0') : c.toString(8))
+    }
+  }
+  return out + '"' + (b.length > max ? '...' : '')
+}
+const qpath = (s) => qstr(s, 4096)
+const hex = (n) => '0x' + n.toString(16)
+const qargv = (arr) => '[' + arr.map((a) => qstr(a)).join(', ') + ']'
+function fmtCall(prefix, call, ret) {
+  const head = prefix + call
+  return head.length < ACOL ? head.padEnd(ACOL) + '= ' + ret : head + ' = ' + ret
+}
+
+// ---------------------------------------------------------------- recorded constants
+// Recorded with strace 6.8 under setarch -R (address randomisation off) in Ubuntu 24.04.
+const PID0 = 4100
+const ENOENT = '-1 ENOENT (No such file or directory)'
+const TTY_STAT = '{st_mode=S_IFCHR|0620, st_rdev=makedev(0x88, 0), ...}'
+const fileStat = (size) => `{st_mode=S_IFREG|0644, st_size=${size}, ...}`
+const RESTORER = '0x7ffff7deb330'
+const MMAP_FLOOR_C = 0x7ffff7da3000
+const MMAP_FLOOR_PY = 0x7ffff79aa000
+function loaderLines(pid, brk0, relro, relroLen) {
+  return [
+    ['brk(NULL)', hex(brk0)],
+    ['mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)', '0x7ffff7fbb000'],
+    ['access("/etc/ld.so.preload", R_OK)', ENOENT],
+    ['openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC)', '3'],
+    ['fstat(3, {st_mode=S_IFREG|0644, st_size=7412, ...})', '0'],
+    ['mmap(NULL, 7412, PROT_READ, MAP_PRIVATE, 3, 0)', '0x7ffff7fb9000'],
+    ['close(3)', '0'],
+    ['openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC)', '3'],
+    ['read(3, "\\177ELF\\2\\1\\1\\3\\0\\0\\0\\0\\0\\0\\0\\0\\3\\0>\\0\\1\\0\\0\\0\\220\\243\\2\\0\\0\\0\\0\\0"..., 832)', '832'],
+    ['pread64(3, "\\6\\0\\0\\0\\4\\0\\0\\0@\\0\\0\\0\\0\\0\\0\\0@\\0\\0\\0\\0\\0\\0\\0@\\0\\0\\0\\0\\0\\0\\0"..., 784, 64)', '784'],
+    ['fstat(3, {st_mode=S_IFREG|0755, st_size=2129424, ...})', '0'],
+    ['pread64(3, "\\6\\0\\0\\0\\4\\0\\0\\0@\\0\\0\\0\\0\\0\\0\\0@\\0\\0\\0\\0\\0\\0\\0@\\0\\0\\0\\0\\0\\0\\0"..., 784, 64)', '784'],
+    ['mmap(NULL, 2174352, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3, 0)', '0x7ffff7da6000'],
+    ['mmap(0x7ffff7dce000, 1609728, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3, 0x28000)', '0x7ffff7dce000'],
+    ['mmap(0x7ffff7f57000, 323584, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3, 0x1b1000)', '0x7ffff7f57000'],
+    ['mmap(0x7ffff7fa6000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3, 0x1ff000)', '0x7ffff7fa6000'],
+    ['mmap(0x7ffff7fac000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0)', '0x7ffff7fac000'],
+    ['close(3)', '0'],
+    ['mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)', '0x7ffff7da3000'],
+    ['arch_prctl(ARCH_SET_FS, 0x7ffff7da3740)', '0'],
+    ['set_tid_address(0x7ffff7da3a10)', String(pid)],
+    ['set_robust_list(0x7ffff7da3a20, 24)', '0'],
+    ['rseq(0x7ffff7da4060, 0x20, 0, 0x53053053)', '0'],
+    ['mprotect(0x7ffff7fa6000, 16384, PROT_READ)', '0'],
+    [`mprotect(${hex(relro)}, ${relroLen}, PROT_READ)`, '0'],
+    ['mprotect(0x7ffff7ffb000, 8192, PROT_READ)', '0'],
+    ['prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY})', '0'],
+    ['munmap(0x7ffff7fb9000, 7412)', '0'],
+  ]
+}
+// Programs another program can start. brk is where their heap starts; relro is from their ELF file.
+const BINARIES = {
+  '/usr/bin/echo': { brk: 0x55555555e000, relro: 0x55555555c000, relroLen: 4096 },
+  '/usr/bin/true': { brk: 0x55555555b000, relro: 0x555555559000, relroLen: 4096 },
+  '/usr/bin/false': { brk: 0x55555555b000, relro: 0x555555559000, relroLen: 4096 },
+  '/usr/bin/sh': { brk: 0x555555577000, relro: 0x555555572000, relroLen: 8192 },
+}
+const BIN_ALIASES = { '/bin/echo': '/usr/bin/echo', '/bin/true': '/usr/bin/true', '/bin/false': '/usr/bin/false', '/bin/sh': '/usr/bin/sh', '/usr/bin/dash': '/usr/bin/sh', '/bin/dash': '/usr/bin/sh' }
+
+// ---------------------------------------------------------------- one traced process
+// Each process records its own list of events; Trace.render puts several processes together.
+class Proc {
+  constructor(sim, pid, opts = {}) {
+    this.sim = sim; this.pid = pid; this.ev = []
+    // fd 2 is trace.txt: strace -f … 2> trace.txt sends the program's standard error there too.
+    this.fds = new Map([[0, { kind: 'tty' }], [1, sim.stdoutTarget()], [2, { kind: 'err' }]])
+    this.maps = []  // [start, end) of mmap'd regions placed by this model
+    this.floor = opts.floor || MMAP_FLOOR_C
+    this.curbrk = opts.brk ?? 0x555555559000
+    this.brkKnown = false
+  }
+  call(c, r) { this.ev.push({ k: 'call', c, r: String(r) }) }
+  hide(label, calls) { this.ev.push({ k: 'hide', label, calls }) }
+  note(text) { this.ev.push({ k: 'note', text }) }
+  lowestFd() { let fd = 0; while (this.fds.has(fd)) fd++; return fd }
+  // The kernel places a new mapping in the highest free gap that fits. In a C program the only
+  // gap above the libraries is the 2 pages the loader unmapped (it held /etc/ld.so.cache).
+  mmap(len) {
+    const size = Math.ceil(len / 4096) * 4096
+    const sorted = [...this.maps].sort((a, b) => b[0] - a[0])
+    const place = (lo, hi) => {
+      let at = hi - size
+      for (const [s, e] of sorted) if (at < e && at + size > s) at = s - size
+      return at >= lo ? at : null
+    }
+    let at = null
+    if (this.floor === MMAP_FLOOR_C) at = place(0x7ffff7fb9000, 0x7ffff7fbb000)
+    if (at == null) at = place(0, this.floor)
+    this.maps.push([at, at + size])
+    return at
+  }
+  munmap(addr) { this.maps = this.maps.filter((m) => m[0] !== addr) }
+  sbrk(incr) {
+    if (!this.brkKnown) { this.call('brk(NULL)', hex(this.curbrk)); this.brkKnown = true }
+    const old = this.curbrk
+    if (incr !== 0) { this.curbrk += incr; this.call(`brk(${hex(this.curbrk)})`, hex(this.curbrk)) }
+    return old
+  }
+  writeFd(fd, bytes, n = bytes.length) {
+    const f = this.fds.get(fd)
+    const c = `write(${fd}, ${qstr(bytes.subarray(0, n))}, ${n})`
+    if (!f || f.kind === 'file') { this.call(c, '-1 EBADF (Bad file descriptor)'); return -1 }
+    if (f.kind === 'tty' && fd === 0) nm('writing to standard input isn\'t modelled.')
+    if (f.kind === 'err') this.ev.push({ k: 'call', c, r: String(n), err: new TextDecoder().decode(bytes.subarray(0, n)) })
+    else this.call(c, n)
+    this.sim.output(f.kind === 'err' ? 2 : 1, bytes.subarray(0, n), f)
+    return n
+  }
+  statOf(fd) {
+    const f = this.fds.get(fd)
+    if (f.kind === 'tty') return TTY_STAT
+    if (f.kind === 'err') nm('buffered output to standard error isn\'t modelled.')
+    if (f.kind === 'out') return fileStat(this.sim.outSize)
+    return fileStat(f.file.data.length)
+  }
+}
+
+// ---------------------------------------------------------------- the simulated machine
+const NOTES = 'buy milk\nwalk the dog\n'
+class Sim {
+  constructor(opts = {}) {
+    this.toFile = opts.stdout === 'file'
+    this.stdout = []; this.stderr = []; this.outSize = 0; this.log = []
+    this.nextPid = PID0
+    this.files = { 'notes.txt': toBytes(NOTES) }
+    this.steps = 0
+  }
+  stdoutTarget() { return this.toFile ? { kind: 'out' } : { kind: 'tty' } }
+  output(fd, bytes, f) {
+    if (fd === 1 && f.kind === 'out') this.outSize += bytes.length
+    ;(fd === 2 ? this.stderr : this.stdout).push(bytes.slice())
+    this.log.push({ fd, bytes: bytes.slice() })
+  }
+  newPid() { return this.nextPid++ }
+  tick() { if (++this.steps > 3e6) nm('the program runs too long for the simulator (more than 3 million steps).') }
+  lookupFile(path) {
+    const p = path.replace(/^\.\//, '').replace(/^\/demo\//, '')
+    if (p.includes('/')) nm(`opening "${path}": only files in the current directory are modelled.`)
+    return this.files[p] ? { name: p, data: this.files[p] } : null
+  }
+}
+
+// ---------------------------------------------------------------- glibc: malloc
+// The parts of glibc's malloc that decide when it calls brk, mmap and munmap: the top chunk,
+// the per-thread cache, merging into the top chunk, trimming, and the mmap threshold that rises
+// after an mmap'd chunk is freed.
+const MINSIZE = 32, TOP_PAD = 131072, PAGE = 4096, TCACHE_MAX = 1040, MMAP_MAX_THRESHOLD = 32 * 1024 * 1024
+const req2size = (n) => Math.max(MINSIZE, (n + 8 + 15) & ~15)
+const alignUp = (n, a) => Math.ceil(n / a) * a
+const alignDown = (n, a) => Math.floor(n / a) * a
+class Malloc {
+  constructor(proc) {
+    this.p = proc; this.inited = false
+    this.chunks = []  // heap chunks in address order: {addr, size, state: 'used'|'free'|'tcache'}
+    this.top = null   // {addr, size}
+    this.tcache = new Map()
+    this.mmapThreshold = 131072; this.trimThreshold = 131072
+    this.approx = false
+    this.live = new Map()  // user address -> chunk or mmap record
+  }
+  init() {
+    if (this.inited) return
+    this.inited = true
+    this.p.call('getrandom("\\x5c\\x1e\\xd4\\x43\\x98\\x2a\\x7b\\x01", 8, GRND_NONBLOCK)', 8)
+    this.intMalloc(656)  // the tcache's own block
+  }
+  guard(what) { if (this.approx) nm(`${what} after freed memory was reused: where the heap ends then depends on malloc's free lists, which aren't modelled.`) }
+  sysmalloc(nb) {
+    if (nb >= this.mmapThreshold) {
+      const size = alignUp(nb + 8, PAGE)
+      const addr = this.p.mmap(size)
+      this.p.call(`mmap(NULL, ${size}, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)`, hex(addr))
+      const rec = { mmapped: true, addr, size }
+      return rec
+    }
+    this.guard('growing the heap')
+    const old = this.top ? this.top.size : 0
+    const size = alignUp(nb + TOP_PAD + MINSIZE - old, PAGE)
+    const start = this.p.sbrk(size)
+    if (!this.top) this.top = { addr: start, size: 0 }
+    this.top.size += size
+    return this.fromTop(nb)
+  }
+  fromTop(nb) {
+    const c = { addr: this.top.addr, size: nb, state: 'used' }
+    this.chunks.push(c)
+    this.top.addr += nb; this.top.size -= nb
+    return c
+  }
+  intMalloc(nb) {
+    if (nb <= TCACHE_MAX) {
+      const bin = this.tcache.get(nb)
+      if (bin && bin.length) { const c = bin.pop(); c.state = 'used'; return c }
+    }
+    const fit = this.chunks.filter((c) => c.state === 'free' && c.size >= nb).sort((a, b) => a.size - b.size)[0]
+    if (fit) {
+      this.approx = true
+      if (fit.size - nb >= MINSIZE) {
+        const rest = { addr: fit.addr + nb, size: fit.size - nb, state: 'free' }
+        this.chunks.splice(this.chunks.indexOf(fit) + 1, 0, rest)
+        fit.size = nb
+      }
+      fit.state = 'used'
+      return fit
+    }
+    if (this.top && this.top.size >= nb + MINSIZE) return this.fromTop(nb)
+    return this.sysmalloc(nb)
+  }
+  malloc(n) {
+    if (!(n >= 0) || n > 2 ** 40) nm(`malloc(${n}): sizes this large aren't modelled.`)
+    this.init()
+    const c = this.intMalloc(req2size(n))
+    const addr = c.mmapped ? c.addr + 16 : c.addr + 16
+    this.live.set(addr, c)
+    return addr
+  }
+  free(addr) {
+    if (addr === 0) return
+    const c = this.live.get(addr)
+    if (!c) nm('free() of a pointer that malloc did not return (or that was already freed): undefined behaviour, not modelled.')
+    this.live.delete(addr)
+    if (c.mmapped) {
+      if (c.size > this.mmapThreshold && c.size <= MMAP_MAX_THRESHOLD) { this.mmapThreshold = c.size; this.trimThreshold = 2 * c.size }
+      this.p.munmap(c.addr)
+      this.p.call(`munmap(${hex(c.addr)}, ${c.size})`, 0)
+      return
+    }
+    if (c.size <= TCACHE_MAX) {
+      const bin = this.tcache.get(c.size) || []
+      this.tcache.set(c.size, bin)
+      if (bin.length < 7) { bin.push(c); c.state = 'tcache'; return }
+      if (c.size <= 128) { c.state = 'fast'; this.approx = true; return }
+    }
+    // merge with free neighbours and with the top chunk
+    let i = this.chunks.indexOf(c)
+    c.state = 'free'
+    const prev = this.chunks[i - 1]
+    if (prev && prev.state === 'free') { prev.size += c.size; this.chunks.splice(i, 1); i--; }
+    const cur = this.chunks[i]
+    const next = this.chunks[i + 1]
+    let size
+    if (!next) {
+      // next to the top chunk
+      this.chunks.splice(i, 1)
+      this.top.addr = cur.addr; this.top.size += cur.size
+      size = this.top.size
+    } else {
+      if (next.state === 'free') { cur.size += next.size; this.chunks.splice(i + 1, 1) }
+      size = cur.size
+    }
+    if (size >= 65536 && this.top.size >= this.trimThreshold) this.systrim()
+  }
+  systrim() {
+    const area = this.top.size - MINSIZE - 1
+    if (area <= TOP_PAD) return
+    const extra = alignDown(area - TOP_PAD, PAGE)
+    if (extra <= 0) return
+    this.guard('shrinking the heap')
+    this.p.sbrk(-extra)
+    this.top.size -= extra
+  }
+}
+
+// ---------------------------------------------------------------- glibc: stdio
+class CFile {
+  constructor(proc, fd, mode, kind) {
+    this.p = proc; this.fd = fd; this.mode = mode; this.kind = kind
+    this.buf = []; this.size = 0; this.alloc = false
+    this.rbuf = null; this.rpos = 0; this.eof = false
+  }
+  allocate() {
+    if (this.alloc) return
+    this.alloc = true
+    const p = this.p
+    p.call(`fstat(${this.fd}, ${p.statOf(this.fd)})`, 0)
+    const f = p.fds.get(this.fd)
+    this.size = f.kind === 'tty' ? 1024 : 4096
+    this.bufAddr = p.libc.heap.malloc(this.size)
+  }
+  rawWrite(bytes) { if (bytes.length) this.p.writeFd(this.fd, Uint8Array.from(bytes)) }
+  flush() { if (this.buf.length) { const b = this.buf; this.buf = []; this.rawWrite(b) } }
+  // printf, putchar and glibc's default path: one character at a time
+  putc(c) {
+    if (this.mode === 'unbuf') { this.rawWrite([c]); return }
+    this.allocate()
+    if (this.buf.length >= this.size) this.flush()
+    this.buf.push(c)
+    // A line-buffered stream goes through __overflow for every character, which writes
+    // as soon as the character is a newline or fills the buffer.
+    if (this.mode === 'line' && (c === 10 || this.buf.length === this.size)) this.flush()
+  }
+  putChars(bytes) { for (const c of bytes) this.putc(c) }
+  // fwrite, fputs and puts: glibc's _IO_new_file_xsputn
+  xsputn(bytes) {
+    const n = bytes.length
+    if (!n) return
+    if (this.mode === 'unbuf') { this.rawWrite(bytes); return }
+    let s = 0, toDo = n, count = 0, mustFlush = false
+    if (!this.alloc) count = 0
+    else if (this.mode === 'line') {
+      count = this.size - this.buf.length
+      if (count >= n) for (let i = n - 1; i >= 0; i--) if (bytes[i] === 10) { count = i + 1; mustFlush = true; break }
+    } else count = this.size - this.buf.length
+    if (count > 0) {
+      if (count > toDo) count = toDo
+      for (let i = 0; i < count; i++) this.buf.push(bytes[i])
+      s = count; toDo -= count
+    }
+    if (toDo + (mustFlush ? 1 : 0) > 0) {
+      this.allocate()
+      this.flush()
+      const doWrite = toDo - (this.size >= 128 ? toDo % this.size : 0)
+      if (doWrite) { this.rawWrite(Array.from(bytes.subarray(s, s + doWrite))); s += doWrite; toDo -= doWrite }
+      if (toDo) this.putChars(bytes.subarray(s))
+    }
+  }
+}
+
+// ---------------------------------------------------------------- glibc: the C library of one process
+const PROGRAMS = { echo: true, true: true, false: true }
+class Libc {
+  constructor(proc) {
+    this.p = proc
+    proc.libc = this
+    this.heap = new Malloc(proc)
+    const outMode = proc.fds.get(1).kind === 'tty' ? 'line' : 'full'
+    this.stdout = new CFile(proc, 1, outMode, 'out')
+    this.stderr = new CFile(proc, 2, 'unbuf', 'out')
+    this.errno = 0
+    this.sigintRestorer = false  // whether system() has already set SIGINT once
+  }
+  exit(code, flush = true) {
+    if (flush) this.stdout.flush()
+    this.p.call(`exit_group(${code})`, '?')
+    this.p.ev.push({ k: 'exited', code })
+    throw new ProcExit(code)
+  }
+}
+class ProcExit { constructor(code) { this.code = code } }
+
+// Programs started by execve: their startup is hidden, the rest is what strace recorded.
+function runBinary(sim, proc, path, argv, envEmpty) {
+  const real = BIN_ALIASES[path] || path
+  const bin = BINARIES[real]
+  proc.hide(`Startup of ${real}: the dynamic loader loads the C library.`, loaderLines(proc.pid, bin.brk, bin.relro, bin.relroLen))
+  const name = real.split('/').pop()
+  const out1 = proc.fds.get(1)
+  if (name === 'true' || name === 'false') { proc.call(`exit_group(${name === 'false' ? 1 : 0})`, '?'); proc.ev.push({ k: 'exited', code: name === 'false' ? 1 : 0 }); return name === 'false' ? 1 : 0 }
+  if (name === 'echo') {
+    if (argv.slice(1).some((a) => a.startsWith('-'))) nm('echo with options isn\'t modelled.')
+    proc.call('getrandom("\\x8a\\x08\\x6a\\x17\\xfc\\x6b\\xdd\\x1c", 8, GRND_NONBLOCK)', 8)
+    proc.call('brk(NULL)', hex(bin.brk))
+    proc.call(`brk(${hex(bin.brk + 0x21000)})`, hex(bin.brk + 0x21000))
+    if (!envEmpty) {
+      proc.call('openat(AT_FDCWD, "/usr/lib/locale/locale-archive", O_RDONLY|O_CLOEXEC)', ENOENT)
+      proc.call('openat(AT_FDCWD, "/usr/share/locale/locale.alias", O_RDONLY|O_CLOEXEC)', ENOENT)
+      proc.call('openat(AT_FDCWD, "/usr/lib/locale/C.UTF-8/LC_CTYPE", O_RDONLY|O_CLOEXEC)', ENOENT)
+      proc.call('openat(AT_FDCWD, "/usr/lib/locale/C.utf8/LC_CTYPE", O_RDONLY|O_CLOEXEC)', 3)
+      proc.call('fstat(3, {st_mode=S_IFREG|0644, st_size=360460, ...})', 0)
+      proc.call('mmap(NULL, 360460, PROT_READ, MAP_PRIVATE, 3, 0)', '0x7ffff7d4a000')
+      proc.call('close(3)', 0)
+      proc.call('openat(AT_FDCWD, "/usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache", O_RDONLY|O_CLOEXEC)', 3)
+      proc.call('fstat(3, {st_mode=S_IFREG|0644, st_size=27028, ...})', 0)
+      proc.call('mmap(NULL, 27028, PROT_READ, MAP_SHARED, 3, 0)', '0x7ffff7d43000')
+      proc.call('close(3)', 0)
+      proc.call('futex(0x7ffff7fab72c, FUTEX_WAKE_PRIVATE, 2147483647)', 0)
+    }
+    proc.call(`fstat(1, ${proc.statOf(1)})`, 0)
+    proc.writeFd(1, toBytes(argv.slice(1).join(' ') + '\n'))
+    proc.call('close(1)', 0)
+    proc.call('close(2)', 0)
+    proc.call('exit_group(0)', '?'); proc.ev.push({ k: 'exited', code: 0 })
+    return 0
+  }
+  nm(`running ${real} isn't modelled.`)
+}
+
+// dash running `sh -c -- CMD` where CMD is a builtin: echo, true or false.
+function runShell(sim, proc, cmd, ppid) {
+  const words = cmd.trim().split(/\s+/)
+  if (!/^[A-Za-z0-9_.,:\/ =+-]*$/.test(cmd) || !['echo', 'true', 'false'].includes(words[0])) nm(`system("${cmd}"): only the shell's own echo, true and false commands are modelled.`)
+  const bin = BINARIES['/usr/bin/sh']
+  proc.hide('Startup of /bin/sh: the dynamic loader loads the C library.', loaderLines(proc.pid, bin.brk, bin.relro, bin.relroLen))
+  const H = '0x555555567cd0', DASH_MASK = '~[RTMIN RT_1]'
+  proc.call('getuid()', 0); proc.call('getgid()', 0); proc.call('getpid()', proc.pid)
+  proc.call(`rt_sigaction(SIGCHLD, {sa_handler=${H}, sa_mask=${DASH_MASK}, sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, NULL, 8)`, 0)
+  proc.call('geteuid()', 0)
+  proc.call('getrandom("\\x2e\\xfa\\x4c\\x43\\xe0\\x9a\\xc4\\x1f", 8, GRND_NONBLOCK)', 8)
+  proc.call('brk(NULL)', hex(bin.brk)); proc.call(`brk(${hex(bin.brk + 0x21000)})`, hex(bin.brk + 0x21000))
+  proc.call('getppid()', ppid)
+  proc.call('newfstatat(AT_FDCWD, "/demo", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0)', 0)
+  proc.call('newfstatat(AT_FDCWD, ".", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0)', 0)
+  proc.call('geteuid()', 0); proc.call('getegid()', 0)
+  proc.call('rt_sigaction(SIGINT, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8)', 0)
+  proc.call(`rt_sigaction(SIGINT, {sa_handler=${H}, sa_mask=${DASH_MASK}, sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, NULL, 8)`, 0)
+  proc.call('rt_sigaction(SIGQUIT, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8)', 0)
+  proc.call(`rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=${DASH_MASK}, sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, NULL, 8)`, 0)
+  proc.call('rt_sigaction(SIGTERM, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8)', 0)
+  proc.call(`rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=${DASH_MASK}, sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, NULL, 8)`, 0)
+  let code = 0
+  if (words[0] === 'echo') proc.writeFd(1, toBytes(words.slice(1).join(' ') + '\n'))
+  else code = words[0] === 'false' ? 1 : 0
+  proc.call(`exit_group(${code})`, '?'); proc.ev.push({ k: 'exited', code })
+  return code
+}
+
+// ---------------------------------------------------------------- putting processes together
+// Lines from two processes running at once can interleave differently from run to run.
+// The order used here is one that real runs produce.
+class Trace {
+  constructor() { this.items = []; this.live = 1 }
+  pfx(pid) { return this.live > 1 ? `[pid ${String(pid).padStart(5)}] ` : '' }
+  line(text, cls) { this.items.push(cls ? { text, cls } : { text }) }
+  ev(pid, e) {
+    const p = this.pfx(pid)
+    if (e.k === 'call' && e.err != null) {
+      // strace and the program both write to trace.txt: the program's text lands inside the line.
+      const full = fmtCall(p, e.c, e.r)
+      const cut = (p + e.c).length - 1
+      this.items.push({ text: full.slice(0, cut), progErr: e.err, rest: full.slice(cut) })
+    } else if (e.k === 'call') this.line(fmtCall(p, e.c, e.r))
+    else if (e.k === 'hide') this.items.push({ hidden: e.calls.map(([c, r]) => fmtCall(p, c, r)), label: e.label })
+    else if (e.k === 'note') this.items.push({ text: e.text, cls: 'note' })
+    else if (e.k === 'execdone') return
+    else if (e.k === 'exited') this.line(`${p}+++ exited with ${e.code} +++`)
+    else if (e.k === 'sig') this.line(`${p}--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=${e.pid}, si_uid=0, si_status=${e.code}, si_utime=0, si_stime=0} ---`)
+  }
+  // Render one process; at a spawn event, render the child as strace -f shows it.
+  run(pid, events) {
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i]
+      if (e.k !== 'spawn') { this.ev(pid, e); continue }
+      const child = e.child
+      const rest = events.slice(i + 1)
+      const w = rest.findIndex((x) => x.k === 'wait')
+      if (w < 0) nm('a child process the parent doesn\'t wait for: the order of the lines would depend on timing.')
+      if (e.style === 'fork') {
+        this.line(fmtCall(this.pfx(pid), e.c, child.pid))
+        this.line(`strace: Process ${child.pid} attached`)
+        this.live++
+        for (const x of rest.slice(0, w)) this.ev(pid, x)
+        this.line(`${this.pfx(pid)}${rest[w].c} <unfinished ...>`)
+        for (const x of child.ev) this.ev(child.pid, x)
+      } else {
+        // vfork-style: the parent waits inside the call until the child runs execve
+        this.line(`${this.pfx(pid)}${e.c}strace: Process ${child.pid} attached`)
+        this.line(' <unfinished ...>')
+        this.live++
+        const ex = child.ev.findIndex((x) => x.k === 'call' && x.c.startsWith('execve(') && x.r === '0')
+        for (const x of child.ev.slice(0, ex)) this.ev(child.pid, x)
+        this.line(`${this.pfx(child.pid)}${child.ev[ex].c.slice(0, -1)} <unfinished ...>`)
+        this.line(fmtCall(this.pfx(pid), `<... ${e.name} resumed>)`, child.pid))
+        // The parent goes on until it has to wait for the new program to start (Python reads
+        // the error pipe, which closes when execve succeeds), then until wait4.
+        const m = rest.findIndex((x) => x.k === 'execdone')
+        const upto = m >= 0 && m < w ? m : w
+        for (const x of rest.slice(0, upto)) this.ev(pid, x)
+        this.line(fmtCall(this.pfx(child.pid), '<... execve resumed>)', 0))
+        for (const x of rest.slice(upto, w)) if (x.k !== 'execdone') this.ev(pid, x)
+        this.line(`${this.pfx(pid)}${rest[w].c} <unfinished ...>`)
+        for (const x of child.ev.slice(ex + 1)) this.ev(child.pid, x)
+      }
+      this.live--
+      this.line(fmtCall('', `<... ${rest[w].name} resumed>${rest[w].rest}`, rest[w].r))
+      events = rest.slice(w + 1); i = -1
+    }
+  }
+}
+
+// ---------------------------------------------------------------- C: a small interpreter
+const C_KEYWORDS = new Set(['int', 'char', 'long', 'unsigned', 'signed', 'short', 'void', 'size_t', 'ssize_t', 'pid_t', 'FILE', 'const', 'static', 'if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'sizeof', 'struct', 'switch', 'case', 'default', 'goto', 'double', 'float', 'typedef', 'enum', 'union'])
+const TYPE_WORDS = new Set(['int', 'char', 'long', 'unsigned', 'signed', 'short', 'void', 'size_t', 'ssize_t', 'pid_t', 'FILE', 'const', 'static', 'off_t'])
+function cLex(src) {
+  const toks = []
+  let i = 0, line = 1
+  const push = (t, v) => toks.push({ t, v, line })
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '\n') { line++; i++; continue }
+    if (/\s/.test(c)) { i++; continue }
+    if (src.startsWith('//', i)) { while (i < src.length && src[i] !== '\n') i++; continue }
+    if (src.startsWith('/*', i)) { const e = src.indexOf('*/', i + 2); if (e < 0) nm('a comment that never ends.'); for (let k = i; k < e; k++) if (src[k] === '\n') line++; i = e + 2; continue }
+    if (c === '#') { while (i < src.length && src[i] !== '\n') i++; continue }
+    if (/[A-Za-z_]/.test(c)) { let j = i; while (j < src.length && /\w/.test(src[j])) j++; push('id', src.slice(i, j)); i = j; continue }
+    if (/\d/.test(c)) {
+      const m = /^(0[xX][0-9a-fA-F]+|\d+)([uUlL]*)/.exec(src.slice(i))
+      if (/^[.eE]/.test(src.slice(i + m[0].length))) nm(`line ${line}: floating-point numbers aren't modelled.`)
+      push('num', Number(m[1])); i += m[0].length; continue
+    }
+    if (c === '"' || c === "'") {
+      let j = i + 1; const bytes = []
+      while (j < src.length && src[j] !== c) {
+        if (src[j] === '\n') nm(`line ${line}: a string that never ends.`)
+        if (src[j] === '\\') {
+          const e = src[j + 1]; j += 2
+          const map = { n: 10, t: 9, r: 13, '0': 0, '\\': 92, '"': 34, "'": 39, a: 7, b: 8, f: 12, v: 11 }
+          if (e === 'x') { const m = /^[0-9a-fA-F]+/.exec(src.slice(j)); bytes.push(parseInt(m[0], 16) & 255); j += m[0].length }
+          else if (e in map) bytes.push(map[e])
+          else nm(`line ${line}: the escape \\${e} isn't modelled.`)
+        } else { const cp = src.codePointAt(j); const b = toBytes(String.fromCodePoint(cp)); bytes.push(...b); j += cp > 0xffff ? 2 : 1 }
+      }
+      if (c === "'") { push('num', bytes[0] ?? 0) }
+      else {
+        // adjacent string literals join
+        const last = toks[toks.length - 1]
+        if (last && last.t === 'str') last.v = new Uint8Array([...last.v, ...bytes])
+        else push('str', new Uint8Array(bytes))
+      }
+      i = j + 1; continue
+    }
+    const ops = ['<<=', '>>=', '...', '->', '++', '--', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=']
+    const op = ops.find((o) => src.startsWith(o, i))
+    if (op) { push('op', op); i += op.length; continue }
+    if ('+-*/%<>=!&|^~?:;,.(){}[]'.includes(c)) { push('op', c); i++; continue }
+    nm(`line ${line}: the character ${JSON.stringify(c)} isn't modelled.`)
+  }
+  push('eof', null)
+  return toks
+}
+class CParser {
+  constructor(toks) { this.t = toks; this.i = 0 }
+  peek(k = 0) { return this.t[this.i + k] }
+  next() { return this.t[this.i++] }
+  is(v, k = 0) { const t = this.peek(k); return t && t.t !== 'str' && t.v === v }
+  eat(v) { if (!this.is(v)) this.fail(`expected "${v}"`); return this.next() }
+  fail(msg) { const t = this.peek(); nm(`line ${t.line}: ${msg}, near "${t.t === 'str' ? 'a string' : t.v ?? 'the end'}". The simulator understands a small part of C.`) }
+  isType() { const t = this.peek(); return t.t === 'id' && TYPE_WORDS.has(t.v) }
+  program() {
+    let main = null
+    while (this.peek().t !== 'eof') {
+      if (!this.isType()) this.fail('expected a function')
+      this.typeName()
+      while (this.is('*')) this.next()
+      const name = this.next()
+      if (name.t !== 'id') this.fail('expected a name')
+      if (!this.is('(')) nm(`line ${name.line}: global variables aren't modelled.`)
+      if (name.v !== 'main') nm(`line ${name.line}: functions other than main aren't modelled.`)
+      this.eat('(')
+      while (!this.is(')')) this.next()
+      this.eat(')')
+      main = this.block()
+    }
+    if (!main) nm('there is no main function.')
+    return main
+  }
+  typeName() {
+    const words = []
+    while (this.isType()) words.push(this.next().v)
+    if (this.is('struct')) nm(`line ${this.peek().line}: structs aren't modelled.`)
+    return words.filter((w) => w !== 'const' && w !== 'static').join(' ')
+  }
+  block() {
+    this.eat('{')
+    const body = []
+    while (!this.is('}')) { if (this.peek().t === 'eof') this.fail('missing "}"'); body.push(this.stmt()) }
+    this.eat('}')
+    return { k: 'block', body }
+  }
+  stmt() {
+    const t = this.peek()
+    if (this.is('{')) return this.block()
+    if (this.is(';')) { this.next(); return { k: 'block', body: [] } }
+    if (t.t === 'id') {
+      if (t.v === 'if') { this.next(); this.eat('('); const c = this.expr(); this.eat(')'); const a = this.stmt(); let b = null; if (this.is('else')) { this.next(); b = this.stmt() } return { k: 'if', c, a, b, line: t.line } }
+      if (t.v === 'while') { this.next(); this.eat('('); const c = this.expr(); this.eat(')'); return { k: 'for', c, body: this.stmt() } }
+      if (t.v === 'for') {
+        this.next(); this.eat('(')
+        const init = this.is(';') ? null : this.isType() ? this.decl() : this.exprStmt()
+        if (!init) this.eat(';')
+        const c = this.is(';') ? null : this.expr(); this.eat(';')
+        const step = this.is(')') ? null : this.expr(); this.eat(')')
+        return { k: 'for', init, c, step, body: this.stmt() }
+      }
+      if (t.v === 'return') { this.next(); const e = this.is(';') ? null : this.expr(); this.eat(';'); return { k: 'return', e, line: t.line } }
+      if (t.v === 'break' || t.v === 'continue') { this.next(); this.eat(';'); return { k: t.v } }
+      if (C_KEYWORDS.has(t.v) && !TYPE_WORDS.has(t.v)) nm(`line ${t.line}: "${t.v}" isn't modelled.`)
+      if (this.isType()) return this.decl()
+    }
+    return this.exprStmt()
+  }
+  exprStmt() { const line = this.peek().line; const e = this.expr(); this.eat(';'); return { k: 'expr', e, line } }
+  decl() {
+    const line = this.peek().line
+    const base = this.typeName()
+    const vars = []
+    do {
+      let ptr = 0
+      while (this.is('*')) { this.next(); ptr++ }
+      const name = this.next()
+      if (name.t !== 'id') this.fail('expected a variable name')
+      let arr = null
+      if (this.is('[')) { this.next(); arr = this.is(']') ? -1 : this.expr(); this.eat(']') }
+      let init = null
+      if (this.is('=')) {
+        this.next()
+        if (this.is('{')) { this.next(); const items = []; while (!this.is('}')) { items.push(this.assign()); if (this.is(',')) this.next() } this.eat('}'); init = { k: 'list', items } }
+        else init = this.assign()
+      }
+      vars.push({ name: name.v, ptr, arr, init })
+    } while (this.is(',') && this.next())
+    this.eat(';')
+    return { k: 'decl', base, vars, line }
+  }
+  expr() { let e = this.assign(); while (this.is(',')) { this.next(); e = { k: 'comma', a: e, b: this.assign() } } return e }
+  assign() {
+    const left = this.cond()
+    const t = this.peek()
+    if (t.t === 'op' && ['=', '+=', '-=', '*=', '/=', '%='].includes(t.v)) { this.next(); return { k: 'assign', op: t.v, left, right: this.assign() } }
+    return left
+  }
+  cond() {
+    const c = this.bin(0)
+    if (this.is('?')) { this.next(); const a = this.assign(); this.eat(':'); const b = this.cond(); return { k: 'cond', c, a, b } }
+    return c
+  }
+  bin(level) {
+    const LEVELS = [['||'], ['&&'], ['|'], ['^'], ['&'], ['==', '!='], ['<', '>', '<=', '>='], ['<<', '>>'], ['+', '-'], ['*', '/', '%']]
+    if (level >= LEVELS.length) return this.unary()
+    let e = this.bin(level + 1)
+    while (this.peek().t === 'op' && LEVELS[level].includes(this.peek().v)) { const op = this.next().v; e = { k: 'bin', op, a: e, b: this.bin(level + 1) } }
+    return e
+  }
+  unary() {
+    const t = this.peek()
+    if (t.t === 'op' && ['-', '!', '~', '&', '*', '+', '++', '--'].includes(t.v)) { this.next(); return { k: 'unary', op: t.v, e: this.unary() } }
+    if (this.is('sizeof')) {
+      this.next()
+      if (this.is('(') && this.peek(1).t === 'id' && TYPE_WORDS.has(this.peek(1).v)) { this.next(); const ty = this.typeName(); let ptr = 0; while (this.is('*')) { this.next(); ptr++ } this.eat(')'); return { k: 'sizeoft', ty, ptr } }
+      return { k: 'sizeof', e: this.unary() }
+    }
+    if (this.is('(') && this.peek(1).t === 'id' && TYPE_WORDS.has(this.peek(1).v)) {
+      this.next(); const ty = this.typeName(); let ptr = 0; while (this.is('*')) { this.next(); ptr++ } this.eat(')')
+      return { k: 'cast', ty, ptr, e: this.unary() }
+    }
+    return this.postfix()
+  }
+  postfix() {
+    let e = this.primary()
+    for (;;) {
+      if (this.is('(')) {
+        this.next(); const args = []
+        while (!this.is(')')) { args.push(this.assign()); if (this.is(',')) this.next(); else break }
+        this.eat(')')
+        e = { k: 'call', f: e, args, line: this.peek().line }
+      } else if (this.is('[')) { this.next(); const ix = this.expr(); this.eat(']'); e = { k: 'index', e, ix } }
+      else if (this.is('++') || this.is('--')) { e = { k: 'post', op: this.next().v, e } }
+      else if (this.is('.') || this.is('->')) nm(`line ${this.peek().line}: structs aren't modelled.`)
+      else return e
+    }
+  }
+  primary() {
+    const t = this.next()
+    if (t.t === 'num') return { k: 'num', v: t.v }
+    if (t.t === 'str') return { k: 'str', v: t.v }
+    if (t.t === 'id') return { k: 'id', v: t.v, line: t.line }
+    if (t.t === 'op' && t.v === '(') { const e = this.expr(); this.eat(')'); return e }
+    this.i--; this.fail('unexpected text')
+  }
+}
+
+const C_CONST = {
+  NULL: 0, EOF: -1, O_RDONLY: 0, O_WRONLY: 1, O_RDWR: 2, O_CREAT: 64, O_TRUNC: 512, O_APPEND: 1024,
+  PROT_READ: 1, PROT_WRITE: 2, PROT_EXEC: 4, PROT_NONE: 0, MAP_PRIVATE: 2, MAP_SHARED: 1, MAP_ANONYMOUS: 32, MAP_ANON: 32,
+  STDIN_FILENO: 0, STDOUT_FILENO: 1, STDERR_FILENO: 2, EXIT_SUCCESS: 0, EXIT_FAILURE: 1, ENOENT: 2, BUFSIZ: 8192,
+}
+const ERRNO_TEXT = { 2: 'No such file or directory', 9: 'Bad file descriptor', 14: 'Bad address', 22: 'Invalid argument' }
+const ERRNO_NAME = { 2: 'ENOENT', 9: 'EBADF', 22: 'EINVAL' }
+class Brk { } class Cont { }
+class Ret { constructor(v) { this.v = v } }
+
+// C values: numbers, or objects for strings, buffers and pointers
+const mkBuf = (n) => ({ t: 'buf', b: new Uint8Array(n), off: 0 })
+const strOf = (v) => {
+  if (v && v.t === 'buf') { const b = v.b.subarray(v.off); const z = b.indexOf(0); return z < 0 ? b : b.subarray(0, z) }
+  nm('a string argument the simulator can\'t follow (only string literals and char arrays are modelled).')
+}
+function cFormat(fmt, args) {
+  const out = []
+  let ai = 0
+  const nextArg = () => { if (ai >= args.length) nm('printf has fewer arguments than its format needs: undefined behaviour, not modelled.'); return args[ai++] }
+  for (let i = 0; i < fmt.length; i++) {
+    const c = fmt[i]
+    if (c !== 37) { out.push(c); continue }
+    const m = /^([-+ 0#]*)(\*|\d*)(?:\.(\*|\d*))?(hh|h|ll|l|z|j|t)?([diouxXcsp%])/.exec(new TextDecoder('latin1').decode(fmt.subarray(i + 1, i + 30)))
+    if (!m) nm('a printf format the simulator doesn\'t model.')
+    i += m[0].length
+    const [, flags, w, prec, , conv] = m
+    if (conv === '%') { out.push(37); continue }
+    if (conv === 'p') nm('printing pointers with %p isn\'t modelled: real addresses vary from run to run.')
+    let width = w === '*' ? nextArg() : w ? Number(w) : 0
+    let precision = prec === undefined ? null : prec === '*' ? nextArg() : Number(prec || 0)
+    let body
+    const v = nextArg()
+    if (conv === 's') { let b = strOf(v); if (precision != null) b = b.subarray(0, precision); body = Array.from(b) }
+    else if (conv === 'c') body = [Number(v) & 255]
+    else {
+      if (typeof v !== 'number') nm('printing a pointer as a number isn\'t modelled.')
+      let n = Math.trunc(v), s
+      if (conv === 'u' && n < 0) n += 2 ** 32
+      if (conv === 'x' || conv === 'X') { s = (n < 0 ? n + 2 ** 32 : n).toString(16); if (conv === 'X') s = s.toUpperCase() }
+      else if (conv === 'o') s = n.toString(8)
+      else s = Math.abs(n).toString()
+      if (precision != null) s = s.padStart(precision, '0')
+      const sign = n < 0 && 'di'.includes(conv) ? '-' : flags.includes('+') && 'di'.includes(conv) ? '+' : flags.includes(' ') && 'di'.includes(conv) ? ' ' : ''
+      if (flags.includes('0') && !flags.includes('-') && precision == null) s = s.padStart(width - sign.length, '0')
+      body = Array.from(toBytes(sign + s))
+    }
+    if (body.length < width) {
+      const pad = new Array(width - body.length).fill(32)
+      body = flags.includes('-') ? body.concat(pad) : pad.concat(body)
+    }
+    out.push(...body)
+  }
+  return new Uint8Array(out)
+}
+
+function runC(sim, src) {
+  const ast = new CParser(cLex(src)).program()
+  const proc = new Proc(sim, sim.newPid())
+  proc.hide('Startup: the kernel starts ./main and the dynamic loader loads the C library.', [
+    ['execve("./main", ["./main"], 0x7fffffffed78 /* 7 vars */)', '0'], ...loaderLines(proc.pid, 0x555555559000, 0x555555557000, 4096)])
+  const libc = new Libc(proc)
+  const exec = (proc, libc) => {
+    const scopes = [new Map()]
+    const lookup = (name) => { for (let s = scopes.length - 1; s >= 0; s--) if (scopes[s].has(name)) return scopes[s].get(name); return null }
+    const getVar = (node) => {
+      const v = lookup(node.v)
+      if (v) return v
+      if (node.v in C_CONST) return { val: C_CONST[node.v], konst: true }
+      if (node.v === 'stdout') return { val: { t: 'file', f: libc.stdout }, konst: true }
+      if (node.v === 'stderr') return { val: { t: 'file', f: libc.stderr }, konst: true }
+      if (node.v === 'errno') return { get val() { return libc.errno }, set val(x) { libc.errno = x } }
+      nm(`line ${node.line}: "${node.v}" isn't modelled.`)
+    }
+    const num = (v, what = 'a number') => { if (typeof v !== 'number') nm(`expected ${what} here; pointer arithmetic isn't modelled.`); return v }
+    const truthy = (v) => (typeof v === 'number' ? v !== 0 : true)
+    const evalE = (e) => {
+      sim.tick()
+      switch (e.k) {
+        case 'num': return e.v
+        case 'str': { const b = new Uint8Array(e.v.length + 1); b.set(e.v); return { t: 'buf', b, off: 0, lit: true } }
+        case 'id': return getVar(e).val
+        case 'comma': evalE(e.a); return evalE(e.b)
+        case 'cond': return truthy(evalE(e.c)) ? evalE(e.a) : evalE(e.b)
+        case 'cast': return evalE(e.e)
+        case 'sizeoft': return e.ptr ? 8 : ({ char: 1, int: 4, long: 8, 'unsigned int': 4, 'size_t': 8, 'unsigned long': 8, short: 2 }[e.ty] ?? nm('sizeof of this type isn\'t modelled.'))
+        case 'sizeof': {
+          if (e.e.k === 'id') { const v = lookup(e.e.v); if (v && v.size != null) return v.size; if (v && v.ptr) return 8; if (v) return v.elt ?? 4 }
+          if (e.e.k === 'str') return e.e.v.length + 1
+          nm('this sizeof isn\'t modelled.')
+        }
+        case 'index': {
+          const a = evalE(e.e), ix = num(evalE(e.ix))
+          if (a && a.t === 'buf') { if (ix < 0 || a.off + ix >= a.b.length) nm('reading past the end of an array: undefined behaviour, not modelled.'); return a.b[a.off + ix] }
+          if (a && a.t === 'ptrs') return a.items[ix]
+          nm('indexing this value isn\'t modelled.')
+        }
+        case 'unary': {
+          if (e.op === '&') { if (e.e.k !== 'id') nm('taking this address isn\'t modelled.'); const v = getVar(e.e); return { t: 'ref', v, name: e.e.v } }
+          if (e.op === '*') nm('dereferencing pointers isn\'t modelled.')
+          if (e.op === '++' || e.op === '--') { const v = getVar(e.e); v.val = num(v.val) + (e.op === '++' ? 1 : -1); return v.val }
+          const x = evalE(e.e)
+          if (e.op === '!') return truthy(x) ? 0 : 1
+          if (e.op === '-') return -num(x)
+          if (e.op === '+') return num(x)
+          return ~num(x)
+        }
+        case 'post': { const v = getVar(e.e); const old = num(v.val); v.val = old + (e.op === '++' ? 1 : -1); return old }
+        case 'assign': {
+          if (e.left.k === 'index') {
+            const a = evalE(e.left.e), ix = num(evalE(e.left.ix))
+            if (!(a && a.t === 'buf') || ix < 0 || a.off + ix >= a.b.length) nm('this assignment isn\'t modelled.')
+            if (a.lit) nm('writing into a string literal: undefined behaviour.')
+            return (a.b[a.off + ix] = num(evalE(e.right)) & 255)
+          }
+          if (e.left.k !== 'id') nm('this assignment isn\'t modelled.')
+          const v = getVar(e.left)
+          if (v.konst) nm(`assigning to ${e.left.v} isn't modelled.`)
+          if (v.size != null) nm('assigning to an array isn\'t allowed in C.')
+          const r = evalE(e.right)
+          if (e.op === '=') v.val = r
+          else v.val = arith(e.op[0], num(v.val), num(r))
+          return v.val
+        }
+        case 'bin': {
+          if (e.op === '&&') return truthy(evalE(e.a)) && truthy(evalE(e.b)) ? 1 : 0
+          if (e.op === '||') return truthy(evalE(e.a)) || truthy(evalE(e.b)) ? 1 : 0
+          const a = evalE(e.a), b = evalE(e.b)
+          if (e.op === '==' || e.op === '!=') {
+            const same = typeof a === 'number' && typeof b === 'number' ? a === b : a === b || (a && b && a.t === b.t && a.addr != null && a.addr === b.addr)
+            return (e.op === '==') === !!same ? 1 : 0
+          }
+          return arith(e.op, num(a), num(b))
+        }
+        case 'call': return callFn(e)
+      }
+      nm('an expression the simulator doesn\'t model.')
+    }
+    const arith = (op, a, b) => {
+      switch (op) {
+        case '+': return a + b; case '-': return a - b; case '*': return a * b
+        case '/': if (!b) nm('division by zero.'); return Math.trunc(a / b)
+        case '%': if (!b) nm('division by zero.'); return a % b
+        case '<': return a < b ? 1 : 0; case '>': return a > b ? 1 : 0; case '<=': return a <= b ? 1 : 0; case '>=': return a >= b ? 1 : 0
+        case '&': return a & b; case '|': return a | b; case '^': return a ^ b; case '<<': return a << b; case '>>': return a >> b
+      }
+      nm(`the operator ${op} isn't modelled.`)
+    }
+    const fileArg = (v, fn) => { if (!v || v.t !== 'file') nm(`${fn}: only stdout, stderr and files from fopen are modelled.`); if (v.f.closed) nm(`${fn} on a closed file: undefined behaviour.`); return v.f }
+    const bufArg = (v, n, fn) => {
+      if (!v || v.t !== 'buf') nm(`${fn}: only char arrays and string literals are modelled as buffers.`)
+      if (v.off + n > v.b.length) nm(`${fn}: ${n} bytes don't fit in the buffer: undefined behaviour, not modelled.`)
+      return v
+    }
+    const callFn = (e) => {
+      if (e.f.k !== 'id') nm('calling through a pointer isn\'t modelled.')
+      const name = e.f.v
+      const args = e.args.map(evalE)
+      const n = args.length
+      const out = (f, bytes, how) => { if (f.mode === 'in') nm('writing to a file opened for reading isn\'t modelled.'); how === 'chars' ? f.putChars(bytes) : f.xsputn(bytes) }
+      switch (name) {
+        case 'printf': out(libc.stdout, cFormat(strOf(args[0]), args.slice(1)), 'chars'); return 0
+        case 'fprintf': { const f = fileArg(args[0], name); const b = cFormat(strOf(args[1]), args.slice(2)); f.mode === 'unbuf' ? f.rawWrite(Array.from(b)) : out(f, b, 'chars'); return b.length }
+        case 'snprintf': case 'sprintf': {
+          const fmtI = name === 'snprintf' ? 2 : 1
+          const b = cFormat(strOf(args[fmtI]), args.slice(fmtI + 1))
+          const cap = name === 'snprintf' ? num(args[1]) : b.length + 1
+          const dst = bufArg(args[0], Math.min(cap, b.length + 1), name)
+          if (cap > 0) { const k = Math.min(cap - 1, b.length); dst.b.set(b.subarray(0, k), dst.off); dst.b[dst.off + k] = 0 }
+          return b.length
+        }
+        case 'puts': { libc.stdout.xsputn(strOf(args[0])); libc.stdout.putc(10); return 1 }
+        case 'putchar': libc.stdout.putc(num(args[0]) & 255); return args[0]
+        case 'fputs': { const f = fileArg(args[1], name); out(f, strOf(args[0])); return 1 }
+        case 'fputc': case 'putc': { const f = fileArg(args[1], name); f.mode === 'unbuf' ? f.rawWrite([num(args[0]) & 255]) : f.putc(num(args[0]) & 255); return args[0] }
+        case 'fwrite': {
+          const f = fileArg(args[3], name); const len = num(args[1]) * num(args[2])
+          const src = bufArg(args[0], len, name)
+          out(f, src.b.subarray(src.off, src.off + len)); return num(args[2])
+        }
+        case 'fflush': {
+          if (args[0] === 0) { libc.stdout.flush(); return 0 }
+          const f = fileArg(args[0], name); if (f.mode !== 'in') f.flush(); return 0
+        }
+        case 'perror': {
+          const fd = proc.lowestFd()
+          proc.call('dup(2)', fd)
+          proc.call(`fcntl(${fd}, F_GETFL)`, '0x8001 (flags O_WRONLY|O_LARGEFILE)')
+          proc.call(`close(${fd})`, 0)
+          const s = args[0] === 0 ? new Uint8Array() : strOf(args[0])
+          const msg = (s.length ? new TextDecoder().decode(s) + ': ' : '') + (ERRNO_TEXT[libc.errno] ?? nm('perror for this error isn\'t modelled.')) + '\n'
+          proc.writeFd(2, toBytes(msg))
+          return 0
+        }
+        case 'strerror': { const t = ERRNO_TEXT[num(args[0])] ?? nm('strerror for this error isn\'t modelled.'); const b = toBytes(t); const r = new Uint8Array(b.length + 1); r.set(b); return { t: 'buf', b: r, off: 0, lit: true } }
+        case 'strlen': return strOf(args[0]).length
+        case 'fopen': {
+          const path = new TextDecoder().decode(strOf(args[0])), mode = new TextDecoder().decode(strOf(args[1]))
+          if (mode !== 'r' && mode !== 'rb') nm(`fopen with mode "${mode}": only reading ("r") is modelled.`)
+          const file = sim.lookupFile(path)
+          const fileAddr = libc.heap.malloc(472)
+          const fd = proc.lowestFd()
+          if (!file) { proc.call(`openat(AT_FDCWD, ${qpath(path)}, O_RDONLY)`, ENOENT); libc.errno = 2; libc.heap.free(fileAddr); return 0 }
+          proc.call(`openat(AT_FDCWD, ${qpath(path)}, O_RDONLY)`, fd)
+          proc.fds.set(fd, { kind: 'file', file, pos: 0 })
+          const f = new CFile(proc, fd, 'in', 'in'); f.fileAddr = fileAddr
+          return { t: 'file', f }
+        }
+        case 'fread': case 'fgets': {
+          if (name === 'fgets') nm('fgets isn\'t modelled; use fread.')
+          const f = fileArg(args[3], name)
+          if (f.mode !== 'in') nm('fread from this stream isn\'t modelled.')
+          const want = num(args[1]) * num(args[2])
+          const dst = bufArg(args[0], want, name)
+          const k = proc.fds.get(f.fd)
+          let got = 0
+          while (got < want) {
+            if (f.rbuf && f.rpos < f.rbuf.length) {
+              const take = Math.min(want - got, f.rbuf.length - f.rpos)
+              dst.b.set(f.rbuf.subarray(f.rpos, f.rpos + take), dst.off + got); f.rpos += take; got += take; continue
+            }
+            if (f.eof) break
+            if (!f.alloc) { f.alloc = true; proc.call(`fstat(${f.fd}, ${fileStat(k.file.data.length)})`, 0); f.bufAddr = libc.heap.malloc(4096); f.size = 4096 }
+            const rest = want - got
+            if (rest >= f.size) {
+              const count = rest - rest % f.size
+              const data = k.file.data.subarray(k.pos, k.pos + count); k.pos += data.length
+              proc.call(`read(${f.fd}, ${qstr(data)}, ${count})`, data.length)
+              if (!data.length) { f.eof = true; break }
+              dst.b.set(data, dst.off + got); got += data.length; continue
+            }
+            const data = k.file.data.subarray(k.pos, k.pos + f.size); k.pos += data.length
+            proc.call(`read(${f.fd}, ${qstr(data)}, ${f.size})`, data.length)
+            if (!data.length) { f.eof = true; break }
+            f.rbuf = data; f.rpos = 0
+          }
+          return Math.floor(got / Math.max(1, num(args[1])))
+        }
+        case 'fclose': {
+          const f = fileArg(args[0], name)
+          if (f.mode !== 'in') nm('closing stdout or stderr isn\'t modelled.')
+          proc.fds.delete(f.fd)
+          proc.call(`close(${f.fd})`, 0)
+          if (f.alloc) libc.heap.free(f.bufAddr)
+          libc.heap.free(f.fileAddr)
+          f.closed = true
+          return 0
+        }
+        case 'malloc': return libc.heap.malloc(num(args[0]))
+        case 'free': { const a = args[0]; if (a !== 0 && typeof a !== 'number') nm('free() of something malloc did not return: undefined behaviour.'); libc.heap.free(a); return 0 }
+        case 'memset': return args[0]
+        case 'write': {
+          const fd = num(args[0]), len = num(args[2])
+          const src = bufArg(args[1], len, name)
+          return proc.writeFd(fd, src.b.subarray(src.off, src.off + len))
+        }
+        case 'read': {
+          const fd = num(args[0]), len = num(args[2])
+          const dst = bufArg(args[1], len, name)
+          const k = proc.fds.get(fd)
+          if (!k) { proc.call(`read(${fd}, ${hex(0x7fffffffe3f0)}, ${len})`, '-1 EBADF (Bad file descriptor)'); libc.errno = 9; return -1 }
+          if (k.kind !== 'file') nm('reading from the terminal isn\'t modelled: the program would wait for you to type.')
+          const data = k.file.data.subarray(k.pos, k.pos + len); k.pos += data.length
+          dst.b.set(data, dst.off)
+          proc.call(`read(${fd}, ${qstr(data)}, ${len})`, data.length)
+          return data.length
+        }
+        case 'open': {
+          const path = new TextDecoder().decode(strOf(args[0])), flags = num(args[1])
+          if (flags !== 0) nm('open with flags other than O_RDONLY isn\'t modelled.')
+          const file = sim.lookupFile(path)
+          if (!file) { proc.call(`openat(AT_FDCWD, ${qpath(path)}, O_RDONLY)`, ENOENT); libc.errno = 2; return -1 }
+          const fd = proc.lowestFd()
+          proc.call(`openat(AT_FDCWD, ${qpath(path)}, O_RDONLY)`, fd)
+          proc.fds.set(fd, { kind: 'file', file, pos: 0 })
+          return fd
+        }
+        case 'close': {
+          const fd = num(args[0])
+          if (fd <= 2) nm('closing standard input, output or error isn\'t modelled.')
+          if (!proc.fds.has(fd)) { proc.call(`close(${fd})`, '-1 EBADF (Bad file descriptor)'); libc.errno = 9; return -1 }
+          proc.fds.delete(fd); proc.call(`close(${fd})`, 0); return 0
+        }
+        case 'sbrk': {
+          const incr = num(args[0])
+          if (libc.heap.inited) nm('sbrk after malloc has started using the heap isn\'t modelled.')
+          return { t: 'addr', addr: proc.sbrk(incr) }
+        }
+        case 'brk': nm('brk() isn\'t modelled here; use sbrk.')
+        case 'mmap': {
+          if (args[0] !== 0) nm('mmap at a chosen address isn\'t modelled.')
+          const len = num(args[1]), prot = num(args[2]), flags = num(args[3])
+          if (flags !== 34 || args[4] !== -1 || args[5] !== 0) nm('only anonymous private mappings (MAP_PRIVATE | MAP_ANONYMOUS, fd -1) are modelled.')
+          if (len <= 0) { proc.call(`mmap(NULL, ${len}, ${protText(prot)}, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)`, '-1 EINVAL (Invalid argument)'); libc.errno = 22; return { t: 'addr', addr: -1 } }
+          const addr = proc.mmap(len)
+          proc.call(`mmap(NULL, ${len}, ${protText(prot)}, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)`, hex(addr))
+          return { t: 'addr', addr, len }
+        }
+        case 'munmap': {
+          const a = args[0]
+          if (!a || a.t !== 'addr' || a.addr < 0) nm('munmap of an address mmap did not return isn\'t modelled.')
+          proc.munmap(a.addr)
+          proc.call(`munmap(${hex(a.addr)}, ${num(args[1])})`, 0)
+          return 0
+        }
+        case 'getpid': proc.call('getpid()', proc.pid); return proc.pid
+        case 'fork': return doFork()
+        case 'execve': case 'execv': {
+          const path = new TextDecoder().decode(strOf(args[0]))
+          const av = args[1]
+          if (!av || av.t !== 'ptrs') nm(`${name}: the argument list must be an array like {"echo", "hello", NULL}.`)
+          const argv = []
+          for (const x of av.items) { if (x === 0) break; argv.push(new TextDecoder().decode(strOf(x))) }
+          let envText
+          if (name === 'execve') {
+            const ev = args[2]
+            if (!ev || ev.t !== 'ptrs' || ev.items[0] !== 0) nm('execve: only an empty environment ({NULL}) is modelled.')
+            envText = '0x7fffffffec28 /* 0 vars */'
+          } else nm('execv passes the whole environment; only execve with an empty one is modelled.')
+          const real = BIN_ALIASES[path] || path
+          const callText = `execve(${qpath(path)}, ${qargv(argv)}, ${envText})`
+          if (!path.startsWith('/')) nm('execve needs a full path such as /bin/echo.')
+          if (!BINARIES[real]) {
+            const dir = path.slice(0, path.lastIndexOf('/'))
+            if (KNOWN_BIN_DIRS.includes(dir) && !USR_BIN.has(path.split('/').pop())) { proc.call(callText, ENOENT); libc.errno = 2; return -1 }
+            nm(`running ${path} isn't modelled (only echo, true and false are).`)
+          }
+          proc.call(callText, 0)
+          const code = runBinary(sim, proc, path, argv, true)
+          throw new ProcExit(code)
+        }
+        case 'waitpid': case 'wait': {
+          const target = name === 'wait' ? -1 : num(args[0])
+          const st = name === 'wait' ? args[0] : args[1]
+          if (name === 'waitpid' && num(args[2]) !== 0) nm('waitpid options aren\'t modelled.')
+          const kid = sim.children.find((c) => !c.reaped && (target === -1 || c.pid === target))
+          if (!kid) nm(`${name}() when there is no child process to wait for isn't modelled.`)
+          kid.reaped = true
+          const stText = st === 0 ? 'NULL' : `[{WIFEXITED(s) && WEXITSTATUS(s) == ${kid.code}}]`
+          proc.ev.push({ k: 'wait', name: 'wait4', c: `wait4(${target}, `, rest: `${stText}, 0, NULL)`, r: kid.pid })
+          proc.ev.push({ k: 'sig', pid: kid.pid, code: kid.code })
+          if (st && st.t === 'ref') st.v.val = kid.code << 8
+          return kid.pid
+        }
+        case 'WEXITSTATUS': return (num(args[0]) >> 8) & 255
+        case 'WIFEXITED': return (num(args[0]) & 0x7f) === 0 ? 1 : 0
+        case 'system': return doSystem(new TextDecoder().decode(strOf(args[0])))
+        case 'exit': libc.exit(num(args[0]) & 255)
+        case '_exit': case '_Exit': libc.exit(num(args[0]) & 255, false)
+        case 'abort': nm('abort() isn\'t modelled.')
+        case 'sleep': nm('sleep() isn\'t modelled.')
+      }
+      nm(`line ${e.line}: ${name}() isn't modelled.`)
+    }
+    const protText = (p) => p === 0 ? 'PROT_NONE' : ['PROT_READ', 'PROT_WRITE', 'PROT_EXEC'].filter((_, i) => p & (1 << i)).join('|')
+    const doSystem = (cmd) => {
+      if (sim.forkSeen) nm('system() in a program that also calls fork() isn\'t modelled.')
+      const old = libc.sigintRestorer ? `{sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}` : '{sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}'
+      proc.call(`rt_sigaction(SIGINT, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, ${old}, 8)`, 0)
+      proc.call(`rt_sigaction(SIGQUIT, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, ${old}, 8)`, 0)
+      libc.sigintRestorer = true
+      proc.call('rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8)', 0)
+      const stack = proc.mmap(36864)
+      proc.call('mmap(NULL, 36864, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0)', hex(stack))
+      proc.call('rt_sigprocmask(SIG_BLOCK, ~[], [CHLD], 8)', 0)
+      const child = new Proc(sim, sim.newPid())
+      child.fds = new Map(proc.fds)
+      child.call('rt_sigprocmask(SIG_BLOCK, NULL, ~[KILL STOP], 8)', 0)
+      child.call(`rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, NULL, 8)`, 0)
+      child.call(`rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, NULL, 8)`, 0)
+      child.call('rt_sigprocmask(SIG_SETMASK, [], NULL, 8)', 0)
+      child.call(`execve("/bin/sh", ${qargv(['sh', '-c', '--', cmd])}, 0x7fffffffed88 /* 7 vars */)`, 0)
+      const code = runShell(sim, child, cmd, proc.pid)
+      proc.ev.push({ k: 'spawn', style: 'vfork', name: 'clone3', c: `clone3({flags=CLONE_VM|CLONE_VFORK|CLONE_CLEAR_SIGHAND, exit_signal=SIGCHLD, stack=${hex(stack)}, stack_size=0x9000}, 88`, child })
+      proc.munmap(stack)
+      proc.call(`munmap(${hex(stack)}, 36864)`, 0)
+      proc.call('rt_sigprocmask(SIG_SETMASK, [CHLD], NULL, 8)', 0)
+      proc.ev.push({ k: 'wait', name: 'wait4', c: `wait4(${child.pid}, `, rest: `[{WIFEXITED(s) && WEXITSTATUS(s) == ${code}}], 0, NULL)`, r: child.pid })
+      proc.call(`rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, NULL, 8)`, 0)
+      proc.call(`rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=${RESTORER}}, NULL, 8)`, 0)
+      proc.call('rt_sigprocmask(SIG_SETMASK, [], NULL, 8)', 0)
+      proc.ev.push({ k: 'sig', pid: child.pid, code })
+      sim.children.push({ pid: child.pid, code, reaped: true })
+      return code << 8
+    }
+    // fork: run the same program again as the child, deterministically, and keep what it
+    // does after fork() returns 0.
+    const doFork = () => {
+      if (sim.forkSeen || sim.children.length) nm('a program that starts more than one child process isn\'t modelled.')
+      sim.forkSeen = true
+      if (sim.role === 'child') {
+        // This is the copy that plays the child: from here on, its calls belong to the child.
+        sim.childStart = proc.ev.length
+        sim.stdoutAtFork = sim.stdout.length; sim.stderrAtFork = sim.stderr.length; sim.outSizeAtFork = sim.outSize; sim.logAtFork = sim.log.length
+        proc.pid = sim.childPid
+        proc.call('set_robust_list(0x7ffff7da3a20, 24)', 0)
+        return 0
+      }
+      // fork() copies the whole process, including unwritten stdio buffers. The simulator gets the
+      // same effect by running the program again from the start and taking over after fork().
+      const cpid = sim.newPid()
+      const sub = new Sim({ stdout: sim.toFile ? 'file' : 'tty' })
+      sub.role = 'child'; sub.childPid = cpid; sub.nextPid = proc.pid; sub.children = []
+      const r = runC(sub, src)
+      if (r.stop) nm(r.stop)
+      const childProc = { pid: cpid, ev: r.proc.ev.slice(sub.childStart) }
+      const ex = childProc.ev.find((x) => x.k === 'exited')
+      sim.children.push({ pid: cpid, code: ex ? ex.code : 0 })
+      sim.outSize += sub.outSize - sub.outSizeAtFork
+      sim.stdout.push(...sub.stdout.slice(sub.stdoutAtFork)); sim.stderr.push(...sub.stderr.slice(sub.stderrAtFork))
+      sim.log.push(...sub.log.slice(sub.logAtFork))
+      proc.ev.push({ k: 'spawn', style: 'fork', name: 'clone', c: 'clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7ffff7da3a10)', child: childProc })
+      return cpid
+    }
+    const run = (s) => {
+      sim.tick()
+      switch (s.k) {
+        case 'block': scopes.push(new Map()); try { for (const x of s.body) run(x) } finally { scopes.pop() } return
+        case 'expr': evalE(s.e); return
+        case 'decl':
+          for (const v of s.vars) {
+            const rec = { ptr: v.ptr > 0 }
+            if (v.arr != null) {
+              if (v.ptr) {
+                if (!v.init || v.init.k !== 'list') nm(`line ${s.line}: arrays of pointers need a { … } initializer.`)
+                rec.val = { t: 'ptrs', items: v.init.items.map(evalE) }
+                rec.size = 8 * rec.val.items.length
+              } else {
+                if (s.base !== 'char' && s.base !== 'unsigned char') nm(`line ${s.line}: only char arrays are modelled.`)
+                let size
+                if (v.arr === -1) { if (!v.init || v.init.k !== 'str') nm(`line ${s.line}: this array needs a size.`); size = v.init.v.length + 1 }
+                else size = num(evalE(v.arr))
+                if (size <= 0 || size > 1e7) nm(`line ${s.line}: an array of ${size} bytes isn't modelled.`)
+                rec.val = mkBuf(size); rec.size = size
+                if (v.init) { if (v.init.k !== 'str') nm(`line ${s.line}: this initializer isn't modelled.`); rec.val.b.set(v.init.v.subarray(0, size)) }
+              }
+            } else {
+              rec.elt = v.ptr ? 8 : ({ char: 1, int: 4, long: 8, size_t: 8, ssize_t: 8, pid_t: 4 }[s.base] ?? 4)
+              rec.val = v.init ? (v.init.k === 'list' ? nm(`line ${s.line}: this initializer isn't modelled.`) : evalE(v.init)) : undefined
+            }
+            scopes[scopes.length - 1].set(v.name, rec)
+          }
+          return
+        case 'if': if (truthy(evalE(s.c))) run(s.a); else if (s.b) run(s.b); return
+        case 'for':
+          scopes.push(new Map())
+          try {
+            if (s.init) run(s.init)
+            while (!s.c || truthy(evalE(s.c))) {
+              try { run(s.body) } catch (x) { if (x instanceof Brk) break; if (!(x instanceof Cont)) throw x }
+              if (s.step) evalE(s.step)
+            }
+          } finally { scopes.pop() }
+          return
+        case 'return': throw new Ret(s.e ? num(evalE(s.e)) : 0)
+        case 'break': throw new Brk()
+        case 'continue': throw new Cont()
+      }
+    }
+    try { run(ast); libc.exit(0) }
+    catch (x) {
+      if (x instanceof Ret) libc.exit(x.v & 255)
+      else throw x
+    }
+  }
+  try { exec(proc, libc) }
+  catch (x) {
+    if (x instanceof ProcExit) return { proc }
+    if (x instanceof NotModelled) return { proc, stop: x.message }
+    throw x
+  }
+  return { proc }
+}
+const KNOWN_BIN_DIRS = ['/bin', '/usr/bin']
+// Names in /usr/bin of the image the traces were recorded in (only used to say "not modelled"
+// instead of ENOENT for programs that exist).
+const USR_BIN = new Set('[ addpart apt apt-cache apt-cdrom apt-config apt-get apt-key apt-mark arch awk b2sum base32 base64 basename basenc bash bashbug c++filt c89-gcc c99-gcc captoinfo cat chage chattr chcon checkgid chfn chgrp chmod choom chown chrt chsh cksum clear clear_console cmp comm cp cpp cpp-13 csplit cut dash date dd deb-systemd-helper deb-systemd-invoke debconf debconf-apt-progress debconf-communicate debconf-copydb debconf-escape debconf-set-selections debconf-show df diff diff3 dir dircolors dirname dmesg dnsdomainname domainname dpkg dpkg-deb dpkg-divert dpkg-maintscript-helper dpkg-query dpkg-realpath dpkg-split dpkg-statoverride dpkg-trigger du echo egrep env expand expiry expr factor faillog fallocate false fgrep find findmnt flock fmt fold free g++ gcc gcc-13 gcc-ar gcc-ar-13 gcc-nm gcc-nm-13 gcc-ranlib gcc-ranlib-13 gcov gcov-13 gcov-dump gcov-dump-13 gcov-tool gcov-tool-13 gencat getconf getent getopt gpasswd gpgv grep groups gunzip gzexe gzip head hostid hostname iconv id infocmp infotocap install ionice ipcmk ipcrm ipcs ischroot join kill last lastb lastlog ld ld.bfd ld.gold ldd link linux32 linux64 ln locale localedef logger login logname ls lsattr lsblk lscpu lsfd lsipc lsirq lslocks lslogins lsmem lsns lto-dump-13 mawk mcookie md5sum mesg mkdir mkfifo mknod mktemp more mount mountpoint mv namei nawk newgrp nice nl nohup nproc nsenter numfmt od pager partx passwd paste pathchk perl perl5.38.2 pgrep pidof pidwait pinky pkill pldd pmap pr printenv printf prlimit ps ptx pwd pwdx python3 python3.12 rbash readlink realpath renice reset rev rgrep rm rmdir run-parts runcon savelog script scriptlive scriptreplay sdiff sed select-editor sensible-browser sensible-editor sensible-pager seq setarch setpriv setsid setterm sg sh sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf skill slabtop sleep snice sort split stat stdbuf strace stty su sum sync tabs tac tail taskset tee tempfile test tic timeout tload toe top touch tput tr true truncate tset tsort tty tzselect uclampset umount uname uncompress unexpand uniq unlink unshare update-alternatives uptime users utmpdump vdir vmstat w wall watch wc wdctl whereis which who whoami x86_64 xargs yes zcat zcmp zdiff zdump zegrep zfgrep zforce zgrep zless zmore znew'.split(' '))
+
+// ---------------------------------------------------------------- Python: a small interpreter
+function pyLex(src) {
+  const toks = []
+  const lines = src.replace(/\r\n/g, '\n').split('\n')
+  const indents = [0]
+  let depth = 0
+  for (let ln = 0; ln < lines.length; ln++) {
+    const raw = lines[ln]
+    if (!depth) {
+      if (/^\s*(#.*)?$/.test(raw)) continue
+      const ind = /^[ \t]*/.exec(raw)[0]
+      if (ind.includes('\t')) nm(`line ${ln + 1}: tabs for indentation aren't modelled; use spaces.`)
+      const w = ind.length
+      if (w > indents[indents.length - 1]) { indents.push(w); toks.push({ t: 'indent', line: ln + 1 }) }
+      while (w < indents[indents.length - 1]) { indents.pop(); toks.push({ t: 'dedent', line: ln + 1 }) }
+      if (w !== indents[indents.length - 1]) nm(`line ${ln + 1}: the indentation doesn't match any outer block (Python raises IndentationError).`)
+    }
+    let i = 0
+    const s = raw
+    while (i < s.length) {
+      const c = s[i]
+      if (c === ' ' || c === '\t') { i++; continue }
+      if (c === '#') break
+      const strm = /^([fFbBrR]{0,2})("""|'''|"|')/.exec(s.slice(i))
+      if (strm && (strm[1] === '' || /^[a-zA-Z]+$/.test(strm[1]))) {
+        const prefix = strm[1].toLowerCase(), q = strm[2]
+        if (q.length === 3) nm(`line ${ln + 1}: triple-quoted strings aren't modelled.`)
+        if (prefix.includes('r') || prefix.includes('b')) nm(`line ${ln + 1}: ${prefix.includes('b') ? 'bytes' : 'raw string'} literals aren't modelled.`)
+        let j = i + strm[0].length, v = ''
+        while (j < s.length && s[j] !== q) {
+          if (s[j] === '\\') {
+            const e = s[j + 1]; j += 2
+            const map = { n: '\n', t: '\t', r: '\r', '\\': '\\', "'": "'", '"': '"', '0': '\0', a: '\x07', b: '\b', f: '\f', v: '\v' }
+            if (e === 'x') { v += String.fromCharCode(parseInt(s.slice(j, j + 2), 16)); j += 2 }
+            else if (e in map) v += map[e]
+            else v += '\\' + e
+          } else v += s[j++]
+        }
+        if (j >= s.length) nm(`line ${ln + 1}: a string that never ends.`)
+        toks.push({ t: prefix.includes('f') ? 'fstr' : 'str', v, line: ln + 1 }); i = j + 1; continue
+      }
+      if (/[A-Za-z_]/.test(c)) { let j = i; while (j < s.length && /\w/.test(s[j])) j++; toks.push({ t: 'id', v: s.slice(i, j), line: ln + 1 }); i = j; continue }
+      if (/\d/.test(c)) {
+        const m = /^(0[xX][0-9a-fA-F_]+|[\d_]+)(\.\d*)?([eE][+-]?\d+)?/.exec(s.slice(i))
+        if (m[2] || m[3]) nm(`line ${ln + 1}: floating-point numbers aren't modelled.`)
+        const n = Number(m[1].replace(/_/g, ''))
+        if (!Number.isSafeInteger(n)) nm(`line ${ln + 1}: numbers this large aren't modelled.`)
+        toks.push({ t: 'num', v: n, line: ln + 1 }); i += m[0].length; continue
+      }
+      const ops = ['**=', '//=', '->', '**', '//', '==', '!=', '<=', '>=', '+=', '-=', '*=', '%=', '<<', '>>']
+      const op = ops.find((o) => s.startsWith(o, i))
+      if (op) { toks.push({ t: 'op', v: op, line: ln + 1 }); i += op.length; continue }
+      if ('+-*/%<>=()[]{},:.;&|^~@'.includes(c)) {
+        if ('([{'.includes(c)) depth++
+        if (')]}'.includes(c)) depth--
+        toks.push({ t: 'op', v: c, line: ln + 1 }); i++; continue
+      }
+      nm(`line ${ln + 1}: the character ${JSON.stringify(c)} isn't modelled.`)
+    }
+    if (!depth) toks.push({ t: 'nl', line: ln + 1 })
+  }
+  while (indents.length > 1) { indents.pop(); toks.push({ t: 'dedent', line: lines.length }) }
+  toks.push({ t: 'eof', line: lines.length })
+  return toks
+}
+class PyParser {
+  constructor(toks) { this.t = toks; this.i = 0 }
+  peek() { return this.t[this.i] }
+  next() { return this.t[this.i++] }
+  is(v) { const t = this.peek(); return (t.t === 'op' || t.t === 'id') && t.v === v }
+  eat(v) { if (!this.is(v)) this.fail(`expected "${v}"`); return this.next() }
+  fail(msg) { const t = this.peek(); nm(`line ${t.line}: ${msg}. The simulator understands a small part of Python.`) }
+  program() { const body = []; while (this.peek().t !== 'eof') body.push(this.stmt()); return body }
+  suite() {
+    this.eat(':')
+    if (this.peek().t !== 'nl') { const s = this.simple(); return [s] }
+    this.next()
+    if (this.peek().t !== 'indent') this.fail('expected an indented block')
+    this.next()
+    const body = []
+    while (this.peek().t !== 'dedent' && this.peek().t !== 'eof') body.push(this.stmt())
+    if (this.peek().t === 'dedent') this.next()
+    return body
+  }
+  stmt() {
+    const t = this.peek()
+    if (t.t === 'id') {
+      switch (t.v) {
+        case 'if': {
+          this.next(); const branches = [[this.expr(), this.suite()]]; let orelse = null
+          while (this.is('elif')) { this.next(); branches.push([this.expr(), this.suite()]) }
+          if (this.is('else')) { this.next(); orelse = this.suite() }
+          return { k: 'if', branches, orelse, line: t.line }
+        }
+        case 'while': { this.next(); const c = this.expr(); return { k: 'while', c, body: this.suite(), line: t.line } }
+        case 'for': {
+          this.next(); const name = this.next(); if (name.t !== 'id') this.fail('only "for name in …" is modelled')
+          this.eat('in'); const it = this.expr(); return { k: 'for', name: name.v, it, body: this.suite(), line: t.line }
+        }
+        case 'with': {
+          this.next(); const e = this.expr(); let name = null
+          if (this.is('as')) { this.next(); name = this.next().v }
+          return { k: 'with', e, name, body: this.suite(), line: t.line }
+        }
+        case 'try': {
+          this.next(); const body = this.suite(); const handlers = []
+          while (this.is('except')) {
+            this.next(); let type = null, name = null
+            if (!this.is(':')) { type = this.next().v; if (this.is('as')) { this.next(); name = this.next().v } }
+            handlers.push({ type, name, body: this.suite() })
+          }
+          if (this.is('finally') || this.is('else')) nm(`line ${t.line}: try … ${this.peek().v} isn't modelled.`)
+          if (!handlers.length) this.fail('expected except')
+          return { k: 'try', body, handlers, line: t.line }
+        }
+        case 'def': case 'class': case 'lambda': case 'async': case 'match': nm(`line ${t.line}: "${t.v}" isn't modelled.`)
+      }
+    }
+    const s = this.simple()
+    return s
+  }
+  simple() {
+    const t = this.peek()
+    let s
+    if (t.t === 'id' && t.v === 'pass') { this.next(); s = { k: 'pass' } }
+    else if (t.t === 'id' && (t.v === 'break' || t.v === 'continue')) { this.next(); s = { k: t.v } }
+    else if (t.t === 'id' && t.v === 'import') {
+      this.next(); const names = [this.next().v]
+      while (this.is(',')) { this.next(); names.push(this.next().v) }
+      s = { k: 'import', names, line: t.line }
+    } else if (t.t === 'id' && t.v === 'from') nm(`line ${t.line}: "from … import" isn't modelled; use "import name".`)
+    else if (t.t === 'id' && t.v === 'del') {
+      this.next(); const names = [this.next()]
+      while (this.is(',')) { this.next(); names.push(this.next()) }
+      if (names.some((n) => n.t !== 'id')) this.fail('only "del name" is modelled')
+      s = { k: 'del', names: names.map((n) => n.v), line: t.line }
+    } else if (t.t === 'id' && ['return', 'global', 'raise', 'assert', 'yield', 'nonlocal'].includes(t.v)) nm(`line ${t.line}: "${t.v}" isn't modelled.`)
+    else {
+      const e = this.expr()
+      if (this.is('=')) {
+        if (e.k !== 'name') nm(`line ${t.line}: only assigning to a plain name is modelled.`)
+        this.next(); const v = this.expr()
+        if (this.is('=')) nm(`line ${t.line}: chained assignment isn't modelled.`)
+        s = { k: 'assign', name: e.v, e: v, line: t.line }
+      } else if (this.peek().t === 'op' && ['+=', '-=', '*=', '//=', '%='].includes(this.peek().v)) {
+        if (e.k !== 'name') nm(`line ${t.line}: only assigning to a plain name is modelled.`)
+        const op = this.next().v.slice(0, -1); s = { k: 'assign', name: e.v, e: { k: 'bin', op, a: e, b: this.expr() }, line: t.line }
+      } else s = { k: 'expr', e, line: t.line }
+    }
+    if (this.is(';')) nm(`line ${t.line}: several statements on one line aren't modelled.`)
+    if (this.peek().t === 'nl') this.next()
+    else if (this.peek().t !== 'eof' && this.peek().t !== 'dedent') this.fail('unexpected text')
+    return s
+  }
+  expr() {
+    const e = this.or()
+    if (this.is('if')) nm(`line ${this.peek().line}: conditional expressions aren't modelled.`)
+    return e
+  }
+  or() { let e = this.and(); while (this.is('or')) { this.next(); e = { k: 'or', a: e, b: this.and() } } return e }
+  and() { let e = this.not(); while (this.is('and')) { this.next(); e = { k: 'and', a: e, b: this.not() } } return e }
+  not() { if (this.is('not')) { this.next(); return { k: 'not', e: this.not() } } return this.cmp() }
+  cmp() {
+    let e = this.arith()
+    while (this.peek().t === 'op' && ['==', '!=', '<', '>', '<=', '>='].includes(this.peek().v) || this.is('in') || this.is('is')) {
+      if (this.is('in') || this.is('is')) nm(`line ${this.peek().line}: "${this.peek().v}" isn't modelled.`)
+      const op = this.next().v; e = { k: 'bin', op, a: e, b: this.arith() }
+      if (this.peek().t === 'op' && ['==', '!=', '<', '>', '<=', '>='].includes(this.peek().v)) nm('chained comparisons aren\'t modelled.')
+    }
+    return e
+  }
+  arith() { let e = this.term(); while (this.is('+') || this.is('-')) { const op = this.next().v; e = { k: 'bin', op, a: e, b: this.term() } } return e }
+  term() { let e = this.unary(); while (this.is('*') || this.is('//') || this.is('%') || this.is('/')) { const op = this.next().v; if (op === '/') nm('"/" gives a float; floats aren\'t modelled. Use "//".'); e = { k: 'bin', op, a: e, b: this.unary() } } return e }
+  unary() { if (this.is('-')) { this.next(); return { k: 'neg', e: this.unary() } } if (this.is('+')) { this.next(); return this.unary() } return this.power() }
+  power() { const e = this.postfix(); if (this.is('**')) { this.next(); return { k: 'bin', op: '**', a: e, b: this.unary() } } return e }
+  postfix() {
+    let e = this.atom()
+    for (;;) {
+      if (this.is('(')) {
+        this.next(); const args = [], kw = {}
+        while (!this.is(')')) {
+          if (this.is('*') || this.is('**')) nm('*args and **kwargs aren\'t modelled.')
+          const t = this.peek()
+          if (t.t === 'id' && this.t[this.i + 1].t === 'op' && this.t[this.i + 1].v === '=') { this.next(); this.next(); kw[t.v] = this.expr() }
+          else args.push(this.expr())
+          if (this.is(',')) this.next(); else break
+        }
+        this.eat(')'); e = { k: 'call', f: e, args, kw, line: this.peek().line }
+      } else if (this.is('.')) { this.next(); const n = this.next(); e = { k: 'attr', e, name: n.v } }
+      else if (this.is('[')) { this.next(); if (this.is(':') ) nm('slices aren\'t modelled.'); const ix = this.expr(); if (this.is(':')) nm('slices aren\'t modelled.'); this.eat(']'); e = { k: 'index', e, ix } }
+      else return e
+    }
+  }
+  atom() {
+    const t = this.next()
+    if (t.t === 'num') return { k: 'const', v: t.v }
+    if (t.t === 'str' || t.t === 'fstr') {
+      let parts = [t]
+      while (this.peek().t === 'str' || this.peek().t === 'fstr') parts.push(this.next())
+      if (parts.every((p) => p.t === 'str')) return { k: 'const', v: parts.map((p) => p.v).join('') }
+      return { k: 'fstr', parts: parts.map((p) => (p.t === 'str' ? { lit: p.v } : { f: parseF(p.v, p.line) })) }
+    }
+    if (t.t === 'id') {
+      if (t.v === 'None') return { k: 'const', v: null }
+      if (t.v === 'True') return { k: 'const', v: true }
+      if (t.v === 'False') return { k: 'const', v: false }
+      return { k: 'name', v: t.v, line: t.line }
+    }
+    if (t.t === 'op' && t.v === '(') { if (this.is(')')) nm('tuples aren\'t modelled.'); const e = this.expr(); if (this.is(',')) nm('tuples aren\'t modelled.'); this.eat(')'); return e }
+    if (t.t === 'op' && t.v === '[') {
+      const items = []
+      while (!this.is(']')) { items.push(this.expr()); if (this.is('for')) nm('list comprehensions aren\'t modelled.'); if (this.is(',')) this.next(); else break }
+      this.eat(']'); return { k: 'list', items }
+    }
+    if (t.t === 'op' && t.v === '{') nm(`line ${t.line}: dicts and sets aren't modelled.`)
+    this.i--; this.fail('unexpected text')
+  }
+}
+function parseF(s, line) {
+  const parts = []
+  let i = 0, lit = ''
+  while (i < s.length) {
+    if (s[i] === '{' && s[i + 1] === '{') { lit += '{'; i += 2; continue }
+    if (s[i] === '}' && s[i + 1] === '}') { lit += '}'; i += 2; continue }
+    if (s[i] === '{') {
+      const j = s.indexOf('}', i)
+      if (j < 0) nm(`line ${line}: an f-string with an unclosed "{".`)
+      let inner = s.slice(i + 1, j)
+      if (/[:!=]/.test(inner.replace(/[=!<>]=/g, ''))) nm(`line ${line}: f-string conversions and format specs aren't modelled.`)
+      if (lit) parts.push({ lit }); lit = ''
+      const p = new PyParser(pyLex(inner))
+      parts.push({ e: p.expr() })
+      i = j + 1; continue
+    }
+    lit += s[i++]
+  }
+  if (lit) parts.push({ lit })
+  return parts
+}
+
+// Python values: number, string, boolean, null (None), arrays (list), and objects for the rest.
+function pyRepr(v) {
+  if (typeof v === 'string') {
+    const q = v.includes("'") && !v.includes('"') ? '"' : "'"
+    let out = q
+    for (const ch of v) {
+      const c = ch.codePointAt(0)
+      if (ch === q || ch === '\\') out += '\\' + ch
+      else if (ch === '\n') out += '\\n'
+      else if (ch === '\t') out += '\\t'
+      else if (ch === '\r') out += '\\r'
+      else if (c < 0x20 || c === 0x7f) out += '\\x' + c.toString(16).padStart(2, '0')
+      else out += ch
+    }
+    return out + q
+  }
+  return pyStr(v)
+}
+function pyStr(v) {
+  if (v === null) return 'None'
+  if (v === true) return 'True'
+  if (v === false) return 'False'
+  if (typeof v === 'number') return String(v)
+  if (typeof v === 'string') return v
+  if (Array.isArray(v)) return '[' + v.map(pyRepr).join(', ') + ']'
+  if (v && v.t === 'exc') return v.msg
+  if (v && v.t === 'bytearray') nm('printing a bytearray isn\'t modelled.')
+  if (v && v.t === 'completed') return `CompletedProcess(args=${pyRepr(v.args)}, returncode=${v.code})`
+  nm('printing this kind of value isn\'t modelled.')
+}
+class PyErr { constructor(type, msg) { this.type = type; this.msg = msg } }
+class PyBreak { } class PyCont { }
+
+// CPython's sys.stdout is a TextIOWrapper over a BufferedWriter over fd 1. The text layer keeps
+// what print() writes until it has 8192 bytes, or (on a terminal) until the text has a newline.
+// Then it hands the bytes to the BufferedWriter, which has its own 8192-byte buffer.
+class PyStdout {
+  constructor(proc) {
+    this.p = proc; this.pending = []; this.count = 0; this.line = proc.fds.get(1).kind === 'tty'
+    this.buf = []; this.blen = 0
+  }
+  write(text) {
+    if (typeof text !== 'string') throw new PyErr('TypeError', `write() argument must be str, not ${pyType(text)}`)
+    const b = toBytes(text)
+    const needFlush = this.line && /[\n\r]/.test(text)
+    if (b.length) { this.pending.push(b); this.count += b.length }
+    if (this.count >= 8192 || needFlush) this.textFlush()
+    if (needFlush) this.bufFlush()
+    return text.length
+  }
+  textFlush() {
+    if (!this.count) return
+    const all = concat(this.pending)
+    this.pending = []; this.count = 0
+    // BufferedWriter.write
+    if (all.length <= 8192 - this.blen) { this.buf.push(all); this.blen += all.length; return }
+    this.bufFlush()
+    if (all.length > 8192) this.p.writeFd(1, all)
+    else { this.buf.push(all); this.blen = all.length }
+  }
+  bufFlush() {
+    if (!this.blen) return
+    const all = concat(this.buf)
+    this.buf = []; this.blen = 0
+    this.p.writeFd(1, all)
+  }
+  flush() { this.textFlush(); this.bufFlush() }
+}
+const concat = (parts) => {
+  const all = new Uint8Array(parts.reduce((n, b) => n + b.length, 0))
+  let at = 0
+  for (const b of parts) { all.set(b, at); at += b.length }
+  return all
+}
+const pyType = (v) => v === null ? 'NoneType' : typeof v === 'number' ? 'int' : typeof v === 'boolean' ? 'bool' : typeof v === 'string' ? 'str' : Array.isArray(v) ? 'list' : v.t || 'object'
+
+const PY_SIGNALS = ['SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGILL', 'SIGTRAP', 'SIGABRT', 'SIGBUS', 'SIGFPE', 'SIGUSR1', 'SIGSEGV', 'SIGUSR2', 'SIGPIPE', 'SIGALRM', 'SIGTERM', 'SIGSTKFLT', 'SIGCHLD', 'SIGCONT', 'SIGTSTP', 'SIGTTIN', 'SIGTTOU', 'SIGURG', 'SIGXCPU', 'SIGXFSZ', 'SIGVTALRM', 'SIGPROF', 'SIGWINCH', 'SIGIO', 'SIGPWR', 'SIGSYS']
+for (let i = 2; i <= 32; i++) PY_SIGNALS.push('SIGRT_' + i)
+const PY_RESTORER = '0x7ffff7cb7330'
+
+function runPy(sim, src) {
+  const ast = new PyParser(pyLex(src)).program()
+  const proc = new Proc(sim, sim.newPid(), { floor: MMAP_FLOOR_PY })
+  proc.note('Hidden: about 340 startup calls, in which python3 loads its libraries, its standard library and main.py.')
+  proc.note('Hidden: Python\'s brk calls. Whether they happen depends on everything the interpreter allocated before your code.')
+  const out = new PyStdout(proc)
+  const globals = new Map()
+  let threshold = 131072, topUnknown = false, direct = null
+  const imported = new Set()
+  const freeVal = (v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return
+    if (v.t === 'bytearray' && v.map && !v.freed) {
+      v.freed = true
+      if (v.map.size > threshold && v.map.size <= MMAP_MAX_THRESHOLD) threshold = v.map.size
+      proc.munmap(v.map.addr); proc.call(`munmap(${hex(v.map.addr)}, ${v.map.size})`, 0)
+    }
+    if (v.t === 'file' && !v.closed) { v.closed = true; proc.fds.delete(v.fd); proc.call(`close(${v.fd})`, 0) }
+  }
+  const refs = (v) => { let n = 0; for (const x of globals.values()) if (x === v) n++; return n }
+  const setVar = (name, v) => {
+    const old = globals.get(name)
+    if (v && typeof v === 'object' && !Array.isArray(v) && (v.t === 'bytearray' || v.t === 'file')) v.bound = true
+    if (globals.has(name) && old !== v) { globals.delete(name); globals.set(name, v) } else globals.set(name, v)
+    if (old !== v && refs(old) === 0) freeVal(old)
+  }
+  // Large objects must live in a variable: then the simulator knows when CPython frees them.
+  const checkTemp = (v) => { if (v && typeof v === 'object' && !Array.isArray(v) && (v.t === 'bytearray' && v.map || v.t === 'file') && !v.bound) nm('a file or large bytearray that isn\'t stored in a variable: when CPython frees it isn\'t modelled.') }
+  const SYS = { t: 'module', name: 'sys' }
+  const SUBPROCESS = { t: 'module', name: 'subprocess' }
+  const STDOUT = { t: 'stdout' }
+
+  const evalE = (e) => {
+    sim.tick()
+    switch (e.k) {
+      case 'const': return e.v
+      case 'list': return e.items.map(evalE)
+      case 'fstr': return e.parts.map((p) => p.lit ?? p.f.map((q) => q.lit ?? pyStr(evalE(q.e))).join('')).join('')
+      case 'name': {
+        if (globals.has(e.v)) return globals.get(e.v)
+        if (e.v === 'sys' && imported.has('sys')) return SYS
+        if (e.v === 'subprocess' && imported.has('subprocess')) return SUBPROCESS
+        if (['print', 'len', 'range', 'str', 'int', 'bytearray', 'open', 'repr'].includes(e.v)) return { t: 'builtin', name: e.v }
+        throw new PyErr('NameError', `name '${e.v}' is not defined`)
+      }
+      case 'attr': {
+        const o = evalE(e.e)
+        if (o === SYS && e.name === 'stdout') return STDOUT
+        if (o === SYS && e.name === 'stderr') nm('sys.stderr isn\'t modelled.')
+        if (o === SUBPROCESS && e.name === 'run') return { t: 'builtin', name: 'subprocess.run' }
+        if (o && o.t === 'completed' && e.name === 'returncode') return o.code
+        if (o && o.t === 'completed' && e.name === 'args') return o.args
+        return { t: 'method', self: o, name: e.name }
+      }
+      case 'index': {
+        const o = evalE(e.e), ix = evalE(e.ix)
+        if ((typeof o === 'string' || Array.isArray(o)) && typeof ix === 'number') {
+          const i = ix < 0 ? o.length + ix : ix
+          if (i < 0 || i >= o.length) throw new PyErr('IndexError', `${typeof o === 'string' ? 'string' : 'list'} index out of range`)
+          return typeof o === 'string' ? [...o][i] : o[i]
+        }
+        nm('this kind of indexing isn\'t modelled.')
+      }
+      case 'neg': { const v = evalE(e.e); if (typeof v !== 'number') nm('"-" on this value isn\'t modelled.'); return -v }
+      case 'not': return !truthy(evalE(e.e))
+      case 'and': { const a = evalE(e.a); return truthy(a) ? evalE(e.b) : a }
+      case 'or': { const a = evalE(e.a); return truthy(a) ? a : evalE(e.b) }
+      case 'bin': return binop(e.op, evalE(e.a), evalE(e.b))
+      case 'call': return call(e)
+    }
+    nm('an expression the simulator doesn\'t model.')
+  }
+  // CPython gets memory for big strings from glibc, which may call mmap; that isn't modelled.
+  const longStr = (str) => { if (str.length > 50000) nm('strings longer than 50,000 characters aren\'t modelled: CPython may get memory for them from mmap.'); return str }
+  const truthy = (v) => !(v === null || v === false || v === 0 || v === '' || (Array.isArray(v) && !v.length))
+  const num = (v) => (typeof v === 'boolean' ? +v : v)
+  const binop = (op, a, b) => {
+    const isNum = (x) => typeof x === 'number' || typeof x === 'boolean'
+    if (op === '==') return a === b || (isNum(a) && isNum(b) && num(a) === num(b))
+    if (op === '!=') return !(a === b || (isNum(a) && isNum(b) && num(a) === num(b)))
+    if (isNum(a) && isNum(b)) {
+      a = num(a); b = num(b)
+      let r
+      switch (op) {
+        case '+': r = a + b; break; case '-': r = a - b; break; case '*': r = a * b; break
+        case '//': if (!b) throw new PyErr('ZeroDivisionError', 'integer division or modulo by zero'); r = Math.floor(a / b); break
+        case '%': if (!b) throw new PyErr('ZeroDivisionError', 'integer modulo by zero'); r = ((a % b) + b) % b; break
+        case '**': if (b < 0) nm('negative powers give floats, which aren\'t modelled.'); r = a ** b; break
+        case '<': return a < b; case '>': return a > b; case '<=': return a <= b; case '>=': return a >= b
+      }
+      if (!Number.isSafeInteger(r)) nm('numbers this large aren\'t modelled.')
+      return r
+    }
+    if (typeof a === 'string' && typeof b === 'string') {
+      if (op === '+') return longStr(a + b)
+      if (['<', '>', '<=', '>='].includes(op)) return op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b
+    }
+    if (op === '*' && typeof a === 'string' && isNum(b)) return longStr(a.repeat(Math.max(0, Math.min(num(b), 1e6))))
+    if (op === '*' && isNum(a) && typeof b === 'string') return binop('*', b, a)
+    if (op === '+' && Array.isArray(a) && Array.isArray(b)) {
+      if (a.length + b.length > 1000) nm('lists longer than 1000 items aren\'t modelled: CPython may get memory for them from mmap.')
+      return a.concat(b)
+    }
+    throw new PyErr('TypeError', `unsupported operand type(s) for ${op}`)
+  }
+  const call = (e) => {
+    const f = evalE(e.f)
+    const args = e.args.map(evalE)
+    const kw = Object.fromEntries(Object.entries(e.kw).map(([k, v]) => [k, evalE(v)]))
+    const noKw = (name) => { if (Object.keys(kw).length) nm(`keyword arguments to ${name} aren't modelled.`) }
+    if (f && f.t === 'builtin') {
+      switch (f.name) {
+        case 'print': {
+          for (const k of Object.keys(kw)) if (!['sep', 'end', 'flush', 'file'].includes(k)) throw new PyErr('TypeError', `'${k}' is an invalid keyword argument for print()`)
+          if ('file' in kw && kw.file !== STDOUT && kw.file !== null) nm('print(file=…) isn\'t modelled.')
+          const sep = kw.sep ?? ' ', end = kw.end ?? '\n'
+          if (typeof sep !== 'string' || typeof end !== 'string') nm('print with this sep or end isn\'t modelled.')
+          args.forEach((a, i) => { if (i) out.write(sep); out.write(pyStr(a)) })
+          out.write(end)
+          if (truthy(kw.flush ?? false)) out.flush()
+          return null
+        }
+        case 'len': {
+          noKw('len'); const v = args[0]
+          if (typeof v === 'string') return [...v].length
+          if (Array.isArray(v)) return v.length
+          if (v && v.t === 'bytearray') return v.len
+          throw new PyErr('TypeError', 'object has no len()')
+        }
+        case 'str': noKw('str'); return args.length ? pyStr(args[0]) : ''
+        case 'repr': noKw('repr'); return pyRepr(args[0])
+        case 'int': {
+          noKw('int'); const v = args[0]
+          if (typeof v === 'number') return v
+          if (typeof v === 'string' && /^\s*[+-]?\d+\s*$/.test(v)) return Number(v)
+          throw new PyErr('ValueError', `invalid literal for int() with base 10: ${pyRepr(v)}`)
+        }
+        case 'range': {
+          noKw('range')
+          if (!args.every((a) => typeof a === 'number')) nm('range() of something other than whole numbers isn\'t modelled.')
+          const [a, b, s] = args.length === 1 ? [0, args[0], 1] : [args[0], args[1], args[2] ?? 1]
+          if (!s) throw new PyErr('ValueError', 'range() arg 3 must not be zero')
+          return { t: 'range', a, b, s }
+        }
+        case 'bytearray': {
+          noKw('bytearray')
+          const n = args[0]
+          if (typeof n !== 'number' || args.length !== 1) nm('only bytearray(size) is modelled.')
+          if (n < 0) throw new PyErr('ValueError', 'negative count')
+          const ba = { t: 'bytearray', len: n }
+          // CPython asks malloc for n + 1 bytes. Up to 512 bytes come from Python's own small-object
+          // allocator; from glibc's heap below the mmap threshold; from mmap well above it.
+          if (e !== direct) nm('bytearray(…) that isn\'t stored straight into a variable: when CPython frees it isn\'t modelled.')
+          const nb = req2size(n + 1)
+          if (n + 1 <= 512) return ba
+          if (nb < threshold) { if (threshold > 131072) topUnknown = true; return ba }
+          if (topUnknown || nb < threshold + 9000) nm(`bytearray(${n}) is just above glibc's mmap threshold (${threshold} bytes now): whether it comes from mmap or from free space already in the heap depends on Python's earlier allocations.`)
+          const size = alignUp(nb + 8, PAGE)
+          const addr = proc.mmap(size)
+          proc.call(`mmap(NULL, ${size}, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)`, hex(addr))
+          ba.map = { addr, size }
+          return ba
+        }
+        case 'open': {
+          const [path, mode = 'r'] = args
+          if (Object.keys(kw).some((k) => k !== 'mode')) nm('open() with these keyword arguments isn\'t modelled.')
+          const m = kw.mode ?? mode
+          if (typeof path !== 'string') nm('open() of something other than a str path isn\'t modelled.')
+          if (m !== 'r' && m !== 'rt') nm(`open(…, "${m}"): only reading text ("r") is modelled.`)
+          if (e !== direct) nm('open() that isn\'t stored in a variable or used in "with": when CPython closes it isn\'t modelled.')
+          const file = sim.lookupFile(path)
+          if (!file) {
+            proc.call(`openat(AT_FDCWD, ${qpath(path)}, O_RDONLY|O_CLOEXEC)`, ENOENT)
+            throw new PyErr('FileNotFoundError', `[Errno 2] No such file or directory: ${pyRepr(path)}`)
+          }
+          const fd = proc.lowestFd()
+          proc.call(`openat(AT_FDCWD, ${qpath(path)}, O_RDONLY|O_CLOEXEC)`, fd)
+          proc.call(`fstat(${fd}, ${fileStat(file.data.length)})`, 0)
+          proc.call(`ioctl(${fd}, TCGETS, 0x7fffffffe4f0)`, '-1 ENOTTY (Inappropriate ioctl for device)')
+          proc.call(`lseek(${fd}, 0, SEEK_CUR)`, 0)
+          proc.call(`lseek(${fd}, 0, SEEK_CUR)`, 0)
+          proc.fds.set(fd, { kind: 'file', file, pos: 0 })
+          return { t: 'file', fd, file, pos: 0, closed: false }
+        }
+        case 'subprocess.run': {
+          if (Object.keys(kw).length) nm('subprocess.run with keyword arguments isn\'t modelled.')
+          const argv = args[0]
+          if (!Array.isArray(argv) || !argv.every((a) => typeof a === 'string') || !argv.length) nm('only subprocess.run([...]) with a list of strings is modelled.')
+          if (!PROGRAMS[argv[0]]) nm(`running "${argv[0]}" isn't modelled (only echo, true and false are).`)
+          if ([...proc.fds.keys()].some((fd) => fd > 2)) nm('subprocess.run while a file is open isn\'t modelled.')
+          return pySpawn(argv)
+        }
+      }
+    }
+    if (f && f.t === 'method') {
+      const o = f.self
+      if (o === STDOUT && f.name === 'write') { noKw('write'); return out.write(args[0]) }
+      if (o === STDOUT && f.name === 'flush') { out.flush(); return null }
+      if (typeof o === 'string') {
+        const m = { upper: () => o.toUpperCase(), lower: () => o.toLowerCase(), strip: () => o.trim(), title: () => o.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase()) }[f.name]
+        if (m && !args.length) return m()
+        if (f.name === 'replace' && args.length === 2) return o.split(args[0]).join(args[1])
+        nm(`the str method ${f.name}() isn't modelled.`)
+      }
+      if (o && o.t === 'file') {
+        if (f.name === 'read' && !args.length) {
+          if (o.closed) throw new PyErr('ValueError', 'I/O operation on closed file.')
+          const k = proc.fds.get(o.fd)
+          const size = k.file.data.length
+          proc.call(`fstat(${o.fd}, ${fileStat(size)})`, 0)
+          const want = size - k.pos + 1
+          const data = k.file.data.subarray(k.pos)
+          proc.call(`read(${o.fd}, ${qstr(data)}, ${want})`, data.length)
+          k.pos += data.length
+          proc.call(`read(${o.fd}, "", 1)`, 0)
+          return new TextDecoder().decode(data)
+        }
+        if (f.name === 'close') { if (!o.closed) { o.closed = true; proc.fds.delete(o.fd); proc.call(`close(${o.fd})`, 0) } return null }
+        nm(`the file method ${f.name}() isn't modelled (read() and close() are).`)
+      }
+      nm(`${f.name}() isn't modelled.`)
+    }
+    if (f && f.t === 'module') nm('calling a module isn\'t modelled.')
+    throw new PyErr('TypeError', 'object is not callable')
+  }
+  const pySpawn = (argv) => {
+    if (!imported.has('subprocess')) throw new PyErr('NameError', "name 'subprocess' is not defined")
+    proc.call('pipe2([3, 4], O_CLOEXEC)', 0)
+    proc.call('rt_sigprocmask(SIG_BLOCK, ~[RTMIN RT_1], [], 8)', 0)
+    const child = new Proc(sim, sim.newPid())
+    child.fds = new Map(proc.fds)
+    const act = (h, fl) => `{sa_handler=${h}, sa_mask=[], sa_flags=${fl}}`
+    const pyAct = (h) => `{sa_handler=${h}, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK, sa_restorer=${PY_RESTORER}}`
+    child.call('close(3)', 0)
+    child.call(`rt_sigaction(SIGPIPE, ${pyAct('SIG_DFL')}, ${pyAct('SIG_IGN')}, 8)`, 0)
+    child.call(`rt_sigaction(SIGXFSZ, ${pyAct('SIG_DFL')}, ${pyAct('SIG_IGN')}, 8)`, 0)
+    for (const s of PY_SIGNALS) {
+      if (s === 'SIGINT') {
+        child.call(`rt_sigaction(SIGINT, NULL, ${pyAct('0x6e7b30')}, 8)`, 0)
+        child.call(`rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=${PY_RESTORER}}, NULL, 8)`, 0)
+      } else if (s === 'SIGPIPE' || s === 'SIGXFSZ') child.call(`rt_sigaction(${s}, NULL, ${pyAct('SIG_DFL')}, 8)`, 0)
+      else child.call(`rt_sigaction(${s}, NULL, ${act('SIG_DFL', '0')}, 8)`, 0)
+    }
+    child.call('rt_sigprocmask(SIG_SETMASK, [], NULL, 8)', 0)
+    child.call('close_range(3, 3, 0)', 0)
+    child.call('close_range(5, 2147483647, 0)', 0)
+    for (const dir of ['/usr/local/sbin', '/usr/local/bin', '/usr/sbin'])
+      child.call(`execve(${qpath(dir + '/' + argv[0])}, ${qargv(argv)}, 0xbacd40 /* 8 vars */)`, ENOENT)
+    child.call(`execve(${qpath('/usr/bin/' + argv[0])}, ${qargv(argv)}, 0xbacd40 /* 8 vars */)`, 0)
+    const code = runBinary(sim, child, '/usr/bin/' + argv[0], argv, false)
+    proc.ev.push({ k: 'spawn', style: 'vfork', name: 'vfork', c: 'vfork(', child })
+    proc.call('rt_sigprocmask(SIG_SETMASK, [], NULL, 8)', 0)
+    proc.call('close(4)', 0)
+    proc.ev.push({ k: 'execdone' })
+    proc.call('read(3, "", 50000)', 0)
+    proc.call('close(3)', 0)
+    proc.ev.push({ k: 'wait', name: 'wait4', c: `wait4(${child.pid}, `, rest: `[{WIFEXITED(s) && WEXITSTATUS(s) == ${code}}], 0, NULL)`, r: child.pid })
+    proc.ev.push({ k: 'sig', pid: child.pid, code })
+    return { t: 'completed', args: argv, code }
+  }
+  const run = (body) => { for (const s of body) exec(s) }
+  const exec = (s) => {
+    sim.tick()
+    switch (s.k) {
+      case 'pass': return
+      case 'break': throw new PyBreak()
+      case 'continue': throw new PyCont()
+      case 'expr': { const v = evalE(s.e); checkTemp(v); return }
+      case 'assign': { direct = s.e; const v = evalE(s.e); direct = null; setVar(s.name, v); return }
+      case 'del': for (const n of s.names) { if (!globals.has(n)) throw new PyErr('NameError', `name '${n}' is not defined`); const v = globals.get(n); globals.delete(n); if (refs(v) === 0) freeVal(v) } return
+      case 'import':
+        for (const n of s.names) {
+          if (n === 'sys') { imported.add(n); continue }
+          if (n === 'subprocess') {
+            if (!imported.has('subprocess')) proc.note('Hidden: about 320 calls for import subprocess, in which Python reads the module and the modules it imports.')
+            imported.add(n); continue
+          }
+          nm(`line ${s.line}: import ${n} isn't modelled.`)
+        }
+        return
+      case 'if': {
+        for (const [c, body] of s.branches) if (truthy(evalE(c))) return run(body)
+        if (s.orelse) run(s.orelse)
+        return
+      }
+      case 'while':
+        while (truthy(evalE(s.c))) { try { run(s.body) } catch (x) { if (x instanceof PyBreak) break; if (!(x instanceof PyCont)) throw x } }
+        return
+      case 'for': {
+        const it = evalE(s.it)
+        let items
+        if (it && it.t === 'range') items = { *[Symbol.iterator]() { for (let i = it.a; it.s > 0 ? i < it.b : i > it.b; i += it.s) yield i } }
+        else if (Array.isArray(it)) items = [...it]
+        else if (typeof it === 'string') items = [...it]
+        else nm('a for loop over this kind of value isn\'t modelled.')
+        for (const v of items) {
+          setVar(s.name, v)
+          try { run(s.body) } catch (x) { if (x instanceof PyBreak) break; if (!(x instanceof PyCont)) throw x }
+        }
+        return
+      }
+      case 'with': {
+        direct = s.e
+        const v = evalE(s.e)
+        direct = null
+        if (!v || v.t !== 'file') nm('with … is only modelled for open().')
+        v.bound = true
+        if (s.name) setVar(s.name, v)
+        try { run(s.body) } finally { if (!v.closed) { v.closed = true; proc.fds.delete(v.fd); proc.call(`close(${v.fd})`, 0) } }
+        return
+      }
+      case 'try': {
+        try { run(s.body) }
+        catch (x) {
+          if (!(x instanceof PyErr)) throw x
+          const BASES = { FileNotFoundError: ['FileNotFoundError', 'OSError', 'Exception'], NameError: ['NameError', 'Exception'], TypeError: ['TypeError', 'Exception'], ValueError: ['ValueError', 'Exception'], ZeroDivisionError: ['ZeroDivisionError', 'ArithmeticError', 'Exception'], IndexError: ['IndexError', 'LookupError', 'Exception'] }
+          const h = s.handlers.find((h) => !h.type || (BASES[x.type] || [x.type, 'Exception']).includes(h.type))
+          if (!h) throw x
+          if (h.name) setVar(h.name, { t: 'exc', type: x.type, msg: x.msg })
+          run(h.body)
+          if (h.name) globals.delete(h.name)
+        }
+        return
+      }
+    }
+    nm('a statement the simulator doesn\'t model.')
+  }
+  try {
+    run(ast)
+  } catch (x) {
+    if (x instanceof PyErr) {
+      return { proc, stop: `Uncaught ${x.type}: ${x.msg}. Python would now print a traceback to standard error (reading main.py to show the line); those calls aren't modelled.`, out }
+    }
+    if (x instanceof NotModelled) return { proc, stop: x.message }
+    throw x
+  }
+  // shutdown: flush stdout, restore SIGINT, free what's left, exit
+  out.flush()
+  proc.call(`rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK, sa_restorer=${PY_RESTORER}}, {sa_handler=0x6e7b30, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK, sa_restorer=${PY_RESTORER}}, 8)`, 0)
+  const left = [...globals.values()].filter((v) => v && typeof v === 'object' && !Array.isArray(v) && (v.t === 'bytearray' && v.map && !v.freed || v.t === 'file' && !v.closed))
+  if (left.length > 1) return { proc, stop: 'More than one large object or open file is still alive at exit: the order CPython frees them in isn\'t modelled.' }
+  left.forEach(freeVal)
+  proc.call('munmap(0x7ffff7aaa000, 16384)', 0)
+  proc.call('exit_group(0)', '?')
+  proc.ev.push({ k: 'exited', code: 0 })
+  return { proc }
+}
+
+// ---------------------------------------------------------------- entry point
+// lang: 'py' or 'c'. Returns the trace lines, what the program wrote, and a note if the
+// simulation stopped at something it doesn't model.
+function simulate(lang, code, opts = {}) {
+  const sim = new Sim(opts)
+  sim.children = []
+  let r
+  try { r = lang === 'py' ? runPy(sim, code) : runC(sim, code) }
+  catch (x) { if (x instanceof NotModelled) return { items: [], stop: x.message, stdout: '', stderr: '', log: [] }; throw x }
+  const tr = new Trace()
+  let stop = r.stop || null
+  try { tr.run(r.proc.pid, r.proc.ev) }
+  catch (x) { if (x instanceof NotModelled) stop = x.message; else throw x }
+  const dec = (parts) => new TextDecoder().decode(new Uint8Array(parts.flatMap((p) => Array.from(p))))
+  return { items: tr.items, stop, stdout: dec(sim.stdout), stderr: dec(sim.stderr), log: sim.log }
+}
+
+
+// ================================================================ the trace pane
+function traceLine(text) {
+  const d = el('div', 'tl')
+  // colour the system call's name and an error result
+  const m = /^((?:\[pid +\d+\] )?)(<\.\.\. \w+ resumed>|[a-z_0-9]+)(\(.*)$/.exec(text)
+  if (!m) {
+    d.textContent = text
+    if (/^(?:\[pid +\d+\] )?(\+\+\+|---|strace:)/.test(text) || text === ' <unfinished ...>') d.classList.add('meta')
+    return d
+  }
+  const [, pfx, name, rest] = m
+  const errAt = rest.search(/= -1 E[A-Z]+ \(/)
+  d.append(pfx, Object.assign(el('span', name.startsWith('<') ? '' : 'sc'), { textContent: name }))
+  if (errAt >= 0) d.append(rest.slice(0, errAt), Object.assign(el('span', 'er'), { textContent: rest.slice(errAt) }))
+  else d.append(rest)
+  return d
+}
+function showTrace(box, r, command) {
+  box.textContent = ''
+  box.append(Object.assign(el('div', 'tl cmd'), { textContent: '$ ' + command }))
+  for (const it of r.items) {
+    if (it.hidden) {
+      const g = el('div', 'hid'), head = el('div', 'tl note'), lines = el('div', 'hid-lines')
+      const btn = el('button')
+      const n = it.hidden.length
+      const setLabel = (open) => { btn.textContent = open ? 'Hide' : `Show ${n} calls` }
+      setLabel(false); btn.setAttribute('aria-expanded', 'false')
+      lines.hidden = true
+      btn.onclick = () => {
+        const open = lines.hidden
+        if (open && !lines.firstChild) for (const t of it.hidden) lines.append(traceLine(t))
+        lines.hidden = !open; btn.setAttribute('aria-expanded', String(open)); setLabel(open)
+      }
+      head.append(Object.assign(el('span'), { textContent: it.label }), btn)
+      g.append(head, lines); box.append(g)
+    } else if (it.cls === 'note') box.append(Object.assign(el('div', 'tl note'), { textContent: it.text }))
+    else if (it.progErr != null) {
+      // the program's own standard error lands inside the write(2, …) line, as in trace.txt
+      const d = traceLine(it.text + it.rest)
+      const tail = d.lastChild
+      const cut = tail.textContent.length - it.rest.length
+      const before = tail.textContent.slice(0, cut)
+      tail.replaceWith(before, Object.assign(el('span', 'pe'), { textContent: it.progErr }), it.rest)
+      box.append(d)
+    } else box.append(traceLine(it.text))
+  }
+  if (r.stop) box.append(Object.assign(el('div', 'tl stop'), { textContent: `Not modelled: ${r.stop} The simulation stops here; a real trace would go on.` }))
+  box.scrollTop = 0
+}
+
+// ================================================================ C: Clang in a Web Worker
+const CLANG = 'https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20695-13/gen/bundle.js'
+const C_ARGS = ['clang', '-std=c17', '-O2', '-Wall']
+const COMPILER_SRC = `
+let clang = null, loading = null
+function load(onProgress) {
+  return loading ||= import(${JSON.stringify(CLANG)}).then(async (m) => {
+    let last = -1
+    await m.runClang(null, {}, { fetchProgress: ({ doneLength, totalLength }) => {
+      const p = Math.min(100, Math.floor(doneLength / totalLength * 100))
+      if (p !== last) { last = p; onProgress(p) }
+    } })
+    clang = m
+  }).catch((e) => { loading = null; throw e })
+}
+self.onmessage = async ({ data: { id, args, files } }) => {
+  try { await load((p) => self.postMessage({ id, progress: p })) }
+  catch (e) { self.postMessage({ id, loadError: String((e && e.message) || e) }); return }
+  const dec = new TextDecoder()
+  let diag = ''
+  const collect = (b) => { if (b) diag += dec.decode(b, { stream: true }) }
+  try {
+    const tree = await clang.runClang(args, files, { stdout: collect, stderr: collect })
+    const wasm = tree.main.slice()
+    self.postMessage({ id, ok: true, wasm, diag }, [wasm.buffer])
+  } catch (e) {
+    self.postMessage({ id, ok: false, diag, status: e && typeof e.code === 'number' ? e.code : null, error: String((e && e.message) || e) })
+  }
+}
+`
+let compilerWorker = null, clangReady = false, jobSeq = 0, queue = Promise.resolve()
+const jobs = new Map()
+function compilerFailed(message) {
+  for (const j of jobs.values()) j.resolve({ loadError: message })
+  jobs.clear()
+  compilerWorker?.terminate(); compilerWorker = null; clangReady = false
+}
+function getCompiler() {
+  if (compilerWorker) return compilerWorker
+  const url = URL.createObjectURL(new Blob([COMPILER_SRC], { type: 'text/javascript' }))
+  compilerWorker = new Worker(url, { type: 'module' })
+  compilerWorker.onmessage = ({ data }) => {
+    const j = jobs.get(data.id)
+    if (!j) return
+    if ('progress' in data) { j.onProgress(data.progress); return }
+    jobs.delete(data.id); j.resolve(data)
+  }
+  compilerWorker.onerror = (e) => { e.preventDefault?.(); compilerFailed(e.message || 'the compiler stopped unexpectedly') }
+  return compilerWorker
+}
+function compile(source, onStart, onProgress) {
+  const job = queue.then(() => new Promise((resolve) => {
+    onStart()
+    const id = ++jobSeq
+    jobs.set(id, { resolve, onProgress })
+    getCompiler().postMessage({ id, args: [...C_ARGS, 'main.c', '-o', 'main'], files: { 'main.c': source } })
+  }))
+  queue = job.catch(() => {})
+  return job
+}
+
+// Each program runs in its own worker with a small WASI layer: standard output and error,
+// and a current directory (preopened as fd 3) that holds a read-only notes.txt.
+const RUNNER_SRC = `
+const enc = new TextEncoder(), dec = new TextDecoder()
+const LIMIT = 200000
+const FILES = { 'notes.txt': enc.encode(${JSON.stringify(NOTES)}) }
+class Exit { constructor(code) { this.code = code } }
+class Stop { constructor(msg) { this.msg = msg } }
+self.onmessage = ({ data: { wasm } }) => {
+  let mod, mem, sent = 0
+  try { mod = new WebAssembly.Module(wasm) }
+  catch (e) { self.postMessage({ note: 'the compiled program could not be loaded: ' + e.message }); return }
+  const view = () => new DataView(mem.buffer)
+  const bytes = () => new Uint8Array(mem.buffer)
+  const argv = ['main']
+  const ALL = 0xffffffffn
+  const EBADF = 8, ENOENT = 44, ESPIPE = 70, EROFS = 69, EINVAL = 28
+  const open = new Map()  // fd -> { data, pos }
+  let nextFd = 4
+  const iov = (iovs, n) => { const v = view(), out = []; for (let i = 0; i < n; i++) out.push([v.getUint32(iovs + i * 8, true), v.getUint32(iovs + i * 8 + 4, true)]); return out }
+  const wasi = {
+    args_sizes_get(pc, ps) { const v = view(); v.setUint32(pc, 1, true); v.setUint32(ps, 5, true); return 0 },
+    args_get(pv, pb) { view().setUint32(pv, pb, true); bytes().set(enc.encode('main\\0'), pb); return 0 },
+    environ_sizes_get(pc, ps) { const v = view(); v.setUint32(pc, 0, true); v.setUint32(ps, 0, true); return 0 },
+    environ_get() { return 0 },
+    fd_write(fd, iovs, n, pnw) {
+      if (fd !== 1 && fd !== 2) return EBADF
+      const parts = iov(iovs, n).map(([p, len]) => bytes().slice(p, p + len))
+      const total = parts.reduce((a, b) => a + b.length, 0)
+      const data = new Uint8Array(total); let at = 0
+      for (const part of parts) { data.set(part, at); at += part.length }
+      if (total) self.postMessage({ fd, data }, [data.buffer])
+      sent += total
+      if (sent > LIMIT) throw new Stop('the program wrote more than 200 kB of output, so it was stopped.')
+      view().setUint32(pnw, total, true)
+      return 0
+    },
+    fd_read(fd, iovs, n, pnr) {
+      if (fd === 0) { view().setUint32(pnr, 0, true); return 0 }
+      const f = open.get(fd)
+      if (!f) return EBADF
+      let got = 0
+      for (const [p, len] of iov(iovs, n)) {
+        const chunk = f.data.subarray(f.pos, f.pos + len)
+        bytes().set(chunk, p); f.pos += chunk.length; got += chunk.length
+        if (chunk.length < len) break
+      }
+      view().setUint32(pnr, got, true)
+      return 0
+    },
+    fd_close(fd) { if (fd <= 2) return 0; return open.delete(fd) ? 0 : EBADF },
+    fd_seek(fd, off, whence, p) {
+      const f = open.get(fd)
+      if (!f) return fd <= 2 ? ESPIPE : EBADF
+      const base = whence === 0 ? 0 : whence === 1 ? f.pos : f.data.length
+      const pos = base + Number(off)
+      if (pos < 0) return EINVAL
+      f.pos = pos; view().setBigUint64(p, BigInt(pos), true); return 0
+    },
+    fd_fdstat_get(fd, p) {
+      const v = view()
+      // 2: character device (a terminal: stdout is line-buffered), 3: directory, 4: regular file
+      const type = fd <= 2 ? 2 : fd === 3 ? 3 : open.has(fd) ? 4 : 0
+      if (!type) return EBADF
+      v.setUint8(p, type); v.setUint16(p + 2, 0, true)
+      v.setBigUint64(p + 8, ALL, true); v.setBigUint64(p + 16, ALL, true)
+      return 0
+    },
+    fd_filestat_get(fd, p) {
+      const f = open.get(fd)
+      if (!f) return EBADF
+      const v = view()
+      for (let i = 0; i < 64; i += 8) v.setBigUint64(p + i, 0n, true)
+      v.setUint8(p + 16, 4); v.setBigUint64(p + 24, 1n, true); v.setBigUint64(p + 32, BigInt(f.data.length), true)
+      return 0
+    },
+    fd_prestat_get(fd, p) { if (fd !== 3) return EBADF; const v = view(); v.setUint8(p, 0); v.setUint32(p + 4, 1, true); return 0 },
+    fd_prestat_dir_name(fd, p) { if (fd !== 3) return EBADF; bytes()[p] = 46; return 0 },
+    path_open(dirfd, dirflags, path, len, oflags, rb, ri, fdflags, pfd) {
+      if (dirfd !== 3) return EBADF
+      const name = dec.decode(bytes().slice(path, path + len)).replace(/^\\.\\//, '')
+      if (oflags & 9) return EROFS  // O_CREAT or O_TRUNC: the directory is read-only
+      if (!FILES[name]) return ENOENT
+      const fd = nextFd++
+      open.set(fd, { data: FILES[name], pos: 0 })
+      view().setUint32(pfd, fd, true)
+      return 0
+    },
+    proc_exit(code) { throw new Exit(code) },
+    clock_time_get(id, precision, p) {
+      const ns = id === 0 ? BigInt(Date.now()) * 1000000n : BigInt(Math.round(performance.now() * 1e6))
+      view().setBigUint64(p, ns, true); return 0
+    },
+    clock_res_get(id, p) { view().setBigUint64(p, 1000n, true); return 0 },
+    random_get(p, n) {
+      const b = bytes()
+      for (let i = 0; i < n; i += 65536) crypto.getRandomValues(b.subarray(p + i, p + Math.min(n, i + 65536)))
+      return 0
+    },
+    sched_yield() { return 0 },
+  }
+  const imports = {}
+  for (const im of WebAssembly.Module.imports(mod)) {
+    if (im.kind !== 'function' || (im.module === 'wasi_snapshot_preview1' && wasi[im.name])) continue
+    ;(imports[im.module] ||= {})[im.name] = () => { throw new Stop('the program called ' + im.name + ', which this page does not provide.') }
+  }
+  imports.wasi_snapshot_preview1 = { ...imports.wasi_snapshot_preview1, ...wasi }
+  try {
+    const inst = new WebAssembly.Instance(mod, imports)
+    mem = inst.exports.memory
+    inst.exports._start()
+    self.postMessage({ exit: 0 })
+  } catch (e) {
+    if (e instanceof Exit) self.postMessage({ exit: e.code })
+    else if (e instanceof Stop) self.postMessage({ note: e.msg })
+    else self.postMessage({ trap: String((e && e.message) || e) })
+  }
+}
+`
+let runnerUrl = null
+const RUN_SECONDS = 10
+function runWasm(wasm, onOutput) {
+  runnerUrl ||= URL.createObjectURL(new Blob([RUNNER_SRC], { type: 'text/javascript' }))
+  return new Promise((resolve) => {
+    const w = new Worker(runnerUrl)
+    const finish = (r) => { clearTimeout(timer); w.terminate(); resolve(r) }
+    const timer = setTimeout(() => finish({ timeout: true }), RUN_SECONDS * 1000)
+    w.onmessage = ({ data }) => { if ('fd' in data) onOutput(data.fd, data.data); else finish(data) }
+    w.onerror = (e) => { e.preventDefault(); finish({ note: e.message || 'the program stopped unexpectedly.' }) }
+    w.postMessage({ wasm }, [wasm.buffer])
+  })
+}
+
+// ================================================================ Python: Pyodide in a Web Worker
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
+const PY_SRC = `
+let py = null
+self.onmessage = async ({ data: { code } }) => {
+  try {
+    if (!py) {
+      const { loadPyodide } = await import(${JSON.stringify(PYODIDE + 'pyodide.mjs')})
+      py = await loadPyodide({ indexURL: ${JSON.stringify(PYODIDE)} })
+    }
+  } catch (e) { self.postMessage({ loadError: String((e && e.message) || e) }); return }
+  self.postMessage({ loaded: true })
+  const send = (fd) => ({ write: (b) => { self.postMessage({ fd, data: b.slice() }); return b.length } })
+  py.setStdout(send(1)); py.setStderr(send(2))
+  const dir = '/home/pyodide'
+  py.FS.writeFile(dir + '/notes.txt', ${JSON.stringify(NOTES)})
+  py.FS.writeFile(dir + '/main.py', code)
+  let status = 0
+  try {
+    py.runPython('import os, sys, linecache; os.chdir(' + JSON.stringify(dir) + '); linecache.clearcache()')
+    const ns = py.globals.get('dict')()
+    ns.set('__name__', '__main__'); ns.set('__file__', dir + '/main.py')
+    py.runPython(code, { globals: ns, filename: dir + '/main.py' })
+  } catch (e) {
+    status = 1
+    // Python prints the traceback; Pyodide's own frames are left out.
+    const lines = String(e.message || e).split('\\n')
+    const out = []
+    for (let i = 0; i < lines.length; i++) {
+      const m = /^  File "([^"]*)"/.exec(lines[i])
+      if (m && !m[1].endsWith('/main.py')) { while (i + 1 < lines.length && /^    /.test(lines[i + 1])) i++; continue }
+      out.push(lines[i])
+    }
+    self.postMessage({ fd: 2, data: new TextEncoder().encode(out.join('\\n').replace(/\\n*$/, '\\n')) })
+  }
+  try { py.runPython('import sys; sys.stdout.flush(); sys.stderr.flush()') } catch {}
+  self.postMessage({ exit: status })
+}
+`
+let pyWorker = null, pyReady = false
+function runPython(code, onOutput, onLoaded) {
+  if (!pyWorker) {
+    const url = URL.createObjectURL(new Blob([PY_SRC], { type: 'text/javascript' }))
+    pyWorker = new Worker(url, { type: 'module' })
+  }
+  const w = pyWorker
+  return new Promise((resolve) => {
+    let timer = null
+    const finish = (r) => { clearTimeout(timer); w.onmessage = null; resolve(r) }
+    w.onmessage = ({ data }) => {
+      if (data.loaded) { pyReady = true; onLoaded(); timer = setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
+      if ('fd' in data) { onOutput(data.fd, data.data); return }
+      if (data.loadError) { w.terminate(); pyWorker = null; finish(data); return }
+      finish(data)
+    }
+    w.onerror = (e) => { e.preventDefault(); w.terminate(); pyWorker = null; pyReady = false; finish({ loadError: e.message || 'Python stopped unexpectedly' }) }
+    w.postMessage({ code })
+  })
+}
+// One Python run at a time: they share the worker.
+let pyQueue = Promise.resolve()
+const queuedPython = (...a) => { const p = pyQueue.then(() => runPython(...a)); pyQueue = p.catch(() => {}); return p }
+
+// ================================================================ lesson grids
+const LABEL = { py: 'Python', c: 'C', sys: 'System calls' }
+const FILE = { py: 'main.py', c: 'main.c', sys: 'main.c' }
+const setBusy = (btn, busy, label) => {
+  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
+  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
+  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+}
+// Programs that start processes can't run in a browser.
+const needsProcesses = (lang, code) => lang === 'py' ? /\bsubprocess\b/.test(code) : /\b(?:system|fork|execve?|execvp|waitpid|wait)\s*\(/.test(code)
+let lessonSeq = 0
+function mountCmp(root) {
+  const lesson = ++lessonSeq
+  const cols = $$(':scope > .col', root).map((node) => ({ lang: node.dataset.lang, original: dedent(node.querySelector('script').textContent) }))
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', 'Run all three')
+  const resetCode = el('button', 'btn', 'Reset code')
+  const mode = el('fieldset', 'mode')
+  mode.innerHTML = `<legend>In the traces, standard output is</legend>
+    <label><input type="radio" name="mode${lesson}" value="tty" checked> a terminal</label>
+    <label><input type="radio" name="mode${lesson}" value="file"> a file (&gt; out.txt)</label>`
+  actions.append(runAll, resetCode, mode)
+  root.before(actions)
+  const stdoutMode = () => mode.querySelector('input:checked').value
+
+  root.innerHTML = ''
+  for (const c of cols) {
+    const label = LABEL[c.lang], col = el('div', 'col')
+    col.style.setProperty('--k', `var(--${c.lang})`)
+    const head = el('div', 'col-head')
+    head.append(el('span', 'name', esc(label)), el('span', 'file', esc(FILE[c.lang])))
+    c.runBtn = el('button', 'run', 'Run')
+    c.runBtn.setAttribute('aria-label', `Run ${label}`)
+    c.runBtn.onclick = () => runCol(c)
+    head.append(c.runBtn)
+    c.editor = makeEditor(c.original, c.lang === 'py' ? hlPy : hlC, () => runCol(c))
+    c.editor.label(`${label} code`)
+    const outPane = el('div', 'pane'), out = el('pre', 'out')
+    outPane.append(el('div', 'pane-label', c.lang === 'sys' ? 'Output, simulated' : 'Output'), out)
+    out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${label} output`); out.tabIndex = 0
+    c.term = new Term(out)
+    const trPane = el('div', 'pane')
+    c.trace = el('div', 'trace')
+    c.trace.setAttribute('role', 'region'); c.trace.setAttribute('aria-label', `${label} system calls`); c.trace.tabIndex = 0
+    trPane.append(el('div', 'pane-label', 'System calls, simulated'), c.trace)
+    col.append(head, c.editor.wrap, outPane, trPane)
+    root.append(col)
+  }
+
+  function renderTrace(c) {
+    const lang = c.lang === 'py' ? 'py' : 'c'
+    const m = stdoutMode()
+    const r = simulate(lang, c.code, { stdout: m })
+    showTrace(c.trace, r, `strace -f ${lang === 'py' ? 'python3 main.py' : './main'}${m === 'file' ? ' > out.txt' : ''} 2> trace.txt`)
+  }
+  function showSimOutput(c, t) {
+    const r = simulate(c.lang === 'py' ? 'py' : 'c', c.code, { stdout: 'tty' })
+    for (const { fd, bytes } of r.log) t.stream(fd, bytes)
+    t.endStreams()
+    if (r.stop) t.line('The simulation stopped at something it doesn’t model; see the system calls below.', 'o-info')
+  }
+  async function runCol(c) {
+    if (c.busy) return
+    c.busy = true; setBusy(c.runBtn, true, 'Running')
+    c.code = c.editor.value
+    const t = c.term
+    t.reset()
+    try {
+      renderTrace(c)
+      if (c.lang === 'sys' || needsProcesses(c.lang, c.code)) {
+        t.line(c.lang === 'py' ? '$ python3 main.py' : '$ ./main', 'o-cmd')
+        if (c.lang !== 'sys') t.line('A browser can’t start other programs, so this one doesn’t run here. Simulated output:', 'o-info')
+        showSimOutput(c, t)
+        return
+      }
+      if (c.lang === 'py') {
+        t.line('$ python3 main.py', 'o-cmd')
+        t.setStatus(pyReady ? 'Running…' : 'Loading Python (Pyodide) the first time…')
+        const r = await queuedPython(c.code, (fd, data) => t.stream(fd, data), () => t.setStatus('Running…'))
+        t.clearStatus(); t.endStreams()
+        if (r.loadError) t.line(`Python couldn’t be loaded (${r.loadError}). Check your connection and press Run again.`, 'o-err')
+        else if (r.timeout) t.line(`Stopped after ${RUN_SECONDS} seconds.`, 'o-info')
+        else if (r.exit) t.line(`Exit status ${r.exit}`, 'o-info')
+        return
+      }
+      t.line(`$ ${C_ARGS.join(' ')} main.c -o main && ./main`, 'o-cmd')
+      t.setStatus('Waiting for the compiler…')
+      const LOADING = 'Loading Clang, about 23 MB the first time'
+      const res = await compile(c.code,
+        () => t.setStatus(clangReady ? 'Compiling…' : `${LOADING}…`),
+        (p) => t.setStatus(p < 100 ? `${LOADING}: ${p}%` : 'Compiling…'))
+      t.clearStatus()
+      if (res.loadError) { t.line(`Clang couldn’t be loaded (${res.loadError}). Check your connection and press Run again.`, 'o-err'); return }
+      clangReady = true
+      if (res.diag) for (const ln of res.diag.split(/(?<=\n)/)) t.write(ln, /\berror:/.test(ln) ? 'o-err' : '')
+      if (!res.ok) { t.line(res.status != null ? `clang exited with status ${res.status}, so ./main didn’t run.` : res.error, 'o-info'); return }
+      t.setStatus('Running…')
+      const r = await runWasm(res.wasm, (fd, data) => t.stream(fd, data))
+      t.clearStatus(); t.endStreams()
+      if (r.timeout) t.line(`Stopped after ${RUN_SECONDS} seconds.`, 'o-info')
+      else if (r.trap) t.line(`The program was stopped by a WebAssembly trap: ${r.trap}.`, 'o-err')
+      else if (r.note) t.line(r.note, 'o-err')
+      else if (r.exit) t.line(`Exit status ${r.exit}`, 'o-info')
+    } catch (e) {
+      t.clearStatus(); t.line(`Something went wrong on this page: ${e.message}`, 'o-err')
+    } finally { t.clearStatus(); c.busy = false; setBusy(c.runBtn, false) }
+  }
+  mode.addEventListener('change', () => { for (const c of cols) if (c.code != null) renderTrace(c) })
+  let allBusy = false
+  runAll.onclick = async () => {
+    if (allBusy) return
+    allBusy = true; setBusy(runAll, true, 'Running all three')
+    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+  }
+  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) { c.term.reset(); c.trace.textContent = ''; c.code = null } })
+}
+$$('.cmp').forEach(mountCmp)
+</script>
+</body>
+</html>

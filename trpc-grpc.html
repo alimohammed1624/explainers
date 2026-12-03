@@ -1,0 +1,2669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>tRPC and gRPC, side by side with REST</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="tRPC and gRPC compared with a REST API built with fetch and Express: defining a call, types across the network, errors, what goes over the wire, streaming, and calling from a browser. The tRPC and protobuf libraries run in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "@trpc/server": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/index.mjs",
+    "@trpc/server/observable": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/observable/index.mjs",
+    "@trpc/server/rpc": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/rpc.mjs",
+    "@trpc/server/http": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/http.mjs",
+    "@trpc/server/unstable-core-do-not-import": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/unstable-core-do-not-import.mjs",
+    "zod": "https://cdn.jsdelivr.net/npm/zod@4.6.7/index.js",
+    "eventsource-parser": "https://cdn.jsdelivr.net/npm/eventsource-parser@4.1.3/dist/index.js"
+  }
+}
+</script>
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#626b7b; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --rest:#b45309; --trpc:#2f6fb8; --grpc:#0f766e;
+  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
+  --hl-com:#5f6873; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df;
+  --a-cyan:#0b7285;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#8a94a3; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --rest:#e8913f; --trpc:#5b9be6; --grpc:#3fb8a8;
+    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3); --focus-ring:rgba(106,168,236,.5);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-lit:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff;
+    --a-cyan:#56c2d6;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:72px 0 40px}
+.back{margin:0 0 28px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:22px}
+.sig-tag{flex:none;width:64px;font-size:14px;color:var(--muted)}
+.sig-line{font-family:var(--mono);font-size:clamp(15px,2vw,24px);line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.sig-line.after{padding-bottom:44px}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c)}
+.sig-line .p span{position:absolute;left:0;top:calc(100% + 10px);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap;border-top:2px solid var(--c);padding-top:5px}
+.sig-line .p.r{--c:var(--rest)} .sig-line .p.t{--c:var(--trpc)} .sig-line .p.g{--c:var(--grpc)}
+.sig-legend{display:none;margin:12px 0 0;font-size:15px}
+.sig-legend span{font:600 14px var(--mono)}
+.sig-legend .r{color:var(--rest)} .sig-legend .t{color:var(--trpc)} .sig-legend .g{color:var(--grpc)}
+.sig figcaption{margin-top:20px;color:var(--muted);max-width:68ch}
+.toc{margin-top:48px;padding-top:24px;border-top:1px solid var(--rule)}
+.toc h2{font-size:17px;margin:0 0 8px}
+.toc ol{margin:0;padding-left:22px;color:var(--muted)}
+.toc li{margin:3px 0}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:64px 0 16px}
+.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.lesson{padding:48px 0 8px}
+.lesson h3{font-size:25px;margin:0 0 10px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-rest{--c:var(--rest)} .l-trpc{--c:var(--trpc)} .l-grpc{--c:var(--grpc)}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,max-content));gap:12px 28px;margin:18px 0 6px}
+.files figure{margin:0;min-width:0}
+.files figcaption{font-size:14px;color:var(--muted);margin-bottom:4px}
+.files pre{margin:0;background:var(--code);border-radius:6px;padding:10px 14px;font:12.5px/1.6 var(--mono);overflow-x:auto}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper);flex-wrap:wrap}
+.col-head .name{font-weight:600}
+.col-head .cmd{font:12.5px var(--mono);color:var(--muted)}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.srcs{border-top:1px solid var(--rule);background:var(--code)}
+.fname{font:12.5px var(--mono);color:var(--muted);padding:8px 16px 0}
+.fname + .editor{border-top:0}
+.editor + .fname{border-top:1px solid var(--rule)}
+.editor{background:var(--code);overflow-x:auto}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:10px 16px 14px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-lit)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)}
+.typerow{padding:10px 16px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);color:var(--code-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.typerow small{display:block;font:13px var(--sans);color:var(--muted);margin-bottom:2px;white-space:normal}
+.typerow .none{font:13px var(--sans);color:var(--muted)}
+.out,.wire{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:520px;overflow:auto}
+.out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--muted);font-family:var(--sans);font-size:13.5px}
+.wire-label{display:block;padding:0 16px 4px;font:13px var(--sans);color:var(--muted)}
+.wire-empty{padding:0 16px;color:var(--muted);font:13.5px var(--sans)}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ln-cmd{color:var(--muted)} .ln-err{color:var(--bad)} .ln-info{color:var(--muted)}
+.ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+.ln-tsc{color:var(--code-ink)}
+.a-red{color:var(--bad)} .a-yellow{color:var(--warn)} .a-cyan{color:var(--a-cyan)} .a-grey{color:var(--muted)} .a-bold{font-weight:600}
+.a-rev{background:var(--ink);color:var(--on-ink)}
+/* on the wire */
+.wx{padding:2px 16px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.wx + .wx{border-top:1px dashed var(--rule);padding-top:8px}
+.wd{display:block;font:500 13px/1.7 var(--sans);color:var(--muted)}
+.wd b{font-weight:600;color:var(--ink)}
+.wl{color:var(--code-ink);font-weight:500}
+.wh{color:var(--muted)}
+.wb{color:var(--code-ink)}
+.wf{color:var(--code-ink);font-weight:600}
+.whex{color:var(--hl-lit)}
+.wn{display:block;color:var(--muted);font:italic 13px/1.6 var(--sans)}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible,.out:focus-visible,.wire:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+.sum{border-collapse:collapse;width:100%;max-width:1100px;font-size:15.5px}
+.sum th,.sum td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+.sum th{font-weight:600}
+.good{color:var(--ok)} .meh{color:var(--bad)}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 48px;max-width:1100px}
+.three h3{margin:18px 0 6px;font-size:18px}
+.three ul,.three ol{margin:0;padding-left:20px}
+.three li{margin:4px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:640px){
+  .sum{table-layout:fixed;font-size:13.5px}
+  .sum th,.sum td{padding:8px 6px 8px 0;overflow-wrap:anywhere}
+  .sum th:first-child,.sum td:first-child{width:22%}
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+@media (max-width:760px){
+  .sig-row{display:block}
+  .sig-tag{display:block;width:auto;margin-bottom:2px}
+  .sig-line.after{padding-bottom:0}
+  .sig-line .p{display:inline}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="back"><a href="./">All explainers</a></p>
+  <h1>tRPC and gRPC, side by side with REST</h1>
+  <p class="lede">REST, tRPC and gRPC are three ways for one program to call another over the network. Below, the same small user service is written in all three, next to each other. You can edit and run every column, and see exactly what each call sends over the network. The tRPC and protobuf parts are the real libraries, running in your browser.</p>
+
+  <figure class="sig" aria-label="The same call three ways: REST sends GET /users/1; tRPC calls trpc.user.byId.query(1); gRPC declares rpc GetUser (GetUserRequest) returns (User) in a .proto file">
+    <div class="sig-row"><span class="sig-tag">REST</span><div class="sig-line after"><span class="p r"><b>GET /users/1</b><span>a verb and a URL</span></span></div></div>
+    <div class="sig-row"><span class="sig-tag">tRPC</span><div class="sig-line after">trpc.<span class="p t"><b>user.byId.query(1)</b><span>a server function, typed from its code</span></span></div></div>
+    <div class="sig-row"><span class="sig-tag">gRPC</span><div class="sig-line after">rpc <span class="p g"><b>GetUser (GetUserRequest) returns (User)</b><span>a method in a .proto file</span></span>;</div></div>
+    <p class="sig-legend"><span class="r">GET /users/1</span> is a verb and a URL. <span class="t">user.byId.query(1)</span> calls a server function, typed from its code. <span class="g">GetUser (…) returns (User)</span> is a method declared in a .proto file.</p>
+    <figcaption>REST names things with URLs, and the shape of the JSON is whatever the server sends. tRPC lets a TypeScript client call server functions directly, with types taken from the server's code. gRPC writes the methods and messages down in a <code>.proto</code> file first, and every language's code is built from that file.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>Lessons</h2>
+    <ol start="0">
+      <li><a href="#g0">One endpoint, one call</a></li>
+      <li><a href="#g1">Rename a field</a></li>
+      <li><a href="#g2">Bad input and errors</a></li>
+      <li><a href="#g3">On the wire</a></li>
+      <li><a href="#g4">Streaming updates</a></li>
+      <li><a href="#g5">Calling without the client library</a></li>
+      <li><a href="#how">How each one works</a></li>
+      <li><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+</div></header>
+
+<main>
+<section class="part" id="lessons"><div class="wrap">
+  <h2>How this page works</h2>
+  <div class="prose">
+    <p>Each column is one program that starts a server and then calls it, both in the same Node.js process, talking over <code>localhost</code>. That's the quickest way to try an API out.</p>
+    <ul>
+      <li>The <span class="lang l-rest">REST</span> and <span class="lang l-trpc">tRPC</span> columns are TypeScript, run with <code>tsc --noEmit &amp;&amp; tsx app.ts</code>: <code>tsc</code> checks the types and stops if it finds an error; <code>tsx</code> removes the types and runs the file. The checker is the real TypeScript 6.0.3, loaded into your browser the first time you run one of these columns.</li>
+      <li>The <span class="lang l-grpc">gRPC</span> column is a <code>.proto</code> file plus JavaScript, run with <code>node app.js</code>.</li>
+    </ul>
+    <p>Under each output, "On the wire" shows every request and response the program sent over the network, byte for byte. The TypeScript columns are small projects with these two files:</p>
+  </div>
+  <div class="files">
+    <figure><figcaption><code>tsconfig.json</code></figcaption><pre id="cfg-tsconfig">{
+  "compilerOptions": {
+    "strict": true,
+    "target": "es2024",
+    "module": "nodenext",
+    "lib": ["es2024"],
+    "types": ["node"],
+    "skipLibCheck": true
+  }
+}</pre></figure>
+    <figure><figcaption><code>package.json</code></figcaption><pre id="cfg-package">{ "type": "module" }</pre></figure>
+  </div>
+
+  <section class="lesson" id="g0">
+    <h3>0. One endpoint, one call</h3>
+    <div class="prose"><p>The server has two users and returns one by id. In REST you pick a URL and an HTTP verb and send JSON back. In tRPC you write a <em>procedure</em>: a server function with a checked input, which the client calls like a function. In gRPC you first declare the method and its messages in a <code>.proto</code> file, then implement it on the server, and the client gets a method of the same name. Run all three, then try asking for user 2.</p></div>
+    <div class="cmp">
+      <div class="col" data-col="rest" data-types="user"><script type="text/plain" data-file="app.ts">
+        import express from "express"
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const app = express()
+        app.get("/users/:id", (req, res) => {
+          const user = users.find((u) => u.id === Number(req.params.id))
+          res.json(user)
+        })
+        const server = app.listen(3000)
+
+        // ---- client ----
+        const response = await fetch("http://localhost:3000/users/1")
+        const user = await response.json()
+        console.log(user)
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="trpc" data-types="user"><script type="text/plain" data-file="app.ts">
+        import { initTRPC } from "@trpc/server"
+        import { createHTTPServer } from "@trpc/server/adapters/standalone"
+        import { createTRPCClient, httpBatchLink } from "@trpc/client"
+        import { z } from "zod"
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const t = initTRPC.create()
+        const appRouter = t.router({
+          user: t.router({
+            byId: t.procedure
+              .input(z.number())
+              .query(({ input }) => users.find((u) => u.id === input)),
+          }),
+        })
+        export type AppRouter = typeof appRouter
+
+        const server = createHTTPServer({ router: appRouter, basePath: "/trpc/" })
+        server.listen(3000)
+
+        // ---- client ----
+        const trpc = createTRPCClient<AppRouter>({
+          links: [httpBatchLink({ url: "http://localhost:3000/trpc" })],
+        })
+        const user = await trpc.user.byId.query(1)
+        console.log(user)
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="grpc"><script type="text/plain" data-file="user.proto">
+        syntax = "proto3";
+        package users;
+
+        service UserService {
+          rpc GetUser (GetUserRequest) returns (User);
+        }
+
+        message GetUserRequest {
+          int32 id = 1;
+        }
+
+        message User {
+          int32 id = 1;
+          string name = 2;
+        }
+      </script><script type="text/plain" data-file="app.js">
+        import * as grpc from "@grpc/grpc-js"
+        import * as protoLoader from "@grpc/proto-loader"
+
+        const def = protoLoader.loadSync("user.proto", { keepCase: true, defaults: true })
+        const proto = grpc.loadPackageDefinition(def).users
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const server = new grpc.Server()
+        server.addService(proto.UserService.service, {
+          getUser(call, callback) {
+            const user = users.find((u) => u.id === call.request.id)
+            callback(null, user)
+          },
+        })
+        await new Promise((resolve) => server.bindAsync("localhost:50051",
+          grpc.ServerCredentials.createInsecure(), resolve))
+
+        // ---- client ----
+        const client = new proto.UserService("localhost:50051",
+          grpc.credentials.createInsecure())
+        client.getUser({ id: 1 }, (err, user) => {
+          console.log(err ?? user)
+          client.close()
+          server.forceShutdown()
+        })
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-rest">REST</span>: the route is a string, and the response is whatever <code>res.json</code> sends. On the client, <code>tsc</code> gives <code>user</code> the type <code>unknown</code>: it has no way to know what the server sends.</li>
+      <li><span class="lang l-trpc">tRPC</span>: the client imports only the router's <em>type</em>, <code>AppRouter</code>, so <code>tsc</code> knows the result type from the server's code. Look at the "tsc infers" row. Underneath, it's still an HTTP GET that returns JSON.</li>
+      <li><span class="lang l-grpc">gRPC</span>: <code>user.proto</code> is the contract. <code>protoLoader.loadSync</code> reads it when the program starts, and grpc-js builds the service and the client class (the <em>stub</em>) from it. In other languages, a code generator such as <code>protoc</code> writes this code from the same file. Ask for user 3 and the server crashes the call: lesson 2 is about errors.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="g1">
+    <h3>1. Rename a field</h3>
+    <div class="prose"><p>The server team renames <code>name</code> to <code>fullName</code> (<code>full_name</code> in the <code>.proto</code>, protobuf's naming style). The client code hasn't changed. Run each column to see when the mistake is caught, then fix each client. In the gRPC column the server and the client are built from different versions of the <code>.proto</code> file, as they would be if the client hadn't been rebuilt.</p></div>
+    <div class="cmp">
+      <div class="col" data-col="rest" data-types="user"><script type="text/plain" data-file="app.ts">
+        import express from "express"
+
+        // ---- server ----
+        const app = express()
+        app.get("/users/:id", (req, res) => {
+          // Renamed this week: `name` is now `fullName`.
+          res.json({ id: Number(req.params.id), fullName: "Ada Lovelace" })
+        })
+        const server = app.listen(3000)
+
+        // ---- client ----
+        // Written by hand to match what the server used to send.
+        type User = { id: number; name: string }
+
+        const response = await fetch("http://localhost:3000/users/1")
+        const user = (await response.json()) as User
+        console.log(`Hello, ${user.name}`)
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="trpc" data-types="user"><script type="text/plain" data-file="app.ts">
+        import { initTRPC } from "@trpc/server"
+        import { createHTTPServer } from "@trpc/server/adapters/standalone"
+        import { createTRPCClient, httpBatchLink } from "@trpc/client"
+        import { z } from "zod"
+
+        // ---- server ----
+        const t = initTRPC.create()
+        const appRouter = t.router({
+          user: t.router({
+            byId: t.procedure
+              .input(z.number())
+              // Renamed this week: `name` is now `fullName`.
+              .query(({ input }) => ({ id: input, fullName: "Ada Lovelace" })),
+          }),
+        })
+        export type AppRouter = typeof appRouter
+
+        const server = createHTTPServer({ router: appRouter, basePath: "/trpc/" })
+        server.listen(3000)
+
+        // ---- client ----
+        const trpc = createTRPCClient<AppRouter>({
+          links: [httpBatchLink({ url: "http://localhost:3000/trpc" })],
+        })
+        const user = await trpc.user.byId.query(1)
+        console.log(`Hello, ${user.name}`)
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="grpc"><script type="text/plain" data-file="server.proto">
+        syntax = "proto3";
+        package users;
+
+        service UserService {
+          rpc GetUser (GetUserRequest) returns (User);
+        }
+
+        message GetUserRequest {
+          int32 id = 1;
+        }
+
+        message User {
+          int32 id = 1;
+          // Renamed this week: was `string name = 2;`
+          string full_name = 2;
+        }
+      </script><script type="text/plain" data-file="client.proto">
+        syntax = "proto3";
+        package users;
+
+        service UserService {
+          rpc GetUser (GetUserRequest) returns (User);
+        }
+
+        message GetUserRequest {
+          int32 id = 1;
+        }
+
+        message User {
+          int32 id = 1;
+          string name = 2;
+        }
+      </script><script type="text/plain" data-file="app.js">
+        import * as grpc from "@grpc/grpc-js"
+        import * as protoLoader from "@grpc/proto-loader"
+
+        const load = (file) => grpc.loadPackageDefinition(
+          protoLoader.loadSync(file, { keepCase: true, defaults: true })).users
+
+        // ---- server: built from the new server.proto ----
+        const server = new grpc.Server()
+        server.addService(load("server.proto").UserService.service, {
+          getUser(call, callback) {
+            callback(null, { id: call.request.id, full_name: "Ada Lovelace" })
+          },
+        })
+        await new Promise((resolve) => server.bindAsync("localhost:50051",
+          grpc.ServerCredentials.createInsecure(), resolve))
+
+        // ---- client: still built from last week's client.proto ----
+        const { UserService } = load("client.proto")
+        const client = new UserService("localhost:50051",
+          grpc.credentials.createInsecure())
+        client.getUser({ id: 1 }, (err, user) => {
+          if (err) console.log(err.message)
+          else console.log(`Hello, ${user.name}`)
+          client.close()
+          server.forceShutdown()
+        })
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-rest">REST</span>: <code>tsc</code> finds nothing wrong, because the client's <code>User</code> type was written by hand and <code>as User</code> tells <code>tsc</code> to trust it. The program prints <code>Hello, undefined</code>. Nothing fails; the data is just wrong.</li>
+      <li><span class="lang l-trpc">tRPC</span>: <code>tsc</code> stops the run. The client's types come straight from the server's router, so the rename shows up in the client as an error, with no code generation step. Change it to <code>user.fullName</code> and it runs. This only works when the client and the server are in the same TypeScript project, such as a monorepo.</li>
+      <li><span class="lang l-grpc">gRPC</span>: the old client still works. Messages carry field <em>numbers</em>, not names, so field 2 is still read as <code>name</code>. Renaming a field is safe; changing its number or type isn't. Change <code>name = 2</code> to <code>name = 3</code> in <code>client.proto</code>: field 3 never arrives, and <code>defaults: true</code> fills in an empty string. A TypeScript client that regenerates its types from the new <code>.proto</code> (with <code>proto-loader-gen-types</code>) gets the error at compile time instead: <code>error TS2339: Property 'name' does not exist on type 'User__Output'.</code></li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="g2">
+    <h3>2. Bad input and errors</h3>
+    <div class="prose"><p>Ask for a user that doesn't exist, then send an id that isn't valid. In REST you check the input yourself and choose a status code. In tRPC, zod checks the input before your function runs, and you throw a <code>TRPCError</code> with a code. In gRPC the request's type is fixed by the <code>.proto</code>, so the id is always a whole number; you check its value and answer with a gRPC status code.</p></div>
+    <div class="cmp">
+      <div class="col" data-col="rest"><script type="text/plain" data-file="app.ts">
+        import express from "express"
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const app = express()
+        app.get("/users/:id", (req, res) => {
+          const id = Number(req.params.id)
+          if (!Number.isInteger(id) || id < 1) {
+            res.status(400).json({ error: "id must be a positive whole number" })
+            return
+          }
+          const user = users.find((u) => u.id === id)
+          if (!user) {
+            res.status(404).json({ error: `No user with id ${id}` })
+            return
+          }
+          res.json(user)
+        })
+        const server = app.listen(3000)
+
+        // ---- client ----
+        for (const id of ["7", "abc"]) {
+          const response = await fetch(`http://localhost:3000/users/${id}`)
+          console.log(response.status, await response.json())
+        }
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="trpc"><script type="text/plain" data-file="app.ts">
+        import { initTRPC, TRPCError } from "@trpc/server"
+        import { createHTTPServer } from "@trpc/server/adapters/standalone"
+        import { createTRPCClient, httpBatchLink, TRPCClientError } from "@trpc/client"
+        import { z } from "zod"
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const t = initTRPC.create()
+        const appRouter = t.router({
+          user: t.router({
+            byId: t.procedure
+              .input(z.number().int().positive())
+              .query(({ input }) => {
+                const user = users.find((u) => u.id === input)
+                if (!user) {
+                  throw new TRPCError({ code: "NOT_FOUND", message: `No user with id ${input}` })
+                }
+                return user
+              }),
+          }),
+        })
+        export type AppRouter = typeof appRouter
+
+        const server = createHTTPServer({ router: appRouter, basePath: "/trpc/" })
+        server.listen(3000)
+
+        // ---- client ----
+        const trpc = createTRPCClient<AppRouter>({
+          links: [httpBatchLink({ url: "http://localhost:3000/trpc" })],
+        })
+        for (const id of [7, -1]) {
+          try {
+            await trpc.user.byId.query(id)
+          } catch (err) {
+            if (!(err instanceof TRPCClientError)) throw err
+            console.log(err.data.httpStatus, err.data.code, err.message)
+          }
+        }
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="grpc"><script type="text/plain" data-file="user.proto">
+        syntax = "proto3";
+        package users;
+
+        service UserService {
+          rpc GetUser (GetUserRequest) returns (User);
+        }
+
+        message GetUserRequest {
+          int32 id = 1;
+        }
+
+        message User {
+          int32 id = 1;
+          string name = 2;
+        }
+      </script><script type="text/plain" data-file="app.js">
+        import * as grpc from "@grpc/grpc-js"
+        import * as protoLoader from "@grpc/proto-loader"
+
+        const def = protoLoader.loadSync("user.proto", { keepCase: true, defaults: true })
+        const proto = grpc.loadPackageDefinition(def).users
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const server = new grpc.Server()
+        server.addService(proto.UserService.service, {
+          getUser(call, callback) {
+            const { id } = call.request
+            if (id < 1) {
+              return callback({ code: grpc.status.INVALID_ARGUMENT, details: "id must be positive" })
+            }
+            const user = users.find((u) => u.id === id)
+            if (!user) {
+              return callback({ code: grpc.status.NOT_FOUND, details: `No user with id ${id}` })
+            }
+            callback(null, user)
+          },
+        })
+        await new Promise((resolve) => server.bindAsync("localhost:50051",
+          grpc.ServerCredentials.createInsecure(), resolve))
+
+        // ---- client ----
+        const client = new proto.UserService("localhost:50051",
+          grpc.credentials.createInsecure())
+        for (const id of [7, -1]) {
+          await new Promise((resolve) => client.getUser({ id }, (err, user) => {
+            if (err) console.log(err.code, grpc.status[err.code], err.details)
+            else console.log(user)
+            resolve()
+          }))
+        }
+        client.close()
+        server.forceShutdown()
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-rest">REST</span>: the status codes are HTTP's, here 404 and 400. The shape of the error body is up to you; this one is <code>{ error: "..." }</code>.</li>
+      <li><span class="lang l-trpc">tRPC</span>: each <code>TRPCError</code> code maps to an HTTP status (<code>BAD_REQUEST</code> 400, <code>UNAUTHORIZED</code> 401, <code>NOT_FOUND</code> 404, <code>INTERNAL_SERVER_ERROR</code> 500, and more), and the error body always has the same shape, with a JSON-RPC style number such as <code>-32004</code>. zod's message lists every problem it found. Try <code>trpc.user.byId.query("abc")</code>: <code>tsc</code> rejects it before anything runs.</li>
+      <li><span class="lang l-grpc">gRPC</span>: gRPC has its own 17 status codes, from <code>OK</code> (0) to <code>UNAUTHENTICATED</code> (16). The HTTP status is always 200; the gRPC status travels in the <em>trailers</em>, headers sent after the body. A handler that throws gets <code>UNKNOWN</code>, and a method the server doesn't implement gets <code>UNIMPLEMENTED</code>: try renaming <code>getUser</code> on the server.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="g3">
+    <h3>3. On the wire</h3>
+    <div class="prose"><p>Fetch users 1 and 2 at the same time, then read "On the wire" under each column. REST sends two requests. tRPC's <code>httpBatchLink</code> collects the calls made at the same moment and sends them as one request. gRPC sends each call as a <em>stream</em> inside one HTTP/2 connection, and its messages are protobuf: binary, with field numbers instead of names. To turn batching off, replace <code>httpBatchLink</code> with <code>httpLink</code> in the tRPC column. In the gRPC column, change a name and watch the length bytes change.</p></div>
+    <div class="cmp">
+      <div class="col" data-col="rest" data-types="a b"><script type="text/plain" data-file="app.ts">
+        import express from "express"
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const app = express()
+        app.get("/users/:id", (req, res) => {
+          const user = users.find((u) => u.id === Number(req.params.id))
+          res.json(user)
+        })
+        const server = app.listen(3000)
+
+        // ---- client ----
+        const [a, b] = await Promise.all([
+          fetch("http://localhost:3000/users/1"),
+          fetch("http://localhost:3000/users/2"),
+        ])
+        console.log(await a.json(), await b.json())
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="trpc" data-types="a b"><script type="text/plain" data-file="app.ts">
+        import { initTRPC } from "@trpc/server"
+        import { createHTTPServer } from "@trpc/server/adapters/standalone"
+        import { createTRPCClient, httpBatchLink } from "@trpc/client"
+        import { z } from "zod"
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const t = initTRPC.create()
+        const appRouter = t.router({
+          user: t.router({
+            byId: t.procedure
+              .input(z.number())
+              .query(({ input }) => users.find((u) => u.id === input)),
+          }),
+        })
+        export type AppRouter = typeof appRouter
+
+        const server = createHTTPServer({ router: appRouter, basePath: "/trpc/" })
+        server.listen(3000)
+
+        // ---- client ----
+        const trpc = createTRPCClient<AppRouter>({
+          links: [httpBatchLink({ url: "http://localhost:3000/trpc" })],
+        })
+        const [a, b] = await Promise.all([
+          trpc.user.byId.query(1),
+          trpc.user.byId.query(2),
+        ])
+        console.log(a, b)
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="grpc"><script type="text/plain" data-file="user.proto">
+        syntax = "proto3";
+        package users;
+
+        service UserService {
+          rpc GetUser (GetUserRequest) returns (User);
+        }
+
+        message GetUserRequest {
+          int32 id = 1;
+        }
+
+        message User {
+          int32 id = 1;
+          string name = 2;
+        }
+      </script><script type="text/plain" data-file="app.js">
+        import * as grpc from "@grpc/grpc-js"
+        import * as protoLoader from "@grpc/proto-loader"
+
+        const def = protoLoader.loadSync("user.proto", { keepCase: true, defaults: true })
+        const proto = grpc.loadPackageDefinition(def).users
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const server = new grpc.Server()
+        server.addService(proto.UserService.service, {
+          getUser(call, callback) {
+            callback(null, users.find((u) => u.id === call.request.id))
+          },
+        })
+        await new Promise((resolve) => server.bindAsync("localhost:50051",
+          grpc.ServerCredentials.createInsecure(), resolve))
+
+        // ---- client ----
+        const client = new proto.UserService("localhost:50051",
+          grpc.credentials.createInsecure())
+        const getUser = (id) => new Promise((resolve, reject) =>
+          client.getUser({ id }, (err, user) => (err ? reject(err) : resolve(user))))
+
+        const [a, b] = await Promise.all([getUser(1), getUser(2)])
+        console.log(a, b)
+
+        client.close()
+        server.forceShutdown()
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-rest">REST</span>: <code>{"id":1,"name":"Ada"}</code> is 21 bytes of JSON text that any tool can read. Each call is its own request, with its own headers.</li>
+      <li><span class="lang l-trpc">tRPC</span>: one GET for both calls. The URL lists both procedures and puts both inputs in one JSON object, <code>{"0":1,"1":2}</code>, URL-encoded. Queries are sent as GET and mutations as POST. The response is a JSON array with one entry per call.</li>
+      <li><span class="lang l-grpc">gRPC</span>: every call is a POST to <code>/users.UserService/GetUser</code>. Each message starts with 5 bytes: a compression flag and the message length. The message <code>08 01 12 03 41 64 61</code> is 7 bytes: <code>08</code> means "field 1, a number", <code>12</code> means "field 2, followed by a length", then <code>03</code> and the 3 bytes of <code>Ada</code>. The status comes last, in trailers.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="g4">
+    <h3>4. Streaming updates</h3>
+    <div class="prose"><p>The server sends three status updates, half a second apart. REST has no streaming of its own; Server-Sent Events (SSE) are a common choice: one long response, to which the server keeps adding <code>data:</code> lines. tRPC v11 subscriptions use SSE too: the procedure is an <em>async generator</em> that hands over each update with <code>yield</code>, and <code>httpSubscriptionLink</code> reads them. In gRPC, streams are part of the protocol: <code>returns (stream Status)</code> declares a server stream, and the client gets a <code>data</code> event for each message.</p></div>
+    <div class="cmp">
+      <div class="col" data-col="rest"><script type="text/plain" data-file="app.ts">
+        import express from "express"
+        import { EventSource } from "eventsource"
+
+        // ---- server ----
+        const app = express()
+        app.get("/users/1/status", (req, res) => {
+          res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache" })
+          let n = 0
+          const timer = setInterval(() => {
+            n++
+            res.write(`data: ${JSON.stringify({ n, status: "online" })}\n\n`)
+            if (n === 3) {
+              clearInterval(timer)
+              res.end()
+            }
+          }, 500)
+        })
+        const server = app.listen(3000)
+
+        // ---- client ----
+        const events = new EventSource("http://localhost:3000/users/1/status")
+        events.onmessage = (event) => {
+          const update = JSON.parse(event.data)
+          console.log(update)
+          if (update.n === 3) {
+            events.close()
+            server.close()
+          }
+        }
+      </script></div>
+      <div class="col" data-col="trpc"><script type="text/plain" data-file="app.ts">
+        import { initTRPC } from "@trpc/server"
+        import { createHTTPServer } from "@trpc/server/adapters/standalone"
+        import { createTRPCClient, httpSubscriptionLink } from "@trpc/client"
+        import { EventSource } from "eventsource"
+        import { z } from "zod"
+
+        // ---- server ----
+        const t = initTRPC.create()
+        const appRouter = t.router({
+          user: t.router({
+            status: t.procedure
+              .input(z.number())
+              .subscription(async function* () {
+                for (let n = 1; n <= 3; n++) {
+                  await new Promise((resolve) => setTimeout(resolve, 500))
+                  yield { n, status: "online" }
+                }
+              }),
+          }),
+        })
+        export type AppRouter = typeof appRouter
+
+        const server = createHTTPServer({ router: appRouter, basePath: "/trpc/" })
+        server.listen(3000)
+
+        // ---- client ----
+        const trpc = createTRPCClient<AppRouter>({
+          links: [httpSubscriptionLink({ url: "http://localhost:3000/trpc", EventSource })],
+        })
+        trpc.user.status.subscribe(1, {
+          onData: (update) => console.log(update),
+          onComplete: () => server.close(),
+        })
+      </script></div>
+      <div class="col" data-col="grpc"><script type="text/plain" data-file="user.proto">
+        syntax = "proto3";
+        package users;
+
+        service UserService {
+          rpc WatchStatus (GetUserRequest) returns (stream Status);
+        }
+
+        message GetUserRequest {
+          int32 id = 1;
+        }
+
+        message Status {
+          int32 n = 1;
+          string status = 2;
+        }
+      </script><script type="text/plain" data-file="app.js">
+        import * as grpc from "@grpc/grpc-js"
+        import * as protoLoader from "@grpc/proto-loader"
+
+        const def = protoLoader.loadSync("user.proto", { keepCase: true, defaults: true })
+        const proto = grpc.loadPackageDefinition(def).users
+
+        // ---- server ----
+        const server = new grpc.Server()
+        server.addService(proto.UserService.service, {
+          watchStatus(call) {
+            let n = 0
+            const timer = setInterval(() => {
+              n++
+              call.write({ n, status: "online" })
+              if (n === 3) {
+                clearInterval(timer)
+                call.end()
+              }
+            }, 500)
+          },
+        })
+        await new Promise((resolve) => server.bindAsync("localhost:50051",
+          grpc.ServerCredentials.createInsecure(), resolve))
+
+        // ---- client ----
+        const client = new proto.UserService("localhost:50051",
+          grpc.credentials.createInsecure())
+        const call = client.watchStatus({ id: 1 })
+        call.on("data", (update) => console.log(update))
+        call.on("end", () => {
+          client.close()
+          server.forceShutdown()
+        })
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-rest">REST</span>: SSE is plain HTTP, and browsers have a built-in <code>EventSource</code> to read it. Node doesn't, so this uses the <code>eventsource</code> package. You define the event format yourself, and updates only flow from the server to the client.</li>
+      <li><span class="lang l-trpc">tRPC</span>: the same SSE underneath (<code>event: connected</code>, then <code>data:</code> lines, then <code>event: return</code> when the generator finishes), but typed: <code>update</code> has the type of what the generator yields. tRPC can also run subscriptions over WebSockets, with <code>wsLink</code>.</li>
+      <li><span class="lang l-grpc">gRPC</span>: each update is one length-prefixed protobuf message in the same HTTP/2 stream, and the trailers end it. gRPC also has client streaming (<code>stream</code> on the request) and bidirectional streaming (<code>stream</code> on both). SSE can't do those; in a browser you'd use WebSockets.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="g5">
+    <h3>5. Calling without the client library</h3>
+    <div class="prose"><p>A browser page, a script in another language or <code>curl</code> doesn't have your client code. Here each client calls its server with plain <code>fetch</code> instead, the way any HTTP client would.</p></div>
+    <div class="cmp">
+      <div class="col" data-col="rest"><script type="text/plain" data-file="app.ts">
+        import express from "express"
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const app = express()
+        app.get("/users/:id", (req, res) => {
+          const user = users.find((u) => u.id === Number(req.params.id))
+          res.json(user)
+        })
+        const server = app.listen(3000)
+
+        // ---- client: plain fetch, which is all REST needs ----
+        const response = await fetch("http://localhost:3000/users/1")
+        console.log(response.status, await response.json())
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="trpc"><script type="text/plain" data-file="app.ts">
+        import { initTRPC } from "@trpc/server"
+        import { createHTTPServer } from "@trpc/server/adapters/standalone"
+        import { z } from "zod"
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const t = initTRPC.create()
+        const appRouter = t.router({
+          user: t.router({
+            byId: t.procedure
+              .input(z.number())
+              .query(({ input }) => users.find((u) => u.id === input)),
+          }),
+        })
+
+        const server = createHTTPServer({ router: appRouter, basePath: "/trpc/" })
+        server.listen(3000)
+
+        // ---- client: plain fetch, no tRPC client ----
+        const input = encodeURIComponent(JSON.stringify(1))
+        const response = await fetch(`http://localhost:3000/trpc/user.byId?input=${input}`)
+        console.log(response.status, await response.json())
+
+        server.close()
+      </script></div>
+      <div class="col" data-col="grpc"><script type="text/plain" data-file="user.proto">
+        syntax = "proto3";
+        package users;
+
+        service UserService {
+          rpc GetUser (GetUserRequest) returns (User);
+        }
+
+        message GetUserRequest {
+          int32 id = 1;
+        }
+
+        message User {
+          int32 id = 1;
+          string name = 2;
+        }
+      </script><script type="text/plain" data-file="app.js">
+        import * as grpc from "@grpc/grpc-js"
+        import * as protoLoader from "@grpc/proto-loader"
+
+        const def = protoLoader.loadSync("user.proto", { keepCase: true, defaults: true })
+        const proto = grpc.loadPackageDefinition(def).users
+
+        // ---- server ----
+        const users = [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]
+
+        const server = new grpc.Server()
+        server.addService(proto.UserService.service, {
+          getUser(call, callback) {
+            callback(null, users.find((u) => u.id === call.request.id))
+          },
+        })
+        await new Promise((resolve) => server.bindAsync("localhost:50051",
+          grpc.ServerCredentials.createInsecure(), resolve))
+
+        // ---- client: plain fetch, no generated code ----
+        try {
+          const response = await fetch("http://localhost:50051/users.UserService/GetUser", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: 1 }),
+          })
+          console.log(response.status, await response.text())
+        } catch (err) {
+          console.log(err.message)
+          console.log(err.cause.message)
+        }
+
+        server.forceShutdown()
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-rest">REST</span>: nothing changes. Plain HTTP and JSON is the whole protocol, so any language, any browser and <code>curl</code> can call it. That's why public APIs are usually REST.</li>
+      <li><span class="lang l-trpc">tRPC</span>: it works too, once you know tRPC's URL format (<code>/trpc/&lt;path&gt;?input=&lt;JSON&gt;</code>) and its <code>{ result: { data } }</code> envelope. But the types stay in TypeScript: a client in another language gets no help from them.</li>
+      <li><span class="lang l-grpc">gRPC</span>: it fails. <code>fetch</code> sends HTTP/1.1, and the gRPC server only speaks HTTP/2: it answers with two HTTP/2 frames that <code>fetch</code> can't parse. Browsers can't make gRPC calls even over HTTP/2, because JavaScript in a browser can't read trailers. From a browser you use gRPC-Web through a proxy such as Envoy, or Connect, whose servers also accept gRPC-Web and plain JSON over HTTP. Other languages generate a client from the <code>.proto</code> with <code>protoc</code>.</li>
+    </ul>
+  </section>
+</div></section>
+
+<section class="part" id="how"><div class="wrap">
+  <h2>How each one works</h2>
+  <div class="three">
+    <div><h3><span class="lang l-rest">REST</span></h3><ol>
+      <li>The server maps a method and a path, like <code>GET /users/:id</code>, to a handler.</li>
+      <li>The client builds the URL and sends a request. Data goes in the path, the query string or a JSON body.</li>
+      <li>The server answers with a status code and, usually, JSON.</li>
+      <li>The contract lives outside the code, in documentation or an OpenAPI file, if anywhere.</li>
+    </ol></div>
+    <div><h3><span class="lang l-trpc">tRPC</span></h3><ol>
+      <li>You build a router of procedures. Each has an input validator, such as a zod schema, and a function.</li>
+      <li><code>export type AppRouter = typeof appRouter</code> exports only its type. The client imports it, and <code>tsc</code> checks every call against it. The type is removed when the code runs.</li>
+      <li>At run time the client is a proxy: <code>trpc.user.byId.query(1)</code> becomes <code>GET /trpc/user.byId?input=1</code>.</li>
+      <li>The server finds the procedure by its path, checks the input, runs the function and sends back JSON.</li>
+    </ol></div>
+    <div><h3><span class="lang l-grpc">gRPC</span></h3><ol>
+      <li>A <code>.proto</code> file declares services, their methods, and the messages they take and return.</li>
+      <li>Code is generated from it, or built when the program starts as on this page: encoders for each message, a client class, and the shape of the server's handlers.</li>
+      <li>Each call is an HTTP/2 POST to <code>/package.Service/Method</code> with <code>content-type: application/grpc</code>. Messages are protobuf, each with a 5-byte length prefix.</li>
+      <li>The result's status is sent last, in the <code>grpc-status</code> and <code>grpc-message</code> trailers.</li>
+    </ol></div>
+  </div>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2>Summary</h2>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: REST, tRPC and gRPC compared"><table class="sum">
+    <tr><th></th><th><span class="lang l-rest">REST</span></th><th><span class="lang l-trpc">tRPC</span></th><th><span class="lang l-grpc">gRPC</span></th></tr>
+    <tr><td>The contract</td><td>Docs or OpenAPI, if any</td><td>The server's TypeScript</td><td>A <code>.proto</code> file</td></tr>
+    <tr><td>Client types</td><td class="meh">Written by hand, or generated from OpenAPI</td><td class="good">Inferred, no codegen</td><td class="good">Generated from the <code>.proto</code></td></tr>
+    <tr><td>A renamed field</td><td class="meh">Wrong data at run time</td><td class="good">A type error</td><td class="good">Old clients keep working</td></tr>
+    <tr><td>Errors</td><td>HTTP status codes</td><td>TRPCError codes, sent as HTTP statuses</td><td>17 gRPC codes, in trailers</td></tr>
+    <tr><td>On the wire</td><td>JSON over HTTP</td><td>JSON over HTTP, calls batched</td><td>Protobuf over HTTP/2</td></tr>
+    <tr><td>Streaming</td><td>SSE or WebSockets</td><td>Subscriptions over SSE or WebSockets</td><td class="good">Server, client and both ways</td></tr>
+    <tr><td>From a browser</td><td class="good">Yes</td><td class="good">Yes</td><td class="meh">Only through gRPC-Web or Connect</td></tr>
+    <tr><td>Languages</td><td class="good">Any</td><td class="meh">TypeScript</td><td class="good">Many</td></tr>
+  </table></div>
+  <div class="three">
+    <div><h3>Use REST for</h3><ul>
+      <li>public APIs, called by people and languages you don't control,</li>
+      <li>simple services, where HTTP caching and plain tools like <code>curl</code> matter.</li>
+    </ul></div>
+    <div><h3>Use tRPC for</h3><ul>
+      <li>a TypeScript frontend and backend in one repository, changed together,</li>
+      <li>teams that want end-to-end types without a schema file or a build step.</li>
+    </ul></div>
+    <div><h3>Use gRPC for</h3><ul>
+      <li>services written in different languages calling each other,</li>
+      <li>lots of calls between your own servers, and streaming in both directions.</li>
+    </ul></div>
+  </div>
+  <p class="prose">All three send requests over HTTP. What differs is where the contract lives: in documentation, in your TypeScript code, or in a <code>.proto</code> file.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  <p>Real libraries, running in your browser: @trpc/server and @trpc/client 11.36.1 with zod 4.6.7, the <code>eventsource</code> package 5.1.7, and @grpc/proto-loader 0.8.1 with protobufjs 7.6.6, which read the <code>.proto</code> files and encode and decode every message. The type checker is TypeScript 6.0.3's own <code>tsc</code>, with @types/node 24.19.4, @types/express 5.0.6 and the libraries' own type declarations, loaded from jsDelivr; what it prints is what <code>tsc --noEmit</code> prints in a terminal with the <code>tsconfig.json</code> above. Values are printed with Node's own <code>util.inspect</code> code.</p>
+  <p>Simulated in JavaScript: Express 5.3.0, @grpc/grpc-js 1.14.7 (its server, client, status codes and HTTP/2 framing), Node 24.22.3's <code>fetch</code> and HTTP server, and tRPC's standalone adapter, which here hands each request to tRPC's real fetch adapter. The network is inside the page: each column's servers and clients only reach each other. All of this was checked against the real packages running under Node 24.22.3 and tsx 4.23.15, with the traffic captured between client and server. On the wire, HTTP/1.1 bodies sent in chunks are shown with the chunk sizes removed, HTTP/2 headers are shown decoded (they travel compressed, with HPACK), and the HTTP/2 frames that manage the connection rather than a call (SETTINGS, WINDOW_UPDATE, GOAWAY) aren't shown. Dates are your clock's. Stack traces aren't simulated: where tRPC puts one in an error response, the page says so in its place, and an uncaught exception shows only its first line. Anything else the page doesn't simulate stops the program with a note instead of guessing. Lines in italics are the page's own remarks, not output.</p>
+</div></footer>
+
+<script type="module">
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const utf8 = new TextEncoder(), utf8d = new TextDecoder()
+const byteLength = (s) => utf8.encode(s).length
+// Something this page doesn't simulate. The program stops, and the message is shown as a note.
+class Note extends Error { constructor(msg) { super(msg); this.name = 'Note' } }
+class LoadError extends Error {}
+const once = (fn) => { let p = null; return () => (p ||= fn().catch((e) => { p = null; throw e })) }
+// Objects that answer for the properties this page models and stop the program with a note for any
+// other property, instead of quietly returning undefined.
+const PASS = new Set(['then', 'toJSON', 'constructor', 'catch', 'finally', 'asymmetricMatch', 'nodeType', '$$typeof'])
+function modelled(target, label, run) {
+  return new Proxy(target, {
+    get(t, k, r) {
+      if (typeof k === 'symbol' || k in t) return Reflect.get(t, k, r)
+      if (PASS.has(k)) return undefined
+      const msg = `${label}.${k} isn't simulated on this page.`
+      run?.stop(msg)
+      throw new Note(msg)
+    },
+  })
+}
+// Values that can't be printed the way node prints them (browser objects, simulated objects).
+const unprintable = new WeakSet()
+
+// ================================================================ versions and loading
+const CDN = 'https://cdn.jsdelivr.net/npm/'
+const V = { trpc: '11.36.1', zod: '4.6.7', es: '5.1.7', protoLoader: '0.8.1', protobuf: '7.6.6', ts: '6.0.3', typesNode: '24.19.4', undici: '7.24.6' }
+const NODE_VERSION = 'v24.22.3'
+const withTimeout = (p, ms, what) => Promise.race([p, sleep(ms).then(() => { throw new LoadError(`Loading ${what} took longer than ${ms / 1000} seconds. Check your connection and run again.`) })])
+const loadInspect = once(() => import('https://esm.sh/node-inspect-extracted@3.3.6').then((m) => m.default ?? m))
+let nodeUtil = null
+loadInspect().then((m) => { nodeUtil = m }).catch(() => {})
+const loadAcorn = once(() => import('https://esm.sh/acorn@8.15.0'))
+const loadTrpc = once(async () => {
+  const [server, fetchAdapter, client] = await Promise.all([
+    import('@trpc/server'),
+    import(`${CDN}@trpc/server@${V.trpc}/dist/adapters/fetch/index.mjs`),
+    import(`${CDN}@trpc/client@${V.trpc}/dist/index.mjs`),
+  ])
+  return { server, fetchAdapter, client }
+})
+const loadZod = once(() => import('zod'))
+const loadEventSource = once(() => import(`${CDN}eventsource@${V.es}/dist/index.js`))
+const loadProto = once(async () => {
+  const [pl, pb] = await Promise.all([
+    import(`https://esm.sh/@grpc/proto-loader@${V.protoLoader}?deps=protobufjs@${V.protobuf}`),
+    import(`https://esm.sh/protobufjs@${V.protobuf}`),
+  ])
+  return { pl: pl.default?.fromJSON ? pl.default : pl, pb: pb.default ?? pb }
+})
+
+// ================================================================ syntax highlighting
+const KW = {
+  js: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void',
+  ts: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void type interface as satisfies keyof readonly enum namespace declare',
+}
+const LIT = 'true false null undefined'
+const PRIM = 'string number boolean unknown never any void object bigint symbol'
+const PROTO_KW = 'syntax package import option service rpc returns stream message enum repeated optional oneof map reserved'
+const PROTO_TYPES = 'double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes'
+const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
+function rulesFor(L) {
+  if (L === 'proto') return [
+    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y], ['str', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+    ['kw', words(PROTO_KW)], ['type', words(PROTO_TYPES)], ['num', /\b\d+\b/y], ['type', /[A-Z][\w]*/y], ['id', /[A-Za-z_][\w]*/y],
+  ]
+  return [
+    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
+    ['str', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+    ['kw', words(KW[L])], ['lit', words(LIT)], ...(L === 'ts' ? [['type', words(PRIM)]] : []), ['num', /\b\d+(?:\.\d+)?\b/y],
+    ['type', /[A-Z][\w$]*/y], ['fn', /[A-Za-z_$][\w$]*(?=\s*\()/y], ['id', /[A-Za-z_$][\w$]*/y],
+  ]
+}
+const ruleCache = {}
+function hl(code, lang) {
+  const L = lang === 'ts' || lang === 'proto' ? lang : 'js'
+  const rules = (ruleCache[L] ||= rulesFor(L))
+  const lead = rules.filter(([c]) => c === 'com' || c === 'str')
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of lead) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    const c = code[i]
+    if (/[\s.,;:(){}\[\]=+\-*\/<>!?&|%^~@]/.test(c)) { out += esc(c); i++; continue }
+    for (const [cls, re] of rules) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(c); i++
+  }
+  return out
+}
+
+// ================================================================ editor
+// A textarea over a highlighted copy of the same text. Tab moves focus on, as in any textarea;
+// Ctrl+Enter (or Cmd+Enter) runs the column.
+function makeEditor(code, lang, onRun, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false
+  const narrow = matchMedia('(max-width: 640px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value, lang) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() } })
+  render()
+  return { wrap, ta, get value() { return ta.value }, set(v) { ta.value = v; render() } }
+}
+
+// ================================================================ output pane
+class Con {
+  constructor(box) { this.box = box; this.live = null }
+  reset() { this.box.innerHTML = ''; this.live = null }
+  line(cls, text) { const row = el('div', 'ln ' + cls); row.textContent = text; this.box.append(row); this.box.scrollTop = this.box.scrollHeight }
+  cmd(t) { this.line('ln-cmd', t) }
+  log(t) { this.line('ln-log', t) }
+  err(t) { this.line('ln-err', t) }
+  info(t) { this.line('ln-info', t) }
+  note(t) { this.line('ln-note', t) }
+  ansi(text) { const row = el('div', 'ln ln-tsc'); row.innerHTML = ansiToHtml(text); this.box.append(row) }
+}
+// What node's console prints for these arguments, or a note when it can't be shown faithfully.
+function printable(v, depth = 0) {
+  if (v instanceof Error) return `an error, ${v.name}: ${v.message}. Node prints errors with their stack trace, which this page doesn't simulate. Log err.message instead`
+  if (typeof v === 'function') return Function.prototype.toString.call(v).includes('[native code]') ? 'a library function or proxy' : null
+  if (!v || typeof v !== 'object') return null
+  if (unprintable.has(v)) return 'an object this page simulates'
+  const proto = Object.getPrototypeOf(v)
+  if (typeof Response !== 'undefined' && (v instanceof Response || v instanceof Request || v instanceof Headers || v instanceof ReadableStream || v instanceof AbortSignal || v instanceof Promise || v instanceof URL || v instanceof EventTarget)) return `a ${proto?.constructor?.name ?? 'browser'} object (node's version prints differently)`
+  if (depth < 1) for (const x of Array.isArray(v) ? v.slice(0, 50) : proto === Object.prototype || proto === null ? Object.values(v).slice(0, 50) : []) { const w = printable(x, depth + 1); if (w) return w }
+  return null
+}
+function formatArgs(args) {
+  if (!nodeUtil) return args.map((a) => typeof a === 'string' ? a : JSON.stringify(a)).join(' ')
+  return nodeUtil.formatWithOptions({}, ...args)
+}
+
+// ================================================================ the network inside the page
+const STATUS_TEXT = { 100: 'Continue', 101: 'Switching Protocols', 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 206: 'Partial Content', 301: 'Moved Permanently', 302: 'Found', 303: 'See Other', 304: 'Not Modified', 307: 'Temporary Redirect', 308: 'Permanent Redirect', 400: 'Bad Request', 401: 'Unauthorized', 402: 'Payment Required', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 406: 'Not Acceptable', 408: 'Request Timeout', 409: 'Conflict', 410: 'Gone', 411: 'Length Required', 412: 'Precondition Failed', 413: 'Payload Too Large', 414: 'URI Too Long', 415: 'Unsupported Media Type', 418: "I'm a Teapot", 422: 'Unprocessable Entity', 428: 'Precondition Required', 429: 'Too Many Requests', 499: 'Client Closed Request', 500: 'Internal Server Error', 501: 'Not Implemented', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' }
+// The headers node's fetch (undici) sends, in the order it sends them.
+function undiciHeaders(host, userHeaders, { body, cache }) {
+  const list = [['host', host], ['connection', 'keep-alive'], ...userHeaders]
+  const has = (n) => list.some(([k]) => k.toLowerCase() === n)
+  if (body != null && !has('content-type')) list.push(['content-type', 'text/plain;charset=UTF-8'])
+  if (!has('accept')) list.push(['accept', '*/*'])
+  if (!has('accept-language')) list.push(['accept-language', '*'])
+  list.push(['sec-fetch-mode', 'cors'])
+  if (!has('user-agent')) list.push(['user-agent', 'node'])
+  if (cache === 'no-store') { if (!has('pragma')) list.push(['pragma', 'no-cache']); if (!has('cache-control')) list.push(['cache-control', 'no-cache']) }
+  if (!has('accept-encoding')) list.push(['accept-encoding', 'gzip, deflate'])
+  if (body != null) list.push(['content-length', String(byteLength(body))])
+  return list
+}
+// The head node's HTTP server writes: the headers the program set, then the ones node adds.
+function nodeResponseHead(status, headers, { chunked, length }) {
+  const list = headers.slice()
+  const has = (n) => list.some(([k]) => k.toLowerCase() === n)
+  list.push(['Date', new Date().toUTCString()])
+  if (!has('connection')) list.push(['Connection', 'keep-alive'], ['Keep-Alive', 'timeout=5'])
+  const noBody = status === 204 || status === 304 || status < 200
+  if (!noBody && !has('content-length') && !has('transfer-encoding')) list.push(chunked ? ['Transfer-Encoding', 'chunked'] : ['Content-Length', String(length ?? 0)])
+  return list
+}
+function userHeaderList(h) {
+  if (h == null) return []
+  if (h instanceof Headers) return [...h]
+  if (Array.isArray(h)) return h.map(([k, v]) => [String(k), String(v)])
+  if (typeof h === 'object') return Object.entries(h).map(([k, v]) => [k, String(v)])
+  throw new Note('fetch headers of this kind aren\'t simulated on this page.')
+}
+const FETCH_INIT_KEYS = new Set(['method', 'headers', 'body', 'signal', 'cache', 'mode', 'redirect', 'credentials', 'keepalive'])
+const abortError = () => new DOMException('This operation was aborted', 'AbortError')
+
+// ================================================================ on the wire
+class Wire {
+  constructor(box) { this.box = box; this.items = []; this.queued = false; this.reset() }
+  reset() { this.items = []; this.render() }
+  add(item) { this.items.push(item); this.update(); return item }
+  update() { if (this.queued) return; this.queued = true; requestAnimationFrame(() => { this.queued = false; this.render() }) }
+  render() {
+    const label = '<span class="wire-label">On the wire</span>'
+    if (!this.items.length) { this.box.innerHTML = label + '<div class="wire-empty">Requests and responses appear here.</div>'; return }
+    this.box.innerHTML = label + this.items.map(renderWireItem).join('')
+  }
+}
+const wd = (dir, extra = '') => `<span class="wd">${dir === 'c' ? '<b>client → server</b>' : '<b>server → client</b>'}${extra}</span>`
+const wn = (t) => `<span class="wn">${esc(t)}</span>`
+const hexOf = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join(' ')
+function renderHead(first, headers) { return `<span class="wl">${esc(first)}</span>\n` + headers.map(([k, v]) => `<span class="wh">${esc(k)}: ${esc(v)}</span>`).join('\n') }
+// Block-level labels and remarks start their own lines, so text around them has no extra newlines.
+function renderWireItem(it) {
+  let s = ''
+  if (it.type === 'h1') {
+    s += wd('c', ' · HTTP/1.1') + renderHead(`${it.req.method} ${it.req.target} HTTP/1.1`, it.req.headers)
+    if (it.req.body != null) s += `\n\n<span class="wb">${esc(it.req.body)}</span>`
+    const q = /[?&]input=([^&]*)/.exec(it.req.target)
+    if (q) { try { s += wn(`input, decoded: ${decodeURIComponent(q[1])}`) } catch {} }
+    if (it.res?.status) {
+      s += wd('s') + renderHead(`HTTP/1.1 ${it.res.status} ${STATUS_TEXT[it.res.status] ?? ''}`.trimEnd(), it.res.headers)
+      if (it.res.chunks.length) s += '\n\n' + it.res.chunks.map((c) => `<span class="wb">${esc(c.text)}</span>`).join('')
+      if (it.res.stackNote) s += wn('"stack" holds a stack trace from the server; this page doesn\'t simulate stack traces.')
+      if (!it.res.ended) s += wn('…the response is still open.')
+    } else if (it.res?.raw) {
+      s += wd('s', ' · HTTP/2 frames, not HTTP/1.1') + it.res.raw.map((f) => `<span class="wf">${esc(f.name)}</span>\n<span class="whex">${hexOf(f.bytes)}</span>`).join('\n')
+      s += wn(it.res.note)
+    } else if (it.aborted) s += wn('The client closed the connection before an answer came.')
+    else s += wn('…waiting for the server to answer.')
+  } else if (it.type === 'h2') {
+    s += `<span class="wd">HTTP/2 · stream ${it.id}</span>`
+    for (const f of it.frames) {
+      s += wd(f.dir)
+      if (f.kind === 'HEADERS') s += `<span class="wf">HEADERS${f.end ? ', END_STREAM' : ''}${f.trailers ? ' (trailers)' : ''}</span>\n` + f.headers.map(([k, v]) => `<span class="wh">${esc(k)}: ${esc(v)}</span>`).join('\n')
+      else {
+        s += `<span class="wf">DATA${f.end ? ', END_STREAM' : ''}${f.bytes.length ? `, ${f.bytes.length} bytes` : ', empty'}</span>`
+        if (f.bytes.length) s += `\n<span class="whex">${hexOf(f.bytes.slice(0, 5))}  ${hexOf(f.bytes.slice(5))}</span>`
+        if (f.ann) s += wn(f.ann)
+      }
+    }
+    if (!it.done) s += wn('…the stream is still open.')
+  }
+  return `<div class="wx">${s}</div>`
+}
+
+// ================================================================ a running program
+const IDLE_LIMIT_MS = 10000, RUN_LIMIT_MS = 40000
+let runSeq = 0
+const liveRuns = new Set()
+class Run {
+  constructor(col) {
+    this.col = col; this.con = col.con; this.wire = col.wire
+    this.tag = `tg-run-${++runSeq}.js`
+    this.holds = new Set(); this.timers = new Map(); this.ports = new Map()
+    this.stopped = false; this.t0 = performance.now(); this.last = this.t0
+    let resolve; this.done = new Promise((r) => { resolve = r }); this.resolve = resolve
+    this.cleanups = []
+  }
+  touch() { this.last = performance.now() }
+  hold(what) { const h = { what }; this.holds.add(h); this.touch(); return () => { if (this.holds.delete(h)) this.touch() } }
+  // Code from the program called by a simulated library: an exception it throws is uncaught.
+  guard(fn) { return (...a) => { if (this.stopped) return; try { return fn(...a) } catch (e) { this.fail(e) } } }
+  fail(e) { this.finish({ error: e }) }
+  stop(note) { this.finish({ note }) }
+  finish(result) {
+    if (this.stopped) return
+    this.stopped = true
+    for (const [h, kind] of this.timers) (kind === 'interval' ? clearInterval : clearTimeout)(h)
+    this.timers.clear()
+    for (const f of this.cleanups) { try { f() } catch {} }
+    this.resolve(result)
+  }
+  check() { if (this.stopped) throw new Note('The program has stopped.') }
+  print(kind, args) {
+    if (this.stopped) return
+    this.touch()
+    const bad = args.map((a) => printable(a)).find(Boolean)
+    if (bad) { this.con.note(`Playground: this console.${kind} call prints ${bad}.`); return }
+    const text = formatArgs(args)
+    kind === 'error' || kind === 'warn' ? this.con.err(text) : this.con.log(text)
+  }
+  listen(port, server, what) {
+    if (this.ports.has(port)) throw new Note(`Two servers in this program listen on port ${port}. Node would fail with EADDRINUSE, which this page doesn't simulate.`)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Note(`Listening on port ${String(port)} isn't simulated on this page. Use a fixed port number such as 3000.`)
+    this.ports.set(port, { server, what })
+  }
+  unlisten(port) { this.ports.delete(port) }
+}
+// Errors from the browser (an uncaught exception in a callback, or a promise nobody handled)
+// go to the program whose code threw them, or to the only program running.
+function runFor(stack) {
+  const runs = [...liveRuns]
+  const tagged = runs.find((r) => stack.includes(r.tag))
+  if (tagged) return tagged
+  const live = runs.filter((r) => !r.stopped)
+  return live.length === 1 ? live[0] : runs.length && !live.length ? runs.at(-1) : null
+}
+window.addEventListener('error', (ev) => {
+  const r = runFor(`${ev.filename ?? ''} ${ev.error?.stack ?? ''}`)
+  if (!r) return
+  ev.preventDefault(); r.fail(ev.error ?? new Error(ev.message))
+})
+window.addEventListener('unhandledrejection', (ev) => {
+  // A note raised inside library code that turned it into a rejection: the run has already stopped.
+  const r = runFor(String(ev.reason?.stack ?? ''))
+  if (!r) return
+  ev.preventDefault(); r.fail(ev.reason)
+})
+
+// ---------- fetch, as node has it, on the page's network
+function makeFetch(run) {
+  return function fetch(input, init = {}) {
+    try { return fetchOnPage(run, input, init) }
+    catch (e) {
+      if (!(e instanceof Note)) throw e
+      // Libraries such as tRPC's links would turn the note into an error of their own.
+      run.stop(e.message)
+      return new Promise(() => {})
+    }
+  }
+}
+function fetchOnPage(run, input, init) {
+  {
+    init ??= {}
+    run.check()
+    if (input instanceof Request) throw new Note('fetch with a Request object isn\'t simulated on this page. Pass the URL as a string.')
+    let url
+    try { url = new URL(String(input)) } catch { return Promise.reject(new TypeError(`Failed to parse URL from ${input}`)) }
+    if (url.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(url.hostname))
+      throw new Note(`This page only simulates requests to http://localhost:<port>, not ${url.origin}.`)
+    for (const k of Object.keys(init ?? {})) if (!FETCH_INIT_KEYS.has(k)) throw new Note(`The fetch option "${k}" isn't simulated on this page.`)
+    const method = String(init.method ?? 'GET').toUpperCase()
+    const body = init.body ?? null
+    if (body != null && typeof body !== 'string') throw new Note('Only string request bodies are simulated on this page. Use JSON.stringify.')
+    if (body != null && (method === 'GET' || method === 'HEAD')) return Promise.reject(new TypeError('Request with GET/HEAD method cannot have body.'))
+    const port = Number(url.port || 80)
+    const target = run.ports.get(port)
+    if (!target) throw new Note(`Nothing in this program is listening on port ${port}. Node's fetch would fail with ECONNREFUSED, which this page doesn't simulate.`)
+    const host = url.host
+    const headers = undiciHeaders(host, userHeaderList(init.headers), { body, cache: init.cache })
+    const req = { method, target: url.pathname + url.search, headers, body }
+    const item = run.wire.add({ type: 'h1', req, res: null })
+    if (target.server.kind === 'grpc') return grpcFromHttp1(run, item)
+    if (init.signal?.aborted) return Promise.reject(init.signal.reason ?? abortError())
+    return new Promise((resolve, reject) => {
+      const release = run.hold(`the response to ${method} ${url.pathname}`)
+      let controller, settled = false, ended = false
+      const closeListeners = []
+      const stream = new ReadableStream({
+        start(c) { controller = c },
+        cancel() { if (!ended) { ended = true; item.aborted = !item.res; closeListeners.forEach((f) => f()); release() } },
+      })
+      const abort = () => {
+        if (ended) return
+        // The server's last bytes may already be on their way: let them arrive first.
+        if (settled && !run.stopped && !abort.waited) { abort.waited = true; setTimeout(abort, 0); return }
+        ended = true
+        if (!settled) { settled = true; item.aborted = true; run.wire.update(); reject(abortError()) }
+        else { try { controller.error(abortError()) } catch {} }
+        closeListeners.forEach((f) => f())
+        release()
+      }
+      init.signal?.addEventListener('abort', abort, { once: true })
+      run.cleanups.push(abort)
+      const sink = {
+        head(status, list, chunked) {
+          if (ended) return
+          item.res = { status, headers: list, chunks: [], chunked, ended: false }
+          run.wire.update(); run.touch()
+          settled = true
+          const h = new Headers()
+          for (const [k, v] of list) { try { h.append(k, v) } catch {} }
+          const nullBody = status === 204 || status === 304 || method === 'HEAD'
+          resolve(new Response(nullBody ? null : stream, { status, statusText: STATUS_TEXT[status] ?? '', headers: h }))
+          if (nullBody) { ended = true; release() }
+        },
+        chunk(text) {
+          if (ended || text === '') return
+          item.res.chunks.push({ text }); run.wire.update(); run.touch()
+          controller.enqueue(utf8.encode(text))
+        },
+        stackNote() { item.res.stackNote = true },
+        end() {
+          if (ended) return
+          ended = true; item.res.ended = true; run.wire.update()
+          try { controller.close() } catch {}
+          release()
+        },
+        get closed() { return ended },
+      }
+      const reqInfo = { ...req, host, onClose: (f) => closeListeners.push(f) }
+      queueMicrotask(() => { if (!run.stopped) target.server.handle(reqInfo, sink) })
+    })
+  }
+}
+// HTTP/1.1 to a gRPC server. grpc-js only speaks HTTP/2: it answers with an empty SETTINGS
+// frame and a GOAWAY (PROTOCOL_ERROR), and node's fetch fails to parse that as HTTP/1.1.
+function grpcFromHttp1(run, item) {
+  item.res = { raw: [
+    { name: 'SETTINGS frame', bytes: [0, 0, 0, 4, 0, 0, 0, 0, 0] },
+    { name: 'GOAWAY frame, PROTOCOL_ERROR', bytes: [0, 0, 8, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2] },
+  ], note: 'The server only speaks HTTP/2, so it answered with HTTP/2 frames and closed the connection.' }
+  run.wire.update()
+  class HTTPParserError extends Error {}
+  Object.defineProperty(HTTPParserError.prototype, 'name', { value: 'HTTPParserError' })
+  const cause = new HTTPParserError('Response does not match the HTTP/1.1 protocol (Expected HTTP/, RTSP/ or ICE/)')
+  cause.code = undefined
+  cause.data = '\x00\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\b\x07\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02'
+  return new Promise((_, reject) => setTimeout(() => reject(new TypeError('fetch failed', { cause })), 5))
+}
+
+// ---------- a node HTTP server, as express and tRPC's standalone adapter create it
+function makeHttpServer(run, label, handler) {
+  let port = null
+  const server = {
+    kind: 'http',
+    handle: handler,
+    listen(...a) {
+      run.check()
+      const cb = typeof a.at(-1) === 'function' ? a.pop() : null
+      if (typeof a[0] === 'object' && a[0] !== null) throw new Note('server.listen with an options object isn\'t simulated on this page. Pass a port number.')
+      if (a.length > 2) throw new Note('server.listen with a backlog isn\'t simulated on this page.')
+      if (a[1] != null && !['localhost', '127.0.0.1', '0.0.0.0', '::'].includes(a[1])) throw new Note(`Listening on host ${a[1]} isn't simulated on this page.`)
+      const p = Number(a[0])
+      run.listen(p, server, label)
+      port = p
+      if (cb) setTimeout(run.guard(cb), 0)
+      return api
+    },
+    close(cb) {
+      if (port == null) { if (cb) setTimeout(run.guard(() => cb(Object.assign(new Error('Server is not running.'), { code: 'ERR_SERVER_NOT_RUNNING' }))), 0); return api }
+      run.unlisten(port); port = null
+      if (cb) setTimeout(run.guard(() => cb()), 0)
+      return api
+    },
+    address() { return port == null ? null : { address: '::', family: 'IPv6', port } },
+    get listening() { return port != null },
+  }
+  const api = modelled({ listen: server.listen, close: server.close, address: server.address, get listening() { return server.listening } }, 'server', run)
+  unprintable.add(api)
+  return { server, api }
+}
+
+// ================================================================ express (simulated)
+// express 5.3.0: routing with path-to-regexp 8's plain `:param` segments, express.json(), and the
+// response methods short handlers use. Response heads match what express and node write.
+function sha1(bytes) {
+  const ml = bytes.length, words = new Uint32Array(((ml + 8 >> 6) + 1) * 16)
+  for (let i = 0; i < ml; i++) words[i >> 2] |= bytes[i] << (24 - (i & 3) * 8)
+  words[ml >> 2] |= 0x80 << (24 - (ml & 3) * 8)
+  words[words.length - 1] = ml * 8
+  let [a, b, c, d, e] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0]
+  const w = new Uint32Array(80)
+  for (let i = 0; i < words.length; i += 16) {
+    for (let t = 0; t < 80; t++) w[t] = t < 16 ? words[i + t] : ((x) => (x << 1) | (x >>> 31))(w[t - 3] ^ w[t - 8] ^ w[t - 14] ^ w[t - 16])
+    let [A, B, C, D, E] = [a, b, c, d, e]
+    for (let t = 0; t < 80; t++) {
+      const f = t < 20 ? (B & C) | (~B & D) : t < 40 ? B ^ C ^ D : t < 60 ? (B & C) | (B & D) | (C & D) : B ^ C ^ D
+      const k = t < 20 ? 0x5a827999 : t < 40 ? 0x6ed9eba1 : t < 60 ? 0x8f1bbcdc : 0xca62c1d6
+      const tmp = (((A << 5) | (A >>> 27)) + f + E + k + w[t]) >>> 0
+      E = D; D = C; C = ((B << 30) | (B >>> 2)) >>> 0; B = A; A = tmp
+    }
+    a = (a + A) >>> 0; b = (b + B) >>> 0; c = (c + C) >>> 0; d = (d + D) >>> 0; e = (e + E) >>> 0
+  }
+  const out = new Uint8Array(20)
+  ;[a, b, c, d, e].forEach((v, i) => { out[i * 4] = v >>> 24; out[i * 4 + 1] = v >>> 16 & 255; out[i * 4 + 2] = v >>> 8 & 255; out[i * 4 + 3] = v & 255 })
+  return out
+}
+// express's default weak ETag: the body's length in hex and the start of its SHA-1 in base64.
+const weakEtag = (s) => { const b = utf8.encode(s); return `W/"${b.length.toString(16)}-${btoa(String.fromCharCode(...sha1(b))).slice(0, 27)}"` }
+// What mime-types' contentType() adds when res.set sets Content-Type: a charset for text types and JSON.
+function contentType(v) {
+  if (!v.includes('/')) throw new Note(`res.set("Content-Type", "${v}") looks the type up by file extension, which this page doesn't simulate. Write the full type, such as "application/json".`)
+  if (/;\s*charset=/i.test(v)) return v
+  const t = v.split(';')[0].trim().toLowerCase()
+  return /^text\/|^application\/(json|javascript)$/.test(t) ? `${v}; charset=utf-8` : v
+}
+// express's setCharset, used by res.send for strings: the type with charset=utf-8.
+function setCharset(v) {
+  const [type, ...params] = v.split(';').map((x) => x.trim()).filter(Boolean)
+  return [type.toLowerCase(), ...params.filter((p) => !/^charset=/i.test(p)).map((p) => p.replace(/^([^=]+)=/, (m, k) => k.toLowerCase() + '=')), 'charset=utf-8'].join('; ')
+}
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+function compilePath(path) {
+  if (typeof path !== 'string' || !path.startsWith('/')) throw new Note('Only route paths written as strings starting with "/" are simulated on this page.')
+  if (/[*{}()?+\\]/.test(path)) throw new Note(`The route path "${path}" uses path-to-regexp features this page doesn't simulate. Plain segments and :params are.`)
+  const keys = []
+  const src = path.replace(/\/$/, '').split('/').map((seg) => seg.replace(/:([A-Za-z_$][\w$]*)|[.$^|[\]]/g, (m, k) => { if (k) { keys.push(k); return '([^/]+?)' } return '\\' + m })).join('/')
+  return { keys, re: new RegExp(`^${src}\\/?$`, 'i'), prefix: new RegExp(`^${src}(?=\\/|$)`, 'i') }
+}
+const JSON_MW = Symbol('express.json')
+function makeExpress(run) {
+  function express() {
+    const stack = []
+    const route = (method) => (path, ...handlers) => {
+      run.check()
+      if (!handlers.length || handlers.some((h) => typeof h !== 'function')) throw new Note(`app.${method.toLowerCase()} needs a path and handler functions; other forms aren't simulated on this page.`)
+      stack.push({ kind: 'route', method, ...compilePath(path), path, handlers })
+      return app
+    }
+    const app = modelled({
+      get: route('GET'), post: route('POST'), put: route('PUT'), patch: route('PATCH'), delete: route('DELETE'), all: route('ALL'),
+      use(...a) {
+        const path = typeof a[0] === 'string' ? a.shift() : '/'
+        for (const fn of a) {
+          if (fn === JSON_MW) stack.push({ kind: 'json' })
+          else if (typeof fn === 'function') stack.push({ kind: 'use', ...compilePath(path === '/' ? '/' : path), path, fn })
+          else throw new Note('app.use with this argument isn\'t simulated on this page.')
+        }
+        return app
+      },
+      listen(...a) { const { api } = makeHttpServer(run, 'Express server', (req, sink) => handleExpress(run, stack, req, sink)); return api.listen(...a) },
+    }, 'app', run)
+    unprintable.add(app)
+    return app
+  }
+  express.json = (opts) => { if (opts && Object.keys(opts).length) throw new Note('express.json options aren\'t simulated on this page.'); return JSON_MW }
+  const mod = modelled(Object.assign(express, {}), 'express', run)
+  return { default: mod }
+}
+const ERROR_PAGE = (msg) => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>${msg}</pre>\n</body>\n</html>\n`
+function handleExpress(run, stack, reqInfo, sink) {
+  const [pathname, search = ''] = reqInfo.target.split('?')
+  const headersObj = Object.fromEntries(reqInfo.headers.map(([k, v]) => [k.toLowerCase(), v]))
+  // Express 5's "simple" query parser is node's querystring: an object without a prototype.
+  const query = Object.create(null)
+  for (const part of search.split('&').filter(Boolean)) {
+    const [k, v = ''] = part.split('=').map((x) => { try { return decodeURIComponent(x.replace(/\+/g, ' ')) } catch { return x } })
+    query[k] = k in query ? [].concat(query[k], v) : v
+  }
+  const closeFns = []
+  reqInfo.onClose(() => closeFns.forEach((f) => run.guard(f)()))
+  const req = modelled({
+    method: reqInfo.method, url: reqInfo.target, originalUrl: reqInfo.target, path: pathname, query, params: {}, body: undefined,
+    headers: headersObj,
+    get(name) { return headersObj[String(name).toLowerCase()] },
+    header(name) { return headersObj[String(name).toLowerCase()] },
+    on(ev, f) { if (ev !== 'close') throw new Note(`req.on("${ev}") isn't simulated on this page.`); closeFns.push(f); return req },
+    once(ev, f) { return req.on(ev, f) },
+  }, 'req', run)
+  unprintable.add(req)
+  const res = makeExpressRes(run, req, sink, closeFns)
+  res.setHeader('X-Powered-By', 'Express')
+  const mismatch = (err) => run.stop(`The handler for ${reqInfo.method} ${pathname} threw ${err?.name ?? 'an error'}${err?.message ? `: ${err.message}` : ''}. Express catches it, logs the stack trace on the server and answers 500 Internal Server Error with an HTML page showing that stack trace. This page doesn't simulate that answer, so the program stops here.`)
+  let i = 0
+  const next = (err) => {
+    if (run.stopped) return
+    if (err !== undefined && err !== 'route' && err !== 'router') return mismatch(err)
+    while (i < stack.length) {
+      const layer = stack[i++]
+      if (layer.kind === 'json') {
+        const ct = headersObj['content-type'] ?? ''
+        if (reqInfo.body != null && /^application\/json\b/i.test(ct)) {
+          let parsed
+          try { parsed = JSON.parse(reqInfo.body) } catch (e) { return run.stop(`express.json() couldn't parse the request body (${e.message}). Express answers 400 Bad Request with an HTML error page that shows a stack trace, which this page doesn't simulate.`) }
+          if (parsed === null || typeof parsed !== 'object') return run.stop('express.json() only accepts objects and arrays by default, and answers 400 with an HTML error page that shows a stack trace, which this page doesn\'t simulate.')
+          req.body = parsed
+        }
+        continue
+      }
+      if (layer.kind === 'use') { if (!layer.prefix.test(pathname)) continue; return call(layer.fn) }
+      if (layer.method !== 'ALL' && layer.method !== reqInfo.method) continue
+      const m = layer.re.exec(pathname)
+      if (!m) continue
+      const params = {}
+      layer.keys.forEach((k, j) => { try { params[k] = decodeURIComponent(m[j + 1]) } catch { params[k] = m[j + 1] } })
+      req.params = params
+      let h = 0
+      const routeNext = (err) => {
+        if (err === 'route' || (err === undefined && h >= layer.handlers.length)) return next()
+        if (err !== undefined) return next(err)
+        call(layer.handlers[h++], routeNext)
+      }
+      return routeNext()
+    }
+    // No route answered: express's final handler.
+    if (reqInfo.method === 'HEAD') return run.stop('HEAD requests aren\'t simulated on this page.')
+    const body = ERROR_PAGE(escapeHtml(`Cannot ${reqInfo.method} ${encodeURI(pathname)}`))
+    res.statusCode = 404
+    const head = [['X-Powered-By', 'Express'], ['Content-Security-Policy', "default-src 'none'"], ['X-Content-Type-Options', 'nosniff'], ['Content-Type', 'text/html; charset=utf-8'], ['Content-Length', String(byteLength(body))]]
+    sink.head(404, nodeResponseHead(404, head, {}), false); sink.chunk(body); sink.end()
+  }
+  const call = (fn, nx = next) => {
+    let ret
+    try { ret = fn(req, res, nx) } catch (e) { return e instanceof Note ? run.stop(e.message) : mismatch(e) }
+    if (ret && typeof ret.then === 'function') ret.then(null, (e) => e instanceof Note ? run.stop(e.message) : mismatch(e))
+  }
+  next()
+}
+function makeExpressRes(run, req, sink, closeFns) {
+  const headers = new Map()
+  let status = 200, started = false, finished = false, chunked = false
+  const startHead = (opts) => { started = true; sink.head(status, nodeResponseHead(status, [...headers.values()], opts), !!opts.chunked) }
+  const ensureOpen = (what) => { if (finished) throw new Note(`${what} after the response ended: node raises ERR_STREAM_WRITE_AFTER_END, which this page doesn't simulate.`) }
+  const res = {
+    get statusCode() { return status }, set statusCode(v) { status = v },
+    get headersSent() { return started },
+    get writableEnded() { return finished },
+    status(code) {
+      if (!Number.isInteger(code) || code < 100 || code > 999) throw new Note(`res.status(${JSON.stringify(code)}): Express 5 throws for a status code that isn't a whole number from 100 to 999, which this page doesn't simulate.`)
+      status = code; return res
+    },
+    setHeader(name, value) {
+      if (started) throw new Note('Setting a header after the response started: node throws ERR_HTTP_HEADERS_SENT, which this page doesn\'t simulate.')
+      headers.set(String(name).toLowerCase(), [String(name), Array.isArray(value) ? value.join(', ') : String(value)]); return res
+    },
+    getHeader(name) { return headers.get(String(name).toLowerCase())?.[1] },
+    removeHeader(name) { headers.delete(String(name).toLowerCase()) },
+    set(field, val) {
+      if (typeof field === 'object') { for (const [k, v] of Object.entries(field)) res.set(k, v); return res }
+      let v = String(val)
+      if (String(field).toLowerCase() === 'content-type') v = contentType(v)
+      return res.setHeader(field, v)
+    },
+    header(field, val) { return res.set(field, val) },
+    get(field) { return res.getHeader(field) },
+    json(obj) {
+      const body = JSON.stringify(obj)
+      if (!res.get('Content-Type')) res.set('Content-Type', 'application/json')
+      return res.send(body)
+    },
+    send(body) {
+      let chunk = body
+      switch (typeof chunk) {
+        case 'string':
+          res.setHeader('Content-Type', res.get('Content-Type') ? setCharset(res.get('Content-Type')) : 'text/html; charset=utf-8')
+          break
+        case 'boolean': case 'number': case 'object':
+          if (chunk === null) chunk = ''
+          else if (ArrayBuffer.isView(chunk)) throw new Note('Sending binary data isn\'t simulated on this page.')
+          else return res.json(chunk)
+          break
+      }
+      if (chunk !== undefined && typeof chunk !== 'string') chunk = String(chunk)
+      if (chunk !== undefined) {
+        res.setHeader('Content-Length', byteLength(chunk))
+        if (!res.get('ETag')) res.setHeader('ETag', weakEtag(chunk))
+      }
+      if (status === 204 || status === 304) { res.removeHeader('Content-Type'); res.removeHeader('Content-Length'); res.removeHeader('Transfer-Encoding'); chunk = '' }
+      return res.end(chunk)
+    },
+    sendStatus(code) {
+      const text = STATUS_TEXT[code] ?? String(code)
+      res.status(code); res.set('Content-Type', 'text/plain')
+      return res.send(text)
+    },
+    write(chunk) {
+      ensureOpen('res.write')
+      if (typeof chunk !== 'string') throw new Note('res.write with anything but a string isn\'t simulated on this page.')
+      if (!started) { chunked = !headers.has('content-length'); startHead({ chunked }) }
+      sink.chunk(chunk)
+      return true
+    },
+    end(chunk) {
+      ensureOpen('res.end')
+      if (chunk != null && typeof chunk !== 'string') throw new Note('res.end with anything but a string isn\'t simulated on this page.')
+      if (!started) startHead({ chunked: false, length: chunk ? byteLength(chunk) : 0 })
+      if (chunk) sink.chunk(chunk)
+      finished = true; sink.end()
+      setTimeout(() => closeFns.splice(0).forEach((f) => run.guard(f)()), 0)
+      return res
+    },
+    on(ev, f) { if (ev !== 'close' && ev !== 'finish') throw new Note(`res.on("${ev}") isn't simulated on this page.`); closeFns.push(f); return res },
+    once(ev, f) { return res.on(ev, f) },
+  }
+  const api = modelled(res, 'res', run)
+  unprintable.add(api)
+  return api
+}
+
+// ================================================================ tRPC: the real library, wrapped
+// Only two things differ from running under node: @trpc/server checks that it isn't running in a
+// browser (isServer: true says it's fine), and the client's links get the page's fetch and an
+// EventSource that uses it, instead of the browser's.
+const STACK_NOTE = '(stack trace: not simulated on this page)'
+function scrubStacks(text) {
+  let data
+  try { data = JSON.parse(text) } catch { return { text, changed: false } }
+  let changed = false
+  const walk = (v) => {
+    if (Array.isArray(v)) v.forEach(walk)
+    else if (v && typeof v === 'object') {
+      if (v.error?.data && typeof v.error.data.stack === 'string') { v.error.data.stack = STACK_NOTE; changed = true }
+      Object.values(v).forEach(walk)
+    }
+  }
+  walk(data)
+  return changed ? { text: JSON.stringify(data), changed } : { text, changed }
+}
+function makeTrpcServerModules(run, libs) {
+  const real = libs.server
+  const wrapBuilder = (b) => new Proxy(b, {
+    get(t, k, r) {
+      const v = Reflect.get(t, k, r)
+      if (k === 'create') return (opts) => v.call(t, { isServer: true, ...opts })
+      if (typeof v === 'function') return (...a) => { const out = v.apply(t, a); return out && typeof out === 'object' && 'create' in out ? wrapBuilder(out) : out }
+      return v
+    },
+  })
+  const server = { ...real, initTRPC: wrapBuilder(real.initTRPC) }
+  const standalone = modelled({
+    createHTTPServer(opts) {
+      run.check()
+      const allowed = new Set(['router', 'basePath', 'createContext', 'onError'])
+      for (const k of Object.keys(opts ?? {})) if (!allowed.has(k)) throw new Note(`The createHTTPServer option "${k}" isn't simulated on this page.`)
+      const { api } = makeHttpServer(run, 'tRPC server', (req, sink) => handleTrpc(run, libs, opts, req, sink))
+      return api
+    },
+  }, '@trpc/server/adapters/standalone', run)
+  return { server, standalone }
+}
+async function handleTrpc(run, libs, opts, reqInfo, sink) {
+  try {
+    const ac = new AbortController()
+    reqInfo.onClose(() => ac.abort())
+    const request = new Request(`http://${reqInfo.host}${reqInfo.target}`, {
+      method: reqInfo.method, headers: reqInfo.headers.filter(([k]) => !/^(host|connection|content-length)$/i.test(k)),
+      body: reqInfo.method === 'GET' || reqInfo.method === 'HEAD' ? undefined : reqInfo.body ?? undefined, signal: ac.signal,
+    })
+    const nodeReq = modelled({ method: reqInfo.method, url: reqInfo.target, headers: Object.fromEntries(reqInfo.headers.map(([k, v]) => [k.toLowerCase(), v])) }, 'req', run)
+    const response = await libs.fetchAdapter.fetchRequestHandler({
+      endpoint: opts.basePath ?? '/', req: request, router: opts.router,
+      createContext: opts.createContext ? ({ info }) => opts.createContext({ req: nodeReq, res: modelled({}, 'res', run), info }) : undefined,
+      onError: opts.onError ? (o) => run.guard(opts.onError)({ ...o, req: nodeReq }) : undefined,
+    })
+    if (run.stopped) return
+    const head = [...response.headers]
+    const type = response.headers.get('content-type') ?? ''
+    if (!response.body) { sink.head(response.status, nodeResponseHead(response.status, head, { length: 0 }), false); sink.end(); return }
+    if (/^application\/json/.test(type)) {
+      const { text, changed } = scrubStacks(await response.text())
+      if (run.stopped) return
+      sink.head(response.status, nodeResponseHead(response.status, head, { chunked: true }), true)
+      if (changed) sink.stackNote()
+      sink.chunk(text); sink.end(); return
+    }
+    sink.head(response.status, nodeResponseHead(response.status, head, { chunked: true }), true)
+    const reader = response.body.getReader()
+    reqInfo.onClose(() => reader.cancel().catch(() => {}))
+    const dec = new TextDecoder()
+    while (!sink.closed) {
+      const { value, done } = await reader.read().catch(() => ({ done: true }))
+      if (done || run.stopped) break
+      sink.chunk(dec.decode(value, { stream: true }))
+    }
+    sink.end()
+  } catch (e) { run.fail(e) }
+}
+function makeTrpcClientModule(run, libs, ES) {
+  const real = libs.client
+  const withFetch = (name) => (opts = {}) => real[name]({ ...opts, fetch: opts.fetch ?? run.fetch })
+  const mod = { ...real }
+  for (const n of ['httpBatchLink', 'httpLink', 'httpBatchStreamLink']) mod[n] = withFetch(n)
+  mod.httpSubscriptionLink = (opts = {}) => {
+    if (!opts.EventSource) throw new Note('httpSubscriptionLink without an EventSource option isn\'t simulated on this page. Node 24 has no global EventSource; pass one from the "eventsource" package, as the lesson does.')
+    return real.httpSubscriptionLink(opts)
+  }
+  for (const n of ['wsLink', 'createWSClient']) mod[n] = () => { throw new Note(`${n} (tRPC over WebSockets) isn't simulated on this page.`) }
+  mod.createTRPCClient = (opts) => { const c = real.createTRPCClient(opts); unprintable.add(c); return c }
+  return mod
+}
+function makeEventSourceModule(run, real) {
+  // An EventSource that isn't closed keeps node running: it reconnects whenever the stream ends.
+  class EventSource extends real.EventSource {
+    constructor(url, init = {}) {
+      super(url, { ...init, fetch: init.fetch ?? run.fetch })
+      this._release = run.hold(`events from ${url}, or for events.close()`)
+      run.cleanups.push(() => { try { super.close() } catch {} })
+    }
+    close() { super.close(); this._release?.() }
+  }
+  return { EventSource, ErrorEvent: real.ErrorEvent }
+}
+
+// ================================================================ gRPC (simulated), with real protobuf
+// @grpc/grpc-js 1.14.7: servers, clients and the four kinds of call, its status codes and error
+// messages, and the HTTP/2 frames of each call. Messages are encoded and decoded by the real
+// @grpc/proto-loader and protobufjs.
+const STATUS_NAMES = ['OK', 'CANCELLED', 'UNKNOWN', 'INVALID_ARGUMENT', 'DEADLINE_EXCEEDED', 'NOT_FOUND', 'ALREADY_EXISTS', 'PERMISSION_DENIED', 'RESOURCE_EXHAUSTED', 'FAILED_PRECONDITION', 'ABORTED', 'OUT_OF_RANGE', 'UNIMPLEMENTED', 'INTERNAL', 'UNAVAILABLE', 'DATA_LOSS', 'UNAUTHENTICATED']
+const Status = {}
+STATUS_NAMES.forEach((n, i) => { Status[n] = i; Status[i] = n })
+const GRPC_UA = 'grpc-node-js/1.14.7'
+// grpc-js's serverErrorToStatus.
+function serverErrorToStatus(error) {
+  if (error === null || typeof error !== 'object') throw new Note(`Passing ${JSON.stringify(error)} as a gRPC error isn't simulated on this page. Pass an object with code and details.`)
+  const status = { code: Status.UNKNOWN, details: 'message' in error ? error.message : 'Unknown Error' }
+  if ('code' in error && typeof error.code === 'number' && Number.isInteger(error.code)) {
+    status.code = error.code
+    if ('details' in error && typeof error.details === 'string') status.details = error.details
+  }
+  if (!(status.code in Status)) throw new Note(`gRPC status code ${status.code} isn't one of the 17 codes, and what grpc-js does with it isn't simulated on this page.`)
+  return status
+}
+// grpc-js's callErrorFromStatus. Its metadata isn't modelled.
+function callError(status, run) {
+  const e = new Error(`${status.code} ${Status[status.code]}: ${status.details}`)
+  e.code = status.code; e.details = status.details
+  e.metadata = metadataStub(run)
+  return e
+}
+function metadataStub(run) { const md = modelled({}, 'metadata', run); unprintable.add(md); return md }
+class Emitter {
+  constructor(run) { this.run = run; this.ls = new Map() }
+  on(ev, f) { if (!this.ls.has(ev)) this.ls.set(ev, []); this.ls.get(ev).push({ f }); return this }
+  addListener(ev, f) { return this.on(ev, f) }
+  once(ev, f) { if (!this.ls.has(ev)) this.ls.set(ev, []); this.ls.get(ev).push({ f, once: true }); return this }
+  off(ev, f) { const l = this.ls.get(ev); if (l) this.ls.set(ev, l.filter((x) => x.f !== f)); return this }
+  removeListener(ev, f) { return this.off(ev, f) }
+  listenerCount(ev) { return this.ls.get(ev)?.length ?? 0 }
+  emit(ev, ...a) {
+    const l = this.ls.get(ev) ?? []
+    if (ev === 'error' && !l.length) { this.run.fail(a[0]); return false }
+    this.ls.set(ev, l.filter((x) => !x.once))
+    for (const { f } of l) { if (this.run.stopped) return; try { f.apply(this, a) } catch (e) { this.run.fail(e); return } }
+    return l.length > 0
+  }
+}
+// A protobuf message annotated from its real bytes and the message's descriptor.
+function readVarint(b, i) { let v = 0n, s = 0n; for (;;) { const x = b[i++]; v |= BigInt(x & 127) << s; s += 7n; if (!(x & 128)) return [v, i] } }
+function annotate(bytes, desc) {
+  const fields = new Map((desc?.field ?? []).map((f) => [f.number, f]))
+  const parts = []
+  try {
+    for (let i = 0; i < bytes.length;) {
+      let tag; [tag, i] = readVarint(bytes, i)
+      const num = Number(tag >> 3n), wt = Number(tag & 7n), f = fields.get(num)
+      const name = f ? `${f.name}` : 'unknown to this side'
+      if (wt === 0) {
+        let v; [v, i] = readVarint(bytes, i)
+        let shown = v
+        if (/INT32|INT64|ENUM/.test(f?.type ?? '') && !/UINT|SINT/.test(f.type)) shown = BigInt.asIntN(64, v)
+        if (/SINT/.test(f?.type ?? '')) shown = (v >> 1n) ^ -(v & 1n)
+        if (f?.type === 'TYPE_BOOL') shown = v ? 'true' : 'false'
+        parts.push(`field ${num} (${name}) = ${shown}`)
+      } else if (wt === 2) {
+        let len; [len, i] = readVarint(bytes, i)
+        const sub = bytes.slice(i, i + Number(len)); i += Number(len)
+        parts.push(f?.type === 'TYPE_STRING' ? `field ${num} (${name}) = ${JSON.stringify(utf8d.decode(Uint8Array.from(sub)))}` : `field ${num} (${name}), ${sub.length} bytes`)
+      } else if (wt === 5) { parts.push(`field ${num} (${name}), 4 bytes`); i += 4 }
+      else if (wt === 1) { parts.push(`field ${num} (${name}), 8 bytes`); i += 8 }
+      else return null
+    }
+  } catch { return null }
+  return parts.length ? parts.join('; ') : 'no fields: every field has its default value, and proto3 doesn\'t send those'
+}
+const framed = (msg) => { const b = [...msg]; return [0, b.length >>> 24 & 255, b.length >>> 16 & 255, b.length >>> 8 & 255, b.length & 255, ...b] }
+const prefixNote = (msg, desc) => `5-byte prefix: not compressed, ${msg.length} byte${msg.length === 1 ? '' : 's'} follow. Message: ${annotate([...msg], desc) ?? 'not annotated'}.`
+
+function makeProtoLoader(run, col, P) {
+  const fileText = (name) => {
+    const n = String(name).replace(/^\.\//, '')
+    const f = col.sources.find((s) => s.file === n)
+    if (!f) { const e = new Error(`ENOENT: no such file or directory, open '${name}'`); e.code = 'ENOENT'; throw e }
+    return f.editor.value
+  }
+  function loadSync(filename, options = {}) {
+    run.check()
+    if (Array.isArray(filename)) throw new Note('Loading several .proto files at once isn\'t simulated on this page.')
+    if (options.includeDirs) throw new Note('The includeDirs option isn\'t simulated on this page.')
+    const text = fileText(filename)
+    if (/^\s*import\s/m.test(text)) throw new Note('.proto imports, such as Google\'s well-known types, aren\'t simulated on this page.')
+    const root = new P.pb.Root()
+    P.pb.parse(text, root, { keepCase: !!options.keepCase, alternateCommentMode: true })
+    root.resolveAll()
+    const def = P.pl.fromJSON(root.toJSON(), options)
+    for (const v of Object.values(def)) unprintable.add(v)
+    return def
+  }
+  return modelled({
+    loadSync,
+    load: (f, o) => new Promise((res, rej) => { try { res(loadSync(f, o)) } catch (e) { rej(e) } }),
+  }, '@grpc/proto-loader', run)
+}
+
+function makeGrpc(run) {
+  const INSECURE_CH = { insecure: true }, INSECURE_SRV = { insecureServer: true }
+  unprintable.add(INSECURE_CH); unprintable.add(INSECURE_SRV)
+  const parseTarget = (t) => {
+    const m = /^(?:dns:\/\/\/)?(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::\]|\[::1\]):(\d+)$/.exec(String(t))
+    if (!m) throw new Note(`The address "${t}" isn't simulated on this page. Use "localhost:<port>".`)
+    return Number(m[2])
+  }
+  const isServiceDef = (o) => o && typeof o === 'object' && Object.values(o).length > 0 && Object.values(o).every((m) => m && typeof m.path === 'string' && 'requestSerialize' in m)
+
+  class Server {
+    constructor(options) {
+      if (options && Object.keys(options).length) throw new Note('grpc.Server options aren\'t simulated on this page.')
+      this.handlers = new Map(); this.port = null; this.started = false
+      unprintable.add(this)
+      this.kind = 'grpc'
+    }
+    addService(service, implementation) {
+      run.check()
+      if (service === null || typeof service !== 'object' || implementation === null || typeof implementation !== 'object') throw new Error('addService() requires two objects as arguments')
+      if (!isServiceDef(service)) throw new Note('addService with this service definition isn\'t simulated on this page.')
+      for (const [name, def] of Object.entries(service)) {
+        let impl = def.originalName ? implementation[def.originalName] : undefined
+        if (impl === undefined) impl = implementation[name]
+        if (impl !== undefined && typeof impl?.bind !== 'function') throw new TypeError('implFn.bind is not a function')
+        this.handlers.set(def.path, { def, name, impl: impl?.bind(implementation) })
+      }
+    }
+    bindAsync(address, creds, callback) {
+      run.check()
+      if (creds !== INSECURE_SRV) throw new Note('Only grpc.ServerCredentials.createInsecure() is simulated on this page.')
+      if (typeof callback !== 'function') throw new Note('bindAsync without a callback isn\'t simulated on this page.')
+      const port = parseTarget(address)
+      run.listen(port, this, 'gRPC server')
+      this.port = port
+      setTimeout(run.guard(() => callback(null, port)), 0)
+    }
+    start() { throw new Note('server.start() is deprecated in grpc-js and isn\'t simulated on this page. It isn\'t needed: the server starts when bindAsync binds it.') }
+    forceShutdown() {
+      if (this.port != null) { run.unlisten(this.port); this.port = null }
+      for (const c of [...(this.live ?? [])]) c.kill()
+    }
+    tryShutdown(cb) { this.forceShutdown(); if (typeof cb === 'function') setTimeout(run.guard(() => cb()), 0) }
+    // A call arriving on stream `s`.
+    dispatch(s) {
+      const h = this.handlers.get(s.path)
+      if (!h) return s.respondStatus({ code: Status.UNIMPLEMENTED, details: `The server does not implement the method ${s.path}` })
+      if (!h.impl) return s.respondStatus({ code: Status.UNIMPLEMENTED, details: `The server does not implement the method ${h.name}` })
+      const { def } = h
+      ;(this.live ??= new Set()).add(s)
+      s.onDone = () => this.live.delete(s)
+      const decode = (bytes) => def.requestDeserialize(bytes)
+      const serverCall = new Emitter(run)
+      unprintable.add(serverCall)
+      serverCall.cancelled = false
+      serverCall.getPeer = () => { throw new Note('call.getPeer() isn\'t simulated on this page.') }
+      serverCall.sendMetadata = () => { throw new Note('Sending metadata isn\'t simulated on this page.') }
+      Object.defineProperty(serverCall, 'metadata', { get() { throw new Note('Request metadata isn\'t simulated on this page.') } })
+      let finished = false
+      const sendStatus = (st) => { if (finished) return; finished = true; s.respondStatus(st) }
+      const respond = (err, value) => {
+        if (finished || run.stopped) return
+        if (err) return sendStatus(serverErrorToStatus(err))
+        let bytes
+        try { bytes = def.responseSerialize(value) } catch { return sendStatus({ code: Status.INTERNAL, details: 'Error serializing response' }) }
+        s.respondMessage(bytes, def.responseType?.type)
+        sendStatus({ code: Status.OK, details: 'OK' })
+      }
+      if (def.responseStream) {
+        serverCall.write = (msg) => {
+          if (finished) throw new Note('Writing after call.end() isn\'t simulated on this page.')
+          let bytes
+          try { bytes = def.responseSerialize(msg) } catch { sendStatus({ code: Status.INTERNAL, details: 'Error serializing response' }); return false }
+          s.respondMessage(bytes, def.responseType?.type); return true
+        }
+        serverCall.end = () => sendStatus({ code: Status.OK, details: 'OK' })
+        const plainEmit = serverCall.emit.bind(serverCall)
+        serverCall.emit = (ev, ...a) => ev === 'error' ? (sendStatus(serverErrorToStatus(a[0])), true) : plainEmit(ev, ...a)
+        serverCall.destroy = () => { throw new Note('call.destroy() isn\'t simulated on this page. Use call.emit("error", { code, details }).') }
+      }
+      s.onCancel = () => { serverCall.cancelled = true; serverCall.emit('cancelled', 'cancelled') }
+      if (def.requestStream) {
+        s.onMessage = (bytes) => serverCall.emit('data', decode(bytes))
+        s.onHalfClose = () => serverCall.emit('end')
+        serverCall[Symbol.asyncIterator] = () => { throw new Note('Reading a request stream with for await isn\'t simulated on this page. Use call.on("data").') }
+      } else {
+        serverCall.request = decode(s.firstMessage)
+      }
+      try { def.responseStream ? h.impl(serverCall) : h.impl(serverCall, run.guard(respond)) }
+      catch (e) {
+        if (e instanceof Note) return run.stop(e.message)
+        sendStatus({ code: Status.UNKNOWN, details: 'Unknown error' })
+      }
+      if (def.requestStream) s.flushPending()
+    }
+  }
+
+  // One HTTP/2 connection from a client to a server; each call is a stream on it.
+  class Channel {
+    constructor(target) { this.target = String(target); this.port = parseTarget(target); this.next = 1; this.closed = false }
+    open(def) {
+      if (this.closed) throw new Note('Calling a method after client.close() isn\'t simulated on this page. grpc-js fails the call.')
+      const entry = run.ports.get(this.port)
+      if (!entry) throw new Note(`Nothing in this program is listening on port ${this.port}. grpc-js would fail the call with 14 UNAVAILABLE after trying to connect, which this page doesn't simulate.`)
+      if (entry.server.kind !== 'grpc') throw new Note(`Port ${this.port} is an HTTP/1.1 server. A gRPC client talking to it isn't simulated on this page.`)
+      return makeStream(this, entry.server, def)
+    }
+  }
+  function makeStream(ch, server, def) {
+    const id = ch.next; ch.next += 2
+    const item = run.wire.add({ type: 'h2', id, frames: [], done: false })
+    const frame = (f) => { item.frames.push(f); run.wire.update(); run.touch() }
+    const release = run.hold(`the answer to ${def.path}`)
+    frame({ dir: 'c', kind: 'HEADERS', headers: [[':authority', ch.target.replace(/^dns:\/\/\//, '')], [':method', 'POST'], [':path', def.path], [':scheme', 'http'], ['grpc-accept-encoding', 'identity,deflate,gzip'], ['accept-encoding', 'identity'], ['user-agent', GRPC_UA], ['content-type', 'application/grpc'], ['te', 'trailers']] })
+    let headersSent = false, ended = false, clientClosed = false
+    const pendingIn = []
+    // What reaches the client, in the order the server sent it, each a little later.
+    const toClient = []
+    const sendToClient = (f) => { toClient.push(f); if (toClient.length === 1) setTimeout(drain, 0) }
+    const drain = () => { while (toClient.length) { if (run.stopped) return; toClient[0](); toClient.shift() } }
+    const s = {
+      path: def.path,
+      firstMessage: null,
+      client: null, // set by the caller: { message(bytes), status(st) }
+      onMessage: null, onHalfClose: null, onCancel: null, onDone: null,
+      // client → server
+      sendMessage(bytes, end) {
+        frame({ dir: 'c', kind: 'DATA', end, bytes: framed(bytes), ann: prefixNote(bytes, def.requestType?.type) })
+        if (s.firstMessage === null && !def.requestStream) s.firstMessage = bytes
+        else pendingIn.push(['m', bytes])
+        if (end) { clientClosed = true; pendingIn.push(['end']) }
+      },
+      halfClose() { if (clientClosed) return; clientClosed = true; frame({ dir: 'c', kind: 'DATA', end: true, bytes: [] }); pendingIn.push(['end']); s.flushPending() },
+      flushPending() {
+        if (!s.onMessage) return
+        while (pendingIn.length) { const [k, b] = pendingIn.shift(); if (run.stopped) return; k === 'm' ? s.onMessage(b) : s.onHalfClose?.() }
+      },
+      // server → client
+      respondMessage(bytes, desc) {
+        if (ended) return
+        if (!headersSent) { headersSent = true; frame({ dir: 's', kind: 'HEADERS', headers: [[':status', '200'], ['content-type', 'application/grpc+proto'], ['grpc-accept-encoding', 'identity,deflate,gzip'], ['grpc-encoding', 'identity'], ['date', new Date().toUTCString()]] }) }
+        frame({ dir: 's', kind: 'DATA', bytes: framed(bytes), ann: prefixNote(bytes, desc) })
+        const copy = Uint8Array.from(bytes)
+        sendToClient(() => s.client.message(copy))
+      },
+      respondStatus(st) {
+        if (ended) return
+        ended = true; item.done = true
+        const msg = encodeURI(st.details)
+        if (headersSent) frame({ dir: 's', kind: 'HEADERS', end: true, trailers: true, headers: [['grpc-status', String(st.code)], ['grpc-message', msg]] })
+        else frame({ dir: 's', kind: 'HEADERS', end: true, headers: [[':status', '200'], ['grpc-status', String(st.code)], ['grpc-message', msg], ['content-type', 'application/grpc+proto'], ['date', new Date().toUTCString()]] })
+        s.onDone?.()
+        sendToClient(() => { release(); s.client.status(st) })
+      },
+      kill() { if (!ended) run.stop(`The server was shut down while ${def.path} was still running. grpc-js then cancels the call, which this page doesn't simulate.`) },
+      deliver() { setTimeout(() => { if (!run.stopped) server.dispatch(s) }, 0) },
+    }
+    return s
+  }
+
+  // A call that fails in the client before anything is sent (its request can't be encoded).
+  function localStream(run) {
+    const s = { client: null, respondStatus(st) { setTimeout(() => { if (!run.stopped) s.client.status(st) }, 0) } }
+    return s
+  }
+  // Client-side call objects.
+  function decodeResponse(def, bytes) { return def.responseDeserialize(bytes) }
+  function serializeOrStatus(def, msg) {
+    try { return { bytes: def.requestSerialize(msg) } }
+    catch (e) { return { status: { code: Status.INTERNAL, details: `Request message serialization failure: ${e?.message ?? e}` } } }
+  }
+  function checkArgs(rest, needCallback) {
+    const cb = rest.at(-1)
+    if (needCallback && typeof cb !== 'function') throw new Note('Calling a method without a callback isn\'t simulated on this page.')
+    if (rest.length > (needCallback ? 1 : 0)) throw new Note('Passing metadata or call options isn\'t simulated on this page.')
+    return cb
+  }
+  function makeClientConstructor(methods, serviceName) {
+    class ServiceClientImpl {
+      constructor(address, credentials, options) {
+        run.check()
+        if (credentials !== INSECURE_CH) throw new Note('Only grpc.credentials.createInsecure() is simulated on this page.')
+        if (options && Object.keys(options).length) throw new Note('Client options aren\'t simulated on this page.')
+        Object.defineProperty(this, '_channel', { value: new Channel(address) })
+        unprintable.add(this)
+      }
+      close() { this._channel.closed = true }
+      getChannel() { throw new Note('client.getChannel() isn\'t simulated on this page.') }
+      waitForReady() { throw new Note('client.waitForReady() isn\'t simulated on this page.') }
+    }
+    for (const [name, def] of Object.entries(methods)) {
+      let fn
+      if (!def.requestStream && !def.responseStream) fn = function (request, ...rest) {
+        const callback = checkArgs(rest, true)
+        const call = new Emitter(run); unprintable.add(call)
+        call.cancel = () => { throw new Note('call.cancel() isn\'t simulated on this page.') }
+        call.getPeer = () => { throw new Note('call.getPeer() isn\'t simulated on this page.') }
+        const enc = serializeOrStatus(def, request)
+        const s = enc.status ? localStream(run) : this._channel.open(def)
+        let response = null
+        const done = (st) => {
+          if (st.code === Status.OK) {
+            if (response === null) run.guard(callback)(callError({ code: Status.UNIMPLEMENTED, details: 'No message received' }, run))
+            else run.guard(callback)(null, response)
+          } else run.guard(callback)(callError(st, run))
+          if (!run.stopped) call.emit('status', { code: st.code, details: st.details, metadata: metadataStub(run) })
+        }
+        s.client = { message: (b) => { response = decodeResponse(def, b) }, status: done }
+        if (enc.status) { s.respondStatus(enc.status); return call }
+        s.sendMessage(enc.bytes, true)
+        s.deliver()
+        return call
+      }
+      else if (!def.requestStream && def.responseStream) fn = function (request, ...rest) {
+        checkArgs(rest, false)
+        const enc = serializeOrStatus(def, request)
+        const s = enc.status ? localStream(run) : this._channel.open(def)
+        const call = makeReadable(def, s)
+        if (enc.status) { s.respondStatus(enc.status); return call }
+        s.sendMessage(enc.bytes, true)
+        s.deliver()
+        return call
+      }
+      else if (def.requestStream && !def.responseStream) fn = function (...rest) {
+        const callback = checkArgs(rest, true)
+        const s = this._channel.open(def)
+        const call = makeWritable(def, s)
+        let response = null
+        s.client = {
+          message: (b) => { response = decodeResponse(def, b) },
+          status: (st) => {
+            if (st.code === Status.OK) response === null ? run.guard(callback)(callError({ code: Status.UNIMPLEMENTED, details: 'No message received' }, run)) : run.guard(callback)(null, response)
+            else run.guard(callback)(callError(st, run))
+            if (!run.stopped) call.emit('status', { code: st.code, details: st.details, metadata: metadataStub(run) })
+          },
+        }
+        s.deliver()
+        return call
+      }
+      else fn = function (...rest) {
+        checkArgs(rest, false)
+        const s = this._channel.open(def)
+        const call = makeReadable(def, s)
+        Object.assign(call, writableMethods(def, s))
+        s.deliver()
+        return call
+      }
+      ServiceClientImpl.prototype[name] = fn
+      if (def.originalName && !ServiceClientImpl.prototype[def.originalName]) ServiceClientImpl.prototype[def.originalName] = fn
+    }
+    ServiceClientImpl.service = methods
+    ServiceClientImpl.serviceName = serviceName
+    return ServiceClientImpl
+  }
+  function makeReadable(def, s) {
+    const call = new Emitter(run); unprintable.add(call)
+    call.cancel = () => { throw new Note('call.cancel() isn\'t simulated on this page.') }
+    call.getPeer = () => { throw new Note('call.getPeer() isn\'t simulated on this page.') }
+    const queue = [], waiting = []
+    let finished = false, failure = null
+    s.client = {
+      message: (b) => { const v = decodeResponse(def, b); call.emit('data', v); if (waiting.length) waiting.shift()({ value: v, done: false }); else queue.push(v) },
+      status: (st) => {
+        const status = { code: st.code, details: st.details, metadata: metadataStub(run) }
+        if (st.code === Status.OK) {
+          call.emit('status', status); if (run.stopped) return
+          finished = true; call.emit('end')
+        } else {
+          failure = callError(st, run)
+          if (waiting.length || call.iterating) { call.emit('status', status) }
+          else { call.emit('error', failure); if (run.stopped) return; call.emit('status', status) }
+        }
+        while (waiting.length) { const w = waiting.shift(); failure ? w(Promise.reject(failure)) : w({ value: undefined, done: true }) }
+      },
+    }
+    call[Symbol.asyncIterator] = () => {
+      call.iterating = true
+      return {
+        next: () => queue.length ? Promise.resolve({ value: queue.shift(), done: false })
+          : failure ? Promise.reject(failure) : finished ? Promise.resolve({ value: undefined, done: true })
+          : new Promise((r) => waiting.push(r)),
+        return: () => Promise.resolve({ value: undefined, done: true }),
+      }
+    }
+    return call
+  }
+  function writableMethods(def, s) {
+    let pending = null
+    return {
+      write(msg) {
+        const enc = serializeOrStatus(def, msg)
+        if (enc.status) throw new Note(`The message couldn't be encoded (${enc.status.details}); what grpc-js does then isn't simulated on this page.`)
+        if (pending) s.sendMessage(pending, false)
+        pending = enc.bytes
+        queueMicrotask(() => { if (pending === enc.bytes) { pending = null; s.sendMessage(enc.bytes, false); s.flushPending() } })
+        return true
+      },
+      end() {
+        if (pending) { const b = pending; pending = null; s.sendMessage(b, true); s.flushPending() }
+        else s.halfClose()
+      },
+    }
+  }
+  function makeWritable(def, s) {
+    const call = new Emitter(run); unprintable.add(call)
+    Object.assign(call, writableMethods(def, s))
+    call.cancel = () => { throw new Note('call.cancel() isn\'t simulated on this page.') }
+    return call
+  }
+
+  function loadPackageDefinition(def) {
+    const result = {}
+    for (const [full, value] of Object.entries(def)) {
+      const parts = full.split('.')
+      let cur = result
+      for (const p of parts.slice(0, -1)) cur = cur[p] ??= {}
+      const name = parts.at(-1)
+      cur[name] = 'format' in value ? value : makeClientConstructor(value, name)
+    }
+    return result
+  }
+  const unsupported = (n) => () => { throw new Note(`grpc.${n} isn't simulated on this page.`) }
+  return modelled({
+    Server, status: Status,
+    credentials: modelled({ createInsecure: () => INSECURE_CH, createSsl: unsupported('credentials.createSsl') }, 'grpc.credentials', run),
+    ServerCredentials: modelled({ createInsecure: () => INSECURE_SRV, createSsl: unsupported('ServerCredentials.createSsl') }, 'grpc.ServerCredentials', run),
+    loadPackageDefinition, makeClientConstructor, Metadata: unsupported('Metadata'),
+  }, '@grpc/grpc-js', run)
+}
+
+// ================================================================ running a column's program
+// Names a browser has but node doesn't: using one in the program fails as node would, with a
+// ReferenceError. They're declared after the program's last line and never initialised.
+const BROWSER_ONLY = ['window', 'document', 'location', 'history', 'alert', 'prompt', 'confirm', 'localStorage', 'sessionStorage', 'XMLHttpRequest', 'EventSource', 'self', 'name', 'status', 'origin', 'opener', 'parent', 'frames', 'screen', 'open', 'close', 'print', 'stop', 'find', 'focus', 'blur', 'event']
+const AsyncFunction = (async function () {}).constructor
+async function prepareModule(code, file) {
+  const A = await loadAcorn()
+  let ast
+  try { ast = A.parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) }
+  catch (e) { throw new Note(`node would refuse to run ${file}: it isn't valid JavaScript (${String(e.message).replace(/ \(\d+:\d+\)$/, '')}, line ${e.loc?.line}).`) }
+  const edits = [], specs = [], declared = new Set()
+  const names = (p) => { if (!p) return; if (p.type === 'Identifier') declared.add(p.name); else if (p.type === 'ObjectPattern') p.properties.forEach((q) => names(q.type === 'RestElement' ? q.argument : q.value)); else if (p.type === 'ArrayPattern') p.elements.forEach(names); else if (p.type === 'RestElement') names(p.argument); else if (p.type === 'AssignmentPattern') names(p.left) }
+  const walk = (n) => {
+    if (!n || typeof n.type !== 'string') return
+    if (n.type === 'ImportExpression') throw new Note('import() isn\'t simulated on this page.')
+    if (n.type === 'MetaProperty' && n.meta.name === 'import') throw new Note('import.meta isn\'t simulated on this page.')
+    for (const k in n) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v) }
+  }
+  walk(ast)
+  for (const n of ast.body) {
+    if (n.type === 'ImportDeclaration') {
+      const spec = n.source.value; specs.push(spec)
+      const s = JSON.stringify(spec), parts = []
+      for (const sp of n.specifiers) {
+        declared.add(sp.local.name)
+        if (sp.type === 'ImportNamespaceSpecifier') parts.push(`const ${sp.local.name} = __import(${s}, null);`)
+        else if (sp.type === 'ImportDefaultSpecifier') parts.push(`const ${sp.local.name} = __import(${s}, "default");`)
+        else parts.push(`const ${sp.local.name} = __import(${s}, ${JSON.stringify(sp.imported.name ?? sp.imported.value)});`)
+      }
+      if (!n.specifiers.length) parts.push(`__import(${s}, null);`)
+      edits.push({ start: n.start, end: n.end, text: parts.join(' ') })
+    } else if (n.type === 'ExportNamedDeclaration') {
+      if (n.source) throw new Note('Re-exporting from another module isn\'t simulated on this page.')
+      if (n.declaration) edits.push({ start: n.start, end: n.declaration.start, text: '' })
+      else edits.push({ start: n.start, end: n.end, text: '' })
+    } else if (n.type === 'ExportDefaultDeclaration') edits.push({ start: n.start, end: n.declaration.start, text: 'void ' })
+    else if (n.type === 'ExportAllDeclaration') throw new Note('Re-exporting from another module isn\'t simulated on this page.')
+    if (n.type === 'VariableDeclaration') n.declarations.forEach((d) => names(d.id))
+    if ((n.type === 'FunctionDeclaration' || n.type === 'ClassDeclaration') && n.id) declared.add(n.id.name)
+    if (n.type === 'ExportNamedDeclaration' && n.declaration) {
+      const d = n.declaration
+      if (d.type === 'VariableDeclaration') d.declarations.forEach((x) => names(x.id)); else if (d.id) declared.add(d.id.name)
+    }
+  }
+  let out = code
+  for (const e of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.text + out.slice(e.end)
+  const shadow = BROWSER_ONLY.filter((n) => !declared.has(n))
+  return { js: `"use strict";${out}\n;return;let ${shadow.join(', ')};`, specs, shadow: new Set(shadow) }
+}
+const NODE_BUILTIN = /^node:|^(fs|path|http|https|http2|net|os|url|util|events|stream|crypto|child_process|worker_threads|buffer|timers|readline|zlib|dns|tls|assert)(\/|$)/
+const LIBS_FOR = {
+  '@trpc/server': 'trpc', '@trpc/server/adapters/standalone': 'trpc', '@trpc/client': 'trpc', zod: 'zod', eventsource: 'es',
+  '@grpc/grpc-js': 'proto', '@grpc/proto-loader': 'proto', express: null,
+}
+async function loadLibs(specs, con) {
+  for (const s of specs) {
+    if (NODE_BUILTIN.test(s)) throw new Note(`Importing node's "${s}" module isn't simulated on this page.`)
+    if (!(s in LIBS_FOR)) throw new Note(`Importing "${s}" isn't simulated on this page. The packages this page has are: ${Object.keys(LIBS_FOR).join(', ')}.`)
+  }
+  const want = new Set(specs.map((s) => LIBS_FOR[s]).filter(Boolean))
+  if (specs.includes('@trpc/server') || specs.includes('@trpc/client')) want.add('trpc')
+  const libs = {}
+  const jobs = []
+  if (want.has('trpc')) { if (!loadedOnce.trpc) con.info(`Loading @trpc/server and @trpc/client ${V.trpc}…`); jobs.push(loadTrpc().then((m) => { libs.trpc = m; loadedOnce.trpc = true })) }
+  if (want.has('zod')) jobs.push(loadZod().then((m) => { libs.zod = m }))
+  if (want.has('es')) jobs.push(loadEventSource().then((m) => { libs.es = m }))
+  if (want.has('proto')) { if (!loadedOnce.proto) con.info(`Loading @grpc/proto-loader ${V.protoLoader} and protobufjs ${V.protobuf}…`); jobs.push(loadProto().then((m) => { libs.proto = m; loadedOnce.proto = true })) }
+  jobs.push(loadInspect().then((m) => { nodeUtil = m }))
+  try { await withTimeout(Promise.all(jobs), 60000, 'the libraries') }
+  catch (e) { if (e instanceof LoadError) throw e; throw new LoadError('Could not load the libraries from the CDN. Check your connection and run again.') }
+  return libs
+}
+const loadedOnce = {}
+const REAL_LIBS = new Set(['@trpc/server', '@trpc/client', 'zod', 'eventsource'])
+function makeModules(run, col, libs) {
+  const cache = new Map()
+  const build = (spec) => {
+    switch (spec) {
+      case 'express': return makeExpress(run)
+      case '@trpc/server': return makeTrpcServerModules(run, libs.trpc).server
+      case '@trpc/server/adapters/standalone': return makeTrpcServerModules(run, libs.trpc).standalone
+      case '@trpc/client': return makeTrpcClientModule(run, libs.trpc)
+      case 'zod': return libs.zod
+      case 'eventsource': return makeEventSourceModule(run, libs.es)
+      case '@grpc/grpc-js': return makeGrpc(run)
+      case '@grpc/proto-loader': return makeProtoLoader(run, col, libs.proto)
+    }
+  }
+  return (spec, name) => {
+    if (!cache.has(spec)) cache.set(spec, build(spec))
+    const mod = cache.get(spec)
+    if (name === null) return mod
+    let has = false
+    try { has = name in mod } catch {}
+    if (!has) throw new Note(REAL_LIBS.has(spec)
+      ? `"${spec}" has no export named "${name}", so node would refuse to run the file (SyntaxError: The requested module '${spec}' does not provide an export named '${name}').`
+      : `"${name}" from "${spec}" isn't simulated on this page.`)
+    return mod[name]
+  }
+}
+function makeTimers(run) {
+  const add = (h, kind) => { run.timers.set(h, kind); run.touch(); return h }
+  const api = {
+    setTimeout(cb, ms, ...a) {
+      if (typeof cb !== 'function') throw new Note('setTimeout with something other than a function isn\'t simulated on this page.')
+      const h = setTimeout(() => { run.timers.delete(h); run.touch(); run.guard(cb)(...a) }, ms); return add(h, 'timeout')
+    },
+    setInterval(cb, ms, ...a) {
+      if (typeof cb !== 'function') throw new Note('setInterval with something other than a function isn\'t simulated on this page.')
+      const h = setInterval(() => { run.touch(); run.guard(cb)(...a) }, ms); return add(h, 'interval')
+    },
+    setImmediate(cb, ...a) { const h = setTimeout(() => { run.timers.delete(h); run.guard(cb)(...a) }, 0); return add(h, 'timeout') },
+    clearTimeout(h) { clearTimeout(h); run.timers.delete(h) },
+    clearInterval(h) { clearInterval(h); run.timers.delete(h) },
+    clearImmediate(h) { clearTimeout(h); run.timers.delete(h) },
+  }
+  return api
+}
+function makeConsole(run) {
+  const say = (kind) => (...a) => run.print(kind, a)
+  const notSim = (k) => () => { if (!run.stopped) run.con.note(`Playground: console.${k} isn't simulated on this page.`) }
+  const c = { log: say('log'), info: say('log'), debug: say('log'), warn: say('warn'), error: say('error'), dir: (v) => run.print('log', [v]) }
+  for (const k of ['table', 'trace', 'group', 'groupEnd', 'time', 'timeEnd', 'timeLog', 'count', 'assert', 'clear']) c[k] = notSim(k)
+  return c
+}
+function makeProcess(run) {
+  const env = new Proxy({}, { ownKeys() { throw new Note('Listing process.env isn\'t simulated on this page.') } })
+  return modelled({
+    env, argv: ['/usr/bin/node', '/playground/app'], platform: 'linux', version: NODE_VERSION, exitCode: undefined,
+    exit(code) { run.finish({ exit: code ?? 0 }); throw new Note('process.exit') },
+    cwd: () => '/playground',
+    on() { throw new Note('process events aren\'t simulated on this page.') },
+    nextTick() { throw new Note('process.nextTick isn\'t simulated on this page.') },
+  }, 'process', run)
+}
+// The program runs until node would exit: its code has finished, and nothing is left that keeps
+// node running (a listening server, a request in progress, a timer).
+async function runProgram(col, entry, lang) {
+  const con = col.con
+  let code = entry.editor.value
+  if (lang === 'ts') {
+    const { ts } = await loadTypeScript()
+    code = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: false }, reportDiagnostics: false }).outputText
+  }
+  const prep = await prepareModule(code, entry.file)
+  const libs = await loadLibs(prep.specs, con)
+  const run = new Run(col)
+  col.run = run
+  run.fetch = makeFetch(run)
+  const T = makeTimers(run)
+  const importer = makeModules(run, col, libs)
+  const consoleApi = makeConsole(run)
+  const proc = makeProcess(run)
+  const gThis = new Proxy(window, {
+    get(t, k) {
+      if (k === 'fetch') return run.fetch
+      if (k === 'console') return consoleApi
+      if (k === 'process') return proc
+      if (k in T) return T[k]
+      if (typeof k === 'string' && prep.shadow.has(k)) return undefined
+      const v = Reflect.get(t, k); return typeof v === 'function' && !/^[A-Z]/.test(k) ? v.bind(t) : v
+    },
+  })
+  const BufferNote = new Proxy(function Buffer() {}, { get(t, k) { if (typeof k === 'symbol' || k === 'prototype' || k === 'name') return Reflect.get(t, k); throw new Note('Buffer isn\'t simulated on this page.') }, apply() { throw new Note('Buffer isn\'t simulated on this page.') }, construct() { throw new Note('Buffer isn\'t simulated on this page.') } })
+  const globals = {
+    console: consoleApi, fetch: run.fetch, process: proc, Buffer: BufferNote, globalThis: gThis, global: gThis,
+    WebSocket: function WebSocket() { throw new Note('WebSocket isn\'t simulated on this page.') },
+    __import: (s, n) => importer(s, n),
+    ...T,
+  }
+  liveRuns.add(run)
+  let topDone = false, topError = null
+  try {
+    const fn = new AsyncFunction(...Object.keys(globals), prep.js + `\n//# sourceURL=${run.tag}`)
+    fn(...Object.values(globals)).then(() => { topDone = true; run.touch() }, (e) => { topDone = true; topError = e; run.fail(e) })
+    let idleSince = null
+    while (!run.stopped) {
+      await Promise.race([run.done, sleep(25)])
+      if (run.stopped) break
+      const now = performance.now()
+      const busy = run.holds.size > 0 || run.timers.size > 0
+      if (!busy && topDone) {
+        idleSince ??= now
+        if (run.ports.size === 0 && now - idleSince > 60) { run.finish({ ok: true }); break }
+        if (run.ports.size > 0 && now - idleSince > 400) {
+          const which = [...run.ports.entries()].map(([p, e]) => `the ${e.what} on port ${p}`).join(' and ')
+          run.stop(`The program has done all its work, but ${which} ${run.ports.size > 1 ? 'are' : 'is'} still listening, so node keeps running until you stop it (Ctrl+C). This page stopped it here.`)
+          break
+        }
+      } else if (!busy && !topDone) {
+        idleSince ??= now
+        if (run.ports.size === 0 && now - idleSince > 400) { run.stop('The top-level code is waiting for something that can never happen: nothing else is pending. Node exits with code 13 and the warning "Detected unsettled top-level await".'); break }
+        if (run.ports.size > 0 && now - run.last > IDLE_LIMIT_MS) { run.stop(`Nothing happened for ${IDLE_LIMIT_MS / 1000} seconds: the top-level code is still waiting, and node would keep running because a server is listening. This page stopped it.`); break }
+      } else idleSince = null
+      if (busy && now - run.last > IDLE_LIMIT_MS) {
+        const what = [...run.holds].map((h) => h.what)[0] ?? 'a timer'
+        run.stop(`Nothing happened for ${IDLE_LIMIT_MS / 1000} seconds: the program is still waiting for ${what}. Node would keep waiting; this page stopped it.`)
+        break
+      }
+      if (now - run.t0 > RUN_LIMIT_MS) { run.stop(`The program was still running after ${RUN_LIMIT_MS / 1000} seconds. This page stopped it.`); break }
+    }
+  } finally { setTimeout(() => liveRuns.delete(run), 15000) }
+  const result = await run.done
+  run.wire.update()
+  if (result.error) {
+    const e = result.error
+    if (e instanceof Note) { if (e.message !== 'process.exit') con.note(`Playground: ${e.message}`) }
+    else {
+      if (e instanceof ReferenceError) { const m = /^Cannot access '([^']+)' before initialization$/.exec(e.message); if (m && prep.shadow.has(m[1])) e.message = `${m[1]} is not defined` }
+      con.note('The program stopped with an uncaught exception. Node prints it with a stack trace, which this page doesn\'t simulate. The error was:')
+      con.err(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${nodeUtil ? nodeUtil.inspect(e) : String(e)}`)
+    }
+  } else if (result.note) con.note(`Playground: ${result.note}`)
+}
+
+// ================================================================ tsc, the real one
+// TypeScript 6.0.3's own executeCommandLine runs against an in-memory /playground folder with the
+// declaration files of every package the lessons import, so every error is printed by tsc itself.
+const TS_LIB_DIR = '/playground/node_modules/typescript/lib'
+const TSCONFIG = document.getElementById('cfg-tsconfig').textContent + '\n'
+const PACKAGE_JSON = document.getElementById('cfg-package').textContent + '\n'
+const TYPE_PACKAGES = [
+  ['@types/node', V.typesNode, /\.d\.ts$/], ['undici-types', V.undici, /\.d\.ts$/],
+  ['@types/express', '5.0.6', /\.d\.ts$/], ['@types/express-serve-static-core', '5.1.3', /\.d\.ts$/], ['@types/serve-static', '2.2.0', /\.d\.ts$/],
+  ['@types/body-parser', '2.2.0', /\.d\.ts$/], ['@types/qs', '6.15.1', /\.d\.ts$/], ['@types/range-parser', '1.2.7', /\.d\.ts$/],
+  ['@types/send', '1.2.1', /\.d\.ts$/], ['@types/connect', '3.4.38', /\.d\.ts$/], ['@types/http-errors', '2.0.5', /\.d\.ts$/],
+  ['@trpc/server', V.trpc, /\.d\.mts$/], ['@trpc/client', V.trpc, /\.d\.mts$/], ['zod', V.zod, /\.d\.cts$/], ['eventsource', V.es, /\.d\.ts$/],
+]
+async function fetchText(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return r.text() }
+async function loadTscFiles(tsReady) {
+  const files = new Map()
+  const list = async (pkg) => JSON.parse(await fetchText(`https://data.jsdelivr.com/v1/packages/npm/${pkg}?structure=flat`)).files.map((f) => f.name)
+  await Promise.all(TYPE_PACKAGES.map(async ([name, ver, re]) => {
+    const names = (await list(`${name}@${ver}`)).filter((n) => (re.test(n) && !/^\/ts\d/.test(n) && !/^\/src\//.test(n)) || n === '/package.json')
+    await Promise.all(names.map(async (n) => files.set(`/playground/node_modules/${name}${n}`, await fetchText(`${CDN}${name}@${ver}${n}`))))
+  }))
+  const ts = await tsReady
+  const refs = (text) => [...text.matchAll(/^\/\/\/\s*<reference\s+lib\s*=\s*["']([^"']+)["']/gm)].map((m) => m[1].toLowerCase())
+  const seen = new Set()
+  let todo = [...JSON.parse(TSCONFIG).compilerOptions.lib.map((l) => l.toLowerCase()), ...[...files.values()].flatMap(refs)]
+  while (todo.length) {
+    const names = [...new Set(todo)].filter((n) => !seen.has(n)); todo = []
+    names.forEach((n) => seen.add(n))
+    const texts = await Promise.all(names.map(async (n) => {
+      const file = ts.libMap.get(n)
+      if (!file) return ''
+      const text = await fetchText(`${CDN}typescript@${V.ts}/lib/${file}`)
+      files.set(`${TS_LIB_DIR}/${file}`, text)
+      return text
+    }))
+    for (const t of texts) todo.push(...refs(t))
+  }
+  return files
+}
+let tsLoaded = false
+const loadTypeScript = once(async () => {
+  try {
+    const tsReady = import(`${CDN}typescript@${V.ts}/+esm`).then((m) => m.default ?? m)
+    const [ts, files] = await withTimeout(Promise.all([tsReady, loadTscFiles(tsReady)]), 90000, 'TypeScript')
+    tsLoaded = true
+    return { ts, files }
+  } catch (e) { throw e instanceof LoadError ? e : new LoadError(`Could not load TypeScript ${V.ts} and the type declarations from jsDelivr. Check your connection and run again.`) }
+})
+function runTsc(ts, base, project) {
+  const files = new Map(base)
+  for (const [name, text] of Object.entries(project.files)) files.set('/playground/' + name, text)
+  const dirs = new Set(['/'])
+  for (const p of files.keys()) { let d = p; while ((d = d.slice(0, d.lastIndexOf('/')) || '/') !== '/') dirs.add(d) }
+  const entries = (dir) => {
+    const pre = dir === '/' ? '/' : dir + '/'
+    const f = new Set(), d = new Set()
+    for (const p of files.keys()) if (p.startsWith(pre)) { const rest = p.slice(pre.length), i = rest.indexOf('/'); if (i < 0) f.add(rest); else d.add(rest.slice(0, i)) }
+    return { files: [...f].sort(), directories: [...d].sort() }
+  }
+  let out = '', exitCode = 0, program = null
+  const system = {
+    args: project.args, newLine: '\n', useCaseSensitiveFileNames: true,
+    write: (s) => { out += s },
+    writeOutputIsTTY: () => true,
+    readFile: (p) => files.get(p),
+    writeFile: () => { throw new Note('tsc tried to write a file, which this page doesn\'t simulate.') },
+    fileExists: (p) => files.has(p),
+    directoryExists: (p) => dirs.has(p),
+    createDirectory: () => {},
+    getExecutingFilePath: () => TS_LIB_DIR + '/tsc.js',
+    getCurrentDirectory: () => '/playground',
+    getDirectories: (p) => entries(p).directories,
+    readDirectory: (p, ext, exc, inc, depth) => ts.matchFiles(p, ext, exc, inc, true, '/playground', depth, entries, (x) => x),
+    realpath: (p) => p,
+    getEnvironmentVariable: () => '',
+    exit: (code) => { exitCode = code ?? 0 },
+  }
+  ts.executeCommandLine(system, (p) => { program = p }, project.args)
+  return { output: out, exitCode, types: program ? declaredTypes(ts, program, project.typeFile, project.types ?? []) : null }
+}
+// What an editor shows when you hover over each name: `const user: { id: number; name: string; }`.
+function declaredTypes(ts, program, file, names) {
+  const checker = program.getTypeChecker()
+  const sf = program.getSourceFile('/playground/' + file)
+  const flags = ts.TypeFormatFlags.NoTruncation
+  const found = new Map()
+  const visit = (n, kw, decl) => {
+    if (ts.isIdentifier(n)) { if (names.includes(n.text) && !found.has(n.text)) found.set(n.text, `${kw} ${n.text}: ${checker.typeToString(checker.getTypeAtLocation(n), decl, flags)}`) }
+    else for (const e of n.elements) if (!ts.isOmittedExpression(e)) visit(e.name, kw, decl)
+  }
+  for (const st of sf?.statements ?? []) if (ts.isVariableStatement(st)) {
+    const f = st.declarationList.flags
+    const kw = f & ts.NodeFlags.Const ? 'const' : f & ts.NodeFlags.Let ? 'let' : 'var'
+    for (const d of st.declarationList.declarations) visit(d.name, kw, d)
+  }
+  return names.map((name) => ({ name, text: found.get(name) ?? null }))
+}
+const ANSI = { 1: 'a-bold', 7: 'a-rev', 90: 'a-grey', 91: 'a-red', 93: 'a-yellow', 96: 'a-cyan' }
+function ansiToHtml(s) {
+  let html = '', open = []
+  const parts = s.split(/\x1b\[([\d;]*)m/)
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 0) { if (parts[i]) html += open.length ? `<span class="${open.join(' ')}">${esc(parts[i])}</span>` : esc(parts[i]); continue }
+    for (const code of parts[i].split(';').map(Number)) {
+      if (code === 0) open = []
+      else if (code === 22) open = open.filter((c) => c !== 'a-bold')
+      else if (code === 39) open = open.filter((c) => c === 'a-bold' || c === 'a-rev')
+      else if (ANSI[code]) { if (code >= 90) open = open.filter((c) => c === 'a-bold' || c === 'a-rev'); open.push(ANSI[code]) }
+    }
+  }
+  return html
+}
+
+// ================================================================ lesson grids
+const COLS = {
+  rest: { label: 'REST', lang: 'ts', command: 'tsc --noEmit && tsx app.ts', entry: 'app.ts' },
+  trpc: { label: 'tRPC', lang: 'ts', command: 'tsc --noEmit && tsx app.ts', entry: 'app.ts' },
+  grpc: { label: 'gRPC', lang: 'js', command: 'node app.js', entry: 'app.js' },
+}
+const setBusy = (btn, busy, label) => {
+  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
+  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
+  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+}
+const COLUMN_LIMIT_MS = 150000
+function mountCmp(root, lessonId) {
+  const cols = $$(':scope > .col', root).map((node) => {
+    const kind = node.dataset.col
+    return { kind, ...COLS[kind], node, types: node.dataset.types?.split(' ').filter(Boolean),
+      sources: $$('script', node).map((s) => ({ file: s.dataset.file, original: dedent(s.textContent) })) }
+  })
+  root.style.setProperty('--rows', 5)
+  root.style.setProperty('--cols', cols.length)
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', 'Run all three')
+  const resetCode = el('button', 'btn', 'Reset code')
+  actions.append(runAll, resetCode)
+  root.before(actions)
+  root.innerHTML = ''
+  for (const c of cols) {
+    const col = el('div', 'col')
+    col.style.setProperty('--c', `var(--${c.kind})`)
+    const head = el('div', 'col-head')
+    head.append(el('span', 'name', esc(c.label)), el('span', 'cmd', esc(`$ ${c.command}`)))
+    c.runBtn = el('button', 'run', 'Run')
+    c.runBtn.setAttribute('aria-label', `Run ${c.label}, lesson ${lessonId}`)
+    c.runBtn.onclick = () => runCol(c)
+    head.append(c.runBtn)
+    col.append(head)
+    const srcs = el('div', 'srcs')
+    for (const s of c.sources) {
+      const lang = s.file.endsWith('.proto') ? 'proto' : s.file.endsWith('.ts') ? 'ts' : 'js'
+      if (c.sources.length > 1) srcs.append(el('div', 'fname', esc(s.file)))
+      s.editor = makeEditor(s.original, lang, () => runCol(c), `${c.label} code, ${s.file}, lesson ${lessonId}`)
+      srcs.append(s.editor.wrap)
+    }
+    col.append(srcs)
+    c.typeRow = el('div', 'typerow')
+    col.append(c.typeRow)
+    showTypes(c, null)
+    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output, lesson ${lessonId}`); out.tabIndex = 0
+    col.append(out)
+    c.con = new Con(out)
+    const wire = el('div', 'wire'); wire.setAttribute('role', 'region'); wire.setAttribute('aria-label', `${c.label}, on the wire, lesson ${lessonId}`); wire.tabIndex = 0
+    col.append(wire)
+    c.wire = new Wire(wire)
+    root.append(col)
+  }
+  function showTypes(c, types) {
+    const row = c.typeRow
+    if (c.lang !== 'ts') { row.innerHTML = '<small>Nothing checks this file</small><span class="none">node runs it as it is. The .proto file is read when the program starts.</span>'; return }
+    if (!c.types) { row.innerHTML = '<small>tsc checks this file</small><span class="none">Its report appears in the output.</span>'; return }
+    if (!types) { row.innerHTML = '<small>tsc infers</small><span class="none">Appears when tsc has checked the code. Press Run.</span>'; return }
+    row.innerHTML = '<small>tsc infers</small>' + types.map((t) => t.text ? hl(t.text, 'ts') : `<span class="none">No top-level declaration named <code>${esc(t.name)}</code> any more.</span>`).join('\n')
+  }
+  async function execute(c) {
+    const con = c.con
+    con.cmd(`$ ${c.command}`)
+    const entry = c.sources.find((s) => s.file === c.entry)
+    if (c.lang === 'ts') {
+      if (!tsLoaded) con.info(`Loading TypeScript ${V.ts} and the type declarations it checks against…`)
+      const { ts, files } = await loadTypeScript()
+      await sleep(0)
+      const r = runTsc(ts, files, { files: { 'tsconfig.json': TSCONFIG, 'package.json': PACKAGE_JSON, [entry.file]: entry.editor.value }, args: ['--noEmit'], typeFile: entry.file, types: c.types })
+      if (c.types) showTypes(c, r.types ?? [])
+      if (r.output) con.ansi(r.output)
+      if (r.exitCode !== 0) { con.note(`tsc exited with code ${r.exitCode}, so tsx didn't run.`); return }
+      con.note('tsc found no errors, so tsx runs next.')
+    }
+    await runProgram(c, entry, c.lang)
+  }
+  async function runCol(c) {
+    if (c.busy) return
+    c.busy = true; setBusy(c.runBtn, true, 'Running')
+    c.con.reset(); c.wire.reset()
+    let guard
+    try {
+      await Promise.race([execute(c), new Promise((_, rej) => { guard = setTimeout(() => rej(new LoadError(`The run didn't finish within ${COLUMN_LIMIT_MS / 1000} seconds, so this page stopped waiting for it.`)), COLUMN_LIMIT_MS) })])
+    } catch (e) {
+      c.run?.finish({ note: 'stopped' })
+      if (e instanceof Note) c.con.note(`Playground: ${e.message}`)
+      else if (e instanceof LoadError) c.con.err(e.message)
+      else { c.con.note('The page failed while running this column, which is a bug in the page:'); c.con.err(String(e?.stack ?? e)) }
+    } finally { clearTimeout(guard); c.busy = false; setBusy(c.runBtn, false) }
+  }
+  let allBusy = false
+  runAll.onclick = async () => {
+    if (allBusy) return
+    allBusy = true; setBusy(runAll, true, 'Running all three')
+    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+  }
+  resetCode.onclick = () => cols.forEach((c) => { c.sources.forEach((s) => s.editor.set(s.original)); if (!c.busy) { c.con.reset(); c.wire.reset() }; showTypes(c, null) })
+  root.parentElement.addEventListener('focusin', warmUp, { once: true })
+  root.parentElement.addEventListener('pointerover', warmUp, { once: true })
+}
+function warmUp() {
+  loadAcorn().catch(() => {}); loadInspect().catch(() => {})
+  loadTypeScript().catch(() => {}); loadTrpc().catch(() => {}); loadZod().catch(() => {}); loadProto().catch(() => {})
+}
+$$('.cmp').forEach((root) => mountCmp(root, root.closest('.lesson').id.slice(1)))
+</script>
+</body>
+</html>
