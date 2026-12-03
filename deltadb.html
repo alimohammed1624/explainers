@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>DeltaDB compared with Git and jj</title>
 <meta name="description" content="Zed's DeltaDB compared with Git and Jujutsu: what each records, how references survive edits, and how concurrent edits combine. Hands-on, in your browser.">
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -15,8 +16,20 @@
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --git:#d4571e; --jj:#2f7d6d; --ddb:#6e56cf;
   --you:#0b5cad; --agent:#a3368c; --base:#5b6475;
+  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:rgba(11,92,173,.35); --code-ink:#1f2328;
+  --hl-bg:#fff3c4; --hlok-bg:#e6f0fb; --current-bg:#f3f6fb;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:rgba(106,168,236,.5); --code-ink:#e3e7ee;
+    --git:#e0672f; --jj:#3a9784; --ddb:#8a76db;
+    --you:#3b97f3; --agent:#d173bd; --base:#a3acbb;
+    --hl-bg:#2a2614; --hlok-bg:#172338; --current-bg:#171d27;
+  }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -69,17 +82,17 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .pane{min-width:0;border-left:1px solid var(--rule)}
 .pane:first-child{border-left:0}
 .pane label{display:block;font-size:13.5px;color:var(--muted);padding:8px 14px 0}
-textarea.file{display:block;width:100%;border:0;resize:vertical;background:var(--code);font:13px/1.6 var(--mono);color:#1f2328;padding:12px 14px;min-height:120px;tab-size:2}
-textarea.file:focus{outline:0;box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+textarea.file{display:block;width:100%;border:0;resize:vertical;background:var(--code);font:13px/1.6 var(--mono);color:var(--code-ink);padding:12px 14px;min-height:120px;tab-size:2}
+textarea.file:focus{outline:0;box-shadow:inset 0 0 0 2px var(--focus-ring)}
 .linesel{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;border-top:1px solid var(--rule);font-size:14px;color:var(--muted)}
 .btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--rule);align-items:center}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn.primary:hover{background:#30394c}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
 .btn.small{padding:3px 10px;font-size:13px;border-radius:5px}
-.btn[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 
 /* ---------- comparison grid ---------- */
@@ -89,10 +102,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col > *{min-width:0}
 .col-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-top:3px solid var(--c)}
 .col-head .name{font-weight:600;margin-right:auto}
-.term{margin:0;border-top:1px solid var(--rule);background:var(--code);padding:12px 14px;font:12.5px/1.6 var(--mono);color:#1f2328;white-space:pre;max-height:560px;overflow:auto}
+.term{margin:0;border-top:1px solid var(--rule);background:var(--code);padding:12px 14px;font:12.5px/1.6 var(--mono);color:var(--code-ink);white-space:pre;max-height:560px;overflow:auto}
 .term .cmd{color:var(--faint)} .term .dim{color:var(--faint)} .term .err{color:var(--bad)} .term .okc{color:var(--ok)} .term .warn{color:var(--warn)}
-.term .hl{background:#fff3c4;border-radius:2px}
-.term .hlok{background:#e6f0fb;border-radius:2px}
+.term .hl{background:var(--hl-bg);border-radius:2px}
+.term .hlok{background:var(--hlok-bg);border-radius:2px}
 .term .you{color:var(--you)} .term .agent{color:var(--agent)}
 .term .del{color:var(--faint);text-decoration:line-through}
 .term .anno{display:inline-block;font:italic 12.5px/1.5 var(--sans);color:var(--muted);border-left:2px solid var(--rule);padding-left:8px;user-select:none;white-space:normal}
@@ -107,7 +120,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .thread li:first-child{border-top:0}
 .thread li.future{opacity:.45}
 .thread li.undone .msg{color:var(--muted)}
-.thread li.current{background:#f3f6fb}
+.thread li.current{background:var(--current-bg)}
 .thread .msg{flex:1;font-size:15px}
 .thread .msg b{font-weight:600}
 .thread .msg small{display:block;color:var(--muted);font-size:13.5px}
@@ -340,7 +353,22 @@ const spliceText = (t, pos, del, ins) => { const c = cps(t); return c.slice(0, p
 const cpIndex = (s, i) => cps(s.slice(0, i)).length
 const AWAY_FROM_CARET = /^(history|insertFromDrop|deleteByDrag|insertReplacementText|insertFromYank)/
 function locateEdit(prev, next, caret, sel) {
-  if (sel && AWAY_FROM_CARET.test(sel.type ?? '')) return diffEdit(prev, next)
+  if (sel && AWAY_FROM_CARET.test(sel.type ?? '')) {
+    // Drops, drags and replacements report the affected range as the selection just before the
+    // edit (a drop collapses it to the drop point; a drag selects the dragged text). Use that range
+    // when replacing it reproduces the new text exactly; otherwise fall back to the smallest diff.
+    // A drop's own position (from the drop point) is tried first: the selection can lag behind it.
+    if (!/^history/.test(sel.type)) {
+      const A = cps(prev), B = cps(next)
+      for (const r of [...(sel.hint ?? []), { s: sel.s, e: sel.e }]) {
+        const d = r.e - r.s, n = B.length - A.length + d
+        if (n < 0 || r.s < 0 || r.e > A.length) continue
+        const ins = B.slice(r.s, r.s + n).join('')
+        if (A.slice(0, r.s).join('') + ins + A.slice(r.e).join('') === next) return { pos: r.s, del: d, ins }
+      }
+    }
+    return diffEdit(prev, next)
+  }
   const A = cps(prev), B = cps(next)
   const tail = B.length - caret
   if (sel && caret >= 0 && tail >= 0 && tail <= A.length) {
@@ -371,7 +399,7 @@ const u16At = (s, cp) => cps(s).slice(0, cp).join('').length
 function setCaret(ta, cp) { const i = u16At(ta.value, cp); ta.setSelectionRange(i, i) }
 const normEol = (s) => s.replace(/\r\n?/g, '\n')
 function trackEdits(ta, getPrev, onEdit, hist) {
-  let sel = null, composing = false, dropRaw = null, dragModel = null, lastGroup = null
+  let sel = null, composing = false, dropRaw = null, dragModel = null, lastGroup = null, dropAt = null, dragDel = null
   const undoStack = [], redoStack = []
   const fam = (type) => type === 'insertText' ? 'type' : type === 'deleteContentBackward' ? 'back' : type === 'deleteContentForward' ? 'fwd' : null
   // Consecutive typing, or consecutive Backspace/Delete presses, at the same spot undo together.
@@ -409,12 +437,19 @@ function trackEdits(ta, getPrev, onEdit, hist) {
     const type = before?.type ?? ''
     sel = null
     if (next === prev) return
+    // Where the drop landed, in the text as it is now (a move within this box deletes the dragged
+    // text first, shifting a later drop point left).
+    if (before && type === 'insertFromDrop' && dropAt != null) {
+      const c = !dragDel || dropAt <= dragDel.pos ? dropAt : dropAt >= dragDel.pos + dragDel.len ? dropAt - dragDel.len : dragDel.pos
+      before.hint = [{ s: c, e: c }]
+    }
     const e = locateEdit(prev, next, cpIndex(next, ta.selectionEnd), before)
+    if (type === 'deleteByDrag') dragDel = { pos: e.pos, len: e.del }
     if (type === 'deleteByDrag') dragModel = cps(prevModel).slice(e.pos, e.pos + e.del).join('') || dragModel
     if (type === 'insertFromDrop' && e.ins) {
       if (dragModel != null && toView(dragModel) === e.ins) e.ins = dragModel
       else if (dropRaw && normEol(dropRaw) === e.ins) e.ins = dropRaw
-      dropRaw = null; dragModel = null
+      dropRaw = null; dragModel = null; dropAt = null; dragDel = null
     }
     const model = spliceText(prevModel, e.pos, e.del, e.ins)
     ta._model = model
@@ -466,14 +501,21 @@ function trackEdits(ta, getPrev, onEdit, hist) {
     const m = selModel(); if (!m.text.includes('\r') || !ev.clipboardData) return
     ev.preventDefault(); ev.clipboardData.setData('text/plain', m.text); sel = null; replaceSel('', 'deleteByCut')
   })
-  ta.addEventListener('dragstart', () => { const m = selModel(); dragModel = m.text })
-  ta.addEventListener('dragend', () => { dragModel = null })
-  ta.addEventListener('drop', (ev) => { dropRaw = ev.dataTransfer?.getData('text/plain') ?? null })
+  ta.addEventListener('dragstart', () => { const m = selModel(); dragModel = m.text; dragDel = null })
+  ta.addEventListener('dragend', () => { dragModel = null; dragDel = null })
+  ta.addEventListener('drop', (ev) => {
+    dropRaw = ev.dataTransfer?.getData('text/plain') ?? null
+    const cp = document.caretPositionFromPoint?.(ev.clientX, ev.clientY)
+    dropAt = cp && cp.offsetNode === ta ? cpIndex(ta.value, cp.offset) : null
+  })
   ta.addEventListener('compositionstart', () => { snap('insertCompositionText'); composing = true })
   ta.addEventListener('compositionend', () => { composing = false; settle() })
   ta.addEventListener('input', (ev) => { if (composing || ev.isComposing) return; settle() })
   return {
     clear() { undoStack.length = 0; redoStack.length = 0; lastGroup = null },
+    // The text changed under the box (e.g. other replicas' deltas arrived): keep the undo history,
+    // but don't let the next keystroke join a typing run from before the change.
+    breakRun() { lastGroup = null; sel = null },
     // An edit made on your behalf by a button: it changes the box and is one undo step.
     userEdit(e) {
       sel = null; lastGroup = null
@@ -1015,7 +1057,10 @@ function lesson3() {
   }
   // base: the text both copies started this round from. After a combine, both copies hold the
   // combined text and the next round starts from it (in Git and jj, a commit holding that text).
-  let baseDoc, you, agent, lastYou, lastAgent, ids, base, baseLabel, round, combined, lastJj, roundStart
+  let baseDoc, you, agent, lastYou, lastAgent, ids, base, baseLabel, round, combined, roundStart
+  // Git's and jj's own state between rounds: Git mid-merge after a conflict; jj's merge result
+  // (null while its merge commit holds a conflict); whether either result differs from DeltaDB's.
+  let gitMid, gitDiv, jjText, jjDiv, jjLog
   const shared = makeShared(root, { title: 'config.toml', hint: 'Both copies start from the same version.', panes: [
     { label: 'Your copy', rows: 5 }, { label: "Agent's copy", rows: 5 },
   ] })
@@ -1034,7 +1079,8 @@ function lesson3() {
   function load(p) {
     baseDoc = new Doc(); baseDoc.setText('base', BASE, { note: 'shared starting version' })
     you = baseDoc.clone(); agent = baseDoc.clone()
-    base = BASE; baseLabel = 'Add config'; round = 1; combined = false; lastJj = ''
+    base = BASE; baseLabel = 'Add config'; round = 1; combined = false
+    gitMid = false; gitDiv = false; jjText = BASE; jjDiv = false; jjLog = ''
     roundStart = new Set(baseDoc.deltas.map((d) => d.id))
     hintEl.textContent = 'Both copies start from the same version.'
     setTxt(taYou, BASE); setTxt(taAgent, BASE); lastYou = BASE; lastAgent = BASE
@@ -1053,9 +1099,9 @@ function lesson3() {
     d.edit(mine ? 'you' : 'agent', e.pos, e.del, e.ins)
     if (mine) lastYou = txt(ta); else lastAgent = txt(ta)
   }
-  trackEdits(taYou, () => lastYou, (e) => { const d = e.del || e.ins ? you.edit('you', e.pos, e.del, e.ins) : null; lastYou = txt(taYou); idle(); return d },
+  const trYou = trackEdits(taYou, () => lastYou, (e) => { const d = e.del || e.ins ? you.edit('you', e.pos, e.del, e.ins) : null; lastYou = txt(taYou); idle(); return d },
     { doc: () => you, actor: 'you', after: () => { lastYou = txt(taYou); idle() } })
-  trackEdits(taAgent, () => lastAgent, (e) => { const d = e.del || e.ins ? agent.edit('agent', e.pos, e.del, e.ins) : null; lastAgent = txt(taAgent); idle(); return d },
+  const trAgent = trackEdits(taAgent, () => lastAgent, (e) => { const d = e.del || e.ins ? agent.edit('agent', e.pos, e.del, e.ins) : null; lastAgent = txt(taAgent); idle(); return d },
     { doc: () => agent, actor: 'agent', after: () => { lastAgent = txt(taAgent); idle() } })
   sameB.onclick = () => load(PRESETS.same)
   diffB.onclick = () => load(PRESETS.different)
@@ -1064,17 +1110,32 @@ function lesson3() {
     combined = false
     for (const k of ['git', 'jj', 'ddb']) cols[k].note.innerHTML = '<p>Press <em>Combine both copies</em>.</p>'
     const youSame = txt(taYou) === base, agentSame = txt(taAgent) === base
-    cols.git.term.innerHTML = `${span('dim', 'Two branches:')}\n  main   ${youSame ? span('warn', ids.base.git) + ' ' + esc(baseLabel) : span('warn', ids.you.git) + ' Your edit'}\n  agent  ${agentSame ? span('warn', ids.base.git) + ' ' + esc(baseLabel) : span('warn', ids.agent.git) + ' Agent edit'}`
-    cols.jj.term.innerHTML = `${span('dim', 'Two changes on the same parent:')}\n  ${ids.you.change} Your edit\n  ${ids.agent.change} Agent edit`
+    if (gitMid) cols.git.term.innerHTML = `${span('dim', 'main is still in the middle of the earlier merge:')}\n${span('cmd', '$ git status --short')}\nUU config.toml`
+    else cols.git.term.innerHTML = `${span('dim', 'Two branches:')}\n  main   ${youSame ? span('warn', ids.base.git) + ' ' + esc(baseLabel) : span('warn', ids.you.git) + ' Your edit'}\n  agent  ${agentSame ? span('warn', ids.base.git) + ' ' + esc(baseLabel) : span('warn', ids.agent.git) + ' Agent edit'}`
+    if (jjText === null) cols.jj.term.innerHTML = span('dim', 'The working copy is the merge commit from the last round, which still holds the conflict.')
+    else cols.jj.term.innerHTML = `${span('dim', 'Two changes on the same parent:')}\n  ${ids.you.change} Your edit\n  ${ids.agent.change} Agent edit`
     cols.ddb.term.innerHTML = `${span('dim', 'Two replicas, each with its own deltas:')}\n<span class="you">you</span>    ${unsent(you, agent).length} deltas not yet sent\n<span class="agent">agent</span>  ${unsent(agent, you).length} deltas not yet sent`
   }
+  // What Git prints when asked to merge again while the earlier conflict is unresolved
+  // (checked against git 2.56.1), then the status that shows why.
+  const gitRefuse = () => `${span('cmd', '$ git merge agent')}\n${span('err', 'error: Merging is not possible because you have unmerged files.')}\nhint: Fix them up in the work tree, and then use 'git add/rm &lt;file&gt;'\nhint: as appropriate to mark resolution and make a commit.\n${span('err', 'fatal: Exiting because of an unresolved conflict.')}\n\n${span('cmd', '$ git status --short')}\nUU config.toml`
   go.onclick = () => {
-    // Pressing again with nothing new: every system has nothing left to do.
+    // Pressing again with nothing new: DeltaDB has nothing to send; Git and jj answer from the
+    // state the previous round left them in.
     if (combined && !unsent(you, agent).length && !unsent(agent, you).length) {
-      cols.git.term.innerHTML = `${span('cmd', '$ git merge agent')}\nAlready up to date.`
-      cols.git.note.innerHTML = '<p>Nothing new to merge: the agent\'s commit is already part of <code>main</code>.</p>'
-      cols.jj.term.innerHTML = lastJj
-      cols.jj.note.innerHTML = '<p>Nothing new to merge: both changes are already parents of the merge commit above.</p>'
+      if (gitMid) {
+        cols.git.term.innerHTML = gitRefuse()
+        cols.git.note.innerHTML = '<p><span class="bad-t">Git refuses.</span> The first merge is still unresolved: until someone fixes <code>config.toml</code>, runs <code>git add</code> and commits, Git won\'t merge again.</p>'
+      } else {
+        cols.git.term.innerHTML = `${span('cmd', '$ git merge agent')}\nAlready up to date.`
+        cols.git.note.innerHTML = '<p>Nothing new to merge: the agent\'s commit is already part of <code>main</code>.</p>'
+      }
+      if (jjLog) {
+        cols.jj.term.innerHTML = jjLog
+        cols.jj.note.innerHTML = jjText === null
+          ? '<p>Nothing new to merge: both changes are already parents of the merge commit, which still holds the conflict. Running <code>jj new</code> again would only add another empty merge commit.</p>'
+          : '<p>Nothing new to merge: both changes are already parents of the merge commit above. Running <code>jj new</code> again would only add another empty merge commit.</p>'
+      }
       cols.ddb.term.innerHTML = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receives 0: none\n<span class="agent">agent</span> receives 0: none\n\n${span('dim', 'Both replicas still read the same text:')}\n${esc(you.text())}`
       cols.ddb.note.innerHTML = '<p><span class="ok-t">Nothing to send.</span> Each replica already has every delta, so combining again changes nothing.</p>'
       return
@@ -1083,8 +1144,17 @@ function lesson3() {
     const B = fileLines(BASE), O = fileLines(txt(taYou)), T = fileLines(txt(taAgent))
     const chunks = merge3(B, O, T)
     const conflicts = chunks.filter((c) => c.conflict)
+    const binaryMerge = [BASE, txt(taYou), txt(taAgent)].some(isBinary)
     // ---------- Git
-    let g = `${span('cmd', '$ git merge agent')}\n`
+    let g = '', gitResult = null
+    if (gitMid) {
+      g = gitRefuse()
+      cols.git.note.innerHTML = '<p><span class="bad-t">Git refuses.</span> It is still in the middle of the earlier merge: until someone fixes <code>config.toml</code>, runs <code>git add</code> and commits, Git won\'t start another merge. DeltaDB keeps going.</p>'
+    } else if (gitDiv) {
+      g = span('warn', 'Playground: after the last round, Git\'s merge result differed from the combined text shown above, so Git\'s main and this copy no longer start from the same version. Continuing from there isn\'t simulated; choose an example to start over.')
+      cols.git.note.innerHTML = ''
+    } else {
+    g = `${span('cmd', '$ git merge agent')}\n`
     const stat = (from, to) => {
       const a = fromLines(from), b = fromLines(to)
       if (a === b) return ''
@@ -1092,19 +1162,21 @@ function lesson3() {
       const d = lineDiff(from, to), ins = d.filter((l) => l[0] === '+').length, del = d.filter((l) => l[0] === '-').length
       return ` config.toml | ${ins + del} ${'+'.repeat(ins)}${'-'.repeat(del)}\n ${gitStatLine(ins, del, false)}`
     }
-    const binaryMerge = [BASE, txt(taYou), txt(taAgent)].some(isBinary)
     if (same(T, B)) {
-      g += 'Already up to date.'
+      g += 'Already up to date.'; gitResult = fromLines(O)
       cols.git.note.innerHTML = '<p>The agent changed nothing, so there is nothing to merge.</p>'
     } else if (same(O, B)) {
+      gitResult = fromLines(T)
       g += `Updating ${ids.base.git}..${ids.agent.git}\nFast-forward\n${stat(O, T)}\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(T))}`
       cols.git.note.innerHTML = '<p><span class="ok-t">Fast-forward.</span> You changed nothing, so Git just moves to the agent\'s version.</p>'
     } else if (binaryMerge && !same(O, T)) {
       // Git never merges binary files line by line: it keeps your version and reports a conflict.
+      gitMid = true
       g += `${span('warn', 'warning: Cannot merge binary files: config.toml (HEAD vs. agent)')}\nAuto-merging config.toml\n${span('err', 'CONFLICT (content): Merge conflict in config.toml')}\nAutomatic merge failed; fix conflicts and then commit the result.\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(O))}`
       cols.git.note.innerHTML = '<p><span class="bad-t">The merge stopped.</span> The file contains a NUL byte, so Git treats it as binary and won\'t merge it line by line. It leaves your version in place, with no conflict markers, and you choose which version to keep.</p>'
     } else if (!conflicts.length) {
       const merged = chunks.flatMap((c) => c.ok)
+      gitResult = fromLines(merged)
       const st = stat(O, merged)
       // Identical changes on both sides need no content merge, so Git doesn't print "Auto-merging".
       g += (same(O, T) ? '' : 'Auto-merging config.toml\n') + "Merge made by the 'ort' strategy." + (st ? '\n' + st : '')
@@ -1113,6 +1185,7 @@ function lesson3() {
         ? '<p><span class="ok-t">Merged cleanly.</span> Both copies made the same change.</p>'
         : '<p><span class="ok-t">Merged cleanly.</span> The two writers changed lines that aren\'t next to each other.</p>'
     } else {
+      gitMid = true
       g += `Auto-merging config.toml\n${span('err', 'CONFLICT (content): Merge conflict in config.toml')}\nAutomatic merge failed; fix conflicts and then commit the result.\n\n${span('cmd', '$ cat config.toml')}\n`
       // Git writes a newline after a conflicting side that has none, so its marker starts a new line.
       const side = (ls) => { const x = fromLines(ls); return esc(x && !x.endsWith('\n') ? x + '\n' : x) }
@@ -1121,22 +1194,30 @@ function lesson3() {
       if (hunks.at(-1).ok && endsOpen(hunks.at(-1).ok)) g += '\n' + anno('the file has no newline at the end')
       cols.git.note.innerHTML = '<p><span class="bad-t">The merge stopped.</span> Git is now mid-merge: you have to fix the file, <code>git add</code> it and commit before doing anything else. Changes on neighbouring lines conflict too.</p>'
     }
+    }
     cols.git.term.innerHTML = g
     // ---------- jj
     const conflicted = conflicts.length > 0
+    const mergedOk = !conflicted && chunks.flatMap((c) => c.ok)
+    const jjGo = jjText !== null && !jjDiv
+    if (!jjGo) {
+      cols.jj.term.innerHTML = span('warn', jjText === null
+        ? 'Playground: jj\'s merge commit from the last round still holds a conflict. Building on top of an unresolved conflict isn\'t simulated; choose an example to start over.'
+        : 'Playground: after the last round, jj\'s merge result differed from the combined text shown above, so jj\'s working copy and this copy no longer start from the same version. Continuing from there isn\'t simulated; choose an example to start over.')
+      cols.jj.note.innerHTML = ''
+    } else {
     const t = stamp()
     let j = `${span('dim', 'The working copy (@) is the agent\'s change.')}\n${span('cmd', `$ jj new ${ids.you.change} ${ids.agent.change} -m "Merge"`)}\n`
     // a change that ends up identical to its parent is shown as (empty), like real jj
     const ey = same(O, B) ? '(empty) ' : '', ea = same(T, B) ? '(empty) ' : ''
     j += esc(`Working copy  (@) now at: ${ids.merge.change} ${ids.merge.commit} ${conflicted ? '(conflict) ' : ''}(empty) Merge\nParent commit (@-)      : ${ids.you.change} ${ids.you.commit} ${ey}Your edit\nParent commit (@-)      : ${ids.agent.change} ${ids.agent.commit} ${ea}Agent edit\n`)
     // Before this command the working copy was the agent's change, so the file changes if the merged text differs.
-    const mergedOk = !conflicted && chunks.flatMap((c) => c.ok)
     if (conflicted || !same(mergedOk, T)) j += 'Added 0 files, modified 1 files, removed 0 files\n'
     if (conflicted) j += `${span('warn', 'Warning: There are unresolved conflicts at these paths:')}\nconfig.toml    2-sided conflict\n`
     // From the second round on, only this round's commits are shown; jj marks the hidden ancestors with ~.
-    j += `\n${span('cmd', round === 1 ? '$ jj log' : `$ jj log -r '${ids.base.change}::'`)}\n`
-    j += esc(`@    ${ids.merge.change} you@example.com ${t} ${ids.merge.commit}${conflicted ? ' (conflict)' : ''}\n├─╮  (empty) Merge\n│ ○  ${ids.agent.change} agent@example.com ${t} ${ids.agent.commit}\n│ │  ${ea}Agent edit\n○ │  ${ids.you.change} you@example.com ${t} ${ids.you.commit}\n├─╯  ${ey}Your edit\n○  ${ids.base.change} you@example.com ${t} ${ids.base.commit}\n│  ${baseLabel}\n` + (round === 1 ? '◆  zzzzzzzz root() 00000000\n' : '~\n'))
-    j += `\n${span('cmd', '$ cat config.toml')}\n`
+    let lg = `${span('cmd', round === 1 ? '$ jj log' : `$ jj log -r '${ids.base.change}::'`)}\n`
+    lg += esc(`@    ${ids.merge.change} you@example.com ${t} ${ids.merge.commit}${conflicted ? ' (conflict)' : ''}\n├─╮  (empty) Merge\n│ ○  ${ids.agent.change} agent@example.com ${t} ${ids.agent.commit}\n│ │  ${ea}Agent edit\n○ │  ${ids.you.change} you@example.com ${t} ${ids.you.commit}\n├─╯  ${ey}Your edit\n○  ${ids.base.change} you@example.com ${t} ${ids.base.commit}\n│  ${baseLabel}\n` + (round === 1 ? '◆  zzzzzzzz root() 00000000\n' : '~\n'))
+    j += '\n' + lg + `\n${span('cmd', '$ cat config.toml')}\n`
     if (conflicts.some((c) => endsOpen(c.conflict.B) || endsOpen(c.conflict.O) || endsOpen(c.conflict.T))) {
       j += span('warn', 'Playground: one side of this conflict has no newline at the end of the file. jj labels such a side "(no terminating newline)" and lays out its markers specially, and this demo does not reproduce that layout. The merge commit above still records the conflict.')
     } else if (!conflicted) {
@@ -1160,14 +1241,18 @@ function lesson3() {
       }).join('')
       if (chunks.at(-1).ok && endsOpen(chunks.at(-1).ok)) j += '\n' + anno('the file has no newline at the end')
     }
-    cols.jj.term.innerHTML = j; lastJj = j
+    cols.jj.term.innerHTML = j; jjLog = lg
+    jjText = conflicted ? null : fromLines(mergedOk)
     cols.jj.note.innerHTML = conflicted
       ? '<p><span class="bad-t">The merge commit holds the conflict</span>, but jj didn\'t stop. You can keep working and resolve it later, then <code>jj squash</code> the fix in.</p>'
       : '<p><span class="ok-t">Merged cleanly</span> into a new merge commit.</p>'
+    }
     // ---------- DeltaDB
-    const a = you.clone(), b = agent.clone()
+    // Each replica receives the other's deltas in place, so the same document objects carry on
+    // and undo history recorded against them stays valid.
     const youOnly = unsent(you, agent), agentOnly = unsent(agent, you)
-    const sentY = a.receive(agent), sentA = b.receive(you)
+    const sentY = you.receive(agent), sentA = agent.receive(you)
+    const a = you, b = agent
     const ta = a.text(), tb = b.text()
     let h = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receives ${sentY}: ${esc(agentOnly.map((d) => d.id).join(', ') || 'none')}\n<span class="agent">agent</span> receives ${sentA}: ${esc(youOnly.map((d) => d.id).join(', ') || 'none')}\n\n`
     h += `${span('dim', 'Both replicas now read' + (ta === tb ? ' the same text:' : ' (mismatch!)'))}\n`
@@ -1187,12 +1272,16 @@ function lesson3() {
     const retyped = [['you', O, youOnly], ['agent', T, agentOnly]].filter(([, L, ds]) => same(L, B) && ds.length).map(([w]) => w)
     cols.ddb.note.innerHTML = `<p>${sameText ? '<span class="ok-t">Both copies converged</span> on identical text, whatever order the deltas arrive in. Both boxes above now show it.' : '<span class="bad-t">The copies differ.</span>'}${tieNote} ${conflicted ? 'Converging isn\'t the same as being right, though: read the combined line before trusting it.' : !binaryMerge && fromLines(mergedOk) !== ta ? 'Converging isn\'t the same as being right, though: here DeltaDB\'s text differs from Git\'s merge, because both copies\' edits were kept, one after the other. Read it before trusting it.' : ''}${retyped.length ? ` The ${retyped.join(' and ')} copy looks unchanged, but it was edited and changed back. Git and jj compare snapshots, so they see no change; DeltaDB recorded the retyped characters as new edits.` : ''}</p>`
     // Both copies are now the converged replicas. The next round starts from this text.
-    you = a; agent = b
     setTxt(taYou, ta); setTxt(taAgent, tb); lastYou = ta; lastAgent = tb
+    trYou.breakRun(); trAgent.breakRun()
+    // Git and jj carry on from their own results; if those differ from the combined text, the
+    // next round can't start from one shared version in all three systems.
+    if (!gitMid && !gitDiv) gitDiv = gitResult !== ta
+    if (jjGo && jjText !== null) jjDiv = jjText !== ta
     roundStart = new Set(a.deltas.map((d) => d.id))
     base = ta; baseLabel = 'Combined version'; round++; combined = true
     ids = newIds({ change: changeId(nextSeed('cb')), commit: hex(nextSeed('cbc'), 8), git: hex(nextSeed('cbg'), 7) })
-    hintEl.textContent = 'Both copies now hold the combined text. Edit either one to start another round from it (for Git and jj, from a commit holding this text).'
+    hintEl.textContent = 'Both copies now hold DeltaDB\'s combined text. Edit either one to start another round from it. Git and jj carry on from their own results, shown below.'
   }
   function findSiblingRace(d, old) {
     const firstByDelta = new Map()

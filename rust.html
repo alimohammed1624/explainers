@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Rust, explained with C as the context</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="Rust for C programmers: the same task written in C and in Rust, side by side, compiled and run for real with gcc and rustc on Compiler Explorer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,8 +15,23 @@
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --c:#3b5998; --clang:#3b5998; --rust:#b7410e;
+  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328;
+  --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
+  --hl-com:#6e7781; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
+  --a-red:#c0262d; --a-green:#1a7f37; --a-yellow:#9a6700; --a-blue:#0b5cad; --a-magenta:#8250df; --a-cyan:#1b7c83;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee;
+    --sel:rgba(106,168,236,.35); --focus-ring:rgba(106,168,236,.5);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-key:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff; --hl-pre:#7ee787;
+    --c:#7d9bd6; --clang:#7d9bd6; --rust:#e8784a;
+    --a-red:#f47067; --a-green:#4ac26b; --a-yellow:#d4a72c; --a-blue:#6aa8ec; --a-magenta:#c297ff; --a-cyan:#39c5cf;
+  }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -69,8 +85,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn.primary:hover{background:#30394c}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 .cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
@@ -86,17 +102,17 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--paper)}
 .seg button{border:0;background:var(--paper);padding:3px 10px;font-size:13px;border-left:1px solid var(--rule)}
 .seg button:first-child{border-left:0}
-.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
 .editor{background:var(--code);overflow-x:auto}
 .ed-inner{display:grid;min-width:100%;width:max-content}
 .ed-inner > *{grid-area:1/1}
 .editor pre,.editor textarea{margin:0;border:0;padding:10px 16px 14px;font:12.75px/1.6 var(--mono);letter-spacing:0;tab-size:4;white-space:pre;font-variant-ligatures:none}
-.editor pre{color:#1f2328;pointer-events:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
-.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
-.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
-.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-num,.t-lit{color:#0550ae}
-.t-type{color:#953800} .t-fn{color:#8250df} .t-pre{color:#116329}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-key)} .t-num,.t-lit{color:var(--hl-num)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)} .t-pre{color:var(--hl-pre)}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:560px;overflow:auto}
 .out:empty:before{content:"Output appears here. Nothing runs until you press Run.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -109,7 +125,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-ok{color:var(--ok);font:500 13.5px/1.6 var(--sans)} .ln-bad{color:var(--bad);font:500 13.5px/1.6 var(--sans)}
 .ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
 .ln-wait{color:var(--muted);font:13.5px/1.6 var(--sans)}
-.a-b{font-weight:600} .a-red{color:#c0262d} .a-green{color:#1a7f37} .a-yellow{color:#9a6700} .a-blue{color:#0b5cad} .a-magenta{color:#8250df} .a-cyan{color:#1b7c83}
+.a-b{font-weight:600} .a-red{color:var(--a-red)} .a-green{color:var(--a-green)} .a-yellow{color:var(--a-yellow)} .a-blue{color:var(--a-blue)} .a-magenta{color:var(--a-magenta)} .a-cyan{color:var(--a-cyan)}
 
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}

@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Terraform and Alchemy, side by side</title>
 <meta name="description" content="Terraform and Alchemy compared with deployment scripts, side by side, with code you can edit and run against a simulated Cloudflare account.">
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -15,8 +16,19 @@
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --js:#d4a106; --py:#3572a5; --effect:#6e56cf; --tf:#7b42bc; --alc:#d4571e;
+  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
+  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-prop:#116329; --rep:#8250df;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3); --focus-ring:rgba(106,168,236,.5);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-lit:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff; --hl-prop:#7ee787; --rep:#d2a8ff;
+    --js:#d4a106; --py:#5d9bd5; --effect:#9a87e8; --tf:#a77be0; --alc:#ec7a45;
+  }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -62,8 +74,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn.primary:hover{background:#30394c}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.run[aria-disabled="true"]{opacity:.55;cursor:progress}
 
 .cmp{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
@@ -81,30 +93,30 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ed-inner{display:grid;min-width:100%;width:max-content}
 .ed-inner > *{grid-area:1/1}
 .editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
-.editor pre{color:#1f2328;pointer-events:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
-.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
-.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
 /* On narrow screens code wraps instead of scrolling sideways; the highlighted copy and the textarea wrap identically. */
 @media (max-width:600px){
   .editor{overflow-x:visible}
   .ed-inner{width:100%}
   .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 }
-.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
-.t-type{color:#953800} .t-fn{color:#8250df} .t-prop{color:#116329}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-lit)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)} .t-prop{color:var(--hl-prop)}
 .out{border-top:1px solid var(--rule);padding:10px 0;overflow-x:auto;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto}
 .out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre;display:flex;gap:10px;width:max-content;min-width:100%}
 .ln .ts{color:var(--faint);flex:none;width:36px;text-align:right}
 .ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)} .ln-ok{color:var(--ok)}
-.ln-add{color:var(--ok)} .ln-box{color:var(--bad)} .ln-wbox{color:var(--warn)} .ln-del{color:var(--bad)} .ln-chg{color:var(--warn)} .ln-rep{color:#8250df} .ln-bold{font-weight:600}
+.ln-add{color:var(--ok)} .ln-box{color:var(--bad)} .ln-wbox{color:var(--warn)} .ln-del{color:var(--bad)} .ln-chg{color:var(--warn)} .ln-rep{color:var(--rep)} .ln-bold{font-weight:600}
 
 /* state + account */
 .state{border-top:1px solid var(--rule);padding:10px 16px 12px;font-size:13.5px;color:var(--muted)}
 .state p{margin:0}
 .state summary{cursor:pointer;color:var(--ink);font-family:var(--mono);font-size:12.5px}
-.state pre{margin:8px 0 0;background:var(--code);border-radius:4px;padding:10px 12px;font:11.5px/1.5 var(--mono);color:#1f2328;overflow:auto;max-height:300px}
+.state pre{margin:8px 0 0;background:var(--code);border-radius:4px;padding:10px 12px;font:11.5px/1.5 var(--mono);color:var(--code-ink);overflow:auto;max-height:300px}
 .account{margin-top:14px;border:1px solid var(--rule);border-radius:8px;padding:12px 16px}
 .account h4{margin:0 0 6px;font-size:15px;font-weight:600}
 .account p{margin:0;color:var(--muted);font-size:14.5px}
@@ -1102,7 +1114,41 @@ const CREATE_TEMPLATE = {
   bucket: { creation_date: UNKNOWN, id: UNKNOWN, jurisdiction: 'default', location: UNKNOWN, storage_class: 'Standard' },
   worker: Object.fromEntries([...['annotations', 'bindings', 'body_part', 'compatibility_flags', 'created_on', 'etag', 'handlers', 'has_assets', 'has_modules', 'id', 'last_deployed_from', 'migration_tag', 'modified_on', 'named_handlers', 'placement', 'placement_mode', 'placement_status', 'startup_time_ms', 'tail_consumers'].map((k) => [k, UNKNOWN]), ['compatibility_date', ''], ['logpush', false], ['usage_model', 'standard']]),
 }
-const SIM_FILES = { 'worker.js': 'export default {}\n' }
+// The configuration directory the Terraform column runs in: main.tf is whatever is in the editor.
+const SIM_FILES = { 'main.tf': '', 'worker.js': 'export default {}\n' }
+const SIM_DIRS = new Set(['.'])
+const FILE_FUNCS = ['file', 'filebase64', 'fileexists']
+// Resolve a path the way Terraform's file functions do (relative to the configuration directory).
+function simPath(path) {
+  if (/^~(\/|$)/.test(path) || path.startsWith('/')) throw new PlaygroundNote(`reading "${path}" isn't simulated: only files in the configuration directory (main.tf, worker.js) exist on this page.`)
+  const out = []
+  for (const seg of path.split('/')) {
+    if (seg === '' || seg === '.') continue
+    if (seg === '..') { if (!out.length) throw new PlaygroundNote(`reading "${path}" isn't simulated: only files in the configuration directory (main.tf, worker.js) exist on this page.`); out.pop(); continue }
+    out.push(seg)
+  }
+  const key = out.join('/') || '.'
+  if (key === '.terraform' || key === '.terraform.lock.hcl' || key === 'terraform.tfstate' || key === 'terraform.tfstate.backup' || key.startsWith('.terraform/')) throw new PlaygroundNote(`the contents of ${key} aren't simulated on this page.`)
+  return key
+}
+function callFileFunc(name, args, line) {
+  const values = [`while calling ${name}(path)`]
+  let path = args[0]
+  if (path === UNKNOWN) return UNKNOWN
+  if (path === null) throw new TfDiag('Invalid function argument', 'Invalid value for "path" parameter: argument must not be null.', line, undefined, { values })
+  if (isNum(path) || typeof path === 'boolean') path = String(path)
+  if (typeof path !== 'string') throw new TfDiag('Invalid function argument', 'Invalid value for "path" parameter: string required.', line, undefined, { values })
+  const key = simPath(path)
+  if (name === 'fileexists') {
+    if (SIM_DIRS.has(key)) throw new TfDiag('Error in function call', `Call to function "fileexists" failed: "${path}" is a directory, not a file.`, line, undefined, { values })
+    return key in SIM_FILES
+  }
+  if (SIM_DIRS.has(key)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: failed to read file: read ${path}: is a directory.`, line, undefined, { values })
+  if (!(key in SIM_FILES)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: no file exists at "${path}"; this function works only with files that are distributed as part of the configuration source code, so if this file will be created by a resource in this configuration you must instead obtain this result from an attribute of that resource.`, line, undefined, { values })
+  const text = SIM_FILES[key]
+  if (name === 'filebase64') { const bytes = new TextEncoder().encode(text); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b); return btoa(bin) }
+  return text
+}
 // Every resource and data source type in the real cloudflare/cloudflare 5.29.0 schema (without the "cloudflare_" prefix).
 const CF_RESOURCE_TYPES = new Set('access_rule account account_dns_settings account_dns_settings_internal_view account_member account_subscription account_token address_map ai_gateway ai_gateway_dynamic_routing ai_search_instance ai_search_namespace ai_search_token ai_security ai_security_custom_topics api_shield api_shield_discovery_operation api_shield_operation api_shield_operation_schema_validation_settings api_shield_schema api_shield_schema_validation_settings api_token argo_smart_routing argo_tiered_caching authenticated_origin_pulls authenticated_origin_pulls_certificate authenticated_origin_pulls_hostname_certificate authenticated_origin_pulls_settings bot_management byo_ip_prefix calls_sfu_app calls_turn_app certificate_authorities_hostname_associations certificate_pack client_certificate cloud_connector_rules cloudforce_one_request cloudforce_one_request_asset cloudforce_one_request_message cloudforce_one_request_priority connectivity_directory_service content_scanning content_scanning_expression ct_alerting custom_csr custom_hostname custom_hostname_fallback_origin custom_origin_trust_store custom_page_asset custom_pages custom_ssl d1_database dls_prefix_binding dns_firewall dns_record dns_zone_transfers_acl dns_zone_transfers_incoming dns_zone_transfers_outgoing dns_zone_transfers_peer dns_zone_transfers_tsig email_routing_address email_routing_catch_all email_routing_dns email_routing_rule email_routing_settings email_security_allow_policy email_security_block_sender email_security_domain email_security_impersonation_registry email_security_trusted_domains email_sending_subdomain field_extractor filter firewall_rule flagship_app flagship_flag google_tag_gateway healthcheck hostname_tls_setting hyperdrive_config image image_variant keyless_certificate leaked_credential_check leaked_credential_check_rule list list_item load_balancer load_balancer_monitor load_balancer_monitor_group load_balancer_pool log_explorer_dataset logpull_retention logpush_job logpush_ownership_challenge magic_network_monitoring_configuration magic_network_monitoring_rule magic_transit_cf1_site magic_transit_connector magic_transit_site magic_transit_site_acl magic_transit_site_lan magic_transit_site_wan magic_wan_bgp_filter_profile magic_wan_gre_tunnel magic_wan_ipsec_tunnel magic_wan_static_route managed_transforms monetization_rules moq_relay mtls_certificate nel_setting notification_policy notification_policy_webhooks oauth_client observatory_scheduled_test organization organization_profile origin_ca_certificate origin_cloud_region origin_tls_compliance_modes page_rule page_shield_policy pages_domain pages_project pipeline pipeline_sink pipeline_stream precursor queue queue_consumer r2_bucket r2_bucket_cors r2_bucket_event_notification r2_bucket_lifecycle r2_bucket_lock r2_bucket_sippy r2_custom_domain r2_data_catalog r2_managed_domain rate_limit regional_hostname regional_tiered_cache ruleset schema_validation_operation_settings schema_validation_schemas schema_validation_settings secrets_store secrets_store_secret share share_recipient share_resource snippet snippet_rules snippets spectrum_application sso_connector stream stream_audio_track stream_caption_language stream_download stream_key stream_live_input stream_watermark stream_webhook tiered_cache token_validation_config token_validation_rules total_tls turnstile_widget universal_ssl_setting url_normalization_settings user user_agent_blocking_rule user_group user_group_members vulnerability_scanner_credential vulnerability_scanner_credential_set vulnerability_scanner_target_environment waiting_room waiting_room_event waiting_room_rules waiting_room_settings web3_hostname web_analytics_rule web_analytics_site worker worker_version workers_cron_trigger workers_custom_domain workers_deployment workers_for_platforms_dispatch_namespace workers_kv workers_kv_namespace workers_route workers_script workers_script_subdomain workflow zero_trust_access_ai_controls_mcp_portal zero_trust_access_ai_controls_mcp_server zero_trust_access_application zero_trust_access_custom_page zero_trust_access_group zero_trust_access_identity_provider zero_trust_access_infrastructure_target zero_trust_access_key_configuration zero_trust_access_mtls_certificate zero_trust_access_mtls_hostname_settings zero_trust_access_policy zero_trust_access_service_token zero_trust_access_short_lived_certificate zero_trust_access_tag zero_trust_casb_finding_type zero_trust_casb_integration zero_trust_casb_policy zero_trust_casb_webhook zero_trust_connectivity_settings zero_trust_cws_basic_auth_credential zero_trust_cws_basic_auth_secret zero_trust_cws_deployment zero_trust_cws_domain_acl zero_trust_cws_policy zero_trust_cws_policy_set zero_trust_cws_rego_metadata zero_trust_cws_rego_module zero_trust_cws_tenant_structure zero_trust_cws_tenant_structure_node zero_trust_cws_workload zero_trust_device_custom_profile zero_trust_device_custom_profile_local_domain_fallback zero_trust_device_default_profile zero_trust_device_default_profile_certificates zero_trust_device_default_profile_local_domain_fallback zero_trust_device_deployment_groups zero_trust_device_ip_profile zero_trust_device_managed_networks zero_trust_device_posture_integration zero_trust_device_posture_rule zero_trust_device_settings zero_trust_device_subnet zero_trust_dex_rule zero_trust_dex_test zero_trust_dlp_custom_entry zero_trust_dlp_custom_profile zero_trust_dlp_data_class zero_trust_dlp_data_tag zero_trust_dlp_data_tag_category zero_trust_dlp_dataset zero_trust_dlp_entry zero_trust_dlp_integration_entry zero_trust_dlp_predefined_entry zero_trust_dlp_predefined_profile zero_trust_dlp_proximity_validator zero_trust_dlp_sensitivity_group zero_trust_dlp_sensitivity_level zero_trust_dlp_sensitivity_level_order zero_trust_dlp_settings zero_trust_dns_location zero_trust_gateway_certificate zero_trust_gateway_logging zero_trust_gateway_pacfile zero_trust_gateway_policy zero_trust_gateway_proxy_endpoint zero_trust_gateway_settings zero_trust_list zero_trust_network_hostname_route zero_trust_organization zero_trust_organization_trust_settings zero_trust_resource_library_application zero_trust_risk_behavior zero_trust_risk_scoring_integration zero_trust_tunnel_cloudflared zero_trust_tunnel_cloudflared_config zero_trust_tunnel_cloudflared_route zero_trust_tunnel_cloudflared_virtual_network zero_trust_tunnel_warp_connector zero_trust_tunnel_warp_connector_config zone zone_auto_origin_tls_kex zone_cache_reserve zone_cache_variants zone_dns_settings zone_dnssec zone_hold zone_lockdown zone_setting zone_subscription zone_tracing zone_tracing_rules'.split(' ').map((x) => 'cloudflare_' + x))
 const CF_DATA_TYPES = new Set('access_rule access_rules account account_api_token_permission_groups account_api_token_permission_groups_list account_dns_settings account_dns_settings_internal_view account_dns_settings_internal_views account_member account_members account_permission_group account_permission_groups account_role account_roles account_subscription account_token account_tokens accounts address_map address_maps ai_gateway ai_gateway_dynamic_routing ai_gateways ai_search_instance ai_search_instances ai_search_namespace ai_search_namespaces ai_search_token ai_search_tokens ai_security ai_security_custom_topics api_shield api_shield_discovery_operations api_shield_operation api_shield_operation_schema_validation_settings api_shield_operations api_shield_schema api_shield_schema_validation_settings api_shield_schemas api_token api_token_permission_groups_list api_tokens argo_smart_routing argo_tiered_caching authenticated_origin_pulls authenticated_origin_pulls_certificate authenticated_origin_pulls_certificates authenticated_origin_pulls_hostname_certificate authenticated_origin_pulls_hostname_certificates authenticated_origin_pulls_settings bot_management botnet_feed_config_asn byo_ip_prefix byo_ip_prefixes calls_sfu_app calls_sfu_apps calls_turn_app calls_turn_apps certificate_authorities_hostname_associations certificate_pack certificate_packs client_certificate client_certificates cloud_connector_rules cloudforce_one_request cloudforce_one_request_asset cloudforce_one_request_message cloudforce_one_request_priority cloudforce_one_requests connectivity_directory_service connectivity_directory_services content_scanning content_scanning_expressions ct_alerting custom_csr custom_csrs custom_hostname custom_hostname_fallback_origin custom_hostnames custom_origin_trust_store custom_origin_trust_stores custom_page_asset custom_page_assets custom_pages custom_pages_list custom_ssl custom_ssls d1_database d1_databases dcv_delegation dls_prefix_binding dls_prefix_bindings dns_firewall dns_firewalls dns_record dns_records dns_zone_transfers_acl dns_zone_transfers_acls dns_zone_transfers_incoming dns_zone_transfers_outgoing dns_zone_transfers_peer dns_zone_transfers_peers dns_zone_transfers_tsig dns_zone_transfers_tsigs email_routing_address email_routing_addresses email_routing_catch_all email_routing_dns email_routing_rule email_routing_rules email_routing_settings email_security_allow_policies email_security_allow_policy email_security_block_sender email_security_block_senders email_security_domain email_security_domains email_security_impersonation_registries email_security_impersonation_registry email_security_trusted_domains email_security_trusted_domains_list email_sending_subdomain email_sending_subdomains field_extractor filter filters firewall_rule firewall_rules flagship_app flagship_apps flagship_flag flagship_flags google_tag_gateway healthcheck healthchecks hostname_tls_setting hostname_tls_settings hyperdrive_config hyperdrive_configs image image_variant images ip_ranges keyless_certificate keyless_certificates leaked_credential_check leaked_credential_check_rule leaked_credential_check_rules list list_item list_items lists load_balancer load_balancer_monitor load_balancer_monitor_group load_balancer_monitor_groups load_balancer_monitors load_balancer_pool load_balancer_pools load_balancers log_explorer_datasets logpull_retention logpush_dataset_field logpush_dataset_job logpush_job logpush_jobs magic_network_monitoring_configuration magic_network_monitoring_rule magic_network_monitoring_rules magic_transit_cf1_site magic_transit_cf1_sites magic_transit_connector magic_transit_connectors magic_transit_site magic_transit_site_acl magic_transit_site_acls magic_transit_site_lan magic_transit_site_lans magic_transit_site_wan magic_transit_site_wans magic_transit_sites magic_wan_bgp_filter_profile magic_wan_bgp_filter_profiles magic_wan_gre_tunnel magic_wan_ipsec_tunnel magic_wan_static_route managed_transforms monetization_rules moq_relay moq_relays mtls_certificate mtls_certificate_associations mtls_certificates nel_setting notification_policies notification_policy notification_policy_webhooks notification_policy_webhooks_list oauth_client oauth_clients oauth_scopes observatory_scheduled_test organization organization_profile organizations origin_ca_certificate origin_ca_certificates origin_cloud_region origin_cloud_regions origin_tls_compliance_modes page_rule page_shield_connections page_shield_connections_list page_shield_cookies page_shield_cookies_list page_shield_policies page_shield_policy page_shield_scripts page_shield_scripts_list pages_domain pages_domains pages_project pages_projects pipeline pipeline_sink pipeline_sinks pipeline_stream pipeline_streams precursor queue queue_consumer queue_consumers queues r2_bucket r2_bucket_cors r2_bucket_event_notification r2_bucket_lifecycle r2_bucket_lock r2_bucket_sippy r2_custom_domain r2_data_catalog rate_limit regional_hostname regional_hostnames regional_tiered_cache resource_group resource_groups ruleset rulesets schema_validation_operation_settings schema_validation_operation_settings_list schema_validation_schemas schema_validation_schemas_list schema_validation_settings secrets_store secrets_store_secret secrets_store_secrets secrets_stores share share_recipient share_recipients share_resource share_resources shares snippet snippet_list snippet_rules snippet_rules_list snippets snippets_list spectrum_application spectrum_applications spectrum_protocols sso_connector sso_connectors stream stream_audio_track stream_caption_language stream_download stream_key stream_live_input stream_watermark stream_watermarks stream_webhook streams tiered_cache token_validation_config token_validation_configs token_validation_rules token_validation_rules_list total_tls turnstile_widget turnstile_widgets universal_ssl_setting url_normalization_settings user user_agent_blocking_rule user_agent_blocking_rules user_group user_group_members user_groups vulnerability_scanner_credential vulnerability_scanner_credential_set vulnerability_scanner_credential_sets vulnerability_scanner_credentials vulnerability_scanner_target_environment vulnerability_scanner_target_environments waiting_room waiting_room_event waiting_room_events waiting_room_rules waiting_room_settings waiting_rooms web3_hostname web3_hostnames web_analytics_site web_analytics_sites worker worker_version worker_versions workers workers_cron_trigger workers_custom_domain workers_custom_domains workers_deployment workers_deployments workers_for_platforms_dispatch_namespace workers_for_platforms_dispatch_namespaces workers_kv workers_kv_namespace workers_kv_namespaces workers_route workers_routes workers_script workers_script_subdomain workers_scripts workflow workflows zero_trust_access_ai_controls_mcp_portal zero_trust_access_ai_controls_mcp_portals zero_trust_access_ai_controls_mcp_server zero_trust_access_ai_controls_mcp_servers zero_trust_access_application zero_trust_access_applications zero_trust_access_custom_page zero_trust_access_custom_pages zero_trust_access_group zero_trust_access_groups zero_trust_access_identity_provider zero_trust_access_identity_providers zero_trust_access_infrastructure_target zero_trust_access_infrastructure_targets zero_trust_access_key_configuration zero_trust_access_mtls_certificate zero_trust_access_mtls_certificates zero_trust_access_mtls_hostname_settings zero_trust_access_policies zero_trust_access_policy zero_trust_access_service_token zero_trust_access_service_tokens zero_trust_access_short_lived_certificate zero_trust_access_short_lived_certificates zero_trust_access_tag zero_trust_access_tags zero_trust_casb_finding_type zero_trust_casb_finding_types zero_trust_casb_integration zero_trust_casb_integrations zero_trust_casb_policies zero_trust_casb_policy zero_trust_casb_webhook zero_trust_casb_webhooks zero_trust_connectivity_settings zero_trust_cws_basic_auth_credential zero_trust_cws_basic_auth_credentials zero_trust_cws_basic_auth_secret zero_trust_cws_basic_auth_secrets zero_trust_cws_deployment zero_trust_cws_deployments zero_trust_cws_domain_acl zero_trust_cws_domain_acls zero_trust_cws_policies zero_trust_cws_policy zero_trust_cws_policy_set zero_trust_cws_policy_sets zero_trust_cws_rego_metadata zero_trust_cws_rego_metadata_list zero_trust_cws_rego_module zero_trust_cws_rego_modules zero_trust_cws_tenant_structure zero_trust_cws_tenant_structure_node zero_trust_cws_tenant_structure_nodes zero_trust_cws_tenant_structures zero_trust_cws_workload zero_trust_cws_workloads zero_trust_device_custom_profile zero_trust_device_custom_profile_local_domain_fallback zero_trust_device_custom_profiles zero_trust_device_default_profile zero_trust_device_default_profile_certificates zero_trust_device_default_profile_local_domain_fallback zero_trust_device_deployment_groups zero_trust_device_deployment_groups_list zero_trust_device_ip_profile zero_trust_device_ip_profiles zero_trust_device_managed_networks zero_trust_device_managed_networks_list zero_trust_device_posture_integration zero_trust_device_posture_integrations zero_trust_device_posture_rule zero_trust_device_posture_rules zero_trust_device_settings zero_trust_device_subnet zero_trust_dex_rule zero_trust_dex_rules zero_trust_dex_test zero_trust_dex_tests zero_trust_dlp_custom_entries zero_trust_dlp_custom_entry zero_trust_dlp_custom_profile zero_trust_dlp_custom_prompt_topic zero_trust_dlp_custom_prompt_topics zero_trust_dlp_data_class zero_trust_dlp_data_classes zero_trust_dlp_data_tag zero_trust_dlp_data_tag_categories zero_trust_dlp_data_tag_category zero_trust_dlp_data_tags zero_trust_dlp_dataset zero_trust_dlp_datasets zero_trust_dlp_entries zero_trust_dlp_entry zero_trust_dlp_integration_entries zero_trust_dlp_integration_entry zero_trust_dlp_predefined_entries zero_trust_dlp_predefined_entry zero_trust_dlp_predefined_profile zero_trust_dlp_proximity_validator zero_trust_dlp_proximity_validators zero_trust_dlp_sensitivity_group zero_trust_dlp_sensitivity_groups zero_trust_dlp_sensitivity_level zero_trust_dlp_sensitivity_level_order zero_trust_dlp_sensitivity_levels zero_trust_dlp_settings zero_trust_dns_location zero_trust_dns_locations zero_trust_gateway_app_types_list zero_trust_gateway_categories_list zero_trust_gateway_certificate zero_trust_gateway_certificates zero_trust_gateway_dns_destination_ips_list zero_trust_gateway_logging zero_trust_gateway_pacfile zero_trust_gateway_pacfiles zero_trust_gateway_policies zero_trust_gateway_policy zero_trust_gateway_proxy_endpoint zero_trust_gateway_proxy_endpoints zero_trust_gateway_settings zero_trust_list zero_trust_lists zero_trust_network_hostname_route zero_trust_network_hostname_routes zero_trust_organization zero_trust_organization_trust_settings zero_trust_resource_library_application zero_trust_resource_library_applications zero_trust_resource_library_categories zero_trust_resource_library_category zero_trust_risk_behavior zero_trust_risk_scoring_integration zero_trust_risk_scoring_integrations zero_trust_tunnel_cloudflared zero_trust_tunnel_cloudflared_config zero_trust_tunnel_cloudflared_route zero_trust_tunnel_cloudflared_routes zero_trust_tunnel_cloudflared_token zero_trust_tunnel_cloudflared_virtual_network zero_trust_tunnel_cloudflared_virtual_networks zero_trust_tunnel_cloudflareds zero_trust_tunnel_warp_connector zero_trust_tunnel_warp_connector_config zero_trust_tunnel_warp_connector_token zero_trust_tunnel_warp_connectors zone zone_auto_origin_tls_kex zone_cache_reserve zone_cache_variants zone_dns_settings zone_dnssec zone_hold zone_lockdown zone_lockdowns zone_setting zone_subscription zone_tracing zone_tracing_rules zones'.split(' ').map((x) => 'cloudflare_' + x))
@@ -1200,21 +1246,49 @@ function outConvert(v, type, valueExpr, ctx) {
 }
 const ctyPath = (path) => path.map((s) => typeof s === 'number' ? `[${s}]` : s.attr ? `.${s.attr}` : `[${JSON.stringify(s.key)}]`).join('')
 const NUM_RE = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/
-// A number JavaScript can't hold exactly (an integer beyond 2^53). Terraform keeps all numbers exact.
+// A number JavaScript can't print exactly (more digits than a double holds, or a value String() would write
+// in e-notation). Terraform keeps every number exact and prints it as a plain decimal, so we keep the text.
 class BigNum { constructor(s) { this.s = s } toString() { return this.s } }
+// Exact plain-decimal form of a numeric literal, as Terraform prints it: 1e3 -> 1000, 1.5e-10 -> 0.00000000015,
+// 2.50 -> 2.5, -0 -> 0.
+function canonNum(str) {
+  let s = String(str).replace(/^\+/, ''), neg = false
+  if (s[0] === '-') { neg = true; s = s.slice(1) }
+  const m = /^(\d*)(?:\.(\d*))?(?:[eE]([-+]?\d+))?$/.exec(s)
+  if (!m) return null
+  const exp = parseInt(m[3] || '0', 10)
+  if (Math.abs(exp) > 400) throw new PlaygroundNote('numbers with exponents beyond ±400 aren\'t simulated on this page.')
+  const frac = m[2] || '', digits = ((m[1] || '') + frac).replace(/^0+/, '')
+  if (!digits) return '0'
+  const scale = frac.length - exp
+  let out
+  if (scale <= 0) out = digits + '0'.repeat(-scale)
+  else if (digits.length > scale) out = digits.slice(0, digits.length - scale) + '.' + digits.slice(digits.length - scale)
+  else out = '0.' + '0'.repeat(scale - digits.length) + digits
+  if (out.includes('.')) out = out.replace(/0+$/, '').replace(/\.$/, '')
+  return out === '0' ? '0' : (neg ? '-' : '') + out
+}
 function numLit(str) {
-  str = str.replace(/^\+/, '')
-  if (/^-?\d+$/.test(str) && !Number.isSafeInteger(Number(str))) {
-    const s = BigInt(str).toString()
-    return BigInt(Number(s)).toString() === s ? Number(s) : new BigNum(s)
-  }
-  return Number(str)
+  const c = canonNum(str)
+  const n = Number(c)
+  return String(n) === c ? n : new BigNum(c)
 }
 const isBig = (v) => v instanceof BigNum
+const isNum = (v) => typeof v === 'number' || isBig(v)
+// Compare two exact decimals (numbers or BigNum) numerically.
+function numCmp(a, b) {
+  const parse = (v) => { const c = canonNum(String(v)); const neg = c.startsWith('-'); const [i, f = ''] = c.replace('-', '').split('.'); return { neg, i, f } }
+  const x = parse(a), y = parse(b)
+  if (x.neg !== y.neg) return x.neg ? -1 : 1
+  const sign = x.neg ? -1 : 1
+  if (x.i.length !== y.i.length) return sign * (x.i.length - y.i.length)
+  const w = Math.max(x.f.length, y.f.length), xs = x.i + x.f.padEnd(w, '0'), ys = y.i + y.f.padEnd(w, '0')
+  return sign * (xs < ys ? -1 : xs > ys ? 1 : 0)
+}
 // Collections converted to list/set/map types remember their type, so outputs print tolist(...) etc. like Terraform.
 const CTY = Symbol('cty collection type')
 const tagColl = (v, w) => { Object.defineProperty(v, CTY, { value: w, configurable: true }); return v }
-const primOrder = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : typeof a === 'boolean' && typeof b === 'boolean' ? Number(a) - Number(b) : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)
+const primOrder = (a, b) => (isNum(a) && isNum(b) ? numCmp(a, b) : typeof a === 'boolean' && typeof b === 'boolean' ? Number(a) - Number(b) : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)
 function tyJson(w) {
   if (typeof w === 'string') return w
   if (w.k === 'list' || w.k === 'set' || w.k === 'map') return [w.k, tyJson(w.e)]
@@ -1423,7 +1497,7 @@ function makeParser(toks) {
     const t = next()
     if (t.t === 'str') return { k: 'tmpl', parts: t.parts, line: t.line }
     if (t.t === 'num') return { k: 'lit', v: t.v }
-    if (t.t === 'op' && t.v === '-' && peek().t === 'num') { const n = next().v; return { k: 'lit', v: isBig(n) ? new BigNum(n.s.startsWith('-') ? n.s.slice(1) : '-' + n.s) : -n } }
+    if (t.t === 'op' && t.v === '-' && peek().t === 'num') { const n = next().v; return { k: 'lit', v: isBig(n) ? new BigNum(n.s.startsWith('-') ? n.s.slice(1) : '-' + n.s) : n === 0 ? 0 : -n } }
     if (t.t === 'op') throw opNote(t)
     if (t.t === '(') { const e = expr(); if (next().t !== ')') throw new TfDiag('Missing close parenthesis', 'Expected a closing parenthesis to terminate the expression.', t.line); return e }
     if (t.t === '[') {
@@ -1938,7 +2012,9 @@ function tfLoad(src) {
       }
       return
     }
-    if (['local', 'data', 'module', 'path', 'terraform', 'count', 'each', 'self'].includes(root)) throw new PlaygroundNote(`"${root}." references aren't simulated on this page.`)
+    if (root === 'path' && (a === 'module' || a === 'root') && b === undefined) return
+    if (root === 'path' && a === undefined) throw new PlaygroundNote('referring to "path" on its own isn\'t simulated. Use path.module or path.root.')
+    if (['local', 'data', 'module', 'path', 'terraform', 'count', 'each', 'self'].includes(root)) throw new PlaygroundNote(`"${ref.parts.slice(0, 2).join('.')}" references aren't simulated on this page.`)
     if (a === undefined) throw new TfDiag('Invalid reference', 'A reference to a resource type must be followed by at least one attribute access, specifying the resource name.', ref.line, ctx)
     const addr = `${root}.${a}`
     const r = cfg.res[addr]
@@ -2018,8 +2094,10 @@ function walkExpr(ex, onRef, ctx) {
   else if (ex.k === 'obj') ex.fields.forEach((f) => walkExpr(f.value, onRef, ctx))
   else if (ex.k === 'tmpl') ex.parts.forEach((x) => typeof x === 'object' && walkExpr(x.expr, onRef, ctx))
   else if (ex.k === 'call') {
-    if (ex.name !== 'file') throw new PlaygroundNote(`the function ${ex.name}() isn't simulated on this page; only file() is.`)
-    if (ex.args.length !== 1) throw new TfDiag('Not enough function arguments', `Function "file" expects 1 argument(s). Missing value for "path".`, ex.line, ctx)
+    if (!FILE_FUNCS.includes(ex.name)) throw new PlaygroundNote(`the function ${ex.name}() isn't simulated on this page; only ${FILE_FUNCS.map((f) => f + '()').join(', ')} are.`)
+    const values = [`while calling ${ex.name}(path)`]
+    if (ex.args.length < 1) throw new TfDiag('Not enough function arguments', `Function "${ex.name}" expects 1 argument(s). Missing value for "path".`, ex.line, ctx, { values })
+    if (ex.args.length > 1) throw new TfDiag('Too many function arguments', `Function "${ex.name}" expects only 1 argument(s).`, ex.line, ctx, { values })
     ex.args.forEach((a) => walkExpr(a, onRef, ctx))
   }
 }
@@ -2050,16 +2128,11 @@ function evalExpr(ex, resolve) {
       }
       return out
     }
-    case 'call': {
-      const path = evalExpr(ex.args[0], resolve)
-      if (typeof path !== 'string') throw new TfDiag('Invalid function argument', 'Invalid value for "path" parameter: string required.', ex.line, undefined, { values: ['while calling file(path)'] })
-      const key = path.replace(/^\.\//, '')
-      if (!(key in SIM_FILES)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: no file exists at "${path}"; this function works only with files that are distributed as part of the configuration source code, so if this file will be created by a resource in this configuration you must instead obtain this result from an attribute of that resource.`, ex.line, undefined, { values: ['while calling file(path)'] })
-      return SIM_FILES[key]
-    }
+    case 'call': return callFileFunc(ex.name, ex.args.map((a) => evalExpr(a, resolve)), ex.line)
   }
 }
 const resolver = (cfg, values) => (ref) => {
+  if (ref.parts[0] === 'path') return '.'
   if (ref.parts[0] === 'var') {
     let v = cfg.vars[ref.parts[1]]
     for (const step of ref.parts.slice(2)) {
@@ -2441,7 +2514,7 @@ function outVal(v, ind = 0) {
   return fvScalar(v)
 }
 // JSON for the state file: exact big numbers are written as plain JSON numbers.
-const stateJson = (obj) => JSON.stringify(obj, (k, v) => (isBig(v) ? `\u0000BIG${v.s}\u0000` : v), 2).replace(/"\\u0000BIG(-?\d+)\\u0000"/g, '$1')
+const stateJson = (obj) => JSON.stringify(obj, (k, v) => (isBig(v) ? `\u0000BIG${v.s}\u0000` : v), 2).replace(/"\\u0000BIG(-?\d+(?:\.\d+)?)\\u0000"/g, '$1')
 function renderDiag(con, d, srcLines, severity = 'Error') {
   const cls = severity === 'Error' ? 'box' : 'wbox'
   const L = (s) => con.raw(s, cls)
@@ -2496,6 +2569,7 @@ function tfCall(A, kind, op, attrs, before) {
   }
 }
 async function tfApply(A, src, con) {
+  SIM_FILES['main.tf'] = src.endsWith('\n') ? src : src + '\n'
   const P = (t, c) => con.raw(t, c)
   const srcLines = src.split('\n')
   let cfg

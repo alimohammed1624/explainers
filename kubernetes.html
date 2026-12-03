@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Kubernetes, side by side with Docker and Compose</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="Kubernetes compared with plain Docker and Docker Compose, with the same tasks done in all three and files and commands you can edit and run in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,8 +15,21 @@
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --docker:#1d63ed; --compose:#b45309; --k8s:#6d28d9;
+  --on-ink:#fff; --ink-hover:#30394c; --panel:#fbfcfd; --strip-none:#e7eaf0;
+  --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
+  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-flag:#116329; --hl-key:#0550ae; --hl-lit:#953800;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --docker:#5d95f7; --compose:#e8913f; --k8s:#a98bfa;
+    --on-ink:#0f1218; --ink-hover:#c3cad6; --panel:#131720; --strip-none:#2a313d;
+    --code-ink:#d6dce6; --sel:rgba(106,168,236,.32); --focus-ring:rgba(106,168,236,.5);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-flag:#7ee787; --hl-key:#79c0ff; --hl-lit:#ffa657;
+  }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -70,8 +84,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn.primary:hover{background:#30394c}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"]{opacity:.55;cursor:progress}
 .cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(var(--rows,5),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span var(--rows,5);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
@@ -89,12 +103,12 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ed-inner{display:grid;min-width:100%;width:max-content}
 .ed-inner > *{grid-area:1/1}
 .editor pre,.editor textarea{margin:0;border:0;padding:10px 16px 14px;font:12.75px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
-.editor pre{color:#1f2328;pointer-events:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
-.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
-.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
 .slot.files .slot-label,.slot.cmds .slot-label{background:var(--code)}
-.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-flag{color:#116329} .t-key{color:#0550ae} .t-lit{color:#953800}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-flag{color:var(--hl-flag)} .t-key{color:var(--hl-key)} .t-lit{color:var(--hl-lit)}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:640px;overflow:auto}
 .out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -106,7 +120,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)}
 .ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
 .ln-event{color:var(--ink);font:500 13.5px/1.6 var(--sans);margin-top:10px;border-top:1px dashed var(--rule);padding-top:8px}
-.panel{border-top:1px solid var(--rule);padding:10px 16px 14px;background:#fbfcfd;font-size:14px}
+.panel{border-top:1px solid var(--rule);padding:10px 16px 14px;background:var(--panel);font-size:14px}
 .panel h3{font:600 13px/1.4 var(--sans);color:var(--muted);margin:0 0 6px}
 .panel p{margin:4px 0;color:var(--muted)}
 .panel .list{overflow-x:auto}
@@ -118,11 +132,11 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .stripbox{border-top:1px solid var(--rule);padding:10px 16px 14px}
 .stripbox p{margin:0 0 6px;font-size:13px;color:var(--muted)}
 .strip{display:flex;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0}
-.strip li{width:9px;height:14px;border-radius:2px;background:#e7eaf0}
+.strip li{width:9px;height:14px;border-radius:2px;background:var(--strip-none)}
 .strip li.up{background:var(--ok)} .strip li.down{background:var(--bad)}
 .strip-sum{font:13px/1.5 var(--sans);color:var(--ink);margin:8px 0 0 !important}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
-.legend i{display:inline-block;width:9px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px;background:#e7eaf0}
+.legend i{display:inline-block;width:9px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px;background:var(--strip-none)}
 .legend i.up{background:var(--ok)} .legend i.down{background:var(--bad)}
 
 /* tables and lists */
@@ -474,7 +488,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     <ul class="takeaways">
       <li><span class="lang l-docker">Docker</span>: you stop the old container and start the new one yourself, and nothing answers in between.</li>
       <li><span class="lang l-compose">Compose</span>: after you change the image in <code>compose.yaml</code>, <code>docker compose up -d</code> recreates the container. That's quick, but it still stops the old one before the new one starts.</li>
-      <li><span class="lang l-k8s">Kubernetes</span>: a rolling update starts new Pods and removes old ones only as new ones become ready. By default it allows 25% more Pods than <code>replicas</code>, and 25% fewer ready ones, at any moment, so the Service always has Pods to send traffic to. A broken version gets stuck instead of taking the app down: <code>kubectl rollout status</code> waits, the old Pods keep serving, and <code>kubectl rollout undo</code> goes back. A Pod counts as ready when its container is running, or when its readiness probe passes if you define one (readiness probes aren't simulated here).</li>
+      <li><span class="lang l-k8s">Kubernetes</span>: a rolling update starts new Pods and removes old ones only as new ones become ready. By default it allows 25% more Pods than <code>replicas</code>, and 25% fewer ready ones, at any moment, so the Service always has Pods to send traffic to. When new Pods never become ready, like the missing version here, the rollout stalls: <code>kubectl rollout status</code> waits, the old Pods keep serving, and <code>kubectl rollout undo</code> goes back. Ready means the container's readiness probe passes. Without a probe it only means the container started, not that the app works, so a new version that starts but answers every request with an error still replaces the old one completely (probes aren't simulated here).</li>
     </ul>
   </section>
 
@@ -612,7 +626,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 </main>
 
 <footer><div class="wrap prose">
-  Docker, Compose and Kubernetes on this page are simulations that run in your browser. Their output is modelled on the Docker 29 CLI and Engine, Docker Compose 5.8 and kubectl 1.37 with a Kubernetes 1.37 cluster made with kind, all in a terminal. They cover the commands in the lessons and the options you're likely to try around them, and the YAML files are checked against the real Kubernetes field list. Container IDs, names, IP addresses, times and the <code>/home/you/myapp</code> folder are made up. The simulated shell has <code>HOME</code>, <code>USER</code>, <code>LOGNAME</code>, <code>SHELL</code>, <code>PATH</code>, <code>PWD</code>, <code>LANG</code> and <code>TERM</code> set and nothing else, which is what <code>${VAR}</code> in <code>compose.yaml</code> sees. Real progress output from <code>docker compose</code> is animated rather than printed once. The only images are <code>nginx:1.30</code> and <code>nginx:1.31</code>, plus <code>nginx:1.299</code>, a version that doesn't exist. Anything the playground doesn't simulate says so instead of guessing, and the script stops at that line, because the lines after it would run against a different machine than in real life.
+  Docker, Compose and Kubernetes on this page are simulations that run in your browser. Their output is modelled on the Docker 29 CLI and Engine, Docker Compose 5.8 and kubectl 1.37 with a Kubernetes 1.37 cluster made with kind, all in a terminal. They cover the commands in the lessons and the options you're likely to try around them, and the YAML files are checked against the real Kubernetes field list. Container IDs, names, IP addresses, times and the <code>/home/you/myapp</code> folder are made up. The simulated shell has <code>HOME</code>, <code>USER</code>, <code>LOGNAME</code>, <code>SHELL</code>, <code>PATH</code>, <code>PWD</code>, <code>LANG</code> and <code>TERM</code> set and nothing else, which is what <code>${VAR}</code> in <code>compose.yaml</code> sees. Real progress output from <code>docker compose</code> is animated rather than printed once. The only images that run are <code>nginx:1.30</code> and <code>nginx:1.31</code>. Other names are checked against Docker Hub as it was in December 2026: a version or name that doesn't exist there (like <code>nginx:1.299</code> or a typo such as <code>ngnix</code>) fails to pull just as it would for real, and a real image the playground doesn't run gets a note. Anything the playground doesn't simulate says so instead of guessing, and the script stops at that line, because the lines after it would run against a different machine than in real life.
 </div></footer>
 
 <script type="module">
@@ -620,7 +634,6 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 // Everything below up to ENGINE END is pure logic (no DOM) so it can be tested with node.
 
 // ---------- small helpers
-function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 function fnv32a(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
 const K8S_ALPHA = 'bcdfghjklmnpqrstvwxz2456789'
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
@@ -662,24 +675,69 @@ function kAge(sec) {
   return h < 8 && m % 60 ? `${h}h${m % 60}m` : `${h}h`
 }
 
-// ---------- images the playground knows about
+// ---------- images: one registry model shared by Docker, Compose and Kubernetes
+// The playground runs two images, nginx:1.30 and nginx:1.31. Every other reference is
+// classified against Docker Hub as it was in December 2026: a tag the official nginx
+// repository doesn't have, or a name that isn't an official image, fails to pull the way it
+// does for real; anything real that the playground doesn't model gets a note instead.
 const IMAGES = {
   'nginx:1.30': { version: '1.30.8' },
   'nginx:1.31': { version: '1.31.10' },
 }
-const MISSING_IMAGES = new Set(['nginx:1.299'])
+// every tag of docker.io/library/nginx (registry tag list, December 2026)
+const NGINX_TAGS = new Set(`1 1-alpine 1-alpine-otel 1-alpine-perl 1-alpine-slim 1-alpine3.17 1-alpine3.17-perl 1-alpine3.17-slim 1-alpine3.18 1-alpine3.18-otel 1-alpine3.18-perl 1-alpine3.18-slim 1-alpine3.19 1-alpine3.19-otel 1-alpine3.19-perl 1-alpine3.19-slim 1-alpine3.20 1-alpine3.20-otel 1-alpine3.20-perl 1-alpine3.20-slim 1-alpine3.21 1-alpine3.21-otel 1-alpine3.21-perl 1-alpine3.21-slim 1-alpine3.22 1-alpine3.22-otel 1-alpine3.22-perl 1-alpine3.22-slim 1-alpine3.23 1-alpine3.23-otel 1-alpine3.23-perl 1-alpine3.23-slim 1-alpine3.24 1-alpine3.24-otel 1-alpine3.24-perl 1-alpine3.24-slim 1-bookworm 1-bookworm-otel 1-bookworm-perl 1-bullseye 1-bullseye-perl 1-otel 1-perl 1-trixie 1-trixie-otel 1-trixie-perl 1.10 1.10-alpine 1.10.0 1.10.0-alpine 1.10.1 1.10.1-alpine 1.10.2 1.10.2-alpine 1.10.3 1.10.3-alpine 1.11 1.11-alpine 1.11.0 1.11.0-alpine 1.11.1 1.11.1-alpine 1.11.10 1.11.10-alpine 1.11.12 1.11.12-alpine 1.11.13 1.11.13-alpine 1.11.3 1.11.3-alpine 1.11.4 1.11.4-alpine 1.11.5 1.11.5-alpine 1.11.6 1.11.6-alpine 1.11.7 1.11.7-alpine 1.11.8 1.11.8-alpine 1.11.9 1.11.9-alpine 1.12 1.12-alpine 1.12-alpine-perl 1.12-perl 1.12.0 1.12.0-alpine 1.12.0-alpine-perl 1.12.0-perl 1.12.1 1.12.1-alpine 1.12.1-alpine-perl 1.12.1-perl 1.12.2 1.12.2-alpine 1.12.2-alpine-perl 1.12.2-perl 1.13 1.13-alpine 1.13-alpine-perl 1.13-perl 1.13.0 1.13.0-alpine 1.13.0-alpine-perl 1.13.0-perl 1.13.1 1.13.1-alpine 1.13.1-alpine-perl 1.13.1-perl 1.13.10 1.13.10-alpine 1.13.10-alpine-perl 1.13.10-perl 1.13.11 1.13.11-alpine 1.13.11-alpine-perl 1.13.11-perl 1.13.12 1.13.12-alpine 1.13.12-alpine-perl 1.13.12-perl 1.13.2 1.13.2-alpine 1.13.2-alpine-perl 1.13.2-perl 1.13.3 1.13.3-alpine 1.13.3-alpine-perl 1.13.3-perl 1.13.5 1.13.5-alpine 1.13.5-alpine-perl 1.13.5-perl 1.13.6 1.13.6-alpine 1.13.6-alpine-perl 1.13.6-perl 1.13.7 1.13.7-alpine 1.13.7-alpine-perl 1.13.7-perl 1.13.8 1.13.8-alpine 1.13.8-alpine-perl 1.13.8-perl 1.13.9 1.13.9-alpine 1.13.9-alpine-perl 1.13.9-perl 1.14 1.14-alpine 1.14-alpine-perl 1.14-perl 1.14.0 1.14.0-alpine 1.14.0-alpine-perl 1.14.0-perl 1.14.1 1.14.1-alpine 1.14.1-alpine-perl 1.14.1-perl 1.14.2 1.14.2-alpine 1.14.2-alpine-perl 1.14.2-perl 1.15 1.15-alpine 1.15-alpine-perl 1.15-perl 1.15.0 1.15.0-alpine 1.15.0-alpine-perl 1.15.0-perl 1.15.1 1.15.1-alpine 1.15.1-alpine-perl 1.15.1-perl 1.15.10 1.15.10-alpine 1.15.10-alpine-perl 1.15.10-perl 1.15.11 1.15.11-alpine 1.15.11-alpine-perl 1.15.11-perl 1.15.12 1.15.12-alpine 1.15.12-alpine-perl 1.15.12-perl 1.15.2 1.15.2-alpine 1.15.2-alpine-perl 1.15.2-perl 1.15.3 1.15.3-alpine 1.15.3-alpine-perl 1.15.3-perl 1.15.4 1.15.4-alpine 1.15.4-alpine-perl 1.15.4-perl 1.15.5 1.15.5-alpine 1.15.5-alpine-perl 1.15.5-perl 1.15.6 1.15.6-alpine 1.15.6-alpine-perl 1.15.6-perl 1.15.7 1.15.7-alpine 1.15.7-alpine-perl 1.15.7-perl 1.15.8 1.15.8-alpine 1.15.8-alpine-perl 1.15.8-perl 1.15.9 1.15.9-alpine 1.15.9-alpine-perl 1.15.9-perl 1.16 1.16-alpine 1.16-alpine-perl 1.16-perl 1.16.0 1.16.0-alpine 1.16.0-alpine-perl 1.16.0-perl 1.16.1 1.16.1-alpine 1.16.1-alpine-perl 1.16.1-perl 1.17 1.17-alpine 1.17-alpine-perl 1.17-perl 1.17.0 1.17.0-alpine 1.17.0-alpine-perl 1.17.0-perl 1.17.1 1.17.1-alpine 1.17.1-alpine-perl 1.17.1-perl 1.17.10 1.17.10-alpine 1.17.10-alpine-perl 1.17.10-perl 1.17.2 1.17.2-alpine 1.17.2-alpine-perl 1.17.2-perl 1.17.3 1.17.3-alpine 1.17.3-alpine-perl 1.17.3-perl 1.17.4 1.17.4-alpine 1.17.4-alpine-perl 1.17.4-perl 1.17.5 1.17.5-alpine 1.17.5-alpine-perl 1.17.5-perl 1.17.6 1.17.6-alpine 1.17.6-alpine-perl 1.17.6-perl 1.17.7 1.17.7-alpine 1.17.7-alpine-perl 1.17.7-perl 1.17.8 1.17.8-alpine 1.17.8-alpine-perl 1.17.8-perl 1.17.9 1.17.9-alpine 1.17.9-alpine-perl 1.17.9-perl 1.18 1.18-alpine 1.18-alpine-perl 1.18-perl 1.18.0 1.18.0-alpine 1.18.0-alpine-perl 1.18.0-perl 1.19 1.19-alpine 1.19-alpine-perl 1.19-perl 1.19.0 1.19.0-alpine 1.19.0-alpine-perl 1.19.0-perl 1.19.1 1.19.1-alpine 1.19.1-alpine-perl 1.19.1-perl 1.19.10 1.19.10-alpine 1.19.10-alpine-perl 1.19.10-perl 1.19.2 1.19.2-alpine 1.19.2-alpine-perl 1.19.2-perl 1.19.3 1.19.3-alpine 1.19.3-alpine-perl 1.19.3-perl 1.19.4 1.19.4-alpine 1.19.4-alpine-perl 1.19.4-perl 1.19.5 1.19.5-alpine 1.19.5-alpine-perl 1.19.5-perl 1.19.6 1.19.6-alpine 1.19.6-alpine-perl 1.19.6-perl 1.19.7 1.19.7-alpine 1.19.7-alpine-perl 1.19.7-perl 1.19.8 1.19.8-alpine 1.19.8-alpine-perl 1.19.8-perl 1.19.9 1.19.9-alpine 1.19.9-alpine-perl 1.19.9-perl 1.20 1.20-alpine 1.20-alpine-perl 1.20-perl 1.20.0 1.20.0-alpine 1.20.0-alpine-perl 1.20.0-perl 1.20.1 1.20.1-alpine 1.20.1-alpine-perl 1.20.1-perl 1.20.2 1.20.2-alpine 1.20.2-alpine-perl 1.20.2-perl 1.21 1.21-alpine 1.21-alpine-perl 1.21-perl 1.21.0 1.21.0-alpine 1.21.0-alpine-perl 1.21.0-perl 1.21.1 1.21.1-alpine 1.21.1-alpine-perl 1.21.1-perl 1.21.3 1.21.3-alpine 1.21.3-alpine-perl 1.21.3-perl 1.21.4 1.21.4-alpine 1.21.4-alpine-perl 1.21.4-perl 1.21.5 1.21.5-alpine 1.21.5-alpine-perl 1.21.5-perl 1.21.6 1.21.6-alpine 1.21.6-alpine-perl 1.21.6-perl 1.22 1.22-alpine 1.22-alpine-perl 1.22-alpine-slim 1.22-alpine3.17 1.22-alpine3.17-perl 1.22-alpine3.17-slim 1.22-bullseye 1.22-bullseye-perl 1.22-perl 1.22.0 1.22.0-alpine 1.22.0-alpine-perl 1.22.0-perl 1.22.1 1.22.1-alpine 1.22.1-alpine-perl 1.22.1-alpine-slim 1.22.1-alpine3.17 1.22.1-alpine3.17-perl 1.22.1-alpine3.17-slim 1.22.1-bullseye 1.22.1-bullseye-perl 1.22.1-perl 1.23 1.23-alpine 1.23-alpine-perl 1.23-alpine-slim 1.23-alpine3.17 1.23-alpine3.17-perl 1.23-alpine3.17-slim 1.23-bullseye 1.23-bullseye-perl 1.23-perl 1.23.0 1.23.0-alpine 1.23.0-alpine-perl 1.23.0-perl 1.23.1 1.23.1-alpine 1.23.1-alpine-perl 1.23.1-perl 1.23.2 1.23.2-alpine 1.23.2-alpine-perl 1.23.2-perl 1.23.3 1.23.3-alpine 1.23.3-alpine-perl 1.23.3-alpine-slim 1.23.3-perl 1.23.4 1.23.4-alpine 1.23.4-alpine-perl 1.23.4-alpine-slim 1.23.4-alpine3.17 1.23.4-alpine3.17-perl 1.23.4-alpine3.17-slim 1.23.4-bullseye 1.23.4-bullseye-perl 1.23.4-perl 1.24 1.24-alpine 1.24-alpine-perl 1.24-alpine-slim 1.24-alpine3.17 1.24-alpine3.17-perl 1.24-alpine3.17-slim 1.24-bullseye 1.24-bullseye-perl 1.24-perl 1.24.0 1.24.0-alpine 1.24.0-alpine-perl 1.24.0-alpine-slim 1.24.0-alpine3.17 1.24.0-alpine3.17-perl 1.24.0-alpine3.17-slim 1.24.0-bullseye 1.24.0-bullseye-perl 1.24.0-perl 1.25 1.25-alpine 1.25-alpine-otel 1.25-alpine-perl 1.25-alpine-slim 1.25-alpine3.17 1.25-alpine3.17-perl 1.25-alpine3.17-slim 1.25-alpine3.18 1.25-alpine3.18-otel 1.25-alpine3.18-perl 1.25-alpine3.18-slim 1.25-alpine3.19 1.25-alpine3.19-otel 1.25-alpine3.19-perl 1.25-alpine3.19-slim 1.25-bookworm 1.25-bookworm-otel 1.25-bookworm-perl 1.25-bullseye 1.25-bullseye-perl 1.25-otel 1.25-perl 1.25.0 1.25.0-alpine 1.25.0-alpine-perl 1.25.0-alpine-slim 1.25.0-alpine3.17 1.25.0-alpine3.17-perl 1.25.0-alpine3.17-slim 1.25.0-bullseye 1.25.0-bullseye-perl 1.25.0-perl 1.25.1 1.25.1-alpine 1.25.1-alpine-perl 1.25.1-alpine-slim 1.25.1-alpine3.17 1.25.1-alpine3.17-perl 1.25.1-alpine3.17-slim 1.25.1-bookworm 1.25.1-bookworm-perl 1.25.1-perl 1.25.2 1.25.2-alpine 1.25.2-alpine-perl 1.25.2-alpine-slim 1.25.2-alpine3.18 1.25.2-alpine3.18-perl 1.25.2-alpine3.18-slim 1.25.2-bookworm 1.25.2-bookworm-perl 1.25.2-perl 1.25.3 1.25.3-alpine 1.25.3-alpine-perl 1.25.3-alpine-slim 1.25.3-alpine3.18 1.25.3-alpine3.18-perl 1.25.3-alpine3.18-slim 1.25.3-bookworm 1.25.3-bookworm-perl 1.25.3-perl 1.25.4 1.25.4-alpine 1.25.4-alpine-otel 1.25.4-alpine-perl 1.25.4-alpine-slim 1.25.4-alpine3.18 1.25.4-alpine3.18-otel 1.25.4-alpine3.18-perl 1.25.4-alpine3.18-slim 1.25.4-bookworm 1.25.4-bookworm-otel 1.25.4-bookworm-perl 1.25.4-otel 1.25.4-perl 1.25.5 1.25.5-alpine 1.25.5-alpine-otel 1.25.5-alpine-perl 1.25.5-alpine-slim 1.25.5-alpine3.19 1.25.5-alpine3.19-otel 1.25.5-alpine3.19-perl 1.25.5-alpine3.19-slim 1.25.5-bookworm 1.25.5-bookworm-otel 1.25.5-bookworm-perl 1.25.5-otel 1.25.5-perl 1.26 1.26-alpine 1.26-alpine-otel 1.26-alpine-perl 1.26-alpine-slim 1.26-alpine3.19 1.26-alpine3.19-otel 1.26-alpine3.19-perl 1.26-alpine3.19-slim 1.26-alpine3.20 1.26-alpine3.20-otel 1.26-alpine3.20-perl 1.26-alpine3.20-slim 1.26-bookworm 1.26-bookworm-otel 1.26-bookworm-perl 1.26-otel 1.26-perl 1.26.0 1.26.0-alpine 1.26.0-alpine-otel 1.26.0-alpine-perl 1.26.0-alpine-slim 1.26.0-alpine3.19 1.26.0-alpine3.19-otel 1.26.0-alpine3.19-perl 1.26.0-alpine3.19-slim 1.26.0-bookworm 1.26.0-bookworm-otel 1.26.0-bookworm-perl 1.26.0-otel 1.26.0-perl 1.26.1 1.26.1-alpine 1.26.1-alpine-otel 1.26.1-alpine-perl 1.26.1-alpine-slim 1.26.1-alpine3.19 1.26.1-alpine3.19-otel 1.26.1-alpine3.19-perl 1.26.1-alpine3.19-slim 1.26.1-bookworm 1.26.1-bookworm-otel 1.26.1-bookworm-perl 1.26.1-otel 1.26.1-perl 1.26.2 1.26.2-alpine 1.26.2-alpine-otel 1.26.2-alpine-perl 1.26.2-alpine-slim 1.26.2-alpine3.20 1.26.2-alpine3.20-otel 1.26.2-alpine3.20-perl 1.26.2-alpine3.20-slim 1.26.2-bookworm 1.26.2-bookworm-otel 1.26.2-bookworm-perl 1.26.2-otel 1.26.2-perl 1.26.3 1.26.3-alpine 1.26.3-alpine-otel 1.26.3-alpine-perl 1.26.3-alpine-slim 1.26.3-alpine3.20 1.26.3-alpine3.20-otel 1.26.3-alpine3.20-perl 1.26.3-alpine3.20-slim 1.26.3-bookworm 1.26.3-bookworm-otel 1.26.3-bookworm-perl 1.26.3-otel 1.26.3-perl 1.27 1.27-alpine 1.27-alpine-otel 1.27-alpine-perl 1.27-alpine-slim 1.27-alpine3.19 1.27-alpine3.19-otel 1.27-alpine3.19-perl 1.27-alpine3.19-slim 1.27-alpine3.20 1.27-alpine3.20-otel 1.27-alpine3.20-perl 1.27-alpine3.20-slim 1.27-alpine3.21 1.27-alpine3.21-otel 1.27-alpine3.21-perl 1.27-alpine3.21-slim 1.27-bookworm 1.27-bookworm-otel 1.27-bookworm-perl 1.27-otel 1.27-perl 1.27.0 1.27.0-alpine 1.27.0-alpine-otel 1.27.0-alpine-perl 1.27.0-alpine-slim 1.27.0-alpine3.19 1.27.0-alpine3.19-otel 1.27.0-alpine3.19-perl 1.27.0-alpine3.19-slim 1.27.0-bookworm 1.27.0-bookworm-otel 1.27.0-bookworm-perl 1.27.0-otel 1.27.0-perl 1.27.1 1.27.1-alpine 1.27.1-alpine-otel 1.27.1-alpine-perl 1.27.1-alpine-slim 1.27.1-alpine3.20 1.27.1-alpine3.20-otel 1.27.1-alpine3.20-perl 1.27.1-alpine3.20-slim 1.27.1-bookworm 1.27.1-bookworm-otel 1.27.1-bookworm-perl 1.27.1-otel 1.27.1-perl 1.27.2 1.27.2-alpine 1.27.2-alpine-otel 1.27.2-alpine-perl 1.27.2-alpine-slim 1.27.2-alpine3.20 1.27.2-alpine3.20-otel 1.27.2-alpine3.20-perl 1.27.2-alpine3.20-slim 1.27.2-bookworm 1.27.2-bookworm-otel 1.27.2-bookworm-perl 1.27.2-otel 1.27.2-perl 1.27.3 1.27.3-alpine 1.27.3-alpine-otel 1.27.3-alpine-perl 1.27.3-alpine-slim 1.27.3-alpine3.20 1.27.3-alpine3.20-otel 1.27.3-alpine3.20-perl 1.27.3-alpine3.20-slim 1.27.3-bookworm 1.27.3-bookworm-otel 1.27.3-bookworm-perl 1.27.3-otel 1.27.3-perl 1.27.4 1.27.4-alpine 1.27.4-alpine-otel 1.27.4-alpine-perl 1.27.4-alpine-slim 1.27.4-alpine3.21 1.27.4-alpine3.21-otel 1.27.4-alpine3.21-perl 1.27.4-alpine3.21-slim 1.27.4-bookworm 1.27.4-bookworm-otel 1.27.4-bookworm-perl 1.27.4-otel 1.27.4-perl 1.27.5 1.27.5-alpine 1.27.5-alpine-otel 1.27.5-alpine-perl 1.27.5-alpine-slim 1.27.5-alpine3.21 1.27.5-alpine3.21-otel 1.27.5-alpine3.21-perl 1.27.5-alpine3.21-slim 1.27.5-bookworm 1.27.5-bookworm-otel 1.27.5-bookworm-perl 1.27.5-otel 1.27.5-perl 1.28 1.28-alpine 1.28-alpine-otel 1.28-alpine-perl 1.28-alpine-slim 1.28-alpine3.21 1.28-alpine3.21-otel 1.28-alpine3.21-perl 1.28-alpine3.21-slim 1.28-alpine3.23 1.28-alpine3.23-otel 1.28-alpine3.23-perl 1.28-alpine3.23-slim 1.28-bookworm 1.28-bookworm-otel 1.28-bookworm-perl 1.28-otel 1.28-perl 1.28-trixie 1.28-trixie-otel 1.28-trixie-perl 1.28.0 1.28.0-alpine 1.28.0-alpine-otel 1.28.0-alpine-perl 1.28.0-alpine-slim 1.28.0-alpine3.21 1.28.0-alpine3.21-otel 1.28.0-alpine3.21-perl 1.28.0-alpine3.21-slim 1.28.0-bookworm 1.28.0-bookworm-otel 1.28.0-bookworm-perl 1.28.0-otel 1.28.0-perl 1.28.1 1.28.1-alpine 1.28.1-alpine-otel 1.28.1-alpine-perl 1.28.1-alpine-slim 1.28.1-alpine3.23 1.28.1-alpine3.23-otel 1.28.1-alpine3.23-perl 1.28.1-alpine3.23-slim 1.28.1-otel 1.28.1-perl 1.28.1-trixie 1.28.1-trixie-otel 1.28.1-trixie-perl 1.28.2 1.28.2-alpine 1.28.2-alpine-otel 1.28.2-alpine-perl 1.28.2-alpine-slim 1.28.2-alpine3.23 1.28.2-alpine3.23-otel 1.28.2-alpine3.23-perl 1.28.2-alpine3.23-slim 1.28.2-otel 1.28.2-perl 1.28.2-trixie 1.28.2-trixie-otel 1.28.2-trixie-perl 1.28.3 1.28.3-alpine 1.28.3-alpine-otel 1.28.3-alpine-perl 1.28.3-alpine-slim 1.28.3-alpine3.23 1.28.3-alpine3.23-otel 1.28.3-alpine3.23-perl 1.28.3-alpine3.23-slim 1.28.3-otel 1.28.3-perl 1.28.3-trixie 1.28.3-trixie-otel 1.28.3-trixie-perl 1.29 1.29-alpine 1.29-alpine-otel 1.29-alpine-perl 1.29-alpine-slim 1.29-alpine3.22 1.29-alpine3.22-otel 1.29-alpine3.22-perl 1.29-alpine3.22-slim 1.29-alpine3.23 1.29-alpine3.23-otel 1.29-alpine3.23-perl 1.29-alpine3.23-slim 1.29-bookworm 1.29-bookworm-otel 1.29-bookworm-perl 1.29-otel 1.29-perl 1.29-trixie 1.29-trixie-otel 1.29-trixie-perl 1.29.0 1.29.0-alpine 1.29.0-alpine-otel 1.29.0-alpine-perl 1.29.0-alpine-slim 1.29.0-alpine3.22 1.29.0-alpine3.22-otel 1.29.0-alpine3.22-perl 1.29.0-alpine3.22-slim 1.29.0-bookworm 1.29.0-bookworm-otel 1.29.0-bookworm-perl 1.29.0-otel 1.29.0-perl 1.29.1 1.29.1-alpine 1.29.1-alpine-otel 1.29.1-alpine-perl 1.29.1-alpine-slim 1.29.1-alpine3.22 1.29.1-alpine3.22-otel 1.29.1-alpine3.22-perl 1.29.1-alpine3.22-slim 1.29.1-bookworm 1.29.1-bookworm-otel 1.29.1-bookworm-perl 1.29.1-otel 1.29.1-perl 1.29.2 1.29.2-alpine 1.29.2-alpine-otel 1.29.2-alpine-perl 1.29.2-alpine-slim 1.29.2-alpine3.22 1.29.2-alpine3.22-otel 1.29.2-alpine3.22-perl 1.29.2-alpine3.22-slim 1.29.2-otel 1.29.2-perl 1.29.2-trixie 1.29.2-trixie-otel 1.29.2-trixie-perl 1.29.3 1.29.3-alpine 1.29.3-alpine-otel 1.29.3-alpine-perl 1.29.3-alpine-slim 1.29.3-alpine3.22 1.29.3-alpine3.22-otel 1.29.3-alpine3.22-perl 1.29.3-alpine3.22-slim 1.29.3-otel 1.29.3-perl 1.29.3-trixie 1.29.3-trixie-otel 1.29.3-trixie-perl 1.29.4 1.29.4-alpine 1.29.4-alpine-otel 1.29.4-alpine-perl 1.29.4-alpine-slim 1.29.4-alpine3.23 1.29.4-alpine3.23-otel 1.29.4-alpine3.23-perl 1.29.4-alpine3.23-slim 1.29.4-otel 1.29.4-perl 1.29.4-trixie 1.29.4-trixie-otel 1.29.4-trixie-perl 1.29.5 1.29.5-alpine 1.29.5-alpine-otel 1.29.5-alpine-perl 1.29.5-alpine-slim 1.29.5-alpine3.23 1.29.5-alpine3.23-otel 1.29.5-alpine3.23-perl 1.29.5-alpine3.23-slim 1.29.5-otel 1.29.5-perl 1.29.5-trixie 1.29.5-trixie-otel 1.29.5-trixie-perl 1.29.6 1.29.6-alpine 1.29.6-alpine-otel 1.29.6-alpine-perl 1.29.6-alpine-slim 1.29.6-alpine3.23 1.29.6-alpine3.23-otel 1.29.6-alpine3.23-perl 1.29.6-alpine3.23-slim 1.29.6-otel 1.29.6-perl 1.29.6-trixie 1.29.6-trixie-otel 1.29.6-trixie-perl 1.29.7 1.29.7-alpine 1.29.7-alpine-otel 1.29.7-alpine-perl 1.29.7-alpine-slim 1.29.7-alpine3.23 1.29.7-alpine3.23-otel 1.29.7-alpine3.23-perl 1.29.7-alpine3.23-slim 1.29.7-otel 1.29.7-perl 1.29.7-trixie 1.29.7-trixie-otel 1.29.7-trixie-perl 1.29.8 1.29.8-alpine 1.29.8-alpine-otel 1.29.8-alpine-perl 1.29.8-alpine-slim 1.29.8-alpine3.23 1.29.8-alpine3.23-otel 1.29.8-alpine3.23-perl 1.29.8-alpine3.23-slim 1.29.8-otel 1.29.8-perl 1.29.8-trixie 1.29.8-trixie-otel 1.29.8-trixie-perl 1.30 1.30-alpine 1.30-alpine-otel 1.30-alpine-perl 1.30-alpine-slim 1.30-alpine3.23 1.30-alpine3.23-otel 1.30-alpine3.23-perl 1.30-alpine3.23-slim 1.30-alpine3.24 1.30-alpine3.24-otel 1.30-alpine3.24-perl 1.30-alpine3.24-slim 1.30-otel 1.30-perl 1.30-trixie 1.30-trixie-otel 1.30-trixie-perl 1.30.0 1.30.0-alpine 1.30.0-alpine-otel 1.30.0-alpine-perl 1.30.0-alpine-slim 1.30.0-alpine3.23 1.30.0-alpine3.23-otel 1.30.0-alpine3.23-perl 1.30.0-alpine3.23-slim 1.30.0-otel 1.30.0-perl 1.30.0-trixie 1.30.0-trixie-otel 1.30.0-trixie-perl 1.30.1 1.30.1-alpine 1.30.1-alpine-otel 1.30.1-alpine-perl 1.30.1-alpine-slim 1.30.1-alpine3.23 1.30.1-alpine3.23-otel 1.30.1-alpine3.23-perl 1.30.1-alpine3.23-slim 1.30.1-otel 1.30.1-perl 1.30.1-trixie 1.30.1-trixie-otel 1.30.1-trixie-perl 1.30.2 1.30.2-alpine 1.30.2-alpine-otel 1.30.2-alpine-perl 1.30.2-alpine-slim 1.30.2-alpine3.23 1.30.2-alpine3.23-otel 1.30.2-alpine3.23-perl 1.30.2-alpine3.23-slim 1.30.2-otel 1.30.2-perl 1.30.2-trixie 1.30.2-trixie-otel 1.30.2-trixie-perl 1.30.3 1.30.3-alpine 1.30.3-alpine-otel 1.30.3-alpine-perl 1.30.3-alpine-slim 1.30.3-alpine3.23 1.30.3-alpine3.23-otel 1.30.3-alpine3.23-perl 1.30.3-alpine3.23-slim 1.30.3-otel 1.30.3-perl 1.30.3-trixie 1.30.3-trixie-otel 1.30.3-trixie-perl 1.30.4 1.30.4-alpine 1.30.4-alpine-otel 1.30.4-alpine-perl 1.30.4-alpine-slim 1.30.4-alpine3.24 1.30.4-alpine3.24-otel 1.30.4-alpine3.24-perl 1.30.4-alpine3.24-slim 1.30.4-otel 1.30.4-perl 1.30.4-trixie 1.30.4-trixie-otel 1.30.4-trixie-perl 1.30.5 1.30.5-alpine 1.30.5-alpine-otel 1.30.5-alpine-perl 1.30.5-alpine-slim 1.30.5-alpine3.24 1.30.5-alpine3.24-otel 1.30.5-alpine3.24-perl 1.30.5-alpine3.24-slim 1.30.5-otel 1.30.5-perl 1.30.5-trixie 1.30.5-trixie-otel 1.30.5-trixie-perl 1.30.6 1.30.6-alpine 1.30.6-alpine-otel 1.30.6-alpine-perl 1.30.6-alpine-slim 1.30.6-alpine3.24 1.30.6-alpine3.24-otel 1.30.6-alpine3.24-perl 1.30.6-alpine3.24-slim 1.30.6-otel 1.30.6-perl 1.30.6-trixie 1.30.6-trixie-otel 1.30.6-trixie-perl 1.30.7 1.30.7-alpine 1.30.7-alpine-otel 1.30.7-alpine-perl 1.30.7-alpine-slim 1.30.7-alpine3.24 1.30.7-alpine3.24-otel 1.30.7-alpine3.24-perl 1.30.7-alpine3.24-slim 1.30.7-otel 1.30.7-perl 1.30.7-trixie 1.30.7-trixie-otel 1.30.7-trixie-perl 1.30.8 1.30.8-alpine 1.30.8-alpine-otel 1.30.8-alpine-perl 1.30.8-alpine-slim 1.30.8-alpine3.24 1.30.8-alpine3.24-otel 1.30.8-alpine3.24-perl 1.30.8-alpine3.24-slim 1.30.8-otel 1.30.8-perl 1.30.8-trixie 1.30.8-trixie-otel 1.30.8-trixie-perl 1.31 1.31-alpine 1.31-alpine-otel 1.31-alpine-perl 1.31-alpine-slim 1.31-alpine3.23 1.31-alpine3.23-otel 1.31-alpine3.23-perl 1.31-alpine3.23-slim 1.31-alpine3.24 1.31-alpine3.24-otel 1.31-alpine3.24-perl 1.31-alpine3.24-slim 1.31-otel 1.31-perl 1.31-trixie 1.31-trixie-otel 1.31-trixie-perl 1.31.0 1.31.0-alpine 1.31.0-alpine-otel 1.31.0-alpine-perl 1.31.0-alpine-slim 1.31.0-alpine3.23 1.31.0-alpine3.23-otel 1.31.0-alpine3.23-perl 1.31.0-alpine3.23-slim 1.31.0-otel 1.31.0-perl 1.31.0-trixie 1.31.0-trixie-otel 1.31.0-trixie-perl 1.31.1 1.31.1-alpine 1.31.1-alpine-otel 1.31.1-alpine-perl 1.31.1-alpine-slim 1.31.1-alpine3.23 1.31.1-alpine3.23-otel 1.31.1-alpine3.23-perl 1.31.1-alpine3.23-slim 1.31.1-otel 1.31.1-perl 1.31.1-trixie 1.31.1-trixie-otel 1.31.1-trixie-perl 1.31.10 1.31.10-alpine 1.31.10-alpine-otel 1.31.10-alpine-perl 1.31.10-alpine-slim 1.31.10-alpine3.24 1.31.10-alpine3.24-otel 1.31.10-alpine3.24-perl 1.31.10-alpine3.24-slim 1.31.10-otel 1.31.10-perl 1.31.10-trixie 1.31.10-trixie-otel 1.31.10-trixie-perl 1.31.2 1.31.2-alpine 1.31.2-alpine-otel 1.31.2-alpine-perl 1.31.2-alpine-slim 1.31.2-alpine3.23 1.31.2-alpine3.23-otel 1.31.2-alpine3.23-perl 1.31.2-alpine3.23-slim 1.31.2-otel 1.31.2-perl 1.31.2-trixie 1.31.2-trixie-otel 1.31.2-trixie-perl 1.31.3 1.31.3-alpine 1.31.3-alpine-otel 1.31.3-alpine-perl 1.31.3-alpine-slim 1.31.3-alpine3.24 1.31.3-alpine3.24-otel 1.31.3-alpine3.24-perl 1.31.3-alpine3.24-slim 1.31.3-otel 1.31.3-perl 1.31.3-trixie 1.31.3-trixie-otel 1.31.3-trixie-perl 1.31.4 1.31.4-alpine 1.31.4-alpine-otel 1.31.4-alpine-perl 1.31.4-alpine-slim 1.31.4-alpine3.24 1.31.4-alpine3.24-otel 1.31.4-alpine3.24-perl 1.31.4-alpine3.24-slim 1.31.4-otel 1.31.4-perl 1.31.4-trixie 1.31.4-trixie-otel 1.31.4-trixie-perl 1.31.5 1.31.5-alpine 1.31.5-alpine-otel 1.31.5-alpine-perl 1.31.5-alpine-slim 1.31.5-alpine3.24 1.31.5-alpine3.24-otel 1.31.5-alpine3.24-perl 1.31.5-alpine3.24-slim 1.31.5-otel 1.31.5-perl 1.31.5-trixie 1.31.5-trixie-otel 1.31.5-trixie-perl 1.31.6 1.31.6-alpine 1.31.6-alpine-otel 1.31.6-alpine-perl 1.31.6-alpine-slim 1.31.6-alpine3.24 1.31.6-alpine3.24-otel 1.31.6-alpine3.24-perl 1.31.6-alpine3.24-slim 1.31.6-otel 1.31.6-perl 1.31.6-trixie 1.31.6-trixie-otel 1.31.6-trixie-perl 1.31.7 1.31.7-alpine 1.31.7-alpine-otel 1.31.7-alpine-perl 1.31.7-alpine-slim 1.31.7-alpine3.24 1.31.7-alpine3.24-otel 1.31.7-alpine3.24-perl 1.31.7-alpine3.24-slim 1.31.7-otel 1.31.7-perl 1.31.7-trixie 1.31.7-trixie-otel 1.31.7-trixie-perl 1.31.8 1.31.8-alpine 1.31.8-alpine-otel 1.31.8-alpine-perl 1.31.8-alpine-slim 1.31.8-alpine3.24 1.31.8-alpine3.24-otel 1.31.8-alpine3.24-perl 1.31.8-alpine3.24-slim 1.31.8-otel 1.31.8-perl 1.31.8-trixie 1.31.8-trixie-otel 1.31.8-trixie-perl 1.31.9 1.31.9-alpine 1.31.9-alpine-otel 1.31.9-alpine-perl 1.31.9-alpine-slim 1.31.9-alpine3.24 1.31.9-alpine3.24-otel 1.31.9-alpine3.24-perl 1.31.9-alpine3.24-slim 1.31.9-otel 1.31.9-perl 1.31.9-trixie 1.31.9-trixie-otel 1.31.9-trixie-perl 1.7 1.7.1 1.7.10 1.7.11 1.7.12 1.7.5 1.7.6 1.7.7 1.7.8 1.7.9 1.8 1.8-alpine 1.8.1 1.8.1-alpine 1.9 1.9-alpine 1.9.0 1.9.1 1.9.10 1.9.11 1.9.12 1.9.14 1.9.14-alpine 1.9.15 1.9.15-alpine 1.9.2 1.9.3 1.9.4 1.9.5 1.9.6 1.9.7 1.9.8 1.9.9 alpine alpine-otel alpine-perl alpine-slim alpine3.17 alpine3.17-perl alpine3.17-slim alpine3.18 alpine3.18-otel alpine3.18-perl alpine3.18-slim alpine3.19 alpine3.19-otel alpine3.19-perl alpine3.19-slim alpine3.20 alpine3.20-otel alpine3.20-perl alpine3.20-slim alpine3.21 alpine3.21-otel alpine3.21-perl alpine3.21-slim alpine3.22 alpine3.22-otel alpine3.22-perl alpine3.22-slim alpine3.23 alpine3.23-otel alpine3.23-perl alpine3.23-slim alpine3.24 alpine3.24-otel alpine3.24-perl alpine3.24-slim bookworm bookworm-otel bookworm-perl bullseye bullseye-perl latest mainline mainline-alpine mainline-alpine-otel mainline-alpine-perl mainline-alpine-slim mainline-alpine3.17 mainline-alpine3.17-perl mainline-alpine3.17-slim mainline-alpine3.18 mainline-alpine3.18-otel mainline-alpine3.18-perl mainline-alpine3.18-slim mainline-alpine3.19 mainline-alpine3.19-otel mainline-alpine3.19-perl mainline-alpine3.19-slim mainline-alpine3.20 mainline-alpine3.20-otel mainline-alpine3.20-perl mainline-alpine3.20-slim mainline-alpine3.21 mainline-alpine3.21-otel mainline-alpine3.21-perl mainline-alpine3.21-slim mainline-alpine3.22 mainline-alpine3.22-otel mainline-alpine3.22-perl mainline-alpine3.22-slim mainline-alpine3.23 mainline-alpine3.23-otel mainline-alpine3.23-perl mainline-alpine3.23-slim mainline-alpine3.24 mainline-alpine3.24-otel mainline-alpine3.24-perl mainline-alpine3.24-slim mainline-bookworm mainline-bookworm-otel mainline-bookworm-perl mainline-bullseye mainline-bullseye-perl mainline-otel mainline-perl mainline-trixie mainline-trixie-otel mainline-trixie-perl otel perl stable stable-alpine stable-alpine-otel stable-alpine-perl stable-alpine-slim stable-alpine3.17 stable-alpine3.17-perl stable-alpine3.17-slim stable-alpine3.19 stable-alpine3.19-otel stable-alpine3.19-perl stable-alpine3.19-slim stable-alpine3.20 stable-alpine3.20-otel stable-alpine3.20-perl stable-alpine3.20-slim stable-alpine3.21 stable-alpine3.21-otel stable-alpine3.21-perl stable-alpine3.21-slim stable-alpine3.23 stable-alpine3.23-otel stable-alpine3.23-perl stable-alpine3.23-slim stable-alpine3.24 stable-alpine3.24-otel stable-alpine3.24-perl stable-alpine3.24-slim stable-bookworm stable-bookworm-otel stable-bookworm-perl stable-bullseye stable-bullseye-perl stable-otel stable-perl stable-trixie stable-trixie-otel stable-trixie-perl trixie trixie-otel trixie-perl`.split(' '))
+// every official image on Docker Hub (github.com/docker-library/official-images, December 2026)
+const LIBRARY = new Set(`adminer aerospike almalinux alpine alt amazoncorretto amazonlinux api-firewall arangodb archlinux azul-zulu backdrop bash bonita buildpack-deps busybox caddy cassandra chronograf cirros clearlinux clickhouse clojure composer convertigo couchbase couchdb crate dart debian docker drupal eclipse-mosquitto eclipse-temurin eggdrop elasticsearch elixir emqx erlang espocrm fedora flink fluentd friendica gazebo gcc geonetwork ghost golang gradle groovy haproxy haskell haxe hello-world hitch httpd hylang ibm-semeru-runtimes ibmjava influxdb irssi jetty joomla jruby julia kapacitor kibana kong krakend lightstreamer liquibase logstash mageia mariadb matomo maven mediawiki memcached mongo mongo-express monica mysql nats neo4j neurodebian nextcloud nginx nim node odoo open-liberty openjdk oraclelinux orientdb percona perl photon php php-zendserver phpmyadmin plone postfixadmin postgres pypy python r-base rabbitmq rakudo-star redis redmine registry rethinkdb rocket.chat rockylinux ros ruby rust sapmachine satosa silverpeas solr sonarqube spark spiped storm swift swipl teamspeak telegraf tomcat tomee traefik ubuntu varnish websphere-liberty wordpress xwiki yourls znc zookeeper`.split(' '))
+const IMAGE_HELP = 'This playground runs nginx:1.30 and nginx:1.31. Tags that don\'t exist on Docker Hub (like nginx:1.299) fail to pull, as they would for real.'
+const PATH_PART = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/
+const TAG_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/
+// classify an image reference. Returns
+//   { status: 'ok', key }                          an image the playground runs
+//   { status: 'missing', repo, familiar, canonical, why: 'tag' | 'repo' }
+//   { status: 'invalid', path, upper }             not a valid reference
+// and throws a Note for real images the playground doesn't model.
+function classifyImage(ref) {
+  const r = String(ref)
+  if (r === '' || /\s/.test(r)) return { status: 'invalid', path: r, upper: false }
+  if (r.includes('@')) throw new Note(`Image references with a digest (${r}) aren't simulated. ${IMAGE_HELP}`)
+  let rest = r, domain = null
+  const slash = rest.indexOf('/')
+  if (slash > 0) {
+    const first = rest.slice(0, slash)
+    if (first.includes('.') || first.includes(':') || first === 'localhost') { domain = first; rest = rest.slice(slash + 1) }
+  }
+  let tag = null
+  const colon = rest.lastIndexOf(':')
+  if (colon >= 0) { tag = rest.slice(colon + 1); rest = rest.slice(0, colon) }
+  const parts = rest.split('/')
+  const lowerOk = parts.every((x) => PATH_PART.test(x.toLowerCase()))
+  if (!parts.every((x) => PATH_PART.test(x)) || (tag !== null && !TAG_RE.test(tag))) {
+    const upper = lowerOk && (tag === null || TAG_RE.test(tag)) && rest !== rest.toLowerCase()
+    return { status: 'invalid', path: (domain ? '' : parts.length === 1 ? 'library/' : '') + rest, upper }
+  }
+  tag ??= 'latest'
+  if (domain && !['docker.io', 'index.docker.io', 'registry-1.docker.io'].includes(domain)) throw new Note(`Images from other registries (${domain}) aren't simulated. ${IMAGE_HELP}`)
+  let path = parts.join('/')
+  if (path.startsWith('library/')) path = path.slice(8)
+  if (path.includes('/')) throw new Note(`${path}:${tag} is someone's own image on Docker Hub, and the playground can't tell whether it exists. ${IMAGE_HELP}`)
+  const familiar = `${path}:${tag}`
+  const canonical = `docker.io/library/${familiar}`
+  if (!LIBRARY.has(path)) return { status: 'missing', why: 'repo', repo: path, familiar, canonical }
+  if (path !== 'nginx') throw new Note(`${familiar} is a real image, but the playground doesn't simulate it. ${IMAGE_HELP}`)
+  if (IMAGES[familiar]) return { status: 'ok', key: familiar }
+  if (NGINX_TAGS.has(tag)) throw new Note(`${familiar} is a real nginx image, but the playground doesn't simulate that version. ${IMAGE_HELP}`)
+  return { status: 'missing', why: 'tag', repo: path, familiar, canonical }
+}
+const imageKey = (ref) => { const c = classifyImage(ref); return c.status === 'ok' ? c.key : null }
+// what a pull of a missing image reports
+const pullError = (c) => (c.why === 'repo'
+  ? `pull access denied for ${c.repo}, repository does not exist or may require 'docker login'`
+  : `failed to resolve reference "${c.canonical}": ${c.canonical}: not found`)
 const IMAGE_ENV = (img) => ({
   HOME: '/root', PKG_RELEASE: '1~trixie', DYNPKG_RELEASE: '1~trixie', ACME_VERSION: '0.4.2',
-  NGINX_VERSION: IMAGES[img].version, PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+  NGINX_VERSION: IMAGES[imageKey(img)].version, PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
   NJS_VERSION: '1.0.2', NJS_RELEASE: '1~trixie', PWD: '/',
 })
-const IMAGE_HELP = 'This playground has the images nginx:1.30 and nginx:1.31, plus nginx:1.299, a version that doesn\'t exist.'
-function checkImage(ref) {
-  const r = String(ref)
-  if (IMAGES[r]) return 'ok'
-  if (MISSING_IMAGES.has(r)) return 'missing'
-  throw new Note(`The image ${r} isn't simulated. ${IMAGE_HELP}`)
-}
 const pad2 = (n) => String(n).padStart(2, '0')
 const BASE_DATE = Date.UTC(2026, 11, 3, 10, 0, 0)
 function nginxLogs(t, image) {
@@ -696,7 +754,7 @@ function nginxLogs(t, image) {
     '/docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh',
     '/docker-entrypoint.sh: Configuration complete; ready for start up',
     `${ts} [notice] 1#1: using the "epoll" event method`,
-    `${ts} [notice] 1#1: nginx/${IMAGES[image].version}`,
+    `${ts} [notice] 1#1: nginx/${IMAGES[imageKey(image)].version}`,
     `${ts} [notice] 1#1: built by gcc 14.2.0 (Debian 14.2.0-19) `,
     `${ts} [notice] 1#1: OS: Linux 6.12.0`,
     `${ts} [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1048576:1048576`,
@@ -1031,7 +1089,7 @@ class Docker {
   // returns null on success, or the bind error message
   start(c) {
     const busy = this.portBusy(c)
-    if (busy != null) return `failed to set up container networking: driver failed programming external connectivity on endpoint ${c.name} (${this.newId()}): Bind for :::${busy} failed: port is already allocated`
+    if (busy != null) return `failed to set up container networking: driver failed programming external connectivity on endpoint ${c.name} (${this.newId()}): Bind for 0.0.0.0:${busy} failed: port is already allocated`
     this.assignEphemeral(c)
     c.state = 'running'; c.started = this.t; c.exitCode = 0; c.manualStop = false; c.everStarted = true
     return null
@@ -1568,7 +1626,10 @@ class Cluster {
       const age = t - p.created
       if (age < 1) return
       if (this.envProblem(p)) { ct.state = 'waiting'; ct.reason = 'CreateContainerConfigError'; return }
-      if (MISSING_IMAGES.has(img)) {
+      let ist
+      try { ist = classifyImage(img).status } catch { ist = 'missing' }
+      if (ist === 'invalid') { ct.state = 'waiting'; ct.reason = 'InvalidImageName'; return }
+      if (ist === 'missing') {
         // the registry lookup takes a moment to fail, then kubelet backs off and retries
         if (age < 3) return
         ct.state = 'waiting'
@@ -1648,13 +1709,30 @@ FLAGS['docker run'].env = ['e', 1, envFlagCheck]
 FLAGS['docker exec'].env = ['e', 1, envFlagCheck]
 class World {
   constructor(kind, seed, files) {
-    this.kind = kind; this.ds = 0; this.rand = mulberry32(seed); this.files = { ...files }
+    this.kind = kind; this.ds = 0; this.rstate = seed | 0; this.files = { ...files }
     if (kind === 'k8s') this.cluster = new Cluster(this)
     else this.docker = new Docker(this)
     this.samples = [{ t: 0, up: false }]
     this.everUp = false
   }
   get t() { return this.ds / 10 }
+  // mulberry32, kept as plain state so a snapshot can restore it
+  rand() {
+    const a = this.rstate = (this.rstate + 0x6D2B79F5) | 0
+    let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
+    return ((t ^ t >>> 14) >>> 0) / 4294967296
+  }
+  // everything a command can change, so a line that fails inside the simulator can be undone
+  snapshot() {
+    const own = (o) => o && Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'w'))
+    return structuredClone({ ds: this.ds, rstate: this.rstate, files: this.files, samples: this.samples, everUp: this.everUp, cluster: own(this.cluster), docker: own(this.docker) })
+  }
+  restore(snap) {
+    const { cluster, docker, ...mine } = structuredClone(snap)
+    Object.assign(this, mine)
+    if (this.cluster) { for (const k of Object.keys(this.cluster)) if (k !== 'w') delete this.cluster[k]; Object.assign(this.cluster, cluster) }
+    if (this.docker) { for (const k of Object.keys(this.docker)) if (k !== 'w') delete this.docker[k]; Object.assign(this.docker, docker) }
+  }
   serving() { return this.cluster ? this.cluster.serving() : this.docker.serving() }
   advance(sec) {
     const steps = Math.round(sec * 10)
@@ -1848,21 +1926,27 @@ function dRun(d, p, o) {
   if (rm && p.flags.restart && last(p.flags.restart) !== 'no') { o.err(`docker: conflicting options: cannot specify both --restart and --rm\n\nRun 'docker run --help' for more information`); throw new Fail() }
   const ports = parsePorts(p.flags.publish || [], o, 'run')
   const env = parseEnv(p.flags.env)
-  const name = last(p.flags.name)
+  const name = last(p.flags.name) || undefined   // --name "" means no name, as in real docker
   const rp = parseRestart(last(p.flags.restart), 'run', o)
   const image = p.pos[0]
   const restart = rp.count === undefined ? rp : daemonRestart(rp.name, rp.count)
   if (restart.err) dockerDaemonErr(o, restart.err, 'run')
   if (ports.some((x) => x.zero)) dockerDaemonErr(o, 'invalid port specification: "0/tcp"', 'run')
-  const st = checkImage(image)
-  if (st === 'missing') {
-    o.err(`Unable to find image '${image}' locally`)
-    dockerDaemonErr(o, `failed to resolve reference "docker.io/library/${image}": docker.io/library/${image}: not found`, 'run')
+  const st = classifyImage(image)
+  if (st.status === 'invalid') {
+    if (st.upper) { o.err(`docker: invalid reference format: repository name (${st.path}) must be lowercase\n\nRun 'docker run --help' for more information`); throw new Fail() }
+    throw new Note(`${image} isn't a valid image reference. Docker would refuse it, and the playground doesn't model that exact message.`)
   }
+  if (st.status === 'missing') {
+    o.err(`Unable to find image '${st.familiar}' locally`)
+    dockerDaemonErr(o, pullError(st), 'run')
+  }
+  if (name !== undefined && name.replace(/^\//, '').length < 2) dockerDaemonErr(o, `invalid container name (${name.replace(/^\//, '')}): name must be at least 2 characters`, 'run')
   if (name !== undefined && !/^\/?[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(name)) dockerDaemonErr(o, `invalid container name (${name}): only [a-zA-Z0-9][a-zA-Z0-9_.-] are allowed`, 'run')
   const clash = name !== undefined && d.find(name.replace(/^\//, ''))
   if (clash && clash.name === name.replace(/^\//, '')) dockerDaemonErr(o, `Conflict. The container name "/${clash.name}" is already in use by container "${clash.id}". You have to remove (or rename) that container to be able to reuse that name.`, 'run')
-  const c = newContainer(d, { name: name ? name.replace(/^\//, '') : d.autoName(), image, ports, restart, env, autoRemove: rm })
+  // docker ps shows the short (familiar) form of the name, whatever form you typed
+  const c = newContainer(d, { name: name ? name.replace(/^\//, '') : d.autoName(), image: st.key, ports, restart, env, autoRemove: rm })
   o.out(c.id)
   const err = d.start(c)
   if (err) dockerDaemonErr(o, err, 'run')
@@ -2147,17 +2231,22 @@ function cUp(w, d, services, p, o) {
     scale[m[1]] = Number(m[2])
   }
   if (p.pos.length) throw new Note('Starting only some services isn\'t simulated. Run docker compose up -d on its own.')
-  for (const s of services) checkImage(s.image)
+  // compose pulls missing images before it creates anything
+  const cls = services.map((s) => ({ s, c: classifyImage(s.image) }))
+  const bad = cls.find((x) => x.c.status === 'invalid')
+  if (bad) throw new Note(`${bad.s.image} isn't a valid image reference. Compose would refuse it, and the playground doesn't model that exact message.`)
+  const missing = cls.filter((x) => x.c.status === 'missing')
+  if (missing.length > 1) throw new Note('Several images that don\'t exist at once isn\'t simulated: compose pulls them in parallel and the order of its messages varies.')
+  if (missing.length) {
+    const { s, c } = missing[0]
+    o.out(['[+] up 1/1', composeLine('✘', 'Image', s.image, `Error ${pullError(c)}`, '1.2s')].join('\n'))
+    o.err(`Error response from daemon: ${pullError(c)}`); throw new Fail()
+  }
   const lines = []
   let failure = null
   if (!d.networks.has('myapp_default')) { d.networks.add('myapp_default'); lines.push(['✔', 'Network', 'myapp_default', 'Created', '0.0s']) }
   for (const s of services) {
     if (failure) break
-    if (checkImage(s.image) === 'missing') {
-      lines.push(['✘', 'Image', s.image, `Error failed to resolve reference "docker.io/library/${s.image}": docker.io/library/${s.image}: not found`, '1.3s'])
-      failure = `failed to resolve reference "docker.io/library/${s.image}": docker.io/library/${s.image}: not found`
-      break
-    }
     const rs = composeRestart(s.restart)
     const restart = rs.err ? null : rs
     const want = scale[s.name] ?? s.replicas
@@ -2301,14 +2390,29 @@ function kubectlCmd(w, args, o) {
   for (const g of Object.keys(p.flags)) if (g in FLAGS['kubectl global'] && !(g in FLAGS['kubectl ' + sub])) throw new Note(`The global option --${g} isn't simulated.`)
   return fn(c, p, o, w)
 }
+// kubectl's client-side checks of TYPE/NAME arguments, made before anything is sent
+const NO_NEED = 'error: there is no need to specify a resource type as a separate argument when passing arguments in resource/name form (e.g. \'kubectl get resource/<resource_name>\' instead of \'kubectl get resource resource/<resource_name>\''
+function slashParts(x, o) {
+  const parts = x.split('/')
+  if (parts.length > 2) kErr(o, 'error: arguments in resource/name form may not have more than one slash')
+  if (!parts[0] || !parts[1]) kErr(o, 'error: arguments in resource/name form must have a single resource and name')
+  return parts
+}
+// TYPE NAME... or TYPE/NAME..., as kubectl's resource builder reads them
+function resourceArgs(pos, o) {
+  for (const x of pos) if (x.includes('/')) slashParts(x, o)
+  const slashed = pos.filter((x) => x.includes('/'))
+  if (slashed.length && slashed.length !== pos.length) kErr(o, NO_NEED)
+  if (slashed.length) return pos.map((x) => x.split('/'))
+  return pos.slice(1).map((n) => [pos[0], n])
+}
 const NOT_FOUND = (kind, name) => `Error from server (NotFound): ${KINDS[kind].plural}${KINDS[kind].group ? '.' + KINDS[kind].group : ''} "${name}" not found`
 // TYPE NAME or TYPE/NAME, for commands that act on one object
 function oneTarget(p, o, sub, allowed) {
-  let type, name
-  if (p.pos.length === 1 && p.pos[0].includes('/')) [type, name] = p.pos[0].split('/')
-  else if (p.pos.length === 2) [type, name] = p.pos
-  else if (p.pos.length === 0) throw new Note(`kubectl ${sub} needs a target, like deployment/web.`)
-  else throw new Note(`This form of kubectl ${sub} isn't simulated. Write it like kubectl ${sub} deployment/web.`)
+  if (p.pos.length === 0) throw new Note(`kubectl ${sub} needs a target, like deployment/web.`)
+  const pairs = resourceArgs(p.pos, o)
+  if (pairs.length !== 1) throw new Note(`kubectl ${sub} on several objects at once isn't simulated. Write it like kubectl ${sub} deployment/web.`)
+  const [type, name] = pairs[0]
   const kind = RESOURCES[type]
   if (!kind || !allowed.includes(kind)) {
     if (!kind && !REAL_UNSIM.includes(type)) kErr(o, `error: the server doesn't have a resource type "${type}"`)
@@ -2369,7 +2473,7 @@ function kGet(c, p, o) {
   let type = p.pos[0], names = p.pos.slice(1)
   if (type.includes(',')) throw new Note('Several types at once (pods,svc) aren\'t simulated. Use kubectl get all, or one type at a time.')
   if (p.pos.some((x) => x.includes('/'))) {
-    if (!p.pos.every((x) => x.includes('/'))) kErr(o, 'error: there is no need to specify a resource type as a separate argument when passing arguments in resource/name form (e.g. \'kubectl get resource/<resource_name>\' instead of \'kubectl get resource resource/<resource_name>\'')
+    resourceArgs(p.pos, o)
     const ts = new Set(p.pos.map((x) => x.split('/')[0]))
     if (ts.size > 1) throw new Note('Mixing several types in TYPE/NAME form isn\'t simulated.')
     type = [...ts][0]; names = p.pos.map((x) => x.split('/')[1])
@@ -2508,6 +2612,7 @@ function kApply(c, p, o, w) {
   // applied. Then apply in order: kubectl prints each result as it goes and reports the
   // errors of failing objects at the end.
   const plan = []
+  const claimed = []   // nodePorts taken by Services earlier in this file
   for (const it of items) {
     if (it.mappingErr) { plan.push({ err: it.mappingErr }); continue }
     const { doc, kind, name, dc } = it
@@ -2531,13 +2636,21 @@ function kApply(c, p, o, w) {
         const np = pt?.nodePort
         if (np == null || np === 0) return
         if (np < 30000 || np > 32767) { errs.push(`spec.ports[${i}].nodePort: Invalid value: ${np}: provided port is not in the valid range. The range of valid ports is 30000-32767`); return }
-        const taken = [...c.objs.Service.values()].some((o) => o.name !== name && o.spec.type === 'NodePort' && o.spec.ports.some((q) => q.nodePortAlloc === np))
+        const taken = [...c.objs.Service.values()].some((o) => o.name !== name && !claimed.some((x) => x.name === o.name) && o.spec.type === 'NodePort' && o.spec.ports.some((q) => q.nodePortAlloc === np))
+          || claimed.some((x) => x.name !== name && x.ports.includes(np))
         if (taken) errs.push(`spec.ports[${i}].nodePort: Invalid value: ${np}: provided port is already allocated`)
       })
     }
     const invalid = (list) => `The ${kind} "${name}" is invalid: ${list.length === 1 ? list[0] : '\n' + list.map((e) => '* ' + e).join('\n')}`
     if (errs.length) { plan.push({ err: invalid(errs) }); continue }
     if (notes.length) throw new Note(`${notes[0]} Nothing from this file was applied.`)
+    // images are pulled later, by the kubelet: a missing one fails in the Pod, and a real
+    // image the playground doesn't run gets a note before anything is applied
+    const podSpec = kind === 'Pod' ? doc.spec : kind === 'Deployment' ? doc.spec?.template?.spec : null
+    for (const ct of podSpec?.containers || []) {
+      try { classifyImage(ct.image) } catch (e) { if (e instanceof Note) throw new Note(`${e.message} Nothing from this file was applied.`); throw e }
+    }
+    if (kind === 'Service' && doc.spec?.type === 'NodePort') claimed.push({ name, ports: (doc.spec.ports || []).map((pt) => pt?.nodePort).filter((np) => np) })
     if (live) checkUpdate(kind, live, doc)
     plan.push({ kind, name, doc, warns })
   }
@@ -2553,6 +2666,13 @@ function kApply(c, p, o, w) {
   }
   if (errors.length > 1) throw new Note(`kubectl would report ${errors.length} errors here, one per failing object, and the playground doesn't model how it lists several errors together. The objects shown above were applied.`)
   if (errors.length) kErr(o, errors[0])
+}
+// a free port from the NodePort range, as the API server's allocator picks one
+function allocNodePort(c, own = []) {
+  const used = new Set([...c.objs.Service.values()].flatMap((x) => (x.spec.ports || []).map((q) => q.nodePortAlloc)).concat(own.map((q) => q.nodePortAlloc ?? q.nodePort)).filter((v) => v != null))
+  let port
+  do port = 30000 + Math.floor(c.w.rand() * 2768); while (used.has(port))
+  return port
 }
 function stringData(doc) {
   const data = {}
@@ -2575,7 +2695,7 @@ function createObject(c, kind, name, doc) {
   if (kind === 'Deployment') { const d = { ...base, spec: clone(doc.spec) }; d.spec.replicas ??= 1; d.spec.template.metadata ??= {}; c.objs.Deployment.set(name, d); c.syncDeployment(d); return }
   if (kind === 'Service') {
     const s = { ...base, spec: clone(doc.spec), clusterIP: `10.96.${Math.floor(c.w.rand() * 254) + 1}.${Math.floor(c.w.rand() * 254) + 1}`, sliceName: `${name}-${c.rand5()}` }
-    for (const pt of s.spec.ports) if (s.spec.type === 'NodePort') pt.nodePortAlloc = pt.nodePort ?? 30000 + Math.floor(c.w.rand() * 2768)
+    for (const pt of s.spec.ports) if (s.spec.type === 'NodePort') pt.nodePortAlloc = pt.nodePort ?? allocNodePort(c, s.spec.ports)
     c.objs.Service.set(name, s); return
   }
   c.objs[kind].set(name, { ...base, ...specOf(kind, doc) })
@@ -2637,7 +2757,7 @@ function updateObject(c, kind, live, doc) {
     if ((merged.spec.type || 'ClusterIP') !== (live.spec.type || 'ClusterIP')) throw new Note('Changing a Service\'s type isn\'t simulated. Delete the Service first.')
     live.applied = doc
     const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels)
-    for (const pt of merged.spec.ports) if (merged.spec.type === 'NodePort') pt.nodePortAlloc = pt.nodePort ?? live.spec.ports.find((q) => q.port === pt.port)?.nodePortAlloc ?? 30000 + Math.floor(c.w.rand() * 2768)
+    for (const pt of merged.spec.ports) if (merged.spec.type === 'NodePort') pt.nodePortAlloc = pt.nodePort ?? live.spec.ports.find((q) => q.port === pt.port)?.nodePortAlloc ?? allocNodePort(c, merged.spec.ports)
     live.spec = merged.spec; live.labels = merged.labels
     return changed ? 'configured' : 'unchanged'
   }
@@ -2663,10 +2783,13 @@ function kDelete(c, p, o, w) {
     }
   } else {
     if (!p.pos.length) throw new Note('kubectl delete needs a type and a name, like kubectl delete pod web.')
-    let pairs = []
-    if (p.pos.every((x) => x.includes('/'))) pairs = p.pos.map((x) => x.split('/'))
-    else if (!p.pos[0].includes('/') && p.pos.length >= 2 && !p.pos.slice(1).some((x) => x.includes('/'))) pairs = p.pos.slice(1).map((n) => [p.pos[0], n])
-    else throw new Note('This form of kubectl delete isn\'t simulated. Write kubectl delete pod NAME or kubectl delete pod/NAME.')
+    const pairs = resourceArgs(p.pos, o)
+    if (!pairs.length) {
+      const type = p.pos[0]
+      if (!RESOURCES[type] && !REAL_UNSIM.includes(type)) kErr(o, `error: the server doesn't have a resource type "${type}"`)
+      if (RESOURCES[type]) kErr(o, 'error: resource(s) were provided, but no name was specified')
+      throw new Note(`Deleting ${type} isn't simulated.`)
+    }
     for (const [type, name] of pairs) {
       const kind = RESOURCES[type]
       if (!kind) { if (REAL_UNSIM.includes(type)) throw new Note(`Deleting ${type} isn't simulated.`); kErr(o, `error: the server doesn't have a resource type "${type}"`) }
@@ -2716,7 +2839,7 @@ function kSetImage(c, p, o) {
   const updates = []
   for (const pr of pairs) {
     const [cn, img] = [pr.slice(0, pr.indexOf('=')), pr.slice(pr.indexOf('=') + 1)]
-    checkImage(img)
+    classifyImage(img)   // real images the playground doesn't run get a note; missing ones fail later, in the Pod
     const targets = cn === '*' ? containers : containers.filter((x) => x.name === cn)
     if (!targets.length) kErr(o, `error: unable to find container named "${cn}"`)
     updates.push([targets, img])
@@ -2744,11 +2867,24 @@ function kRolloutStatus(c, p, o, w) {
   const d = getDeployment(c, p, o, 'rollout status')
   const timeout = p.flags.timeout ? parseDur(last(p.flags.timeout)) : 0
   const start = c.t
-  let prev = null
+  // kubectl watches the Deployment and prints a line for every status update it sees, so
+  // the same message repeats while counts that aren't in the message change
+  // Pods that the simulator makes ready in the same instant become ready one by one on a
+  // real cluster, and kubectl prints a line for each, so fill in the counts in between.
+  let prev = null, prevS = null
+  const fillAvailable = (s, upTo) => {
+    if (!prevS || prevS.updated !== s.updated || prevS.replicas !== prevS.updated || prevS.updated < prevS.want) return
+    for (let n = prevS.updatedAvailable + 1; n < upTo; n++) o.out(`Waiting for deployment "${d.name}" rollout to finish: ${n} of ${s.updated} updated replicas are available...`)
+  }
   for (;;) {
     const m = rolloutMsg(c, d)
-    if (!m) { o.out(`deployment "${d.name}" successfully rolled out`); return }
-    if (m !== prev) { o.out(m); prev = m }
+    const s = c.depStatus(d)
+    if (!m) { fillAvailable(s, s.updated); o.out(`deployment "${d.name}" successfully rolled out`); return }
+    const key = JSON.stringify(s)
+    if (key !== prev) {
+      if (s.updated === s.want && s.replicas === s.updated) fillAvailable(s, s.updatedAvailable)
+      o.out(m); prev = key; prevS = s
+    }
     if (timeout && c.t - start >= timeout - 1e-9) kErr(o, 'error: timed out waiting for the condition')
     if (c.t - start >= 600) {
       o.note('(The playground skipped ahead ten simulated minutes here, to the Deployment\'s progress deadline.)')
@@ -2788,7 +2924,7 @@ function kRolloutRestart(c, p, o) {
 // ---------- kubectl logs / exec
 function podFor(c, ref, o, sub) {
   let type = 'pod', name = ref
-  if (ref.includes('/')) [type, name] = ref.split('/')
+  if (ref.includes('/')) [type, name] = slashParts(ref, o)
   const kind = RESOURCES[type]
   if (kind === 'Pod') {
     const pod = c.objs.Pod.get(name)
@@ -2797,7 +2933,7 @@ function podFor(c, ref, o, sub) {
   }
   if (kind === 'Deployment') {
     const d = c.objs.Deployment.get(name)
-    if (!d) kErr(o, NOT_FOUND('Deployment', name))
+    if (!d) kErr(o, sub === 'logs' ? `error: error from server (NotFound): deployments.apps "${name}" not found in namespace "default"` : NOT_FOUND('Deployment', name))
     const pods = c.rsOf(d).flatMap((r) => c.podsOf(r)).filter((x) => !x.deleting).sort((a, b) => a.created - b.created || (a.name < b.name ? -1 : 1))
     if (!pods.length) throw new Note(`The Deployment ${name} has no Pods right now, and the playground doesn't model kubectl's message for that.`)
     const running = pods.filter((x) => c.podReady(x))
@@ -2813,7 +2949,11 @@ function kLogs(c, p, o) {
   const pod = podFor(c, p.pos[0], o, 'logs')
   const ct = pod.ct
   if (ct.state !== 'running' && !ct.started) {
-    if (ct.state === 'creating' || ct.reason === 'ContainerCreating') kErr(o, `Error from server (BadRequest): container "${pod.spec.containers[0].name}" in pod "${pod.name}" is waiting to start: ContainerCreating`)
+    const waiting = (why) => kErr(o, `Error from server (BadRequest): container "${pod.spec.containers[0].name}" in pod "${pod.name}" is waiting to start: ${why}`)
+    if (ct.state === 'creating' || ct.reason === 'ContainerCreating') waiting('ContainerCreating')
+    if (ct.reason === 'ErrImagePull') waiting('image can\'t be pulled')
+    if (ct.reason === 'ImagePullBackOff') waiting('trying and failing to pull image')
+    if (ct.reason === 'InvalidImageName') waiting('InvalidImageName')
     throw new Note(`The container in ${pod.name} hasn't started (${c.podStatus(pod)}), and the playground doesn't model kubectl's message for that.`)
   }
   if (ct.restarts) throw new Note('This container has restarted, so kubectl logs shows the newest start. The playground only simulates the log of a container that started once.')
@@ -2825,6 +2965,7 @@ function kExec(c, p, o) {
     if (p.pos.length > 1) kErr(o, 'error: exec [POD] [COMMAND] is not supported anymore. Use exec [POD] -- [COMMAND] instead\nSee \'kubectl exec -h\' for help and examples')
     throw new Note('kubectl exec needs a Pod and a command after --, like kubectl exec deploy/web -- printenv GREETING.')
   }
+  if (p.dashAt > 1) kErr(o, 'error: exec [POD] [COMMAND] is not supported anymore. Use exec [POD] -- [COMMAND] instead\nSee \'kubectl exec -h\' for help and examples')
   if (p.dashAt !== 1) throw new Note('kubectl exec needs exactly one Pod before --.')
   const pod = podFor(c, p.pos[0], o, 'exec')
   if (!c.podReady(pod)) throw new Note(`${pod.name} isn't running (${c.podStatus(pod)}), and the playground doesn't model kubectl's message for that.`)
@@ -2891,16 +3032,25 @@ function runLine(w, line, o, col) {
   if (SH_OTHER.includes(cmd)) throw new Note(`${cmd} isn't simulated. This playground has ${col === 'k8s' ? 'kubectl' : 'docker and docker compose'}, plus sleep, echo, cat, ls and sed -i.`)
   o.err(`bash: ${cmd}: command not found`); throw new Fail()
 }
+// the one message for a bug inside the simulator, wherever it is caught
+function simErrorNote(e, after) {
+  let msg = ''
+  try { msg = String(e?.message ?? e).split('\n')[0].slice(0, 120) } catch { /* unprintable */ }
+  return `Playground: simulator error${msg ? ` (${msg})` : ''}. ${after}`
+}
 function runScript(w, script, col) {
   const lines = script.split('\n').map((x) => x.trim()).filter((x) => x && !x.startsWith('#'))
   const transcript = []
   let stopped = false
   for (let i = 0; i < lines.length; i++) {
-    if (i > 0) w.advance(1)
     transcript.push({ k: 'cmd', t: '$ ' + lines[i] })
     const o = new Out()
-    try { runLine(w, lines[i], o, col) }
-    catch (e) {
+    let before = null
+    try {
+      before = w.snapshot()
+      if (i > 0) w.advance(1)
+      runLine(w, lines[i], o, col)
+    } catch (e) {
       if (e instanceof Fail) { /* a real error was printed; bash goes on to the next line */ }
       else if (e instanceof Note) {
         o.lines.push({ k: 'note', t: 'Playground: ' + e.message })
@@ -2909,7 +3059,13 @@ function runScript(w, script, col) {
           o.lines.push({ k: 'note', t: `Playground: the script stopped here. The ${left === 1 ? 'next line wasn\'t' : `remaining ${left} lines weren't`} run, because ${left === 1 ? 'it' : 'they'} would depend on this one.` })
         }
         stopped = true
-      } else { o.lines.push({ k: 'note', t: `Playground: something went wrong inside the simulator (${e.message}). The script stopped here.` }); stopped = true; console.warn(e) }
+      } else {
+        // a bug in the simulator: undo whatever this line changed, and say so plainly
+        let undone = false
+        try { if (before) { w.restore(before); undone = true } } catch { /* keep the note below */ }
+        o.lines = [{ k: 'note', t: simErrorNote(e, undone ? 'This line was undone and the script stopped here.' : 'The script stopped here.') }]
+        stopped = true
+      }
     }
     for (const l of o.lines) {
       // jsonpath output has no trailing newline: glue the next prompt onto it, as a terminal does
@@ -3143,7 +3299,16 @@ function mountCmp(root, lessonIndex) {
     root.append(col)
     renderPanel(c); renderStrip(c)
   }
-  function runCol(c) {
+  // Last line of defence: nothing a reader types or clicks may end in an uncaught
+  // exception. A bug inside the simulator becomes one short note in the output.
+  function report(list, e) {
+    for (const c of list) { try { appendTranscript(c, [{ k: 'note', t: simErrorNote(e, 'Press Run to start this column again.') }]) } catch { /* nothing more to do */ } }
+  }
+  function guard(fn) {
+    return (...a) => { try { return fn(...a) } catch (e) { report(cols, e); try { setBusy(false) } catch { /* not set up yet */ } } }
+  }
+  function runCol(c) { try { runColNow(c) } catch (e) { report([c], e) } }
+  function runColNow(c) {
     if (busy) return
     const files = c.fileName ? { [c.fileName]: c.fileEditor.value } : {}
     c.world = new World(c.info.kind, 1000 + lessonIndex * 97 + (seedCounter++) * 13, files)
@@ -3154,28 +3319,29 @@ function mountCmp(root, lessonIndex) {
     renderPanel(c); renderStrip(c)
   }
   runAll.onclick = () => cols.forEach(runCol)
-  reset.onclick = () => cols.forEach((c) => {
+  reset.onclick = guard(() => cols.forEach((c) => {
     c.editor.set(c.cmds); if (c.fileEditor) c.fileEditor.set(c.fileCode)
     c.world = null; c.out.innerHTML = ''; renderPanel(c); renderStrip(c)
-  })
+  }))
   // ---------- lesson 1: things that happen to a running app
   let busy = false
   const setBusy = (v) => { busy = v; for (const b of [...actionBtns, runAll, reset]) b.setAttribute('aria-disabled', String(v)) }
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   function animate(sec, done) {
     const steps = Math.round(sec * 10)
-    if (reduced) { for (const c of cols) c.world?.advance(sec); cols.forEach((c) => renderPanel(c)); done(); return }
+    if (reduced) { guard(() => { for (const c of cols) c.world?.advance(sec); cols.forEach((c) => renderPanel(c)); done() })(); return }
     let k = 0
     const per = Math.max(1, Math.round(steps / 30))
-    const tick = () => {
-      for (const c of cols) c.world?.advance(per / 10)
-      k += per
+    const tick = guard(() => {
+      const n = Math.min(per, steps - k)   // never overshoot the time the button promised
+      for (const c of cols) c.world?.advance(n / 10)
+      k += n
       cols.forEach((c) => renderPanel(c))
       if (k < steps) setTimeout(tick, 40); else done()
-    }
+    })
     tick()
   }
-  for (const b of actionBtns) b.onclick = () => {
+  for (const b of actionBtns) b.onclick = guard(() => {
     if (busy) return
     const act = b.dataset.act
     const ready = cols.filter((c) => c.world)
@@ -3219,7 +3385,7 @@ function mountCmp(root, lessonIndex) {
       }
       setBusy(false)
     })
-  }
+  })
 }
 $$('.cmp').forEach(mountCmp)
 </script>

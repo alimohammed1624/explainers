@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Effect, side by side with JavaScript and Python</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -13,8 +14,21 @@
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --js:#d4a106; --py:#3572a5; --effect:#6e56cf;
+  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
+  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df;
+  --tl-bar:#9aa4b5; --tl-pending:#9db4d6; --tl-cancelled:#b8bfcb;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3); --focus-ring:rgba(106,168,236,.5);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-lit:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff;
+    --js:#d4a106; --py:#5d9bd5; --effect:#9a87e8;
+    --tl-bar:#6b7586; --tl-pending:#4f7cb3; --tl-cancelled:#424a58;
+  }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -68,13 +82,13 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn.primary:hover{background:#30394c}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
 .seg button{border:0;background:var(--paper);padding:7px 12px;border-left:1px solid var(--rule)}
 .seg button:first-child{border-left:0}
-.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
 .seg-label{color:var(--muted);font-size:14px;margin-left:auto}
 .server-desc{width:100%;text-align:right;color:var(--muted);font-size:14px;margin-top:-2px}
 
@@ -90,13 +104,13 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ed-inner{display:grid;min-width:100%;width:max-content}
 .ed-inner > *{grid-area:1/1}
 .editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
-.editor pre{color:#1f2328;pointer-events:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
-.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
-.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
-.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
-.t-type{color:#953800} .t-fn{color:#8250df}
-.typerow{padding:10px 16px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);color:#1f2328;white-space:pre-wrap;overflow-wrap:anywhere}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-lit)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)}
+.typerow{padding:10px 16px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);color:var(--code-ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .typerow small{display:block;font:13px var(--sans);color:var(--muted);margin-bottom:2px;white-space:normal}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto}
 .out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
@@ -112,10 +126,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .tl-axis span{position:absolute;bottom:2px;font:11px var(--mono);color:var(--faint)}
 .tl-row{margin:0 0 9px}
 .tl-track{position:relative;height:10px;background:var(--code);border-radius:2px}
-.tl-bar{position:absolute;top:0;bottom:0;border-radius:2px;min-width:2px;background:#9aa4b5}
-.tl-bar.pending{background:#9db4d6}
+.tl-bar{position:absolute;top:0;bottom:0;border-radius:2px;min-width:2px;background:var(--tl-bar)}
+.tl-bar.pending{background:var(--tl-pending)}
 .tl-bar.s200{background:var(--ok)} .tl-bar.s404{background:var(--warn)} .tl-bar.s500{background:var(--bad)}
-.tl-bar.cancelled{background:#b8bfcb}
+.tl-bar.cancelled{background:var(--tl-cancelled)}
 .tl-to{position:absolute;top:-3px;bottom:-3px;border-left:1.5px dashed var(--ink)}
 .tl-label{font:12px var(--mono);color:var(--muted);margin-top:3px}
 .tl-label.late{color:var(--bad)}
@@ -184,7 +198,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   <h2>What Effect is</h2>
   <div class="prose">
     <p>Effect is a TypeScript library. Its core idea: every function should say what it returns, which errors it can fail with, and what it needs to run.</p>
-    <p>The examples use Effect 4, the current major version. (Effect 3 code spells the service tag in lesson 3 <code>Context.Tag</code> instead of <code>Context.Service</code>.) Your browser can't check types, so they're removed before the code runs, as <code>tsx</code> does.</p>
+    <p>The examples use Effect 4, the current major version. (In Effect 3, lesson 3's service is written <code>Context.Tag("Database")&lt;Database, {…}&gt;()</code>: the name comes first and the types second, the reverse of Effect 4's <code>Context.Service&lt;Database, {…}&gt;()("Database")</code>. Only renaming <code>Service</code> to <code>Tag</code> doesn't compile.) Your browser can't check types, so they're removed before the code runs, as <code>tsx</code> does.</p>
     <p>The row under each piece of code shows what a type checker knows about the original example: <code>tsc</code> for JavaScript and TypeScript, <code>mypy</code> or the written type hints for Python. Where it says <code>any</code>, the checker has no information about that value.</p>
     <p>Alchemy v2, an infrastructure tool, is built on Effect. See <a href="terraform-alchemy.html">Terraform and Alchemy, side by side</a>.</p>
   </div>
@@ -520,7 +534,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 </main>
 
 <footer><div class="wrap prose">
-  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide, the first time you use them. TypeScript types are removed with sucrase before code runs, so they aren't checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page.
+  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide, the first time you use them. TypeScript types are removed with sucrase before code runs, so they aren't checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. Everything runs on the page itself, so a program that keeps running for 3 seconds without a pause (an endless loop, say) is stopped with a note instead of freezing the tab; real node, tsx and python would keep going. Errors from inside Effect show its own frames through esm.sh&#8217;s source maps, as tsx does with Effect&#8217;s; frames from Node&#8217;s internals may differ.
 </div></footer>
 
 <script type="module">
@@ -631,27 +645,70 @@ const errHeader = (e) => {
 //   at getUser (playground-run-3.js:5:22)        (each run is named with a sourceURL)
 //   at getUser (eval at runJS (https://…/effect.html:1:2), <anonymous>:5:22)
 // The function body starts on line 3 of that source, so the user's line is N - 2.
-const FRAME = /^\s*at (async )?(?:(.+?) \()?(?:eval at .*, <anonymous>|playground-run-\d+\.js):(\d+):(\d+)\)?$/
+const FRAME = /^\s*at (async )?(?:(.+?) \()?(?:eval at .*, <anonymous>|(playground-run-\d+\.js)):(\d+):(\d+)\)?$/
+// The loop guard (see guardLoops) inserts calls into the code that runs, which moves later
+// columns on those lines. colMapByTag maps a reported column back to the column the learner wrote.
+const colMapByTag = new Map()
+function origCol(tag, line, col) {
+  const ins = colMapByTag.get(tag)?.get(line)
+  if (!ins) return col
+  let shift = 0
+  for (const [at, len] of ins) {   // `at` is a column in the learner's code
+    if (col >= at + shift + len) shift += len
+    else if (col >= at + shift) return at   // inside the inserted text itself
+    else break
+  }
+  return col - shift
+}
+function parseFrame(text, next) {
+  const m = FRAME.exec(text)
+  if (!m) return null
+  const line = +m[4] - 2
+  // The script's own top level is the frame the page's runner called directly; a callback
+  // the script gave to setTimeout/setInterval is called through nodeTimer.
+  const top = /^\s*at (?:async )?runJS \(/.test(next ?? '')
+  const timer = /^\s*at __nodeTimer \(/.test(next ?? '')
+  const immediate = /^\s*at __nodeImmediate \(/.test(next ?? '')
+  const col = line === 1 ? +m[5] - STRICT.length : +m[5]
+  return { kind: 'user', async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line, col: origCol(m[3], line, col), top, timer, immediate }
+}
+function rawStack(e) { return String(nodeViews.get(e)?.site?.stack ?? e?.stack ?? '').split('\n').slice(1) }
 function userFrames(e) {
   const out = []
   if (nodeViews.get(e)?.stackless) return out
-  const raw = String(nodeViews.get(e)?.site?.stack ?? e?.stack ?? '').split('\n').slice(1)
-  raw.forEach((text, i) => {
-    const m = FRAME.exec(text)
-    if (!m) return
-    const line = +m[3] - 2
-    // The script's own top level is the frame the page's runner called directly; a callback
-    // the script gave to setTimeout/setInterval is called through nodeTimer.
-    const top = /^\s*at (?:async )?runJS \(/.test(raw[i + 1] ?? '')
-    const timer = /^\s*at __nodeTimer \(/.test(raw[i + 1] ?? '')
-    const immediate = /^\s*at __nodeImmediate \(/.test(raw[i + 1] ?? '')
-    out.push({ async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line, col: line === 1 ? +m[4] - STRICT.length : +m[4], top, timer, immediate })
-  })
+  const raw = rawStack(e)
+  raw.forEach((text, i) => { const f = parseFrame(text, raw[i + 1]); if (f) out.push(f) })
   return out
+}
+// Every frame node/tsx would print for an error: the script's own frames, frames inside Effect
+// (mapped through esm.sh's source maps to Effect's TypeScript sources, as tsx shows them), and
+// V8 built-ins like Generator.next. Frames of this page's own machinery are left out.
+const LIB_FRAME = /^\s*at (async )?(?:(.+?) \()?(https:\/\/esm\.sh\/[^\s)]+?\.mjs):(\d+):(\d+)\)?$/
+const NATIVE_FRAME = /^\s*at (async )?(.+?) \(<anonymous>\)$/
+function allFrames(e) {
+  const out = []
+  if (nodeViews.get(e)?.stackless) return out
+  const raw = rawStack(e)
+  raw.forEach((text, i) => {
+    const f = parseFrame(text, raw[i + 1])
+    if (f) { out.push(f); return }
+    const m = LIB_FRAME.exec(text)
+    if (m) {
+      const pos = mapLibPosition(m[3], +m[4], +m[5])
+      // tsx (source-map-support) names a method by its own name, without V8's " [as key]" suffix.
+      if (pos) out.push({ kind: 'lib', async: !!m[1], name: m[2] ? m[2].replace(/ \[as [^\]]+\]$/, '') : null, ...pos })
+      return
+    }
+    const n = NATIVE_FRAME.exec(text)
+    if (n && !/^(?:runJS|__node)/.test(n[2])) out.push({ kind: 'native', async: !!n[1], name: n[2] })
+  })
+  return out.slice(0, 10)   // node prints at most 10 frames (Error.stackTraceLimit)
 }
 // How Node prints a frame: `node` runs .js files as ES modules (file:// URLs, unnamed top-level
 // frames), `tsx` prints plain paths and names top-level code <anonymous>.
 function nodeFrame(f, run) {
+  if (f.kind === 'lib') return `    at ${f.async ? 'async ' : ''}${f.name ?? '<anonymous>'} (/playground/${f.path}:${f.line}:${f.col})`
+  if (f.kind === 'native') return `    at ${f.async ? 'async ' : ''}${f.name} (<anonymous>)`
   const where = run.cmd === 'node' ? `file:///playground/${run.file}:${f.line}:${f.col}` : `/playground/${run.file}:${f.line}:${f.col}`
   const name = f.timer ? (f.name ? `Timeout.${f.name} [as _onTimeout]` : 'Timeout._onTimeout')
     : f.immediate ? `Immediate.${f.name ?? '<anonymous>'}`
@@ -659,11 +716,72 @@ function nodeFrame(f, run) {
   return `    at ${f.async ? 'async ' : ''}${name ? `${name} (${where})` : where}`
 }
 function nodeStack(e, run) {
-  const frames = userFrames(e)
-  const last = frames.at(-1)
+  const frames = allFrames(e)
+  const last = frames.at(-1)?.kind === 'user' ? frames.at(-1) : null
   const tail = last?.timer ? NODE_TIMER_TAIL : last?.immediate ? NODE_IMMEDIATE_TAIL : last?.top && !last.async ? NODE_MODULE_TAIL : []
   const inner = (nodeViews.get(e)?.frames ?? []).map((f) => '    at ' + f)
-  return [errHeader(e), ...inner, ...frames.map((f) => nodeFrame(f, run)), ...tail].join('\n')
+  // node keeps at most 10 frames in a stack (Error.stackTraceLimit), its own frames included.
+  return [errHeader(e), ...[...inner, ...frames.map((f) => nodeFrame(f, run)), ...tail].slice(0, 10)].join('\n')
+}
+
+// ---------------------------------------------------------------- Effect's source maps
+// esm.sh serves a source map next to every module, pointing at Effect's TypeScript sources
+// (the same files tsx shows through Effect's own source maps). Maps are fetched before an
+// error is printed (see prefetchLibMaps), then used synchronously.
+Error.stackTraceLimit = 40   // the page's own frames are dropped before printing, so keep more
+const libMaps = new Map()   // module URL -> decoded map, or null while loading / if unavailable
+const B64 = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((c, i) => [c, i]))
+function decodeMappings(str) {
+  const lines = []
+  let srcIdx = 0, srcLine = 0, srcCol = 0
+  for (const lineStr of str.split(';')) {
+    const segs = []
+    let genCol = 0
+    if (lineStr) for (const seg of lineStr.split(',')) {
+      const vals = []
+      let v = 0, shift = 0
+      for (const ch of seg) {
+        const d = B64[ch]
+        v += (d & 31) << shift
+        if (d & 32) shift += 5
+        else { vals.push(v & 1 ? -(v >>> 1) : v >>> 1); v = 0; shift = 0 }
+      }
+      genCol += vals[0]
+      if (vals.length >= 4) { srcIdx += vals[1]; srcLine += vals[2]; srcCol += vals[3]; segs.push([genCol, srcIdx, srcLine, srcCol]) }
+    }
+    lines.push(segs)
+  }
+  return lines
+}
+async function loadLibMap(url) {
+  if (libMaps.has(url)) return
+  libMaps.set(url, null)
+  try {
+    const m = await (await fetch(url + '.map')).json()
+    libMaps.set(url, { lines: decodeMappings(m.mappings), sources: m.sources.map((x) => {
+      const i = x.lastIndexOf('node_modules/'); return i < 0 ? x : x.slice(i)
+    }), contents: m.sourcesContent ?? [] })
+  } catch {}
+}
+function mapLibPosition(url, line, col) {
+  const m = libMaps.get(url)
+  const segs = m?.lines[line - 1]
+  if (!segs?.length) return null
+  let best = null
+  for (const s of segs) { if (s[0] <= col - 1) best = s; else break }
+  if (!best) return null
+  return { path: m.sources[best[1]], line: best[2] + 1, col: best[3] + 1, source: (m.contents[best[1]] ?? '').split('\n')[best[2]] }
+}
+// Fetches the source maps for every library frame in an error (and what it carries) before printing.
+async function prefetchLibMaps(v, seen = new Set()) {
+  if (!v || typeof v !== 'object' || seen.has(v)) return
+  seen.add(v)
+  if (v instanceof TimerThrow || v instanceof RejectionThrow) return prefetchLibMaps(v.value, seen)
+  const urls = new Set()
+  for (const l of rawStack(v)) { const m = LIB_FRAME.exec(l); if (m) urls.add(m[3]) }
+  await Promise.all([...urls].map(loadLibMap))
+  if (v instanceof Error) await prefetchLibMaps(v.cause, seen)
+  for (const x of Object.values(v).slice(0, 20)) if (x instanceof Error) await prefetchLibMaps(x, seen)
 }
 // Temporarily give every Error reachable from `values` a Node-style stack, run fn, then restore.
 function withNodeStacks(values, run, fn) {
@@ -717,6 +835,15 @@ function uncaughtBody(e, run, fromTimer = false, bareHead = RUN_MAIN_HEAD) {
   if (e instanceof Error && !view && !/\n {4}at /.test(String(e.stack ?? ''))) return `${bareHead}\n\n${withFullHeader(e, () => inspect(e, UNCAUGHT_INSPECT))}`
   if (view?.head) return `${view.head}\n\n` + withNodeStacks([e], run, () => inspect(e, UNCAUGHT_INSPECT))
   if (!(e instanceof Error)) return thrownValueBody(e, run, null)
+  // An error made inside Effect: tsx points at the line in Effect's source where it was created,
+  // except for "Service not found", whose stack Effect rewrites (tsx then shows its run_main line).
+  const lib = allFrames(e)[0]
+  if (lib?.kind === 'lib') {
+    const notFound = Object.prototype.hasOwnProperty.call(e, '~effect/Context/ServiceNotFoundError')
+    const libHead = notFound || lib.source === undefined ? `${bareHead}\n\n`
+      : `/playground/${lib.path}:${lib.line}\n${lib.source}\n${' '.repeat(Math.max(0, lib.col - 1))}^\n\n`
+    return libHead + withNodeStacks([e], run, () => inspect(e, UNCAUGHT_INSPECT))
+  }
   const frames = userFrames(e)
   let head = ''
   const first = String(e.stack ?? '').split('\n').find((l, j) => j > 0 && /^\s+at /.test(l)) ?? ''
@@ -941,6 +1068,71 @@ async function nodeScope(js, tool) {
   if (shadow.size) out += `\n;return;let ${[...shadow].join(', ')};`
   return { js: out, shadow, tla, helpers }
 }
+// ---------------------------------------------------------------- runaway code
+// Everything here runs on the page's own thread, so a loop that never ends would freeze the tab.
+// A call to a guard is inserted at the start of every loop body and function body (parsed with
+// a real JavaScript parser). The guard stops the program once it has run for BUSY_LIMIT_MS
+// without pausing: no timer, request or other task got a turn in that time, which also covers
+// endless chains of promise callbacks. node itself would keep running.
+const BUSY_LIMIT_MS = 3000
+const GUARD = '__playgroundGuard'
+let taskMark = 0
+const taskEnd = new MessageChannel()
+taskEnd.port1.onmessage = () => { taskMark = 0 }
+// How long the page has been busy without letting anything else run.
+function busyMs() {
+  const now = performance.now()
+  if (!taskMark) { taskMark = now; taskEnd.port2.postMessage(0) }
+  return now - taskMark
+}
+class GuardStop extends Error { constructor() { super('stopped by the playground'); this.name = 'GuardStop' } }
+function makeGuard(onStop) {
+  let stopped = false, n = 0
+  return function __playgroundGuard() {
+    if (stopped) throw new GuardStop()
+    if ((++n & 1023) !== 0) return
+    if (busyMs() > BUSY_LIMIT_MS) { stopped = true; onStop(); throw new GuardStop() }
+  }
+}
+const busyNote = (cmd) => `stopped after ${BUSY_LIMIT_MS / 1000} s of running without a pause, so the tab doesn't freeze. Real ${cmd} would keep running.`
+// Inserts the guard calls. Returns the new code and, per line, where text was inserted (in the
+// learner's columns) so error positions can be mapped back (see origCol).
+async function guardLoops(js) {
+  const A = await loadAcorn()
+  if (!A) return { js, cols: new Map() }
+  let ast
+  try { ast = A.parse(js, { ecmaVersion: 'latest', sourceType: 'script', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true }) }
+  catch { return { js, cols: new Map() } }
+  const edits = []   // { at: offset, text }
+  const call = GUARD + '();'
+  const guardBody = (body) => {
+    if (body.type === 'BlockStatement') edits.push({ at: body.start + 1, text: call })
+    else { edits.push({ at: body.start, text: '{' + call }); edits.push({ at: body.end, text: '}' }) }
+  }
+  walkAst(ast, 0, (n) => {
+    if (/^(?:While|DoWhile|For|ForIn|ForOf)Statement$/.test(n.type)) guardBody(n.body)
+    else if (FUNCTION_NODES.has(n.type)) {
+      if (n.body.type === 'BlockStatement') edits.push({ at: n.body.start + 1, text: call })
+      else { edits.push({ at: n.body.start, text: `(${GUARD}(), ` }); edits.push({ at: n.body.end, text: ')' }) }
+    }
+  })
+  if (!edits.length) return { js, cols: new Map() }
+  // Line and column (1-based) of each insertion point in the learner's code.
+  const lineStarts = [0]
+  for (let i = 0; i < js.length; i++) if (js[i] === '\n') lineStarts.push(i + 1)
+  const cols = new Map()
+  const lineOf = (at) => { let lo = 0, hi = lineStarts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (lineStarts[mid] <= at) lo = mid; else hi = mid - 1 } return lo }
+  for (const e of edits) {
+    const l = lineOf(e.at), col = e.at - lineStarts[l] + 1
+    if (!cols.has(l + 1)) cols.set(l + 1, [])
+    cols.get(l + 1).push([col, e.text.length])
+  }
+  for (const list of cols.values()) list.sort((a, b) => a[0] - b[0])
+  let out = js
+  for (const e of edits.sort((a, b) => b.at - a.at)) out = out.slice(0, e.at) + e.text + out.slice(e.at)
+  return { js: out, cols }
+}
+
 function rewordError(e, msg) {
   const old = String(e.message), stack = String(e.stack ?? '')
   try { Object.defineProperty(e, 'message', { value: msg, writable: true, configurable: true, enumerable: false }) } catch {}
@@ -1057,6 +1249,7 @@ const jsRuns = new Set()
 // An exception thrown by a timer callback. `loc` is where the browser says it was thrown.
 class TimerThrow { constructor(value, loc) { this.value = value; this.loc = loc } }
 window.addEventListener('error', (ev) => {
+  if (ev.error instanceof GuardStop) { ev.preventDefault(); return }
   const runs = [...jsRuns]
   if (!runs.length) return
   const target = runs.find((r) => ev.filename === r.tag) ?? (runs.length === 1 ? runs[0] : null)
@@ -1072,6 +1265,7 @@ window.addEventListener('error', (ev) => {
   target.end(new TimerThrow(ev.error, loc))
 })
 window.addEventListener('unhandledrejection', (ev) => {
+  if (ev.reason instanceof GuardStop) { ev.preventDefault(); return }
   const runs = [...jsRuns]
   if (!runs.length) return
   if (ev.reason instanceof ProcessExit) { ev.preventDefault(); return }
@@ -1122,6 +1316,7 @@ async function runNodeProgram(start, T, onNote, inFlight = () => false, life = {
   fatal.catch(() => {})
   const entry = { tag, end: (error) => { T.fail(error); fail(error) } }
   life.exit = () => { life.onExit?.(); entry.end(new ProcessExit()) }
+  life.stop = (error) => entry.end(error)
   jsRuns.add(entry)
   try {
     await Promise.race([start(tag), fatal])
@@ -1367,7 +1562,13 @@ function wrapResponse(res, url, q) {
     ownKeys(t) { q.read = true; return Reflect.ownKeys(t) },
   })
 }
-function makeRecorder(getCfg, onChange, onNote) {
+// The random delay and failure for each request. A run uses draws(n) for its request n, so runs
+// that share one makeDraws() (Run all three) meet exactly the same server.
+function makeDraws() {
+  const list = []
+  return (n) => { while (list.length < n) list.push({ delay: 0.5 + Math.random(), fail: Math.random() }); return list[n - 1] }
+}
+function makeRecorder(getCfg, onChange, onNote, draws = makeDraws()) {
   const rec = { start: performance.now(), end: null, reqs: [] }
   const note = (msg) => { const n = new PlaygroundNote(msg); n.reported = true; onNote?.(msg); return Promise.reject(n) }
   rec.fetch = (input, init) => {
@@ -1380,7 +1581,7 @@ function makeRecorder(getCfg, onChange, onNote) {
     const u = new URL(req.url)
     const shown = u.origin === FAKE_ORIGIN ? u.pathname + u.search + u.hash : req.url
     // Real fetch would go to the network. The fake server only answers GET /users/<id>.
-    if (u.origin !== FAKE_ORIGIN || !/^\/users\/[^/]+$/.test(u.pathname) || u.search)
+    if (u.origin !== FAKE_ORIGIN || !/^\/users\/[^/]*$/.test(u.pathname) || u.search)
       return note(`fetch("${shown}") isn't simulated. The fake server only answers paths like "/users/42".`)
     if (req.method !== 'GET' && req.method !== 'HEAD')
       return note(`${req.method} requests aren't simulated. The fake server only answers GET (and HEAD) requests.`)
@@ -1392,9 +1593,9 @@ function makeRecorder(getCfg, onChange, onNote) {
       return Promise.reject(nodeAbortReason(signal.reason))
     }
     onChange()
-    const cfg = getCfg()
-    const dur = cfg.latency * (0.5 + Math.random())
-    const failed = Math.random() < cfg.fail
+    const cfg = getCfg(), d = draws(q.n)
+    const dur = cfg.latency * d.delay
+    const failed = d.fail < cfg.fail
     return new Promise((resolve, reject) => {
       const onAbort = () => {
         if (q.end != null) return
@@ -1404,7 +1605,10 @@ function makeRecorder(getCfg, onChange, onNote) {
       const t = setTimeout(() => {
         signal?.removeEventListener('abort', onAbort)
         q.end = performance.now() - rec.start
-        const user = USERS[decodeURIComponent(u.pathname.slice('/users/'.length))]
+        // Any id the server doesn't know (including names like "constructor") is a 404.
+        let id = u.pathname.slice('/users/'.length)
+        try { id = decodeURIComponent(id) } catch {}
+        const user = Object.hasOwn(USERS, id) ? USERS[id] : null
         const status = failed ? 500 : user ? 200 : 404
         const json = JSON.stringify(failed ? { error: 'Internal Server Error' } : user ?? { error: 'Not found' })
         q.state = String(status); onChange()
@@ -1574,8 +1778,20 @@ function effectForColumn(E, consoleApi) {
     W[k] = (services) => { const run = E.Effect[k](services); return (eff, ...rest) => run(provide(eff), ...rest) }
   return { ...E, Effect: W }
 }
+// Source maps for the modules most Effect errors come from, so errors a program logs itself
+// (console.log(error)) show Effect's frames too. Loaded once, in the background.
+let warmed = false
+function warmLibMaps() {
+  if (warmed) return
+  warmed = true
+  fetch('https://esm.sh/effect@4.2.0?keep-names').then((r) => r.text()).then((t) => {
+    const base = /\/effect@4\.2\.0\/[^/]+\/es2022\/dist\//.exec(t)?.[0]
+    if (base) for (const m of ['internal/effect', 'internal/core', 'Context', 'Cause']) loadLibMap(`https://esm.sh${base}${m}.mjs`)
+  }).catch(() => {})
+}
 async function runEffect(code, con, fetch, extra, tag) {
   const E0 = await loadEffect()
+  warmLibMaps()
   const E = effectForColumn(E0, con.api)
   const M = effectModules(E)
   // Like tsx, nothing from effect is in scope unless the file imports it.
@@ -1597,6 +1813,8 @@ function loadPy() {
     const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs')
     const py = await loadPyodide({ indexURL: PYODIDE })
     py.registerJsModule('_playground', {
+      busy_ms: () => busyMs(),
+      busy_limit_ms: BUSY_LIMIT_MS,
       server_fetch: (url, signal) => pyCtx.fetch(url, { signal }).catch((e) => {
         // The Python helper aborts only after asyncio has cancelled the await,
         // so nobody is waiting for this rejection.
@@ -1613,7 +1831,7 @@ const PY_SERVER = `
 import asyncio, json as _json, ast as _ast, linecache as _linecache, traceback as _traceback, inspect as _inspect, builtins as _builtins, copy as _copy, sys as _sys
 import pyodide.ffi as _ffi
 from js import AbortController as _AbortController
-from _playground import server_fetch as _server_fetch
+from _playground import server_fetch as _server_fetch, busy_ms as _busy_ms, busy_limit_ms as _BUSY_LIMIT_MS
 
 class _Response:
     def __init__(self, status, text):
@@ -1738,7 +1956,8 @@ def _asyncio_frames():
             else:      # a whole statement: python3 shows just the line
                 col = len(line) - len(line.lstrip())
                 extra = dict(end_lineno=start + i + (0 if line.rstrip().endswith(")") else 1), colno=col, end_colno=len(line.rstrip()))
-            out[key] = _traceback.FrameSummary(_inspect.getsourcefile(fn), start + i, name, lookup_line=False, line=line, **extra)
+            path = _inspect.getsourcefile(fn)
+            out[key] = _traceback.FrameSummary(_std_path(path) or path, start + i, name, lookup_line=False, line=line, **extra)
     except Exception:
         out = {}
     _asyncio_frames_cache.append(out)
@@ -1752,7 +1971,12 @@ def _user_only(te, filename, seen):
     keep, stack = [], list(te.stack)
     for n, f in enumerate(stack):
         last = n == len(stack) - 1
+        std = _std_path(f.filename)
         if f.filename == filename:
+            keep.append(f)
+        elif std is not None:
+            f = _copy.copy(f)
+            f.filename = std
             keep.append(f)
         elif f.filename == "<playground>" and f.name == "__playground_main__":
             # asyncio.run running the coroutine, or (if it raised right here) rejecting its argument
@@ -1761,11 +1985,51 @@ def _user_only(te, filename, seen):
         elif f.filename == "<playground>" and f.name == "_asyncio_run" and last:
             F = _asyncio_frames()
             keep.extend(F[k] for k in ("run_raise",) if k in F)
+    if te.exc_type is RecursionError and keep and keep[-1].filename == filename and (keep[-1].line or "").lstrip().startswith(("def ", "async def ")):
+        keep.pop()
     te.stack = _traceback.StackSummary.from_list(keep)
     _user_only(te.__cause__, filename, seen)
     _user_only(te.__context__, filename, seen)
     for sub in getattr(te, "exceptions", None) or ():
         _user_only(sub, filename, seen)
+
+# Runaway code: Python runs on the page's own thread, so a loop that never ends would freeze the
+# tab. sys.monitoring reports every jump back to the top of a loop in the script; every 1000 of
+# them the page is asked how long it has been busy without a pause, and the script is stopped
+# once that passes the limit. (Nothing is added to the script's own frames or tracebacks.)
+class _Stopped(BaseException):
+    pass
+_ticks = [0]
+_MON = _sys.monitoring
+_TOOL = 5
+def _on_jump(code, offset, dest):
+    if code.co_filename != _script[0]:
+        return _MON.DISABLE
+    _ticks[0] += 1
+    if _ticks[0] >= 1000:
+        _ticks[0] = 0
+        if _busy_ms() > _BUSY_LIMIT_MS:
+            raise _Stopped()
+def _guard_on():
+    _ticks[0] = 0
+    try:
+        _MON.use_tool_id(_TOOL, "playground")
+    except ValueError:
+        pass
+    _MON.register_callback(_TOOL, _MON.events.JUMP, _on_jump)
+    _MON.set_events(_TOOL, _MON.events.JUMP)
+def _guard_off():
+    _MON.set_events(_TOOL, 0)
+    _MON.register_callback(_TOOL, _MON.events.JUMP, None)
+_STOP_NOTE = "stopped after {:g} s of running without a pause, so the tab doesn't freeze. Real python would keep running.".format(_BUSY_LIMIT_MS / 1000)
+
+# python3's standard library lives in a different folder than this Python's; tracebacks show the
+# usual Linux location. Pyodide's own helpers (its event loop, this page) are not shown.
+def _std_path(fn):
+    for pre in ("/lib/python312.zip/", "/lib/python3.12/"):
+        if fn.startswith(pre) and "site-packages" not in fn:
+            return "/usr/lib/python3.12/" + fn[len(pre):]
+    return None
 
 async def _run_script(src, filename, g):
     _linecache.cache[filename] = (len(src), None, src.splitlines(True), filename)
@@ -1785,9 +2049,23 @@ async def _run_script(src, filename, g):
         tree = _ast.parse(src, filename, "exec")
         tree = _ast.fix_missing_locations(_AwaitRun(*_run_names(tree)).visit(tree))
         code = compile(tree, filename, "exec", flags=_ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True)
-        result = eval(code, g)
-        if _inspect.iscoroutine(result):
-            await result
+        _guard_on()
+        below, f = 0, _sys._getframe()
+        while f is not None:
+            below += 1
+            f = f.f_back
+        limit = _sys.getrecursionlimit()
+        _sys.setrecursionlimit(limit + below)
+        try:
+            result = eval(code, g)
+            if _inspect.iscoroutine(result):
+                await result
+        finally:
+            _guard_off()
+            _sys.setrecursionlimit(limit)
+    except _Stopped:
+        _flush_unawaited()
+        return ("note", _STOP_NOTE)
     except SystemExit as e:
         _sys.stderr.write(_flush_unawaited())
         return ("exit", e.code)
@@ -1888,7 +2166,7 @@ function mountCmp(root) {
     const desc = el('div', 'server-desc')
     const sync = () => {
       $$('button', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === ctx.mode)))
-      desc.textContent = cfg().text
+      desc.textContent = cfg().text + ' When you run all three, request 1 in each column gets the same delay and result, request 2 the same, and so on.'
     }
     for (const [k, name] of [['fast', 'Fast'], ['slow', 'Slow'], ['unreliable', 'Unreliable']]) {
       const b = el('button', '', name); b.dataset.mode = k
@@ -1970,13 +2248,13 @@ function mountCmp(root) {
   renderTimelines()
 
   // ---------- running
-  async function execute(c) {
+  async function execute(c, draws) {
     const code = c.editor.value, con = c.con
     con.raw(`$ ${COMMAND[c.lang]} ${c.file}`, 'cmd')
     c.run = con.run = { cmd: COMMAND[c.lang], file: c.file, lines: code.split('\n') }
-    const startRec = () => {
+    const startRec = (draws) => {
       con.mark()
-      c.rec = makeRecorder(cfg, renderTimelines, (msg) => con.err(`Playground: ${msg}`))
+      c.rec = makeRecorder(cfg, renderTimelines, (msg) => con.err(`Playground: ${msg}`), draws)
       renderTimelines()
       return c.rec
     }
@@ -1987,10 +2265,12 @@ function mountCmp(root) {
       if (c.lang === 'js') {
         const scope = await nodeScope(await prepareJS(code, c.file), 'node')
         Object.assign(c.run, { shadow: scope.shadow, tla: scope.tla })
-        const rec = startRec(), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
+        const guarded = await guardLoops(scope.js)
+        const rec = startRec(draws), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
         const node = nodeGlobals(c.run, con, T, life, 'node', scope.tla)
+        const guard = makeGuard(() => life.stop?.(new PlaygroundNote(busyNote('node'))))
         try {
-          await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); return runJS(scope.js, { console: con.api, fetch: rec.fetch, ...T.api, ...node, ...scope.helpers, __mod: jsModules.mod, __named: jsModules.named, __exports: {} }, tag) },
+          await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); colMapByTag.set(tag, guarded.cols); return runJS(guarded.js, { console: con.api, fetch: rec.fetch, ...T.api, ...node, ...scope.helpers, __mod: jsModules.mod, __named: jsModules.named, __exports: {}, [GUARD]: guard }, tag) },
             T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null), life)
         } catch (e) { T.stop(); throw e } finally { rec.finish() }
       } else if (c.lang === 'effect') {
@@ -1999,22 +2279,24 @@ function mountCmp(root) {
         checkEffectImports(code, js, await loadEffect(), c.run)
         const scope = await nodeScope(js, 'tsx')
         Object.assign(c.run, { shadow: scope.shadow, tla: scope.tla })
-        const rec = startRec(), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
+        const guarded = await guardLoops(scope.js)
+        const rec = startRec(draws), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
         const node = nodeGlobals(c.run, con, T, life, 'tsx', scope.tla)
+        const guard = makeGuard(() => life.stop?.(new PlaygroundNote(busyNote('tsx'))))
         try {
-          await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); return runEffect(scope.js, con, rec.fetch, { ...T.api, ...node, ...scope.helpers }, tag) },
+          await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); colMapByTag.set(tag, guarded.cols); return runEffect(guarded.js, con, rec.fetch, { ...T.api, ...node, ...scope.helpers, [GUARD]: guard }, tag) },
             T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null), life)
         } catch (e) { T.stop(); throw e } finally { rec.finish() }
       } else if (c.lang === 'py') {
-        await runPython(code, c.file, con, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() })
+        await runPython(code, c.file, con, () => { const rec = startRec(draws); pyCtx.fetch = rec.fetch; return () => rec.finish() })
       }
     } finally { activeRuns.delete(entry) }
   }
-  async function runCol(c) {
+  async function runCol(c, draws = makeDraws()) {
     if (c.busy) return
     c.busy = true; setBusy(c.runBtn, true, 'Running')
     c.con.reset()
-    try { await execute(c) }
+    try { await execute(c, draws) }
     catch (e) {
       c.con.flush()
       // A playground note raised inside a timer callback or a rejected promise.
@@ -2023,14 +2305,16 @@ function mountCmp(root) {
       else if (e instanceof ToolOutput) c.con.out('err ln-pre', e.text, false)
       else if (e?.pyText !== undefined) c.con.out('err ln-pre', e.pyText, false)
       else if (e?.pyLast !== undefined) { if (e.pyLast) c.con.err(e.pyLast) }
-      else c.con.out('err ln-pre', uncaughtText(e, c.run), false)
+      else { await prefetchLibMaps(e); c.con.out('err ln-pre', uncaughtText(e, c.run), false) }
     } finally { c.con.flush(); c.busy = false; setBusy(c.runBtn, false) }
   }
   let allBusy = false
   runAll.onclick = async () => {
     if (allBusy) return
     allBusy = true; setBusy(runAll, true, 'Running all three')
-    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+    // One set of draws for all three: request n gets the same delay and result in every column.
+    const draws = makeDraws()
+    try { await Promise.allSettled(cols.map((c) => runCol(c, draws))) } finally { allBusy = false; setBusy(runAll, false) }
   }
   resetCode.onclick = () => cols.forEach((c) => {
     c.editor.set(c.original)

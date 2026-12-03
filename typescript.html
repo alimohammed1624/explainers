@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>TypeScript, side by side with JavaScript</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="TypeScript compared with plain JavaScript: the same code in both, a real TypeScript type checker running in your browser, and what types can and can't do once the code runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,8 +15,21 @@
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --js:#d4a106; --ts:#3178c6;
+  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
+  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df;
+  --a-cyan:#0b7285;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3); --focus-ring:rgba(106,168,236,.5);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-lit:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff;
+    --js:#d4a106; --ts:#5b9be6;
+    --a-cyan:#56c2d6;
+  }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -73,13 +87,13 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn.primary:hover{background:#30394c}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
 .seg button{border:0;background:var(--paper);padding:7px 12px;border-left:1px solid var(--rule);font-family:var(--mono);font-size:13px}
 .seg button:first-child{border-left:0}
-.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
 .seg-label{color:var(--muted);font-size:14px;margin-left:auto}
 
 .cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
@@ -94,13 +108,13 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ed-inner{display:grid;min-width:100%;width:max-content}
 .ed-inner > *{grid-area:1/1}
 .editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
-.editor pre{color:#1f2328;pointer-events:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
-.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
-.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
-.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
-.t-type{color:#953800} .t-fn{color:#8250df}
-.typerow{padding:10px 16px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);color:#1f2328;white-space:pre-wrap;overflow-wrap:anywhere}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-lit)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)}
+.typerow{padding:10px 16px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);color:var(--code-ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .typerow small{display:block;font:13px var(--sans);color:var(--muted);margin-bottom:2px;white-space:normal}
 .typerow .none{font:13px var(--sans);color:var(--faint)}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:520px;overflow:auto}
@@ -110,10 +124,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)}
 .ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
 /* tsc's report wraps long lines, like a terminal narrower than the message */
-.ln-tsc{color:#1f2328}
+.ln-tsc{color:var(--code-ink)}
 /* tsc's terminal colours, adjusted to read on white */
-.a-red{color:var(--bad)} .a-yellow{color:var(--warn)} .a-cyan{color:#0b7285} .a-grey{color:var(--faint)} .a-bold{font-weight:600}
-.a-rev{background:var(--ink);color:#fff}
+.a-red{color:var(--bad)} .a-yellow{color:var(--warn)} .a-cyan{color:var(--a-cyan)} .a-grey{color:var(--faint)} .a-bold{font-weight:600}
+.a-rev{background:var(--ink);color:var(--on-ink)}
 
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}

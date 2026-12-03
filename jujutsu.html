@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Jujutsu (jj) and Git, side by side</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="Jujutsu (jj) compared with Git, with the same tasks done in both and commands you can edit and run in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,8 +15,21 @@
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --git:#d9482b; --jj:#0f766e;
+  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:rgba(11,92,173,.35); --code-ink:#1f2328;
+  --sel:rgba(11,92,173,.2); --graph-bg:#fbfcfd; --erased-line:rgba(138,147,163,.6);
+  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-flag:#116329; --hl-env:#953800;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:rgba(106,168,236,.5); --code-ink:#e3e7ee;
+    --git:#e0603f; --jj:#14968b;
+    --sel:rgba(106,168,236,.35); --graph-bg:#131820; --erased-line:rgba(125,135,150,.6);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-flag:#7ee787; --hl-env:#ffa657;
+  }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -71,8 +85,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn.primary:hover{background:#30394c}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
 .btn:disabled{opacity:.55;cursor:progress}
 .cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
@@ -86,11 +100,11 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ed-inner{display:grid;min-width:100%;width:max-content}
 .ed-inner > *{grid-area:1/1}
 .editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.75px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
-.editor pre{color:#1f2328;pointer-events:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
-.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
-.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
-.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-flag{color:#116329} .t-env{color:#953800}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-flag{color:var(--hl-flag)} .t-env{color:var(--hl-env)}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:760px;overflow:auto}
 .out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -99,16 +113,16 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-hint{color:var(--muted)}
 .ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
 /* text git wrote and then erased or overwrote in the terminal: kept, but dimmed and labelled */
-.ln-erased{color:var(--faint);text-decoration:line-through;text-decoration-color:rgba(138,147,163,.6)}
+.ln-erased{color:var(--faint);text-decoration:line-through;text-decoration-color:var(--erased-line)}
 .ln-erased::after{content:"  erased";text-decoration:none;display:inline-block;margin-left:8px;font:italic 12px var(--sans);color:var(--faint)}
-.graph{border-top:1px solid var(--rule);padding:10px 0 14px;background:#fbfcfd}
+.graph{border-top:1px solid var(--rule);padding:10px 0 14px;background:var(--graph-bg)}
 .graph small{display:block;padding:0 16px 6px;font:13px/1.4 var(--sans);color:var(--muted)}
 .graph small code{background:none;padding:0}
-.graph pre{margin:0;padding:0 16px;font:12.5px/1.5 var(--mono);color:#1f2328;overflow-x:auto}
+.graph pre{margin:0;padding:0 16px;font:12.5px/1.5 var(--mono);color:var(--code-ink);overflow-x:auto}
 
 /* tables and lists */
 .tablewrap{overflow-x:auto;margin:20px 0}
-.tablewrap:focus-visible,.graph pre:focus-visible,.out:focus-visible{outline:2px solid var(--need,#0b5cad);outline-offset:2px}
+.tablewrap:focus-visible,.graph pre:focus-visible,.out:focus-visible{outline:2px solid var(--need);outline-offset:2px}
 table{border-collapse:collapse;width:100%;max-width:1040px;font-size:15.5px}
 th,td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-weight:600}
@@ -1053,7 +1067,22 @@ function globRe(p, cross) {
   }
   return new RegExp(re + '$')
 }
-const cleanPath = (s) => s.replace(/^(?:\.\/)+/, '').replace(/\/+$/, '').replace(/^\.$/, '')
+// A path the way git and jj normalize what you type: repeated slashes, '.' and '..' are
+// worked out from the text alone ('src/../a.txt' is 'a.txt', 'a.txt/..' is the whole project).
+// Paths that climb out of the project keep their leading '..' parts.
+function cleanPath(s) {
+  const out = []
+  let up = 0
+  for (const seg of s.split('/')) {
+    if (seg === '' || seg === '.') continue
+    if (seg === '..') { if (out.length) out.pop(); else up++; continue }
+    out.push(seg)
+  }
+  return [...Array(up).fill('..'), ...out].join('/')
+}
+const outsideProject = (s) => s === '..' || s.startsWith('../')
+// A pathspec ending in / (or /.) only matches a folder.
+const specDirOnly = (spec) => /\/\.?$/.test(spec) && cleanPath(spec) !== ''
 // .gitignore files, which git and jj both read. Each one applies to its own folder and
 // everything below it; within the files that apply, the last matching line wins and a
 // deeper file wins over a shallower one. A line with a / in it (other than at the end)
@@ -1109,14 +1138,23 @@ function ignoreChecker(files) {
 // Git pathspecs: a file, a folder, '.', './x', or a wildcard pattern ('*' also matches '/').
 // Returns a test function, or null after printing a note when the form isn't simulated.
 function gitPathspec(o, spec) {
-  if (spec.startsWith(':') || spec.startsWith('/') || spec.split('/').includes('..')) {
+  if (spec.startsWith(':') || spec.startsWith('/') || outsideProject(cleanPath(spec))) {
     o.note(`Playground: the pathspec '${spec}' isn't simulated. Use a file or folder name, '.', or a pattern like '*.txt'.`)
     throw new Stop()
   }
-  const s = cleanPath(spec)
+  const s = cleanPath(spec), dirOnly = specDirOnly(spec)
   if (s === '') return () => true
   if (GLOB.test(s)) { const re = globRe(s, true); return (p) => re.test(p) || p.startsWith(s + '/') }
-  return (p) => p === s || p.startsWith(s + '/')
+  // a folder entry is passed with its trailing slash ('src/')
+  return (p) => { const d = p.endsWith('/'), q = d ? p.slice(0, -1) : p; return q.startsWith(s + '/') || (q === s && (!dirOnly || d)) }
+}
+// git add and git status read the folder a pathspec ending in / names; when it's a file
+// inside a folder, git warns before going on.
+function warnNotDir(sys, o, specs) {
+  for (const spec of specs) {
+    const s = cleanPath(spec)
+    if (specDirOnly(spec) && s.includes('/') && !GLOB.test(s) && sys.files[s] !== undefined) o.err(`warning: could not open directory '${s}/': Not a directory`)
+  }
 }
 // jj filesets: paths ('README.md', './x', 'root:x', 'cwd:x'), 'file:x', 'glob:*.md', bare patterns
 // like '*.md', and unions with '|'. Returns { test, plain } where plain lists path patterns
@@ -1136,9 +1174,14 @@ function jjFileset(o, args) {
       throw new Stop()
     }
     const s = cleanPath(body)
+    if (body.startsWith('/') || outsideProject(s)) {
+      o.note(`Playground: the path \`${part}\` points outside the project, which isn't simulated.`)
+      throw new Stop()
+    }
+    // jj names a path that matched nothing the way it normalized it: 'nope/' is 'nope'
     if ((kind && kind.endsWith('glob')) || (!kind && GLOB.test(s))) { const re = globRe(s, false); tests.push((p) => re.test(p)) }
-    else if (kind && kind.endsWith('file')) { tests.push((p) => p === s); plain.push({ name: part, test: (p) => p === s }) }
-    else { const t = (p) => s === '' || p === s || p.startsWith(s + '/'); tests.push(t); plain.push({ name: part, test: t }) }
+    else if (kind && kind.endsWith('file')) { tests.push((p) => p === s); plain.push({ name: s, test: (p) => p === s }) }
+    else { const t = (p) => s === '' || p === s || p.startsWith(s + '/'); tests.push(t); plain.push({ name: s, test: t }) }
   }
   return { test: (p) => tests.some((t) => t(p)), plain }
 }
@@ -1464,7 +1507,8 @@ class Git {
     const specs = [...a._, ...(a.dd || [])]
     const tests = specs.map((s) => gitPathspec(o, s))
     // a folder 'd/' counts as selected when the filter selects everything in it
-    const hit = (p) => !specs.length || tests.some((t) => t(p.replace(/\/$/, '')) && (!p.endsWith('/') || t(p + '\u0000')))
+    const hit = (p) => !specs.length || tests.some((t) => t(p) && (!p.endsWith('/') || t(p + '\u0000')))
+    if (untrackedMode !== 'no') warnNotDir(this, o, specs)
     const ch = this.changes(hit, undefined, untrackedMode)
     if (ch.unsure) { o.note(RENAME_NOTE('git')); return }
     if (untrackedMode === 'no' && !a.short) { o.note('Playground: the long git status with -uno isn\'t simulated. Add --short.'); return }
@@ -1543,6 +1587,7 @@ class Git {
     if (a.update && noAll) { o.note('Playground: -u together with --no-all isn\'t simulated.'); return }
     const specs = [...a._, ...(a.dd || [])]
     if (!specs.length && (all || a.update)) specs.push('.')
+    if (!a.update) warnNotDir(this, o, specs)
     if (!specs.length) { o.out('Nothing specified, nothing added.'); o.hint("hint: Maybe you wanted to say 'git add .'?\nhint: Disable this message with \"git config set advice.addEmptyPathspec false\""); return }
     // what git would do to one path; returns null when nothing changes
     const action = (q) => {
@@ -1723,7 +1768,8 @@ class Git {
   // ----- log / reflog / diff
   // Is this path in the working tree (a file, or a folder holding files)? git checks this
   // for arguments given without --.
-  inWorktree(p) { const s = cleanPath(p); return s === '' || Object.keys(this.files).some((f) => f === s || f.startsWith(s + '/')) }
+  // git checks a path given without -- against the disk, the way the shell would open it
+  inWorktree(p) { const l = shLookup(this, p); return !!l && !l.err && (l.kind === 'dir' || (l.kind === 'file' && !l.slash)) }
   // One revision argument: REV, A..B or ^A. Returns null when it isn't a revision.
   revArg(a) {
     let m = /^(.*)\.\.(.*)$/.exec(a)
@@ -2229,7 +2275,7 @@ class Git {
       const h = tracked.filter(t)
       if (!h.length) { o.err(`fatal: pathspec '${s}' did not match any files`); return }
       // a folder name matches the files in it, which needs -r
-      if (!a.r && !GLOB.test(s) && !h.includes(cleanPath(s))) { o.err(`fatal: not removing '${cleanPath(s) || '.'}' recursively without -r`); return }
+      if (!a.r && !GLOB.test(s) && !h.includes(cleanPath(s))) { o.err(`fatal: not removing '${s}' recursively without -r`); return }
       for (const p of h) hits.add(p)
     }
     const list = [...hits].sort()
@@ -3054,8 +3100,12 @@ class Jj {
     const c = this.c(id)
     const pt = this.parentTree(c)
     // names are looked up on both sides, so a file this commit deleted still matches
+    // jj prints the warning about unmatched paths after the diff
+    const mark = o.lines.length
     a.pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [c.tree, pt])
+    const late = o.lines.splice(mark)
     this.diffBody(o, pt, c.tree, a)
+    o.lines.push(...late)
   }
 
   // ----- show, file list, resolve
@@ -3740,24 +3790,30 @@ function tokenize(line, vars) {
 // folder itself). Relative paths start from the current folder. Returns null when it
 // points outside the project, and { missing } when a folder it passes through with ..
 // doesn't exist (bash fails there too).
-function shResolve(sys, f) {
-  let s = f
+// Look a path up the way the kernel does when a command opens it: every component before
+// the last must be a folder ("Not a directory" when it's a file, "No such file or directory"
+// when it's missing), and '.' and '..' need the folder in front of them to exist.
+// Returns null for paths outside the project, otherwise
+// { p: the normalized project path, kind: 'file' | 'dir' | 'none', err, slash: a trailing / }.
+function shLookup(sys, f) {
+  let s = f, cur = []
   if (s.startsWith('/')) {
-    if (s === SH_PROJECT || s === SH_PROJECT + '/') s = ''
-    else if (s.startsWith(SH_PROJECT + '/')) s = s.slice(SH_PROJECT.length + 1)
+    if (s === SH_PROJECT || s.startsWith(SH_PROJECT + '/')) s = s.slice(SH_PROJECT.length)
     else return null
-  } else s = (sys.cwd ? sys.cwd + '/' : '') + s
-  const parts = []
+  } else if (sys.cwd) cur = sys.cwd.split('/')
+  const kindOf = (parts) => { const q = parts.join('/'); return q === '' ? 'dir' : sys.files[q] !== undefined ? 'file' : isDir(sys, q) ? 'dir' : 'none' }
+  let err = null
   for (const x of s.split('/')) {
-    if (!x || x === '.') continue
-    if (x === '..') {
-      if (!parts.length) return null
-      if (!isDir(sys, parts.join('/'))) return { missing: true }
-      parts.pop()
-    } else parts.push(x)
+    if (x === '') continue
+    const k = kindOf(cur)
+    if (k !== 'dir') { err = k === 'file' ? 'ENOTDIR' : 'ENOENT'; break }
+    if (x === '.') continue
+    if (x === '..') { if (!cur.length) return null; cur.pop(); continue }
+    cur.push(x)
   }
-  return parts.join('/')
+  return { p: cur.join('/'), kind: err ? 'none' : kindOf(cur), err, slash: f.endsWith('/') }
 }
+const ERRNO = { ENOTDIR: 'Not a directory', ENOENT: 'No such file or directory' }
 const isDir = (sys, p) => p === '' || !!sys.dirs?.has(p) || Object.keys(sys.files).some((x) => x.startsWith(p + '/'))
 const shName = (f) => (/^[\w.\/@+-]+$/.test(f) ? f : `'${f.replace(/'/g, `'\\''`)}'`)
 // The names directly inside a folder: files and folders, as ls lists them.
@@ -3865,17 +3921,18 @@ function execLine(sys, tool, line) {
     if (SH_OTHER.includes(cmd)) { o.note(`Playground: ${cmd} isn't simulated. This shell understands ${tool} and ${SHELL}.`); return done() }
   }
   for (const r of redirects) {
-    const p = shResolve(sys, r.given)
-    if (p === null) { o.note('Playground: only files inside the project folder are simulated.'); return done() }
-    if (!p.missing && !/^[\w.-]+(\/[\w.-]+)*$/.test(p)) { o.note('Playground: use a plain file name like notes.txt.'); return done() }
+    const l = shLookup(sys, r.given)
+    if (l === null) { o.note('Playground: only files inside the project folder are simulated.'); return done() }
+    if (!l.err && l.p && !/^[\w.-]+(\/[\w.-]+)*$/.test(l.p)) { o.note('Playground: use a plain file name like notes.txt.'); return done() }
   }
   // then bash opens the targets one by one, in order: > empties a file, >> keeps it.
   // If one can't be opened, the ones before it were opened already and the command doesn't run.
   const targets = []
   for (const r of redirects) {
-    const p = shResolve(sys, r.given)
-    if (p.missing || (p.includes('/') && !isDir(sys, p.slice(0, p.lastIndexOf('/'))))) { o.err(`bash: ${r.given}: No such file or directory`); return done() }
-    if (isDir(sys, p)) { o.err(`bash: ${r.given}: Is a directory`); return done() }
+    const l = shLookup(sys, r.given), p = l.p
+    if (l.err) { o.err(`bash: ${r.given}: ${ERRNO[l.err]}`); return done() }
+    // a name ending in / can only be a folder, and a folder can't be written to
+    if (l.slash || l.kind === 'dir') { o.err(`bash: ${r.given}: Is a directory`); return done() }
     if (r.op === '>') sys.files[p] = ''; else sys.files[p] ??= ''
     targets.push({ ...r, p })
   }
@@ -3891,9 +3948,9 @@ function execLine(sys, tool, line) {
       if (!ended && x === '--') { ended = true; continue }
       if (!ended && x.startsWith('-') && x !== '-') { if (!allowed.includes(x)) { o.note(`Playground: ${name} ${x} isn't simulated. Plain ${name}${allowed.length ? ' and ' + allowed.map((a) => `${name} ${a}`).join(', ') : ''} ${allowed.length ? 'are' : 'is'}.`); return null } opts.push(x); continue }
       if (x === '-') { o.note(`Playground: ${name} - reads from the keyboard, which isn't simulated.`); return null }
-      const p = shResolve(sys, x)
-      if (p === null) { o.note('Playground: only files inside the project folder are simulated.'); return null }
-      files.push({ given: x, p })
+      const l = shLookup(sys, x)
+      if (l === null) { o.note('Playground: only files inside the project folder are simulated.'); return null }
+      files.push({ given: x, l })
     }
     return { files, opts }
   }
@@ -3907,50 +3964,71 @@ function execLine(sys, tool, line) {
     } else if (cmd === 'cat') {
       const a = fileArgs('cat'); if (!a) return done()
       if (!a.files.length) { o.note('Playground: give cat a file name.'); return done() }
-      for (const { given, p } of a.files) {
-        if (p.missing) o.err(`cat: ${shName(given)}: No such file or directory`)
-        else if (sys.files[p] !== undefined) emit(sys.files[p])
-        else if (isDir(sys, p)) o.err(`cat: ${shName(given)}: Is a directory`)
-        else o.err(`cat: ${shName(given)}: No such file or directory`)
+      for (const { given, l } of a.files) {
+        if (l.err || l.kind === 'none') o.err(`cat: ${shName(given)}: ${ERRNO[l.err || 'ENOENT']}`)
+        else if (l.kind === 'dir') o.err(`cat: ${shName(given)}: Is a directory`)
+        else if (l.slash) o.err(`cat: ${shName(given)}: Not a directory`)
+        else emit(sys.files[l.p])
       }
     } else if (cmd === 'ls') {
       const a = fileArgs('ls'); if (!a) return done()
       if (!a.files.length) { const e = entriesOf(sys, sys.cwd); if (e.length) emit(lsColumns(e)) }
-      else if (a.files.length === 1 && !a.files[0].p.missing && isDir(sys, a.files[0].p)) { const e = entriesOf(sys, a.files[0].p); if (e.length) emit(lsColumns(e)) }
+      else if (a.files.length === 1 && a.files[0].l.kind === 'dir') { const e = entriesOf(sys, a.files[0].l.p); if (e.length) emit(lsColumns(e)) }
       else {
-        if (a.files.some((f) => !f.p.missing && isDir(sys, f.p))) { o.note('Playground: listing a folder\'s contents alongside other names isn\'t simulated. Use ls with one folder, or with file names only.'); return done() }
+        if (a.files.some((f) => f.l.kind === 'dir')) { o.note('Playground: listing a folder\'s contents alongside other names isn\'t simulated. Use ls with one folder, or with file names only.'); return done() }
         const found = []
-        for (const f of a.files) { if (!f.p.missing && sys.files[f.p] !== undefined) found.push(f.given); else o.err(`ls: cannot access '${f.given}': No such file or directory`) }
+        for (const f of a.files) {
+          if (f.l.kind === 'file' && !f.l.slash) found.push(f.given)
+          else o.err(`ls: cannot access '${f.given}': ${f.l.kind === 'file' ? ERRNO.ENOTDIR : ERRNO[f.l.err || 'ENOENT']}`)
+        }
         if (found.length) emit(lsColumns(found.sort(byName)))
       }
     } else if (cmd === 'rm') {
       const a = fileArgs('rm', ['-f']); if (!a) return done()
       const force = a.opts.includes('-f')
       if (!a.files.length && !force) { o.err("rm: missing operand\nTry 'rm --help' for more information."); return done() }
-      for (const { given, p } of a.files) {
-        if (!p.missing && sys.files[p] !== undefined) delete sys.files[p]
-        else if (!p.missing && isDir(sys, p)) o.err(`rm: cannot remove '${given}': Is a directory`)
-        else if (!force) o.err(`rm: cannot remove '${given}': No such file or directory`)
+      for (const { given, l } of a.files) {
+        // rm names the file with at most one trailing slash
+        const name = given.replace(/\/{2,}$/, '/')
+        if (l.kind === 'dir') o.err(`rm: cannot remove '${name}': Is a directory`)
+        else if (l.kind === 'file' && !l.slash) delete sys.files[l.p]
+        // -f is quiet about names that don't exist or can't be reached
+        else if (!force) o.err(`rm: cannot remove '${name}': ${l.kind === 'file' ? ERRNO.ENOTDIR : ERRNO[l.err || 'ENOENT']}`)
       }
     } else if (cmd === 'mkdir') {
       const a = fileArgs('mkdir', ['-p']); if (!a) return done()
       const parents = a.opts.includes('-p')
       if (!a.files.length) { o.err("mkdir: missing operand\nTry 'mkdir --help' for more information."); return done() }
-      for (const { given, p } of a.files) {
-        if (p.missing) { o.err(`mkdir: cannot create directory ‘${given}’: No such file or directory`); continue }
-        if (!/^[\w.-]+(\/[\w.-]+)*$/.test(p)) { o.note('Playground: use plain folder names like src.'); return done() }
-        if (sys.files[p] !== undefined || isDir(sys, p)) { if (!(parents && isDir(sys, p))) o.err(`mkdir: cannot create directory ‘${given}’: File exists`); continue }
-        const up = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : ''
+      for (const { given, l } of a.files) {
         if (!parents) {
-          if (!isDir(sys, up)) { o.err(`mkdir: cannot create directory ‘${given}’: ${sys.files[up] !== undefined ? 'Not a directory' : 'No such file or directory'}`); continue }
-          sys.dirs.add(p)
-        } else {
-          const segs = p.split('/')
-          let blocked = false
-          const base = sys.cwd ? sys.cwd.split('/').length : 0, gsegs = given.split('/').filter((x) => x && x !== '.')
-          for (let k = 1; k <= segs.length; k++) { const q = segs.slice(0, k).join('/'); if (sys.files[q] !== undefined) { o.err(`mkdir: cannot create directory ‘${gsegs.slice(0, Math.max(1, k - base)).join('/')}’: Not a directory`); blocked = true; break } }
-          if (!blocked) for (let k = 1; k <= segs.length; k++) { const q = segs.slice(0, k).join('/'); if (!isDir(sys, q)) sys.dirs.add(q) }
+          if (l.err) { o.err(`mkdir: cannot create directory ‘${given}’: ${ERRNO[l.err]}`); continue }
+          if (l.kind !== 'none') { o.err(`mkdir: cannot create directory ‘${given}’: File exists`); continue }
+          if (!/^[\w.-]+(\/[\w.-]+)*$/.test(l.p)) { o.note('Playground: use plain folder names like src.'); return done() }
+          sys.dirs.add(l.p)
+          continue
         }
+        // -p walks the path, making each missing folder as it goes
+        const raw = given.split('/')
+        let cur = given.startsWith('/') ? [] : (sys.cwd ? sys.cwd.split('/') : [])
+        const start = given.startsWith('/') ? SH_PROJECT.split('/').length : 0
+        let failed = false
+        for (let k = start; k < raw.length; k++) {
+          const x = raw[k]
+          if (x === '' || x === '.') continue
+          if (x === '..') { if (!cur.length) { o.note('Playground: only folders inside the project are simulated.'); return done() } cur.pop(); continue }
+          const q = [...cur, x].join('/')
+          if (sys.files[q] !== undefined) {
+            const last = raw.slice(k + 1).every((y) => y === '')
+            o.err(last ? `mkdir: cannot create directory ‘${given}’: File exists` : `mkdir: cannot create directory ‘${raw.slice(0, k + 1).join('/')}’: Not a directory`)
+            failed = true; break
+          }
+          if (!isDir(sys, q)) {
+            if (!/^[\w.-]+$/.test(x)) { o.note('Playground: use plain folder names like src.'); return done() }
+            sys.dirs.add(q)
+          }
+          cur.push(x)
+        }
+        if (failed) continue
       }
     } else if (cmd === 'cd') {
       const args = argv.slice(1)
@@ -3958,12 +4036,11 @@ function execLine(sys, tool, line) {
       const to = args[0]
       if (to === undefined || to === '~') { o.note('Playground: cd with no folder goes to your home folder, outside the project, which isn\'t simulated. Use cd .. to go back up.'); return done() }
       if (to === '-' || to.startsWith('-')) { o.note(`Playground: cd ${to} isn't simulated. Use cd FOLDER or cd ..`); return done() }
-      const p = shResolve(sys, to)
-      if (p === null) { o.note('Playground: only folders inside the project are simulated.'); return done() }
-      if (p.missing) { o.err(`bash: cd: ${to}: No such file or directory`); return done() }
-      if (sys.files[p] !== undefined) { o.err(`bash: cd: ${to}: Not a directory`); return done() }
-      if (!isDir(sys, p)) { o.err(`bash: cd: ${to}: No such file or directory`); return done() }
-      sys.cwd = p
+      const l = shLookup(sys, to)
+      if (l === null) { o.note('Playground: only folders inside the project are simulated.'); return done() }
+      if (l.err || l.kind === 'none') { o.err(`bash: cd: ${to}: ${ERRNO[l.err || 'ENOENT']}`); return done() }
+      if (l.kind === 'file') { o.err(`bash: cd: ${to}: Not a directory`); return done() }
+      sys.cwd = l.p
     } else if (cmd === 'git' || cmd === 'jj') {
       if (cmd !== tool) { o.note(`Playground: this column is the ${tool === 'git' ? 'Git' : 'jj'} playground. Use ${tool} commands here.`); return done() }
       if (sys.cwd) { o.note(`Playground: running ${tool} from a subfolder isn't simulated (${tool} would show paths relative to it). Go back with cd .. first.`); return done() }
