@@ -1,0 +1,1283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The C++ STL, side by side with C and plain C++</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="The C++ standard library's containers, strings, algorithms and smart pointers compared with C and with C++ written by hand. Every example compiles with Clang and runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --c:#5b6b82; --cpp:#00599c; --stl:#7c3aed;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1500px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:72px 0 40px}
+.back{margin:0 0 28px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-line{font-family:var(--mono);font-size:clamp(16px,2.4vw,28px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start;white-space:pre}
+.sig-line.before{color:var(--faint);margin-bottom:28px}
+.sig-line.after{padding-bottom:40px}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--k);border-bottom:2px solid var(--k);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--k);white-space:nowrap}
+.sig-line .p.a{--k:var(--ok)} .sig-line .p.r{--k:var(--need)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+.sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .a b{color:var(--ok)} .sig-legend .r b{color:var(--need)}
+.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.toc h2{font-size:17px;margin:0 0 8px}
+.toc ol{margin:0;padding-left:22px;color:var(--muted)}
+.toc li{margin:3px 0}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:64px 0 16px}
+.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.part h3.sub{font-size:22px;margin:40px 0 10px}
+.lesson{padding:48px 0 8px}
+.lesson h3{font-size:25px;margin:0 0 10px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600;white-space:nowrap}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--k);margin-right:7px;vertical-align:1px}
+.l-c{--k:var(--c)} .l-cpp{--k:var(--cpp)} .l-stl{--k:var(--stl)}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#30394c}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 3;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
+.col-head .name{font-weight:600}
+.col-head .file{font:12.5px var(--mono);color:var(--muted)}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:4;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:#1f2328;pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
+.t-type{color:#953800} .t-pre{color:#8250df}
+.out{margin:0;border-top:1px solid var(--rule);padding:10px 16px;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.out:empty:before{content:"Output appears here.";display:block;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.o-cmd,.o-info{color:var(--muted)} .o-cmd{color:var(--faint)} .o-err{color:var(--bad)} .o-warn{color:var(--warn)}
+.o-info{font-family:var(--sans);font-size:13.5px}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible{outline-offset:4px}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.good{color:var(--ok)} .meh{color:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
+.two h4{margin:18px 0 6px;font-size:17px}
+.two ul{margin:0;padding-left:20px}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:600px){
+  .editor{overflow-x:visible}
+  .ed-inner{width:auto}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+  table{font-size:13.5px}
+  th,td{padding:7px 8px 7px 0;overflow-wrap:break-word;hyphens:auto}
+  td code{hyphens:none}
+}
+@media (max-width:760px){
+  .sig-line{white-space:normal}
+  .sig-line.after{padding-bottom:0}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="back"><a href="./">All explainers</a></p>
+  <h1>The C++ STL, side by side with C and plain C++</h1>
+  <p class="lede">The STL is the part of the C++ standard library with containers, strings, algorithms and smart pointers. Below, each task is written three times: in C, in C++ with the data structure written by hand, and in C++ with the STL. All the code is editable, and it compiles with Clang and runs in your browser.</p>
+
+  <figure class="sig">
+    <div class="sig-line before">int *v = malloc(n * sizeof *v);  /* … */  free(v);</div>
+    <div class="sig-line after"><span class="p a"><b>std::vector&lt;int&gt;</b><span>owns its memory and frees it</span></span> v(<span class="p r"><b>n</b><span>knows its own size</span></span>);</div>
+    <ul class="sig-legend"><li class="a"><b>std::vector&lt;int&gt;</b>: owns its memory and frees it</li><li class="r"><b>n</b>: knows its own size</li></ul>
+    <figcaption>In C, an array on the heap is a pointer, and its size and the call to <code>free</code> are yours to keep track of. A <code>std::vector</code> keeps the pointer, the size and the capacity together, grows when you add to it, and frees the memory when it goes out of scope.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>Lessons</h2>
+    <ol start="0">
+      <li><a href="#l0">A list that grows</a></li>
+      <li><a href="#l1">Text</a></li>
+      <li><a href="#l2">Sort and search</a></li>
+      <li><a href="#l3">Look things up by key</a></li>
+      <li><a href="#l4">Who frees it?</a></li>
+      <li><a href="#l5">Going past the end</a></li>
+      <li><a href="#how">How the STL is built</a></li>
+      <li><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+</div></header>
+
+<main>
+<section class="part" id="lessons"><div class="wrap">
+  <h2>Three ways to write it</h2>
+  <div class="prose">
+    <p>C++ started as C with classes and keeps most of C, though C code often needs small changes to compile as C++, such as a cast when converting from <code>void *</code>. The language added classes with destructors, operator overloading and templates. The STL (Standard Template Library) is a set of containers and algorithms built with those features, and it has been part of the C++ standard library since 1998.</p>
+    <p>So each lesson has three columns:</p>
+    <ul>
+      <li><span class="lang l-c">C</span>: C17, with the C standard library (<code>stdio.h</code>, <code>stdlib.h</code>, <code>string.h</code>).</li>
+      <li><span class="lang l-cpp">C++</span>: C++ language features, but the data structure is written by hand. It only uses the C library, through its C++ headers such as <code>&lt;cstdio&gt;</code>.</li>
+      <li><span class="lang l-stl">C++ with STL</span>: C++23 with the standard library's containers, strings, algorithms and smart pointers, and <code>std::println</code> for output.</li>
+    </ul>
+    <p>Press <em>Run all three</em>, or edit the code first. The first run downloads Clang, about 23&nbsp;MB, and later runs reuse it. Each column shows the command it ran. C compiles in a fraction of a second; the STL headers are large, so the C++ with STL column takes a few seconds.</p>
+    <p>The programs are compiled for WebAssembly (<code>wasm32-wasip1</code>), not for your computer, which makes a few differences. Pointers and <code>long</code> are 32 bits. Reading or writing past the end of an array doesn't crash the way it may on Linux. This build of the C++ library has no exception support, so the C++ columns compile with <code>-fno-exceptions</code>, and code that would throw prints a message and stops instead. Programs read no input and are stopped after 10 seconds.</p>
+  </div>
+
+  <section class="lesson" id="l0">
+    <h3>0. A list that grows</h3>
+    <div class="prose"><p>Put the squares of 1 to 10 in a list that grows as you add to it, then add them up. Each version prints a line whenever it has to make room.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        typedef struct {
+            int *data;
+            size_t len, cap;
+        } IntList;
+
+        // Returns 0, or -1 if memory ran out.
+        int push(IntList *list, int value) {
+            if (list->len == list->cap) {
+                size_t cap = list->cap ? list->cap * 2 : 1;
+                int *bigger = realloc(list->data, cap * sizeof *bigger);
+                if (!bigger) return -1;
+                list->data = bigger;
+                list->cap = cap;
+                printf("  grew to %zu slots\n", cap);
+            }
+            list->data[list->len++] = value;
+            return 0;
+        }
+
+        int main(void) {
+            IntList squares = {0};
+            for (int i = 1; i <= 10; i++)
+                if (push(&squares, i * i) != 0) return 1;
+
+            long sum = 0;
+            for (size_t i = 0; i < squares.len; i++)
+                sum += squares.data[i];
+            printf("%zu numbers, sum %ld\n", squares.len, sum);
+
+            free(squares.data);  // forget this and the memory leaks
+        }
+      </script></div>
+      <div class="col" data-lang="cpp"><script type="text/plain">
+        #include <cstdio>
+        #include <cstddef>
+
+        class IntList {
+        public:
+            IntList() = default;
+            ~IntList() { delete[] data_; }  // runs automatically
+
+            // Copying would need two more functions; forbid it.
+            IntList(const IntList&) = delete;
+            IntList& operator=(const IntList&) = delete;
+
+            void push(int value) {
+                if (len_ == cap_) grow();
+                data_[len_++] = value;
+            }
+            std::size_t size() const { return len_; }
+            int operator[](std::size_t i) const { return data_[i]; }
+
+        private:
+            void grow() {
+                std::size_t cap = cap_ ? cap_ * 2 : 1;
+                int* bigger = new int[cap];
+                for (std::size_t i = 0; i < len_; i++) bigger[i] = data_[i];
+                delete[] data_;
+                data_ = bigger;
+                cap_ = cap;
+                std::printf("  grew to %zu slots\n", cap);
+            }
+            int* data_ = nullptr;
+            std::size_t len_ = 0, cap_ = 0;
+        };
+
+        int main() {
+            IntList squares;
+            for (int i = 1; i <= 10; i++) squares.push(i * i);
+
+            long sum = 0;
+            for (std::size_t i = 0; i < squares.size(); i++)
+                sum += squares[i];
+            std::printf("%zu numbers, sum %ld\n", squares.size(), sum);
+        }  // ~IntList() frees the memory here
+      </script></div>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <vector>
+        #include <numeric>
+        #include <print>
+
+        int main() {
+            std::vector<int> squares;
+            for (int i = 1; i <= 10; i++) {
+                auto before = squares.capacity();
+                squares.push_back(i * i);
+                if (squares.capacity() != before)
+                    std::println("  grew to {} slots", squares.capacity());
+            }
+
+            long sum = std::accumulate(squares.begin(), squares.end(), 0L);
+            std::println("{} numbers, sum {}", squares.size(), sum);
+            std::println("{}", squares);
+        }  // the vector frees its memory here
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: the pointer, the length and the capacity are three separate values that you keep in step. You check <code>realloc</code> for failure and call <code>free</code> yourself. Forget <code>free</code> and the memory leaks; use the list after <code>free</code> and the behaviour is undefined.</li>
+      <li><span class="lang l-cpp">C++</span>: a class keeps the three values together and private. Its destructor, <code>~IntList()</code>, runs when <code>squares</code> goes out of scope at the end of <code>main</code>, so the memory can't be forgotten. You still decide what copying means. Here copying is forbidden, because the default copy would give two lists the same pointer, and both would free it.</li>
+      <li><span class="lang l-stl">C++ with STL</span>: <code>std::vector</code> is that class, finished. It works for any element type and copies correctly. It also grows its capacity by a factor each time: ×2 in libc++, used here, and in GCC's libstdc++, ×1.5 in Microsoft's library. Growing by a factor keeps <code>push_back</code> fast on average, since elements are rarely moved. <code>std::println</code> can print the whole vector (C++23).</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l1">
+    <h3>1. Text</h3>
+    <div class="prose"><p>Build a greeting from a first and last name, turn it into capitals, and search it.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <string.h>
+        #include <ctype.h>
+
+        int main(void) {
+            const char *first = "Ada", *last = "Lovelace";
+
+            char greeting[16];  // you pick the size; try 32
+            int needed = snprintf(greeting, sizeof greeting,
+                                  "Hello, %s %s!", first, last);
+            if (needed >= (int)sizeof greeting)
+                printf("cut short: needed %d bytes, had %zu\n",
+                       needed + 1, sizeof greeting);
+            printf("%s (%zu chars)\n", greeting, strlen(greeting));
+
+            for (char *p = greeting; *p; p++)
+                *p = toupper((unsigned char)*p);
+            printf("%s\n", greeting);
+
+            if (strcmp(first, "Ada") == 0) printf("first name is Ada\n");
+            if (strstr(greeting, "LACE")) printf("contains LACE\n");
+        }
+      </script></div>
+      <div class="col" data-lang="cpp"><script type="text/plain">
+        #include <cstdio>
+        #include <cstring>
+        #include <cctype>
+        #include <cstddef>
+
+        class String {
+        public:
+            String(const char* s = "") : String(std::strlen(s)) {
+                std::memcpy(data_, s, len_);
+            }
+            String(const String& other) : String(other.data_) {}
+            String& operator=(String other) { swap(other); return *this; }
+            ~String() { delete[] data_; }
+
+            std::size_t size() const { return len_; }
+            const char* c_str() const { return data_; }
+            char& operator[](std::size_t i) { return data_[i]; }
+            bool operator==(const String& o) const {
+                return std::strcmp(data_, o.data_) == 0;
+            }
+            friend String operator+(const String& a, const String& b) {
+                String r(a.len_ + b.len_);
+                std::memcpy(r.data_, a.data_, a.len_);
+                std::memcpy(r.data_ + a.len_, b.data_, b.len_);
+                return r;
+            }
+
+        private:
+            explicit String(std::size_t n) : len_(n), data_(new char[n + 1]) {
+                data_[n] = '\0';
+            }
+            void swap(String& o) {
+                char* d = data_; data_ = o.data_; o.data_ = d;
+                std::size_t n = len_; len_ = o.len_; o.len_ = n;
+            }
+            std::size_t len_;
+            char* data_;
+        };
+
+        int main() {
+            String first = "Ada", last = "Lovelace";
+            String greeting = "Hello, " + first + " " + last + "!";
+            std::printf("%s (%zu chars)\n", greeting.c_str(), greeting.size());
+
+            for (std::size_t i = 0; i < greeting.size(); i++)
+                greeting[i] = std::toupper((unsigned char)greeting[i]);
+            std::printf("%s\n", greeting.c_str());
+
+            if (first == "Ada") std::printf("first name is Ada\n");
+            if (std::strstr(greeting.c_str(), "LACE")) std::printf("contains LACE\n");
+        }
+      </script></div>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <string>
+        #include <string_view>
+        #include <algorithm>
+        #include <cctype>
+        #include <print>
+
+        int main() {
+            std::string first = "Ada", last = "Lovelace";
+            std::string greeting = "Hello, " + first + " " + last + "!";
+            std::println("{} ({} chars)", greeting, greeting.size());
+
+            std::ranges::transform(greeting, greeting.begin(),
+                [](unsigned char c) { return std::toupper(c); });
+            std::println("{}", greeting);
+
+            if (first == "Ada") std::println("first name is Ada");
+            if (greeting.contains("LACE")) std::println("contains LACE");
+
+            // A string_view looks at part of a string without copying it.
+            std::string_view name = std::string_view(greeting).substr(7, 3);
+            std::println("{}", name);
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: a string is an array of <code>char</code> that ends with a zero byte, and you choose the array's size. <code>snprintf</code> cuts the text short to fit and returns the length it needed, so you have to check. Here the greeting lost <code>lace!</code>, and the search for <code>LACE</code> later fails without any error. <code>strcpy</code>, <code>strcat</code> and <code>sprintf</code> don't cut short at all: they write past the end of the array.</li>
+      <li><span class="lang l-cpp">C++</span>: a <code>String</code> class can allocate exactly the size it needs, and operator overloading lets it support <code>+</code> and <code>==</code>. It took about 40 lines, and the copy constructor, assignment and destructor all have to agree on who owns the memory (the <em>rule of three</em>).</li>
+      <li><span class="lang l-stl">C++ with STL</span>: <code>std::string</code> does all of that and adds searching, <code>substr</code>, <code>contains</code> (C++23) and more. Short strings are stored inside the object itself, so they don't allocate at all. A <code>std::string_view</code> is a pointer and a length that look at part of an existing string without copying it.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l2">
+    <h3>2. Sort and search</h3>
+    <div class="prose"><p>Sort people by age, find the first one over 40, and work out the average age.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        typedef struct { const char *name; int age; } Person;
+
+        // qsort passes untyped pointers; you cast them back yourself.
+        int by_age(const void *a, const void *b) {
+            const Person *x = a, *y = b;
+            return (x->age > y->age) - (x->age < y->age);
+        }
+
+        int main(void) {
+            Person people[] = {{"Grace", 45}, {"Alan", 41}, {"Ada", 36}, {"Linus", 28}};
+            size_t n = sizeof people / sizeof people[0];
+
+            // Try sizeof(int) instead of sizeof people[0]: it still compiles.
+            qsort(people, n, sizeof people[0], by_age);
+            for (size_t i = 0; i < n; i++)
+                printf("%s %d\n", people[i].name, people[i].age);
+
+            Person *found = NULL;
+            for (size_t i = 0; i < n; i++)
+                if (people[i].age > 40) { found = &people[i]; break; }
+            if (found) printf("first over 40: %s\n", found->name);
+
+            int total = 0;
+            for (size_t i = 0; i < n; i++) total += people[i].age;
+            printf("average age: %.1f\n", (double)total / n);
+        }
+      </script></div>
+      <div class="col" data-lang="cpp"><script type="text/plain">
+        #include <cstdio>
+
+        struct Person { const char* name; int age; };
+
+        // One template works for any element type and comparison.
+        // The compiler writes a separate, fully typed copy for each use.
+        template <typename T, typename Less>
+        void insertion_sort(T* first, T* last, Less less) {
+            for (T* i = first + 1; i < last; ++i)
+                for (T* j = i; j > first && less(*j, *(j - 1)); --j) {
+                    T tmp = *j; *j = *(j - 1); *(j - 1) = tmp;
+                }
+        }
+
+        template <typename T, typename Pred>
+        T* find_if(T* first, T* last, Pred pred) {
+            for (; first != last; ++first)
+                if (pred(*first)) return first;
+            return last;
+        }
+
+        int main() {
+            Person people[] = {{"Grace", 45}, {"Alan", 41}, {"Ada", 36}, {"Linus", 28}};
+            Person* end = people + sizeof people / sizeof people[0];
+
+            insertion_sort(people, end,
+                [](const Person& a, const Person& b) { return a.age < b.age; });
+            for (Person* p = people; p != end; ++p)
+                std::printf("%s %d\n", p->name, p->age);
+
+            Person* found = find_if(people, end,
+                [](const Person& p) { return p.age > 40; });
+            if (found != end) std::printf("first over 40: %s\n", found->name);
+
+            int total = 0;
+            for (Person* p = people; p != end; ++p) total += p->age;
+            std::printf("average age: %.1f\n", double(total) / (end - people));
+        }
+      </script></div>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <vector>
+        #include <string>
+        #include <algorithm>
+        #include <functional>
+        #include <ranges>
+        #include <print>
+
+        struct Person { std::string name; int age; };
+
+        int main() {
+            std::vector<Person> people = {
+                {"Grace", 45}, {"Alan", 41}, {"Ada", 36}, {"Linus", 28}};
+
+            std::ranges::sort(people, {}, &Person::age);  // sort by age
+            for (const auto& p : people) std::println("{} {}", p.name, p.age);
+
+            auto found = std::ranges::find_if(people,
+                [](const Person& p) { return p.age > 40; });
+            if (found != people.end()) std::println("first over 40: {}", found->name);
+
+            auto ages = people | std::views::transform(&Person::age);
+            int total = std::ranges::fold_left(ages, 0, std::plus{});
+            std::println("average age: {:.1f}", double(total) / people.size());
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: <code>qsort</code> sorts any type because it takes <code>void *</code> and an element size. The price is that the compiler can't check either: pass <code>sizeof(int)</code> and it still compiles, then sorts the wrong bytes. Every comparison is a call through a function pointer.</li>
+      <li><span class="lang l-cpp">C++</span>: a template is written once, and the compiler makes a typed copy for each type it's used with. A wrong type is a compile error, and the comparison, a lambda, can be inlined. The functions take two pointers, <code>first</code> and <code>last</code>, and move one along. The STL calls that kind of position an <em>iterator</em>.</li>
+      <li><span class="lang l-stl">C++ with STL</span>: <code>std::ranges::sort(people, {}, &amp;Person::age)</code> says "sort by age" directly. The <code>{}</code> means the default comparison, <code>&lt;</code>. <code>find_if</code> returns an iterator, which equals <code>end()</code> when nothing matched. <code>std::views::transform</code> produces the ages without making a new vector, and <code>fold_left</code> (C++23) adds them up. <code>std::sort</code> takes O(n log n) time in the worst case; the hand-written insertion sort takes O(n²), which is fine for four people.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l3">
+    <h3>3. Look things up by key</h3>
+    <div class="prose"><p>Count how many times each word appears in a sentence.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <string.h>
+
+        #define MAX_WORDS 100
+        struct Entry { char word[32]; int count; };
+
+        int main(void) {
+            char text[] = "the cat sat on the mat and the dog sat too";
+            struct Entry entries[MAX_WORDS];
+            int n = 0;
+
+            // strtok cuts the text in place, writing '\0' over each space.
+            for (char *w = strtok(text, " "); w; w = strtok(NULL, " ")) {
+                int i = 0;
+                while (i < n && strcmp(entries[i].word, w) != 0) i++;  // search
+                if (i == n) {                                          // new word
+                    if (n == MAX_WORDS) continue;  // full: skip it
+                    snprintf(entries[n].word, sizeof entries[n].word, "%s", w);
+                    entries[n++].count = 0;
+                }
+                entries[i].count++;
+            }
+            for (int i = 0; i < n; i++)
+                printf("%s: %d\n", entries[i].word, entries[i].count);
+        }
+      </script></div>
+      <div class="col" data-lang="cpp"><script type="text/plain">
+        #include <cstdio>
+        #include <cstring>
+
+        // A small binary search tree. std::map is a balanced version of this.
+        template <typename K, typename V>
+        class Map {
+        public:
+            Map() = default;
+            Map(const Map&) = delete;
+            Map& operator=(const Map&) = delete;
+            ~Map() { delete root_; }
+
+            V& operator[](const K& key) {  // find, or add with value V{}
+                Node** at = &root_;
+                while (*at) {
+                    if (key < (*at)->key) at = &(*at)->left;
+                    else if ((*at)->key < key) at = &(*at)->right;
+                    else return (*at)->value;
+                }
+                *at = new Node{key};
+                return (*at)->value;
+            }
+            template <typename F>
+            void each(F f) const { walk(root_, f); }  // in key order
+
+        private:
+            struct Node {
+                K key;
+                V value{};
+                Node* left = nullptr;
+                Node* right = nullptr;
+                ~Node() { delete left; delete right; }
+            };
+            template <typename F>
+            static void walk(const Node* n, F& f) {
+                if (!n) return;
+                walk(n->left, f); f(n->key, n->value); walk(n->right, f);
+            }
+            Node* root_ = nullptr;
+        };
+
+        // With plain const char* keys, < would compare addresses.
+        struct Word {
+            const char* s;
+            bool operator<(const Word& o) const { return std::strcmp(s, o.s) < 0; }
+        };
+
+        int main() {
+            char text[] = "the cat sat on the mat and the dog sat too";
+            Map<Word, int> counts;
+            for (char* w = std::strtok(text, " "); w; w = std::strtok(nullptr, " "))
+                ++counts[Word{w}];
+            counts.each([](const Word& w, int n) { std::printf("%s: %d\n", w.s, n); });
+        }
+      </script></div>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <map>
+        #include <unordered_map>
+        #include <string>
+        #include <sstream>
+        #include <print>
+
+        int main() {
+            std::string text = "the cat sat on the mat and the dog sat too";
+
+            std::map<std::string, int> counts;  // kept sorted by key
+            std::istringstream words(text);
+            for (std::string w; words >> w; ) ++counts[w];
+            for (const auto& [word, n] : counts) std::println("{}: {}", word, n);
+
+            // Same interface, but a hash table: faster, in no particular order.
+            std::unordered_map<std::string, int> fast(counts.begin(), counts.end());
+            std::println("sat appears {} times", fast["sat"]);
+            std::println("has bird: {}", fast.contains("bird"));
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: the C library has no map or hash table. This version keeps a fixed array and searches it from the start for every word, so the work grows with the number of words times the number of distinct words. It also has fixed limits: a word longer than 31 characters is stored cut short, so it never matches itself again, and new words after the 100th distinct one are skipped. A real hash table means writing one or adding a library.</li>
+      <li><span class="lang l-cpp">C++</span>: a class template works for any key type that has <code>&lt;</code>, and the tree's nodes free each other in their destructors. This tree isn't balanced, so words added in sorted order would make it one long chain and every lookup slow. Note the <code>Word</code> wrapper: with plain <code>const char *</code> keys, <code>&lt;</code> would compare addresses, not text.</li>
+      <li><span class="lang l-stl">C++ with STL</span>: <code>std::map</code> is a balanced tree, so a lookup takes O(log n) steps and a loop visits the keys in order. <code>std::unordered_map</code> is a hash table, which takes O(1) steps on average and has no order. <code>counts[w]</code> adds the key with a value of 0 when it's missing, which is what makes <code>++counts[w]</code> work. To check without adding, use <code>contains</code> or <code>find</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l4">
+    <h3>4. Who frees it?</h3>
+    <div class="prose"><p>A function allocates two buffers and can fail after either one. Each version calls it three times: failing after the first buffer, failing after the second, and not failing. The last line counts buffers that were never freed.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        int live = 0;  // buffers allocated right now
+
+        char *make_buffer(const char *name) {
+            char *b = malloc(64);
+            if (!b) return NULL;
+            snprintf(b, 64, "%s", name);
+            live++;
+            printf("  allocate %s\n", name);
+            return b;
+        }
+        void free_buffer(char *b) {
+            if (!b) return;
+            printf("  free %s\n", b);
+            free(b);
+            live--;
+        }
+
+        // Every way out must free what was allocated before it.
+        int process(int fail_at) {
+            int result = -1;
+            char *input = NULL, *output = NULL;
+
+            input = make_buffer("input");
+            if (!input || fail_at == 1) goto done;
+
+            output = make_buffer("output");
+            if (!output || fail_at == 2) goto done;
+
+            result = 0;
+        done:
+            free_buffer(output);  // delete this line and run again
+            free_buffer(input);
+            return result;
+        }
+
+        int main(void) {
+            int fails[] = {1, 2, 0};  // 0: nothing fails
+            for (int i = 0; i < 3; i++) {
+                printf("fail_at=%d\n", fails[i]);
+                printf("  returned %d\n", process(fails[i]));
+            }
+            printf("buffers still allocated: %d\n", live);
+        }
+      </script></div>
+      <div class="col" data-lang="cpp"><script type="text/plain">
+        #include <cstdio>
+
+        int live = 0;  // buffers allocated right now
+
+        class Buffer {
+        public:
+            explicit Buffer(const char* name) : name_(name), data_(new char[64]) {
+                live++;
+                std::printf("  allocate %s\n", name_);
+            }
+            ~Buffer() {  // runs whenever a Buffer goes out of scope
+                std::printf("  free %s\n", name_);
+                delete[] data_;
+                live--;
+            }
+            Buffer(const Buffer&) = delete;  // one owner only
+            Buffer& operator=(const Buffer&) = delete;
+
+        private:
+            const char* name_;
+            char* data_;
+        };
+
+        int process(int fail_at) {
+            Buffer input("input");
+            if (fail_at == 1) return -1;  // input is freed here
+
+            Buffer output("output");
+            if (fail_at == 2) return -1;  // output, then input
+
+            return 0;
+        }
+
+        int main() {
+            int fails[] = {1, 2, 0};  // 0: nothing fails
+            for (int fail_at : fails) {
+                std::printf("fail_at=%d\n", fail_at);
+                std::printf("  returned %d\n", process(fail_at));
+            }
+            std::printf("buffers still allocated: %d\n", live);
+        }
+      </script></div>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <memory>
+        #include <string>
+        #include <utility>
+        #include <print>
+
+        int live = 0;  // buffers allocated right now
+
+        struct Buffer {
+            std::string name;
+            explicit Buffer(std::string n) : name(std::move(n)) {
+                live++;
+                std::println("  allocate {}", name);
+            }
+            ~Buffer() {
+                std::println("  free {}", name);
+                live--;
+            }
+        };
+
+        // unique_ptr owns a heap object and deletes it when it goes away.
+        std::unique_ptr<Buffer> process(int fail_at) {
+            auto input = std::make_unique<Buffer>("input");
+            if (fail_at == 1) return nullptr;  // input is freed here
+
+            auto output = std::make_unique<Buffer>("output");
+            if (fail_at == 2) return nullptr;  // output, then input
+
+            return output;  // ownership moves to the caller
+        }
+
+        int main() {
+            for (int fail_at : {1, 2, 0}) {  // 0: nothing fails
+                std::println("fail_at={}", fail_at);
+                auto result = process(fail_at);
+                std::println("  returned {}", result ? result->name : "nothing");
+            }  // result is freed at the end of each pass
+            std::println("buffers still allocated: {}", live);
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: <code>goto done</code> is a common C pattern: every failure jumps to one place that frees everything in reverse order. It works, but each new resource and each new exit needs the same care. Delete one <code>free_buffer</code> line and the last line shows the leak.</li>
+      <li><span class="lang l-cpp">C++</span>: a destructor runs at every <code>return</code>, in the reverse order the objects were created. This is called RAII (resource acquisition is initialization), and it works the same way for files, locks and network connections. There is no cleanup code in <code>process</code> at all.</li>
+      <li><span class="lang l-stl">C++ with STL</span>: <code>std::unique_ptr</code> gives any heap object one owner that deletes it, so you don't need a class per kind of resource. Returning it hands ownership to the caller: in the last call, <code>input</code> is freed when <code>process</code> returns, and <code>output</code> lives until the end of that pass of the loop. <code>std::shared_ptr</code> is for objects with several owners and frees them when the last one is gone. There is no <code>new</code> or <code>delete</code> in this column.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l5">
+    <h3>5. Going past the end</h3>
+    <div class="prose"><p>A loop with a classic mistake, <code>&lt;=</code> instead of <code>&lt;</code>, reads one element more than the array has.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+
+        int main(void) {
+            int scores[3] = {90, 85, 77};
+
+            // Off by one: <= should be <. There is no scores[3].
+            for (int i = 0; i <= 3; i++)
+                printf("scores[%d] = %d\n", i, scores[i]);
+            printf("done\n");
+        }
+      </script></div>
+      <div class="col" data-lang="cpp"><script type="text/plain">
+        #include <cstdio>
+        #include <cstdlib>
+        #include <cstddef>
+
+        template <typename T, std::size_t N>
+        struct Array {
+            T items[N];
+
+            T& operator[](std::size_t i) { return items[i]; }  // fast, unchecked
+            T& at(std::size_t i) {                             // checked
+                if (i >= N) {
+                    std::fprintf(stderr, "index %zu is past the end (size %zu)\n", i, N);
+                    std::abort();
+                }
+                return items[i];
+            }
+            std::size_t size() const { return N; }
+        };
+
+        int main() {
+            Array<int, 3> scores = {90, 85, 77};
+
+            // Off by one: <= should be <. There is no scores[3].
+            for (std::size_t i = 0; i <= scores.size(); i++)
+                std::printf("scores[%zu] = %d\n", i, scores.at(i));
+            std::printf("done\n");
+        }
+      </script></div>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <vector>
+        #include <print>
+
+        int main() {
+            std::vector<int> scores = {90, 85, 77};
+
+            // Off by one: <= should be <. at() checks; [] does not.
+            for (std::size_t i = 0; i <= scores.size(); i++)
+                std::println("scores[{}] = {}", i, scores.at(i));
+            std::println("done");
+
+            // A range-for loop has no index to get wrong:
+            // for (int s : scores) std::println("{}", s);
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: arrays aren't checked. Reading <code>scores[3]</code> is undefined behaviour: the program may print whatever is in memory next to the array, as it does here, crash, or be changed by the optimizer in surprising ways. Writing past the end overwrites other data. On Linux, compiling with <code>-fsanitize=address</code> finds these mistakes while the program runs (it isn't available on this page).</li>
+      <li><span class="lang l-cpp">C++</span>: the class knows its size, <code>N</code>, at compile time, so a checked <code>at()</code> is easy to write. The program stops at the mistake with a clear message, instead of carrying on with a wrong value.</li>
+      <li><span class="lang l-stl">C++ with STL</span>: <code>at()</code> checks and throws <code>std::out_of_range</code>. With exceptions on, the program could catch it; uncaught, libc++ ends the program with <code>libc++abi: terminating due to uncaught exception of type std::out_of_range: vector</code>. With exceptions off, as here, libc++ prints the message you see and stops. <code>scores[i]</code> doesn't check, just like C; change <code>at(i)</code> to <code>[i]</code> to see. Standard library <em>hardening</em> adds the check to <code>[]</code> too: put <code>#define _LIBCPP_HARDENING_MODE _LIBCPP_HARDENING_MODE_FAST</code> above the includes (libc++), or compile with <code>-D_GLIBCXX_ASSERTIONS</code> (GCC's library).</li>
+    </ul>
+  </section>
+</div></section>
+
+<section class="part" id="how"><div class="wrap">
+  <h2>How the STL is built</h2>
+  <div class="prose">
+    <p>The STL has three main parts. <strong>Containers</strong> own and store elements: <code>vector</code>, <code>map</code> and the others below. <strong>Algorithms</strong>, such as <code>sort</code>, <code>find_if</code> and <code>count</code>, are functions that don't know which container they work on. <strong>Iterators</strong> connect the two. An iterator is a position in a container that can move to the next element and be read, just like the pointers <code>first</code> and <code>last</code> in the hand-written sort in lesson 2. Every container gives out iterators from <code>begin()</code> and <code>end()</code>, where <code>end()</code> is one past the last element, so any algorithm works on any container whose iterators support the moves it needs.</p>
+    <p>C++20 added <strong>ranges</strong>: algorithms that take the whole container, as in <code>std::ranges::sort(people)</code>, and <em>views</em> such as <code>views::filter</code> and <code>views::transform</code>, which compute elements only when they are read and can be chained with <code>|</code>.</p>
+    <p>All of it is templates, so the compiler generates code for each element type you use. That is why <code>std::sort</code> with a lambda is usually faster than <code>qsort</code>: the comparison is inlined instead of called through a pointer. The costs are compile time, larger programs, and long error messages when a type doesn't fit a template.</p>
+  </div>
+
+  <h3 class="sub">Which container</h3>
+  <div class="tablewrap" role="region" aria-label="Containers" tabindex="0"><table>
+    <tr><th>Container</th><th>In C, you'd write</th><th>Find an element</th><th>Add or remove</th><th>Use it for</th></tr>
+    <tr><td><code>vector</code></td><td>A <code>malloc</code>'d array and <code>realloc</code></td><td>O(n); O(log n) if sorted</td><td>At the end: O(1) on average. Elsewhere: O(n)</td><td>The default choice</td></tr>
+    <tr><td><code>array</code></td><td><code>int a[10]</code></td><td>O(n)</td><td>Fixed size</td><td>Small fixed sizes, no heap</td></tr>
+    <tr><td><code>string</code></td><td>A <code>char</code> buffer ending in <code>'\0'</code></td><td>O(n)</td><td>At the end: O(1) on average</td><td>Text</td></tr>
+    <tr><td><code>deque</code></td><td>An array of pointers to fixed-size blocks</td><td>O(n)</td><td>At either end: O(1)</td><td>Queues</td></tr>
+    <tr><td><code>list</code></td><td>A doubly linked list</td><td>O(n)</td><td>O(1) at a known position</td><td>Rarely; a vector is usually faster</td></tr>
+    <tr><td><code>map</code>, <code>set</code></td><td>A balanced binary tree</td><td>O(log n)</td><td>O(log n)</td><td>Keys in sorted order</td></tr>
+    <tr><td><code>unordered_map</code>, <code>unordered_set</code></td><td>A hash table</td><td>O(1) on average</td><td>O(1) on average</td><td>Fast lookup, order doesn't matter</td></tr>
+  </table></div>
+
+  <h3 class="sub">What to watch out for</h3>
+  <div class="prose">
+    <p><strong>Iterators can go stale.</strong> When a vector grows, it moves its elements to new memory (each "grew to" line in lesson 0). Any pointer, reference or iterator into the old memory now points at freed memory, and using it is undefined behaviour, just like using memory after <code>free</code> in C. The classic case is calling <code>push_back</code> while looping over the same vector.</p>
+    <p><strong>Containers copy by value.</strong> <code>auto b = a;</code> copies every element, and so does passing a vector to a function that takes <code>std::vector&lt;int&gt;</code>. Take <code>const std::vector&lt;int&gt;&amp;</code> to read without copying, and use <code>std::move</code> to hand a container over without copying.</p>
+    <p><strong>Most operations don't check.</strong> <code>[]</code>, <code>front()</code> on an empty vector and dereferencing <code>end()</code> are all undefined behaviour, as in lesson 5. Hardening modes and sanitizers catch these while you develop.</p>
+  </div>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2>Summary</h2>
+  <div class="tablewrap" role="region" aria-label="Summary table" tabindex="0"><table>
+    <tr><th></th><th><span class="lang l-c">C</span></th><th><span class="lang l-cpp">C++ by hand</span></th><th><span class="lang l-stl">C++ with STL</span></th></tr>
+    <tr><td>Freeing memory</td><td class="meh">By hand, on every path</td><td class="good">Destructors, once you write the class</td><td class="good">Containers and smart pointers</td></tr>
+    <tr><td>Text</td><td>Buffers you size yourself</td><td>Your own string class</td><td class="good"><code>std::string</code>, <code>std::string_view</code></td></tr>
+    <tr><td>Code for any type</td><td class="meh"><code>void *</code> and macros, not type checked</td><td class="good">Templates, type checked</td><td class="good">Templates, already written</td></tr>
+    <tr><td>Maps and hash tables</td><td>Write one or add a library</td><td>Write one</td><td class="good"><code>map</code>, <code>unordered_map</code></td></tr>
+    <tr><td>Past the end</td><td class="meh">Undefined behaviour</td><td>Whatever you write</td><td><code>at()</code> checks, <code>[]</code> doesn't unless hardened</td></tr>
+    <tr><td>Compile time</td><td class="good">Fast</td><td class="good">Fast</td><td class="meh">Slower: large headers</td></tr>
+    <tr><td>Learning cost</td><td class="good">Small language</td><td class="meh">Large language</td><td class="meh">Large language and library, but less code to write</td></tr>
+  </table></div>
+  <div class="two">
+    <div><h4>C is enough when</h4><ul><li>The program is small, or runs where there is no heap, as on many microcontrollers</li><li>You're writing a library that many languages will call; C's ABI is the common one</li><li>The project is C already, like the Linux kernel</li></ul></div>
+    <div><h4>The STL is worth it when</h4><ul><li>You write C++ at all: it's the default for containers, text and algorithms</li><li>You'd otherwise write your own vector, string or hash table, and their bugs</li><li>You want memory freed correctly on every path without thinking about it</li></ul></div>
+  </div>
+  <p class="prose">Writing containers by hand in C++, as in the middle column, is mostly for learning and special needs, such as fixed memory budgets in games and embedded systems. Even there, <code>std::array</code> and the algorithms work without the heap, containers accept your own allocator (for example from <code>std::pmr</code>), and <code>std::unique_ptr</code> accepts your own deleter.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  The code is compiled by Clang 22.1.6 for <code>wasm32-wasip1</code>, from the <a href="https://yowasp.org/">YoWASP</a> project's <code>@yowasp/clang</code> package, which runs in your browser and is loaded from jsDelivr the first time you press Run. It includes wasi-libc and LLVM's libc++. Programs run in a Web Worker with a small WASI layer on this page that provides standard output, standard error, the clock and random numbers; standard input is empty and there are no files. Output is shown as a terminal would show it, with standard output line-buffered.
+</div></footer>
+
+<script type="module">
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+
+// ================================================================ C and C++ highlighting
+const KW = 'alignas alignof auto bool break case catch char class concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do double dynamic_cast else enum explicit export extern float for friend goto if inline int long mutable namespace new noexcept operator private protected public register reinterpret_cast requires return short signed sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union unsigned using virtual void volatile while'
+// Comments and strings are tried first at every position; the rest only where a word or number starts.
+const LEAD = [
+  ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
+  ['str', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+]
+const WORDS = [
+  ['kw', new RegExp(`(?:${KW.split(' ').join('|')})\\b`, 'y')],
+  ['lit', /(?:true|false|nullptr|NULL)\b/y],
+  ['num', /(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)[uUlLfF]*\b/y],
+  ['type', /(?:[A-Z]\w*|size_t|std)\b/y],
+  ['id', /[A-Za-z_]\w*/y],
+]
+const PRE = /#[ \t]*\w+(?:[ \t]*<[^>\n]*>)?/y
+function hl(code) {
+  let out = '', i = 0, lineStart = true
+  const span = (cls, text) => `<span class="t-${cls}">${esc(text)}</span>`
+  outer: while (i < code.length) {
+    const c = code[i]
+    if (c === '#' && lineStart) {
+      PRE.lastIndex = i; const m = PRE.exec(code)
+      if (m) { out += span('pre', m[0]); i += m[0].length; lineStart = false; continue }
+    }
+    for (const [cls, re] of LEAD) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m) { out += span(cls, m[0]); i += m[0].length; lineStart = false; continue outer }
+    }
+    if (c === '\n') lineStart = true
+    else if (c !== ' ' && c !== '\t') lineStart = false
+    if (/\w/.test(c) && (i === 0 || !/\w/.test(code[i - 1]))) {
+      for (const [cls, re] of WORDS) {
+        re.lastIndex = i; const m = re.exec(code)
+        if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : span(cls, m[0]); i += m[0].length; continue outer }
+      }
+    }
+    out += esc(c); i++
+  }
+  return out
+}
+
+// ================================================================ editor
+function makeEditor(code, onRun) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines (the highlighted copy wraps the same way, see the CSS);
+  // wider screens keep lines whole and scroll sideways.
+  const narrow = matchMedia('(max-width: 600px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off')
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() }
+  })
+  render()
+  return { wrap, get value() { return ta.value }, set(v) { ta.value = v; render() }, label(t) { ta.setAttribute('aria-label', t) } }
+}
+
+// ================================================================ terminal output
+// One pane per column, written like a terminal: a command line, compiler diagnostics, then the
+// program's standard output and standard error (in red) in the order they were written.
+class Term {
+  constructor(node) { this.node = node; this.reset() }
+  reset() {
+    this.node.textContent = ''
+    this.status = null
+    this.atLineStart = true
+    this.pend = null
+    this.dec = { 1: new TextDecoder(), 2: new TextDecoder() }
+  }
+  write(text, cls = '') {
+    if (!text) return
+    this.clearStatus()
+    // Adding a text node is cheap; rewriting a span's whole text for every write is not.
+    const last = this.node.lastChild
+    if (last && last.className === cls) last.append(text)
+    else { const s = el('span', cls); s.textContent = text; this.node.append(s) }
+    this.atLineStart = text.endsWith('\n')
+    if (!this.scrollQueued) {
+      this.scrollQueued = true
+      requestAnimationFrame(() => { this.scrollQueued = false; this.node.scrollTop = this.node.scrollHeight })
+    }
+  }
+  newline() { if (!this.atLineStart) this.write('\n') }
+  line(text, cls) { this.newline(); this.write(text + '\n', cls) }
+  // Program output can arrive as thousands of small messages; it's added to the page once per frame.
+  stream(fd, bytes) {
+    if (this.pend && this.pend.fd !== fd) this.flushStream()
+    if (!this.pend) { this.pend = { fd, text: '' }; requestAnimationFrame(() => this.flushStream()) }
+    this.pend.text += this.dec[fd].decode(bytes, { stream: true })
+  }
+  flushStream() {
+    const p = this.pend
+    this.pend = null
+    if (p) this.write(p.text, p.fd === 2 ? 'o-err' : '')
+  }
+  endStreams() { this.flushStream(); this.write(this.dec[1].decode()); this.write(this.dec[2].decode(), 'o-err') }
+  diagnostics(text) {
+    for (const ln of text.split(/(?<=\n)/)) this.write(ln, /\berror:/.test(ln) ? 'o-err' : /\bwarning:/.test(ln) ? 'o-warn' : '')
+  }
+  setStatus(text) {
+    if (!this.status) { this.newline(); this.status = el('span', 'o-info status'); this.node.append(this.status) }
+    this.status.textContent = text
+  }
+  clearStatus() { if (this.status) { this.status.remove(); this.status = null } }
+}
+
+// ================================================================ compiler: Clang in a Web Worker
+const CLANG = 'https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20695-13/gen/bundle.js'
+const TOOL = {
+  c: { file: 'main.c', args: ['clang', '-std=c17', '-O2', '-Wall'] },
+  cpp: { file: 'main.cpp', args: ['clang++', '-std=c++23', '-O2', '-Wall', '-fno-exceptions'] },
+}
+TOOL.stl = TOOL.cpp
+const LABEL = { c: 'C', cpp: 'C++', stl: 'C++ with STL' }
+
+const COMPILER_SRC = `
+let clang = null, loading = null
+function load(onProgress) {
+  return loading ||= import(${JSON.stringify(CLANG)}).then(async (m) => {
+    let last = -1
+    // runClang(null) only downloads the compiler and its headers and libraries.
+    await m.runClang(null, {}, { fetchProgress: ({ doneLength, totalLength }) => {
+      const p = Math.min(100, Math.floor(doneLength / totalLength * 100))
+      if (p !== last) { last = p; onProgress(p) }
+    } })
+    clang = m
+  }).catch((e) => { loading = null; throw e })
+}
+self.onmessage = async ({ data: { id, args, files } }) => {
+  try { await load((p) => self.postMessage({ id, progress: p })) }
+  catch (e) { self.postMessage({ id, loadError: String((e && e.message) || e) }); return }
+  const dec = new TextDecoder()
+  let diag = ''
+  const collect = (b) => { if (b) diag += dec.decode(b, { stream: true }) }
+  const t0 = performance.now()
+  try {
+    const tree = await clang.runClang(args, files, { stdout: collect, stderr: collect })
+    const wasm = tree.main.slice()
+    self.postMessage({ id, ok: true, wasm, diag, ms: performance.now() - t0 }, [wasm.buffer])
+  } catch (e) {
+    self.postMessage({ id, ok: false, diag, status: e && typeof e.code === 'number' ? e.code : null, error: String((e && e.message) || e) })
+  }
+}
+`
+let compilerWorker = null, clangReady = false, jobSeq = 0, queue = Promise.resolve()
+const jobs = new Map()
+function compilerFailed(message) {
+  for (const j of jobs.values()) j.resolve({ loadError: message })
+  jobs.clear()
+  compilerWorker?.terminate(); compilerWorker = null; clangReady = false
+}
+function getCompiler() {
+  if (compilerWorker) return compilerWorker
+  const url = URL.createObjectURL(new Blob([COMPILER_SRC], { type: 'text/javascript' }))
+  compilerWorker = new Worker(url, { type: 'module' })
+  compilerWorker.onmessage = ({ data }) => {
+    const j = jobs.get(data.id)
+    if (!j) return
+    if ('progress' in data) { j.onProgress(data.progress); return }
+    jobs.delete(data.id); j.resolve(data)
+  }
+  compilerWorker.onerror = (e) => { e.preventDefault?.(); compilerFailed(e.message || 'the compiler stopped unexpectedly') }
+  return compilerWorker
+}
+// One compile at a time; the others wait their turn.
+function compile(lang, source, onStart, onProgress) {
+  const { file, args } = TOOL[lang]
+  const job = queue.then(() => new Promise((resolve) => {
+    onStart()
+    const id = ++jobSeq
+    jobs.set(id, { resolve, onProgress })
+    getCompiler().postMessage({ id, args: [...args, file, '-o', 'main'], files: { [file]: source } })
+  }))
+  queue = job.catch(() => {})
+  return job
+}
+
+// ================================================================ running the program: a small WASI layer
+// Each program runs in its own worker, so a program that never ends can be stopped.
+const RUNNER_SRC = `
+const enc = new TextEncoder()
+const LIMIT = 200000
+class Exit { constructor(code) { this.code = code } }
+class Stop { constructor(msg) { this.msg = msg } }
+self.onmessage = ({ data: { wasm } }) => {
+  let mod, mem, sent = 0
+  try { mod = new WebAssembly.Module(wasm) }
+  catch (e) { self.postMessage({ note: 'the compiled program could not be loaded: ' + e.message }); return }
+  const view = () => new DataView(mem.buffer)
+  const bytes = () => new Uint8Array(mem.buffer)
+  const argv = ['main']
+  // Standard input, output and error look like a terminal: a character device that can't seek.
+  // wasi-libc then line-buffers standard output, as on a terminal.
+  const TTY_RIGHTS = (1n << 1n) | (1n << 6n)  // fd_read | fd_write
+  const EBADF = 8, ESPIPE = 70
+  const wasi = {
+    args_sizes_get(pc, ps) {
+      const v = view()
+      v.setUint32(pc, argv.length, true)
+      v.setUint32(ps, argv.reduce((n, a) => n + enc.encode(a).length + 1, 0), true)
+      return 0
+    },
+    args_get(pv, pb) {
+      for (const a of argv) {
+        const b = enc.encode(a + '\\0')
+        view().setUint32(pv, pb, true); bytes().set(b, pb)
+        pv += 4; pb += b.length
+      }
+      return 0
+    },
+    environ_sizes_get(pc, ps) { const v = view(); v.setUint32(pc, 0, true); v.setUint32(ps, 0, true); return 0 },
+    environ_get() { return 0 },
+    fd_write(fd, iovs, n, pnw) {
+      if (fd !== 1 && fd !== 2) return EBADF
+      const v = view(), parts = []
+      let total = 0
+      for (let i = 0; i < n; i++) {
+        const p = v.getUint32(iovs + i * 8, true), len = v.getUint32(iovs + i * 8 + 4, true)
+        parts.push(bytes().slice(p, p + len)); total += len
+      }
+      // Every write is sent at once, so nothing is lost if the program is stopped later.
+      // The page batches what it shows (see Term.stream).
+      const data = new Uint8Array(total)
+      let at = 0
+      for (const part of parts) { data.set(part, at); at += part.length }
+      if (total) self.postMessage({ fd, data }, [data.buffer])
+      sent += total
+      if (sent > LIMIT) throw new Stop('the program wrote more than 200 kB of output, so it was stopped.')
+      v.setUint32(pnw, total, true)
+      return 0
+    },
+    fd_read(fd, iovs, n, pnr) { if (fd !== 0) return EBADF; view().setUint32(pnr, 0, true); return 0 },
+    fd_close(fd) { return fd <= 2 ? 0 : EBADF },
+    fd_seek(fd) { return fd <= 2 ? ESPIPE : EBADF },
+    fd_fdstat_get(fd, p) {
+      if (fd > 2) return EBADF
+      const v = view()
+      v.setUint8(p, 2)  // character device
+      v.setUint16(p + 2, 0, true)
+      v.setBigUint64(p + 8, TTY_RIGHTS, true)
+      v.setBigUint64(p + 16, 0n, true)
+      return 0
+    },
+    fd_prestat_get() { return EBADF },  // no directories are shared with the program
+    fd_prestat_dir_name() { return EBADF },
+    proc_exit(code) { throw new Exit(code) },
+    clock_time_get(id, precision, p) {
+      const ns = id === 0 ? BigInt(Date.now()) * 1000000n : BigInt(Math.round(performance.now() * 1e6))
+      view().setBigUint64(p, ns, true)
+      return 0
+    },
+    clock_res_get(id, p) { view().setBigUint64(p, 1000n, true); return 0 },
+    random_get(p, n) {
+      const b = bytes()
+      for (let i = 0; i < n; i += 65536) crypto.getRandomValues(b.subarray(p + i, p + Math.min(n, i + 65536)))
+      return 0
+    },
+    sched_yield() { return 0 },
+  }
+  const imports = {}
+  for (const im of WebAssembly.Module.imports(mod)) {
+    if (im.kind !== 'function' || (im.module === 'wasi_snapshot_preview1' && wasi[im.name])) continue
+    ;(imports[im.module] ||= {})[im.name] = () => { throw new Stop('the program called ' + im.name + ', which this page does not provide.') }
+  }
+  imports.wasi_snapshot_preview1 = { ...imports.wasi_snapshot_preview1, ...wasi }
+  try {
+    const inst = new WebAssembly.Instance(mod, imports)
+    mem = inst.exports.memory
+    inst.exports._start()
+    self.postMessage({ exit: 0 })
+  } catch (e) {
+    if (e instanceof Exit) self.postMessage({ exit: e.code })
+    else if (e instanceof Stop) self.postMessage({ note: e.msg })
+    else self.postMessage({ trap: String((e && e.message) || e), stack: e instanceof RangeError || /recursion/.test(String(e)) })
+  }
+}
+`
+let runnerUrl = null
+const RUN_SECONDS = 10
+function runProgram(wasm, onOutput) {
+  runnerUrl ||= URL.createObjectURL(new Blob([RUNNER_SRC], { type: 'text/javascript' }))
+  return new Promise((resolve) => {
+    const w = new Worker(runnerUrl)
+    const finish = (r) => { clearTimeout(timer); w.terminate(); resolve(r) }
+    const timer = setTimeout(() => finish({ timeout: true }), RUN_SECONDS * 1000)
+    w.onmessage = ({ data }) => { if ('fd' in data) onOutput(data.fd, data.data); else finish(data) }
+    w.onerror = (e) => { e.preventDefault(); finish({ note: e.message || 'the program stopped unexpectedly.' }) }
+    w.postMessage({ wasm }, [wasm.buffer])
+  })
+}
+function trapText(r) {
+  if (r.stack || /call stack/i.test(r.trap)) return 'Playground: the program ran out of stack space. On Linux this is usually a segmentation fault.'
+  if (/unreachable/.test(r.trap)) return 'Playground: the program aborted. Here, abort() and failed library checks stop the program with a WebAssembly "unreachable" trap.'
+  if (/out of bounds/.test(r.trap)) return `Playground: the program used an address outside its memory (${r.trap}). On Linux this is usually a segmentation fault.`
+  return `Playground: the program was stopped by a WebAssembly trap: ${r.trap}.`
+}
+
+// ================================================================ lesson grids
+const setBusy = (btn, busy, label) => {
+  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
+  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
+  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+}
+const LOADING = 'Loading Clang, about 23 MB the first time'
+function mountCmp(root) {
+  const cols = $$(':scope > .col', root).map((node) => ({
+    lang: node.dataset.lang, original: dedent(node.querySelector('script').textContent),
+  }))
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', 'Run all three')
+  const resetCode = el('button', 'btn', 'Reset code')
+  actions.append(runAll, resetCode)
+  root.before(actions)
+
+  root.innerHTML = ''
+  for (const c of cols) {
+    const label = LABEL[c.lang], col = el('div', 'col')
+    col.style.setProperty('--k', `var(--${c.lang})`)
+    const head = el('div', 'col-head')
+    head.append(el('span', 'name', esc(label)), el('span', 'file', esc(TOOL[c.lang].file)))
+    c.runBtn = el('button', 'run', 'Run')
+    c.runBtn.setAttribute('aria-label', `Run ${label}`)
+    c.runBtn.onclick = () => runCol(c)
+    head.append(c.runBtn)
+    c.editor = makeEditor(c.original, () => runCol(c))
+    c.editor.label(`${label} code`)
+    const out = el('pre', 'out')
+    out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${label} output`)
+    c.term = new Term(out)
+    col.append(head, c.editor.wrap, out)
+    root.append(col)
+  }
+
+  async function runCol(c) {
+    if (c.busy) return
+    c.busy = true; setBusy(c.runBtn, true, 'Running')
+    const t = c.term, { file, args } = TOOL[c.lang]
+    t.reset()
+    try {
+      t.line(`$ ${args.join(' ')} ${file} -o main && ./main`, 'o-cmd')
+      t.setStatus('Waiting for the compiler…')
+      const res = await compile(c.lang, c.editor.value,
+        () => t.setStatus(clangReady ? 'Compiling…' : `${LOADING}…`),
+        (p) => t.setStatus(p < 100 ? `${LOADING}: ${p}%` : 'Compiling…'))
+      t.clearStatus()
+      if (res.loadError) { t.line(`Playground: Clang couldn't be loaded (${res.loadError}). Check your connection and press Run again.`, 'o-err'); return }
+      clangReady = true
+      if (res.diag) t.diagnostics(res.diag)
+      if (!res.ok) {
+        t.line(res.status != null ? `Playground: ${args[0]} exited with status ${res.status}, so ./main didn't run.` : `Playground: ${res.error}`, 'o-info')
+        return
+      }
+      t.line(`Playground: compiled in ${res.ms < 1000 ? `${Math.round(res.ms)} ms` : `${(res.ms / 1000).toFixed(1)} s`}`, 'o-info')
+      t.setStatus('Running…')
+      const r = await runProgram(res.wasm, (fd, data) => t.stream(fd, data))
+      t.clearStatus(); t.endStreams()
+      if (r.timeout) t.line(`Playground: stopped after ${RUN_SECONDS} seconds.`, 'o-info')
+      else if (r.trap) t.line(trapText(r), 'o-err')
+      else if (r.note) t.line(`Playground: ${r.note}`, 'o-err')
+      else if (r.exit) t.line(`Playground: exit status ${r.exit}`, 'o-info')
+    } finally { t.clearStatus(); c.busy = false; setBusy(c.runBtn, false) }
+  }
+  let allBusy = false
+  runAll.onclick = async () => {
+    if (allBusy) return
+    allBusy = true; setBusy(runAll, true, 'Running all three')
+    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+  }
+  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) c.term.reset() })
+}
+$$('.cmp').forEach(mountCmp)
+</script>
+</body>
+</html>
