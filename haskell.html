@@ -1,0 +1,1258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haskell, side by side with C</title>
+<meta name="description" content="Haskell explained for C programmers: each idea written in C and in Haskell, side by side. The code is editable and compiled in your browser by real clang and GHC.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --clang:#5a6372; --hs:#5e5086;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:72px 0 40px}
+.crumb{margin:0 0 40px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:60ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:22px}
+.sig-tag{flex:none;width:96px;font-size:14px;color:var(--muted)}
+.sig-line{font-family:var(--mono);font-size:clamp(16px,2.2vw,27px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start;white-space:pre}
+.sig-line.before{color:var(--faint)}
+.sig-line.after{padding-bottom:40px}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap}
+.sig-line .p.a{--c:var(--ok)} .sig-line .p.e{--c:var(--bad)} .sig-line .p.r{--c:var(--need)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+.sig-legend{display:none;margin:6px 0 0;font-size:15px;color:var(--muted)}
+.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .a{color:var(--ok)} .sig-legend .e{color:var(--bad)} .sig-legend .r{color:var(--need)}
+.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.toc ol{margin:0;padding-left:22px;color:var(--muted);columns:2 300px;column-gap:48px}
+.toc li{margin:3px 0;break-inside:avoid}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:64px 0 16px}
+.lesson{padding:48px 0 8px}
+.lesson h2{font-size:27px;margin:0 0 10px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-c{--c:var(--clang)} .l-hs{--c:var(--hs)}
+.try{max-width:72ch;margin:14px 0 0;padding:10px 14px;background:var(--code);border-radius:6px;font-size:15.5px}
+.try b{font-weight:600}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#30394c}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 3;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
+.col-head .name{font-weight:600}
+.col-head .file{font:13px var(--mono);color:var(--muted)}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:#1f2328;pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
+.t-type{color:#953800} .t-pp{color:#8250df}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto}
+.out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.out:focus-visible{outline-offset:-2px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre;width:max-content;min-width:100%}
+.ln-cmd{color:var(--faint)} .ln-info{color:var(--muted);font-family:var(--sans);font-size:13.5px;white-space:normal;width:auto}
+.ln-note{color:var(--bad);white-space:pre-wrap;width:auto;overflow-wrap:anywhere}
+.s2{color:var(--bad)}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible{outline-offset:4px}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+.good{color:var(--ok)} .meh{color:var(--bad)}
+.steps{max-width:74ch;padding-left:22px}
+.steps li{margin:8px 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
+.two h3{margin:18px 0 6px;font-size:17px}
+.two ul{margin:0;padding-left:20px}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+footer p{margin:0 0 10px}
+
+@media (max-width:600px){
+  .editor{overflow-x:visible}
+  .ed-inner{width:auto}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+  table{font-size:13.5px;table-layout:fixed}
+  th,td{padding:7px 8px 7px 0;overflow-wrap:break-word;hyphens:auto}
+  td code{hyphens:none}
+}
+@media (max-width:760px){
+  .sig-row{flex-direction:column;gap:2px}
+  .sig-line{white-space:normal}
+  .sig-line.after{padding-bottom:0}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="crumb"><a href="./">All explainers</a></p>
+  <h1>Haskell, side by side with C</h1>
+  <p class="lede">Haskell is a compiled language with a strong static type system, no mutable variables by default, and lazy evaluation. Below, each idea is written in C and in Haskell, next to each other. All the code is editable and runs on this page, compiled by real clang and real GHC.</p>
+
+  <figure class="sig" aria-label="The C signature returns an int status and writes the result through a pointer; the Haskell signature takes an Int and returns a Maybe User">
+    <div class="sig-row"><span class="sig-tag">C</span><div class="sig-line before">int find_user(int id, struct user *out);  /* -1 if missing */</div></div>
+    <div class="sig-row"><span class="sig-tag">Haskell</span><div class="sig-line after">findUser :: <span class="p r"><b>Int</b><span>what it needs</span></span> -&gt; <span class="p e"><b>Maybe</b><span>might be missing</span></span> <span class="p a"><b>User</b><span>what you get</span></span></div></div>
+    <p class="sig-legend"><span class="r"><b>Int</b></span> is what it needs, <span class="e"><b>Maybe</b></span> says the result might be missing, and <span class="a"><b>User</b></span> is what you get when it isn't.</p>
+    <figcaption>In C, "this can fail" lives in a comment and a return code that the caller is free to ignore. In Haskell it is part of the type, and the compiler won't let the caller use the <code>User</code> without first handling the case where there isn't one.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents"><ol start="0">
+    <li><a href="#l0">Functions and types</a></li>
+    <li><a href="#l1">Loops become recursion and list functions</a></li>
+    <li><a href="#l2">Structs, unions and enums become data types</a></li>
+    <li><a href="#l3">NULL and error codes become Maybe and Either</a></li>
+    <li><a href="#l4">Function pointers become ordinary values</a></li>
+    <li><a href="#l5">Tables of function pointers become type classes</a></li>
+    <li><a href="#l6">Lazy evaluation</a></li>
+    <li><a href="#l7">Side effects live in IO</a></li>
+    <li><a href="#l8">malloc and free become garbage collection</a></li>
+    <li><a href="#how">How Haskell works</a></li>
+    <li><a href="#summary">Summary</a></li>
+  </ol></nav>
+</div></header>
+
+<main>
+<section class="part"><div class="wrap">
+  <div class="prose">
+    <p>The C column is compiled with <code>clang -Wall main.c -o main</code> and then run. The Haskell column is run with <code>runghc -Wall Main.hs</code>, which compiles the file and runs it straight away. Both compilers report warnings because of <code>-Wall</code>, and several lessons rely on those warnings.</p>
+    <p>Press <em>Run both</em>, or edit the code first. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. The first run downloads the compilers: about 23&nbsp;MB for clang and 50&nbsp;MB for GHC. After that, runs take well under a second. A program that is still running after 10 seconds is stopped.</p>
+  </div>
+
+  <section class="lesson" id="l0">
+    <h2>0. Functions and types</h2>
+    <div class="prose"><p>Both languages check types when the program is compiled. In C you write every type, and the compiler quietly converts between numeric types for you. Haskell works out types you leave out, but never converts a value to another type unless you ask. A function is called by writing its arguments after it, without parentheses or commas: <code>average 3 4</code>.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+
+        int square(int x) {
+          return x * x;
+        }
+
+        double average(int a, int b) {
+          return (a + b) / 2;  // int / int: the .5 is lost
+        }
+
+        int main(void) {
+          printf("%d\n", square(7));
+          printf("%.1f\n", average(3, 4));
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        square :: Int -> Int
+        square x = x * x
+
+        -- Int and Double are different types. fromIntegral converts,
+        -- and nothing converts unless you ask.
+        average :: Int -> Int -> Double
+        average a b = fromIntegral (a + b) / 2
+
+        main :: IO ()
+        main = do
+          print (square 7)
+          print (average 3 4)
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> in Haskell, remove <code>fromIntegral</code>. GHC refuses to compile: <code>a + b</code> is an <code>Int</code>, and the signature promises a <code>Double</code>. Whole-number division is a separate function, <code>div</code>.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: prints <code>3.0</code>. The division happened on integers before the result became a <code>double</code>, and nothing warned about it.</li>
+      <li><span class="lang l-hs">Haskell</span>: prints <code>3.5</code>. A type signature like <code>Int -&gt; Int -&gt; Double</code> reads "takes an Int, then an Int, returns a Double". Signatures are optional, since GHC infers them, but <code>-Wall</code> asks for them on top-level functions.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l1">
+    <h2>1. Loops become recursion and list functions</h2>
+    <div class="prose"><p>Haskell has no <code>for</code> or <code>while</code>, and a name, once defined, never changes value. So there is no loop counter and no running total. Instead you describe the result: take the numbers 1 to 10, keep the even ones, square them, add them up. When you need a loop of your own, you write a function that calls itself.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+
+        int main(void) {
+          int total = 0;
+          for (int i = 1; i <= 10; i++) {
+            if (i % 2 == 0) {
+              total += i * i;
+            }
+          }
+          printf("%d\n", total);
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        -- Keep the even numbers, square them, add them up.
+        sumEvenSquares :: [Int] -> Int
+        sumEvenSquares xs = sum (map (\x -> x * x) (filter even xs))
+
+        -- The same thing as recursion: an empty list adds up to 0,
+        -- otherwise look at the first element and recurse on the rest.
+        sumEvenSquares' :: [Int] -> Int
+        sumEvenSquares' [] = 0
+        sumEvenSquares' (x : rest)
+          | even x    = x * x + sumEvenSquares' rest
+          | otherwise = sumEvenSquares' rest
+
+        main :: IO ()
+        main = do
+          print (sumEvenSquares [1 .. 10])
+          print (sumEvenSquares' [1 .. 10])
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> in Haskell, add a line <code>total = 0</code> and then <code>total = total + 1</code> below it. GHC rejects the second definition: <code>=</code> defines a name once, it doesn't assign.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: the loop says how to compute the answer step by step, by changing <code>i</code> and <code>total</code>.</li>
+      <li><span class="lang l-hs">Haskell</span>: <code>filter</code>, <code>map</code> and <code>sum</code> say what the answer is. <code>\x -&gt; x * x</code> is a function without a name. In the recursive version, <code>(x : rest)</code> takes a list apart into its first element and the rest, and the lines starting with <code>|</code> pick a case. GHC turns this kind of recursion into a loop in the compiled code.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l2">
+    <h2>2. Structs, unions and enums become data types</h2>
+    <div class="prose"><p>A value that can be one of several shapes is written in C as an enum tag, a union and a <code>switch</code>. Keeping the tag and the union in agreement is up to you. A Haskell <code>data</code> type lists the alternatives and what each one holds. The only way to get at the fields is to match on the alternative, so you can't read a rectangle's width out of a circle.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <math.h>
+        #include <stdio.h>
+
+        enum kind { CIRCLE, RECT, TRIANGLE };
+
+        struct shape {
+          enum kind kind;
+          union {
+            struct { double r; } circle;
+            struct { double w, h; } rect;
+            struct { double base, height; } triangle;
+          } as;
+        };
+
+        double area(struct shape s) {
+          switch (s.kind) {
+            case CIRCLE:   return M_PI * s.as.circle.r * s.as.circle.r;
+            case RECT:     return s.as.rect.w * s.as.rect.h;
+            case TRIANGLE: return 0.5 * s.as.triangle.base * s.as.triangle.height;
+          }
+          return 0;
+        }
+
+        int main(void) {
+          struct shape shapes[] = {
+            { CIRCLE,   { .circle   = { 1.0 } } },
+            { RECT,     { .rect     = { 2.0, 3.0 } } },
+            { TRIANGLE, { .triangle = { 4.0, 5.0 } } },
+          };
+          for (int i = 0; i < 3; i++) {
+            printf("%.2f\n", area(shapes[i]));
+          }
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Text.Printf (printf)
+
+        data Shape
+          = Circle Double
+          | Rect Double Double
+          | Triangle Double Double
+
+        area :: Shape -> Double
+        area (Circle r)     = pi * r * r
+        area (Rect w h)     = w * h
+        area (Triangle b h) = 0.5 * b * h
+
+        main :: IO ()
+        main = mapM_ (printf "%.2f\n" . area) shapes
+          where
+            shapes = [Circle 1, Rect 2 3, Triangle 4 5]
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> delete the triangle case in both. clang warns <code>enumeration value 'TRIANGLE' not handled in switch</code>, and GHC warns that the patterns in <code>area</code> are non-exhaustive. Run them anyway: C prints <code>0.00</code> for the triangle, and Haskell stops with an exception when it reaches it. Then, in C only, change <code>RECT,</code> on the second shape to <code>CIRCLE,</code>: it compiles, and the area comes from reading the wrong field of the union.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: the tag and the union are separate, so the compiler can't check that they match. Forgetting a case in a <code>switch</code> is caught by <code>-Wall</code>.</li>
+      <li><span class="lang l-hs">Haskell</span>: <code>Circle</code>, <code>Rect</code> and <code>Triangle</code> are <em>constructors</em>: each one builds a <code>Shape</code> and records which alternative it is. <code>area</code> has one equation per alternative. <code>printf "%.2f\n" . area</code> joins two functions into one: compute the area, then print it.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l3">
+    <h2>3. NULL and error codes become Maybe and Either</h2>
+    <div class="prose"><p>C functions report "nothing found" with <code>NULL</code> and failure with a special return value. The compiler doesn't make the caller check either one. In Haskell, a result that might be missing has type <code>Maybe a</code>: either <code>Nothing</code> or <code>Just</code> a value. A result that might fail with a reason has type <code>Either e a</code>: <code>Left</code> an error or <code>Right</code> a value. You can't use the value inside without handling the other case.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        struct user { int id; const char *name; };
+        static struct user users[] = { { 1, "ada" }, { 2, "grace" } };
+
+        // Returns NULL if there is no user with this id.
+        struct user *find_user(int id) {
+          for (int i = 0; i < 2; i++) {
+            if (users[i].id == id) return &users[i];
+          }
+          return NULL;
+        }
+
+        // Returns 0 and sets *out, or -1 if text isn't a number.
+        int parse_id(const char *text, int *out) {
+          char *end;
+          long n = strtol(text, &end, 10);
+          if (end == text || *end != '\0') return -1;
+          *out = (int)n;
+          return 0;
+        }
+
+        void report(const char *text) {
+          int id;
+          if (parse_id(text, &id) != 0) {
+            printf("%s: not a number\n", text);
+            return;
+          }
+          struct user *u = find_user(id);
+          if (u == NULL) {
+            printf("%s: no such user\n", text);
+            return;
+          }
+          printf("%s: %s\n", text, u->name);
+        }
+
+        int main(void) {
+          report("2");
+          report("7");
+          report("abc");
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Text.Read (readMaybe)
+
+        users :: [(Int, String)]
+        users = [(1, "ada"), (2, "grace")]
+
+        -- The type says it: there might be no such user.
+        findUser :: Int -> Maybe String
+        findUser uid = lookup uid users
+
+        -- Either also carries the reason for a failure.
+        parseId :: String -> Either String Int
+        parseId text = case readMaybe text of
+          Nothing -> Left "not a number"
+          Just n  -> Right n
+
+        -- Each step runs only if the one before it succeeded.
+        userName :: String -> Either String String
+        userName text = do
+          uid <- parseId text
+          case findUser uid of
+            Nothing   -> Left "no such user"
+            Just name -> Right name
+
+        report :: String -> IO ()
+        report text = case userName text of
+          Left err   -> putStrLn (text ++ ": " ++ err)
+          Right name -> putStrLn (text ++ ": " ++ name)
+
+        main :: IO ()
+        main = mapM_ report ["2", "7", "abc"]
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> in C, replace the whole <code>if (parse_id(text, &amp;id) != 0) { ... }</code> block with just <code>parse_id(text, &amp;id);</code>. clang compiles it without a warning, and <code>"abc"</code> is looked up with whatever value <code>id</code> happened to hold. In Haskell, replace the whole <code>case findUser uid of</code> block with <code>Right (findUser uid)</code>. GHC rejects it: a <code>Maybe String</code> is not a <code>String</code>.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: every pointer might be <code>NULL</code> and every return code might be ignored. The comments are the only place that says which.</li>
+      <li><span class="lang l-hs">Haskell</span>: there is no null. Values that can be missing have a different type, and <code>case</code> makes you handle both outcomes. Inside <code>do</code>, <code>uid &lt;- parseId text</code> stops at the first <code>Left</code>, which replaces the C pattern of checking a return code and returning early.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l4">
+    <h2>4. Function pointers become ordinary values</h2>
+    <div class="prose"><p>C passes behaviour around with function pointers, like the comparison function given to <code>qsort</code>. A C function can't capture local variables, so any extra data travels separately through a <code>void *</code>. In Haskell, functions are values like any other. They can be passed, returned, and built on the spot, and they capture the variables they use.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        int compare_desc(const void *a, const void *b) {
+          return *(const int *)b - *(const int *)a;
+        }
+
+        // No closures in C: extra data travels through a void pointer.
+        void map(int *xs, int n, int (*f)(int, void *), void *ctx) {
+          for (int i = 0; i < n; i++) xs[i] = f(xs[i], ctx);
+        }
+
+        int add(int x, void *ctx) {
+          return x + *(int *)ctx;
+        }
+
+        int main(void) {
+          int xs[] = { 3, 1, 4, 1, 5 };
+          int n = 5;
+          int offset = 10;
+          map(xs, n, add, &offset);
+          qsort(xs, n, sizeof xs[0], compare_desc);
+          for (int i = 0; i < n; i++) printf(i ? " %d" : "%d", xs[i]);
+          printf("\n");
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Data.List (sortBy)
+        import Data.Ord (Down (..), comparing)
+
+        main :: IO ()
+        main = do
+          let xs = [3, 1, 4, 1, 5] :: [Int]
+              offset = 10
+              -- (+ offset) is a function that remembers offset.
+              ys = sortBy (comparing Down) (map (+ offset) xs)
+          putStrLn (unwords (map show ys))
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> in C, pass <code>&amp;n</code> instead of <code>&amp;offset</code>. A <code>void *</code> accepts any pointer, so the only warning is that <code>offset</code> is now unused, and the program adds 5 instead of 10. In Haskell, replace <code>(+ offset)</code> with <code>(++ "!")</code>. GHC reports that it can't add a string to the numbers in <code>xs</code>.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: <code>int (*f)(int, void *)</code> is a pointer to code. The data it needs is passed separately, as a <code>void *</code> that the compiler can't check.</li>
+      <li><span class="lang l-hs">Haskell</span>: <code>(+ offset)</code> is a <em>closure</em>, a function that carries the value of <code>offset</code> with it. Functions that take functions, like <code>map</code> and <code>sortBy</code>, are called higher-order functions. <code>comparing Down</code> sorts largest first.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l5">
+    <h2>5. Tables of function pointers become type classes</h2>
+    <div class="prose"><p>To give different structs a shared interface in C, you build a table of function pointers (a vtable, in C++ terms) and pass the data as <code>void *</code>. A Haskell <em>type class</em> declares the interface, and an <em>instance</em> implements it for one type. The compiler picks the right implementation from the type of the value, and reports an error when a type has none.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+
+        // An "interface": a function pointer plus the data it works on.
+        struct describable {
+          void (*describe)(const void *self);
+          const void *self;
+        };
+
+        struct point { int x, y; };
+        struct temperature { double celsius; };
+
+        void describe_point(const void *self) {
+          const struct point *p = self;
+          printf("point (%d, %d)\n", p->x, p->y);
+        }
+
+        void describe_temperature(const void *self) {
+          const struct temperature *t = self;
+          printf("%.1f degrees\n", t->celsius);
+        }
+
+        int main(void) {
+          struct point p = { 3, 4 };
+          struct temperature t = { 21.5 };
+          struct describable items[] = {
+            { describe_point, &p },
+            { describe_temperature, &t },
+          };
+          for (int i = 0; i < 2; i++) {
+            items[i].describe(items[i].self);
+          }
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Text.Printf (printf)
+
+        class Describable a where
+          describe :: a -> String
+
+        data Point = Point Int Int
+        newtype Temperature = Celsius Double
+
+        instance Describable Point where
+          describe (Point x y) = "point (" ++ show x ++ ", " ++ show y ++ ")"
+
+        instance Describable Temperature where
+          describe (Celsius c) = printf "%.1f degrees" c
+
+        -- Works for any type that has a Describable instance.
+        shout :: Describable a => a -> String
+        shout x = describe x ++ "!"
+
+        main :: IO ()
+        main = do
+          putStrLn (describe (Point 3 4))
+          putStrLn (describe (Celsius 21.5))
+          putStrLn (shout (Point 0 0))
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> in C, change <code>{ describe_point, &amp;p }</code> to <code>{ describe_point, &amp;t }</code>. The only warning is that <code>p</code> is now unused, and the program prints the bytes of a <code>double</code> as if they were two <code>int</code>s. In Haskell, add <code>putStrLn (shout True)</code> to <code>main</code>. GHC reports that there is no <code>Describable</code> instance for <code>Bool</code>.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: the table and the data travel together by convention. Nothing ties <code>describe_point</code> to a <code>struct point</code>.</li>
+      <li><span class="lang l-hs">Haskell</span>: <code>Describable a =&gt;</code> in the type of <code>shout</code> means "for any type <code>a</code> that has an instance". GHC passes the matching table of functions in for you, behind the scenes. Standard classes like <code>Show</code>, <code>Eq</code> and <code>Ord</code> work the same way, and <code>print</code> uses <code>Show</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l6">
+    <h2>6. Lazy evaluation</h2>
+    <div class="prose"><p>C evaluates every argument before a function is called. Haskell evaluates an expression only when its value is needed. So a list can be infinite, as long as only part of it is used, and an argument a function never looks at is never computed.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdbool.h>
+        #include <stdio.h>
+
+        bool is_prime(int n) {
+          if (n < 2) return false;
+          for (int d = 2; d * d <= n; d++) {
+            if (n % d == 0) return false;
+          }
+          return true;
+        }
+
+        int first(int a, int b) {
+          (void)b;
+          return a;
+        }
+
+        int noisy(void) {
+          printf("noisy ran\n");
+          return 0;
+        }
+
+        int main(void) {
+          // The loop decides when to stop producing primes.
+          int found = 0;
+          for (int n = 2; found < 10; n++) {
+            if (is_prime(n)) {
+              printf(found ? " %d" : "%d", n);
+              found++;
+            }
+          }
+          printf("\n");
+          // Both arguments are evaluated before first() runs.
+          printf("%d\n", first(42, noisy()));
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        isPrime :: Int -> Bool
+        isPrime n = n >= 2 && all (\d -> n `mod` d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
+
+        -- Every prime. Only the ones that are used are ever computed.
+        primes :: [Int]
+        primes = filter isPrime [2 ..]
+
+        first :: Int -> Int -> Int
+        first a _ = a
+
+        main :: IO ()
+        main = do
+          -- take decides when to stop, not the code that makes primes.
+          putStrLn (unwords (map show (take 10 primes)))
+          -- The second argument is never needed, so it never runs.
+          print (first 42 (error "this never runs"))
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> in Haskell, remove <code>take 10</code>. The program prints primes until it is stopped. Then swap the arguments to <code>first (error "this never runs") 42</code>, so the error is the value that's needed. The program stops with an uncaught exception, which names the line of the <code>error</code> call.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: producing values and deciding how many to produce happen in the same loop. <code>noisy()</code> runs even though <code>first</code> ignores it.</li>
+      <li><span class="lang l-hs">Haskell</span>: <code>primes</code> describes every prime, and <code>take 10</code> chooses how many to compute. Laziness lets you split "what" from "how much". The cost is that it is harder to predict when, and how much memory, the work will take.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l7">
+    <h2>7. Side effects live in IO</h2>
+    <div class="prose"><p>Any C function can print, change a global or write a file. Nothing in its signature says so. A Haskell function whose type doesn't mention <code>IO</code> can't do any of that: the same arguments always give the same result. Code that does have effects returns an <code>IO</code> action, and only <code>main</code>, or other <code>IO</code> code, can run it. Mutable state is explicit too: an <code>IORef</code> is a mutable box, and reading or writing it is an <code>IO</code> action.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+
+        int calls = 0;
+
+        // Nothing in the signature says this prints or changes a global.
+        int add(int a, int b) {
+          calls++;
+          printf("adding %d and %d\n", a, b);
+          return a + b;
+        }
+
+        int main(void) {
+          int x = add(1, 2);
+          int y = add(x, 3);
+          printf("%d after %d calls\n", y, calls);
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Data.IORef
+
+        -- Pure: the type promises no printing and no hidden state.
+        add :: Int -> Int -> Int
+        add a b = a + b
+
+        -- An IO action that prints and counts. Its type says so.
+        addLogged :: IORef Int -> Int -> Int -> IO Int
+        addLogged calls a b = do
+          modifyIORef' calls (+ 1)
+          putStrLn ("adding " ++ show a ++ " and " ++ show b)
+          pure (add a b)
+
+        main :: IO ()
+        main = do
+          calls <- newIORef 0
+          x <- addLogged calls 1 2
+          y <- addLogged calls x 3
+          n <- readIORef calls
+          putStrLn (show y ++ " after " ++ show n ++ " calls")
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> in Haskell, change <code>add a b = a + b</code> to <code>add a b = putStrLn "hi"</code>. GHC refuses to compile: <code>add</code> promises an <code>Int</code>, and <code>putStrLn "hi"</code> is an <code>IO</code> action.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: to know whether <code>add</code> prints or changes <code>calls</code>, you have to read its body and everything it calls.</li>
+      <li><span class="lang l-hs">Haskell</span>: <code>Int -&gt; Int -&gt; Int</code> guarantees <code>add</code> has no effects, so it is safe to cache, reorder or test in isolation. <code>x &lt;- action</code> runs an <code>IO</code> action and names its result. <code>pure</code> turns a plain value into an action that returns it.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l8">
+    <h2>8. malloc and free become garbage collection</h2>
+    <div class="prose"><p>In C you allocate each list node, decide who owns it, and free it exactly once. If two lists share nodes, changing one changes the other. Haskell values can't be changed, so lists can share their tails safely: "changing" a list builds a new one that reuses the parts that stayed the same. A garbage collector frees whatever is no longer reachable.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+
+        struct node { int value; struct node *next; };
+
+        struct node *push(int value, struct node *next) {
+          struct node *n = malloc(sizeof *n);
+          if (n == NULL) exit(1);
+          n->value = value;
+          n->next = next;
+          return n;
+        }
+
+        void print_list(const struct node *n) {
+          printf("[");
+          for (; n != NULL; n = n->next) printf(n->next ? "%d," : "%d", n->value);
+          printf("]\n");
+        }
+
+        int main(void) {
+          struct node *xs = push(1, push(2, push(3, NULL)));
+          struct node *ys = push(0, xs);  // ys shares xs's nodes
+          xs->value = 100;                // so this changes ys too
+          print_list(xs);
+          print_list(ys);
+          // Free every node exactly once: ys's own node, then xs's.
+          free(ys);
+          while (xs != NULL) {
+            struct node *next = xs->next;
+            free(xs);
+            xs = next;
+          }
+          return 0;
+        }
+      </script></div>
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        main :: IO ()
+        main = do
+          let xs = [1, 2, 3] :: [Int]
+              ys = 0 : xs              -- shares xs; nothing is copied
+              xs' = 100 : drop 1 xs    -- a new list, sharing [2, 3]
+          print xs'
+          print ys                     -- unchanged
+          print xs                     -- unchanged
+          -- No free: the garbage collector reclaims what nobody uses.
+      </script></div>
+    </div>
+    <p class="try"><b>Try it:</b> in C, delete the <code>while</code> loop. The program still prints the same output and exits normally, but three nodes are never freed. A leak checker such as Valgrind would report them. Haskell has no <code>free</code> to forget.</p>
+    <ul class="takeaways">
+      <li><span class="lang l-c">C</span>: shared nodes mean that a change through <code>xs</code> also shows up in <code>ys</code>. Freeing both lists in full would free the shared nodes twice.</li>
+      <li><span class="lang l-hs">Haskell</span>: <code>0 : xs</code> builds one new cell in front of <code>xs</code>. Because nothing can be changed in place, sharing is safe and copying is rarely needed. The price is a garbage collector, which uses extra memory and pauses the program now and then.</li>
+    </ul>
+  </section>
+</div></section>
+
+<section class="part" id="how"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">How Haskell works</h2>
+  <ol class="steps">
+    <li><em>Type checking.</em> GHC, the main Haskell compiler, infers a type for every expression and checks the whole program before generating any code. Signatures you write are checked against what it infers.</li>
+    <li><em>Type classes become hidden arguments.</em> A function with a constraint such as <code>Describable a =&gt;</code> gets an extra argument: a record of the instance's functions. This record is called a <em>dictionary</em>, and it is the same table of function pointers you build by hand in C. GHC often inlines it away entirely.</li>
+    <li><em>Lazy evaluation uses thunks.</em> An expression that isn't needed yet is stored as a <em>thunk</em>: a small heap object holding the code and the variables it uses. The first time the value is needed, the thunk runs and is replaced with the result, so it never runs twice.</li>
+    <li><em>Effects run through <code>IO</code>.</em> An <code>IO</code> action is a value describing effects. The runtime system runs the one called <code>main</code>, and <code>do</code> blocks join actions in order. Pure code can't run actions, so the type checker separates the two.</li>
+    <li><em>A runtime system manages memory.</em> Compiled Haskell programs include a runtime that allocates on a garbage-collected heap. Allocation is fast, and short-lived values are cheap to collect. The runtime also schedules lightweight threads.</li>
+    <li><em>Output is native code.</em> Like a C compiler, <code>ghc Main.hs</code> produces a native executable. <code>runghc</code> and the interactive <code>ghci</code> compile to bytecode and interpret it instead, which starts faster but runs slower. That is what this page does.</li>
+  </ol>
+  <div class="prose">
+    <p>Day to day, Haskell projects use Cabal or Stack to build and fetch libraries, and GHCup to install GHC. <code>ghci</code> is the interactive prompt, where <code>:type</code> shows the type of any expression.</p>
+  </div>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: C compared with Haskell"><table>
+    <tr><th></th><th><span class="lang l-c">C</span></th><th><span class="lang l-hs">Haskell</span></th></tr>
+    <tr><td>Types</td><td>Written out; numbers convert silently</td><td class="good">Inferred; nothing converts unless you ask</td></tr>
+    <tr><td>Missing values</td><td class="meh"><code>NULL</code>, which any pointer can be</td><td class="good"><code>Maybe</code>, which you must handle</td></tr>
+    <tr><td>Errors</td><td class="meh">Return codes that can be ignored</td><td class="good"><code>Either</code> in the type; exceptions for the unexpected</td></tr>
+    <tr><td>Variants</td><td>Tag plus union, kept in sync by hand</td><td class="good"><code>data</code> types with pattern matching</td></tr>
+    <tr><td>Interfaces</td><td>Function pointer tables and <code>void *</code></td><td class="good">Type classes, checked by the compiler</td></tr>
+    <tr><td>Evaluation</td><td class="good">Eager and easy to predict</td><td>Lazy: infinite lists are fine, but time and memory are harder to predict</td></tr>
+    <tr><td>Side effects</td><td>Anywhere</td><td class="good">Only in <code>IO</code>, visible in the type</td></tr>
+    <tr><td>Memory</td><td>Manual <code>malloc</code> and <code>free</code>; full control</td><td>Garbage collected; no leaks from forgetting <code>free</code>, but GC pauses</td></tr>
+    <tr><td>Learning cost</td><td class="good">Small language, familiar model</td><td class="meh">New ideas: purity, laziness, type classes, monads</td></tr>
+  </table></div>
+  <div class="two">
+    <div><h3>C is the better fit for</h3><ul><li>Operating systems, drivers, embedded systems and firmware</li><li>Code that must control every byte and every allocation</li><li>Libraries that many other languages call into</li><li>Hard real-time work, where a GC pause is unacceptable</li></ul></div>
+    <div><h3>Haskell is worth it for</h3><ul><li>Compilers, interpreters and other programs that transform data</li><li>Business logic with many cases, where exhaustive checks pay off</li><li>Concurrent servers, using its lightweight threads and software transactional memory</li><li>Code you want to refactor fearlessly, with the type checker catching what broke</li></ul></div>
+  </div>
+  <p class="prose">A C program describes the steps a machine takes. A Haskell program describes the values it wants and lets the compiler and runtime choose the steps. The type checker enforces many of the rules that C leaves to comments and discipline.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  <p>Both compilers run for real in your browser, the first time you press Run. C is compiled by clang 22.1.6 built for WebAssembly by the <a href="https://yowasp.org/">YoWASP</a> project, loaded from jsDelivr. It compiles for the <code>wasm32-wasi</code> target with wasi-libc instead of Linux and glibc. Programs run in a Web Worker using <a href="https://github.com/bjorn3/browser_wasi_shim">browser_wasi_shim</a>. Because of the target, <code>long</code> and pointers are 32 bits, and reading through a <code>NULL</code> pointer returns 0 instead of crashing. A program that crashes stops with a <em>Playground</em> note instead of the shell's "Segmentation fault".</p>
+  <p>Haskell is compiled by GHC 9.14.0.20251031, a pre-release of GHC 9.14.1. It is built for WebAssembly by the GHC WebAssembly team and loaded from <a href="https://haskell-wasm.github.io/ghc-in-browser/">haskell-wasm.github.io/ghc-in-browser</a>. Like <code>runghc</code>, it compiles to bytecode and interprets it. The output was compared with what <code>runghc -Wall Main.hs</code> prints with GHC 9.14.1. An uncaught exception is reported by this GHC build as an internal error, so the page shows the message <code>runghc</code> prints for it instead, which has the same text.</p>
+  <p>Programs get no keyboard input: reading standard input sees end of input. A program is stopped after 10 seconds or 100,000 characters of output.</p>
+</div></footer>
+
+<script type="text/plain" id="c-compile-worker">
+// Compiles main.c with clang (YoWASP build) and returns the diagnostics and the WebAssembly binary.
+const CLANG = 'https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20695-13/gen/bundle.js'
+let clangP = null
+onmessage = async ({ data }) => {
+  try {
+    // Download clang's files up front: commands.clang doesn't pass a progress callback on
+    // to its first download, and the default one logs every chunk to the console.
+    if (!clangP) clangP = import(CLANG).then(async (m) => {
+      await m.runLLVM(null, {}, { fetchProgress: (e) => postMessage({ t: 'progress', done: e.doneLength, total: e.totalLength }) })
+      return m
+    }).catch((e) => { clangP = null; throw e })
+    const { commands } = await clangP
+    const diag = []
+    const sink = (b) => { if (b) diag.push(b.slice()) }
+    let files = null, ok = true
+    try {
+      files = await commands.clang(['-Wall', 'main.c', '-o', 'main'], { 'main.c': data.code }, { stdout: sink, stderr: sink })
+    } catch (e) {
+      if (e && typeof e.code === 'number' && e.files) ok = false
+      else throw e
+    }
+    postMessage({ t: 'compiled', ok, diag, wasm: ok ? files.main : null })
+  } catch (e) {
+    postMessage({ t: 'fail', msg: String((e && e.message) || e) })
+  }
+}
+</script>
+
+<script type="text/plain" id="c-run-worker">
+// Runs one compiled program. Output is sent as soon as it is written: the program may never
+// return to the event loop (an endless loop), so nothing can be held back for later.
+import { WASI, File, OpenFile, ConsoleStdout } from 'https://cdn.jsdelivr.net/npm/@bjorn3/browser_wasi_shim@0.4.2/+esm'
+const dec = { 1: new TextDecoder(), 2: new TextDecoder() }
+const emit = (fd) => (b) => {
+  const text = dec[fd].decode(b, { stream: true })
+  if (text) postMessage({ t: 'out', fd, text })
+}
+onmessage = async ({ data }) => {
+  const wasi = new WASI(['main'], [], [
+    new OpenFile(new File(new Uint8Array(), { readonly: true })),
+    new ConsoleStdout(emit(1)),
+    new ConsoleStdout(emit(2)),
+  ])
+  let instance
+  try {
+    instance = (await WebAssembly.instantiate(data.wasm, { wasi_snapshot_preview1: wasi.wasiImport })).instance
+  } catch (e) {
+    postMessage({ t: 'fail', msg: String((e && e.message) || e) }); return
+  }
+  postMessage({ t: 'started' })
+  try {
+    const code = wasi.start(instance)
+    postMessage({ t: 'exit', code })
+  } catch (e) {
+    postMessage({ t: 'trap', msg: String((e && e.message) || e) })
+  }
+}
+</script>
+
+<script type="text/plain" id="hs-worker">
+// Runs GHC (compiled to WebAssembly by the GHC WebAssembly team) in a worker.
+// The upstream loader is used as is, with three changes made below: its relative imports
+// point at the upstream site, the WASI shim is pinned to one version, and standard output
+// and error are passed on byte for byte instead of one line at a time, so text without a
+// final newline isn't held back.
+const BASE = 'https://haskell-wasm.github.io/ghc-in-browser/'
+const SHIM = 'https://esm.sh/gh/haskell-wasm/browser_wasi_shim@2f86b49'
+const TAR = 'https://haskell-wasm.github.io/bsdtar-wasm/bsdtar.wasm'
+// runghc's standard output is unbuffered. This program runs before each user program,
+// because one GHC session (and so one stdout handle) is shared by every run.
+const SETUP = 'import System.IO\nmain :: IO ()\nmain = hSetBuffering stdout NoBuffering\n'
+let ghcP = null
+let active = false
+const patch = (src, from, to) => {
+  if (!src.includes(from)) throw new Error('upstream-changed')
+  return src.replace(from, to)
+}
+async function fetchBytes(url, onProgress) {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`)
+  const total = +r.headers.get('content-length') || 0
+  const reader = r.body.getReader(), chunks = []
+  let done = 0
+  for (;;) {
+    const { done: end, value } = await reader.read()
+    if (end) break
+    chunks.push(value); done += value.length
+    onProgress(done, total)
+  }
+  const out = new Uint8Array(done)
+  let at = 0
+  for (const c of chunks) { out.set(c, at); at += c.length }
+  return out
+}
+async function boot() {
+  const shim = await import(SHIM)
+  let src = await (await fetch(BASE + 'dyld.mjs')).text()
+  src = patch(src, 'from "./prelude.mjs"', `from "${BASE}prelude.mjs"`)
+  src = patch(src, 'from "./post-link.mjs"', `from "${BASE}post-link.mjs"`)
+  src = patch(src, 'await import("https://esm.sh/gh/haskell-wasm/browser_wasi_shim")', `await import("${SHIM}")`)
+  src = patch(src, 'wasi.ConsoleStdout.lineBuffered((msg) => this.#rpc.stdout(msg))', 'new wasi.ConsoleStdout((b) => this.#rpc.stdout(b))')
+  src = patch(src, 'wasi.ConsoleStdout.lineBuffered((msg) => this.#rpc.stderr(msg))', 'new wasi.ConsoleStdout((b) => this.#rpc.stderr(b))')
+  const dyld = await import(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })))
+  const rootfs = new shim.PreopenDirectory('/', [])
+  const tar = new shim.WASI(['bsdtar.wasm', '-x'], [], [
+    new shim.OpenFile(new shim.File(new Uint8Array(), { readonly: true })),
+    shim.ConsoleStdout.lineBuffered(() => {}), shim.ConsoleStdout.lineBuffered(() => {}), rootfs,
+  ], { debug: false })
+  const [{ instance }, bytes] = await Promise.all([
+    WebAssembly.instantiateStreaming(fetch(TAR), { wasi_snapshot_preview1: tar.wasiImport }),
+    fetchBytes(BASE + 'rootfs.tar.zst', (done, total) => postMessage({ t: 'progress', done, total })),
+  ])
+  tar.fds[0] = new shim.OpenFile(new shim.File(bytes, { readonly: true }))
+  tar.start(instance)
+  postMessage({ t: 'starting' })
+  const host = new dyld.DyLDBrowserHost({ rootfs, stdout: (b) => onOut(1, b), stderr: (b) => onOut(2, b) })
+  const d = await dyld.main({
+    rpc: host,
+    searchDirs: ['/tmp/clib', '/tmp/hslib/lib/wasm32-wasi-ghc-9.14.0.20251031-inplace'],
+    mainSoPath: '/tmp/libplayground001.so',
+    args: ['libplayground001.so', '+RTS', '-c', '-RTS'],
+    isIserv: false,
+  })
+  return d.exportFuncs.myMain('/tmp/hslib/lib')
+}
+
+// ---------- output
+// The file is compiled as /tmp/Main.hs; runghc in the current directory calls it Main.hs.
+const fix = (s) => s.split('/tmp/Main.hs').join('Main.hs')
+const PANIC = "panic! (the 'impossible' happened)"
+let dec, errLine, held, loadFailed
+function resetOut() {
+  dec = { 1: new TextDecoder(), 2: new TextDecoder() }
+  errLine = ''; held = null; loadFailed = false
+}
+// Sent as soon as it is written: the program may never return (an endless loop).
+function emit(fd, text) { if (text) postMessage({ t: 'out', fd, text }) }
+function onOut(fd, bytes) {
+  if (!active) return
+  const text = dec[fd].decode(bytes, { stream: true })
+  if (fd === 1) {
+    // keep the terminal's order: unfinished error text comes before what's printed next
+    if (errLine) { emit(2, fix(errLine)); errLine = '' }
+    emit(1, text); return
+  }
+  if (held !== null) { held += text; return }
+  const lines = (errLine + text).split('\n')
+  errLine = lines.pop()
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    // GHC's report of an uncaught exception, held back and rewritten when the run ends
+    if (line === PANIC) { held = lines.slice(i).join('\n') + '\n' + errLine; errLine = ''; return }
+    // the playground's own message after a failed compile; runghc doesn't print it
+    if (line === 'user error (load returned Failed)') { loadFailed = true; continue }
+    emit(2, fix(line) + '\n')
+  }
+}
+// runghc reports every uncaught exception as an ErrorCall, followed by the exception's text.
+const PANIC_RE = /^panic! \(the 'impossible' happened\)\n {2}GHC version [^\n]*:\n\t([\s\S]*)\n\nPlease report this as a GHC bug: {2}https:\/\/www\.haskell\.org\/ghc\/reportabug\n\n$/
+function finish() {
+  if (errLine) { emit(2, fix(errLine)); errLine = '' }
+  let crashed = false
+  if (held !== null) {
+    const m = PANIC_RE.exec(held)
+    if (m) { emit(2, 'Main.hs: Uncaught exception ghc-internal:GHC.Internal.Exception.ErrorCall:\n\n' + fix(m[1]) + '\n'); crashed = true }
+    else emit(2, fix(held))
+  }
+  return crashed
+}
+
+onmessage = async ({ data }) => {
+  let ghc
+  try {
+    if (!ghcP) ghcP = boot().catch((e) => { ghcP = null; throw e })
+    ghc = await ghcP
+  } catch (e) {
+    postMessage({ t: 'fail', msg: String((e && e.message) || e) }); return
+  }
+  postMessage({ t: 'ready' })
+  active = false
+  try { await ghc('-v0', SETUP) } catch (e) { postMessage({ t: 'fail', msg: 'setup: ' + String((e && e.message) || e) }); return }
+  resetOut(); active = true
+  let status = 0
+  try {
+    await ghc('-v0 -Wall', data.code)
+  } catch (e) {
+    const msg = String((e && e.message) || e)
+    const m = /^ExitFailure (-?\d+)$/.exec(msg)
+    if (m) status = +m[1]
+    else if (msg !== 'ExitSuccess') { active = false; finish(); postMessage({ t: 'fail', msg }); return }
+  }
+  active = false
+  const crashed = finish()
+  postMessage({ t: 'exit', code: status, crashed, loadFailed })
+}
+</script>
+
+<script type="module">
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n') + '\n'
+}
+const workerURL = (id) => URL.createObjectURL(new Blob([document.getElementById(id).textContent], { type: 'text/javascript' }))
+const pct = (done, total) => `${Math.min(100, Math.floor(done / total * 100))}%`
+const LIMIT_MS = 10000, LIMIT_CHARS = 100000
+
+// ================================================================ syntax highlighting
+const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
+const RULES = {
+  c: [
+    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
+    ['str', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+    ['pp', /#\s*[a-z]+(?:\s+<[^>\n]*>)?/y],
+    ['kw', words('if else for while do switch case default break continue return sizeof static const struct union enum typedef extern void')],
+    ['type', words('int long short char double float unsigned signed bool size_t')],
+    ['lit', words('NULL true false M_PI')],
+    ['num', /\b\d+(?:\.\d+)?\b/y],
+    ['id', /[A-Za-z_]\w*/y],
+  ],
+  hs: [
+    ['com', /--(?![!#$%&*+.\/<=>?@\\^|~:])[^\n]*|\{-[\s\S]*?-\}/y],
+    ['str', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'/y],
+    ['kw', words('module where import qualified as hiding data type newtype class instance deriving case of if then else let in do')],
+    ['type', /[A-Z][\w']*/y],
+    ['num', /\b\d+(?:\.\d+)?\b/y],
+    ['id', /[a-z_][\w']*/y],
+  ],
+}
+function hl(code, lang) {
+  const rules = RULES[lang]
+  const lead = rules.filter(([c]) => c === 'com' || c === 'str')
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of lead) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    const c = code[i]
+    if (/[\s.,;:(){}\[\]=+\-*\/<>!?&|%^~@\\`$]/.test(c)) { out += esc(c); i++; continue }
+    for (const [cls, re] of rules) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(c); i++
+  }
+  return out
+}
+
+// ================================================================ editor
+function makeEditor(code, lang, onRun) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines (the highlighted copy wraps the same way, see the CSS);
+  // wider screens keep lines whole and scroll sideways.
+  const narrow = matchMedia('(max-width: 600px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off')
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value, lang) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() }
+  })
+  render()
+  return { wrap, ta, get value() { return ta.value }, set(v) { ta.value = v; render() }, label(t) { ta.setAttribute('aria-label', t) } }
+}
+
+// ================================================================ output, like a terminal
+// Standard output and standard error go to the same screen, in the order they were written.
+// Error text is shown in red.
+class Term {
+  constructor(box) { this.box = box; this.reset() }
+  reset() { this.box.innerHTML = ''; this.open = null; this.statusRow = null; this.chars = 0; this.queue = []; cancelAnimationFrame(this.frame); this.frame = 0 }
+  row(cls) { const r = el('div', 'ln' + (cls ? ' ' + cls : '')); this.box.append(r); return r }
+  line(text, cls) { this.drain(); this.open = null; this.row(cls).textContent = text; this.scrolled() }
+  // Program output can arrive in thousands of small pieces; it is drawn once per frame.
+  push(fd, text) {
+    this.chars += text.length
+    const l = this.queue[this.queue.length - 1]
+    if (l && l[0] === fd) l[1] += text; else this.queue.push([fd, text])
+    if (!this.frame) this.frame = requestAnimationFrame(() => this.drain())
+  }
+  drain() {
+    cancelAnimationFrame(this.frame); this.frame = 0
+    const q = this.queue; this.queue = []
+    for (const [fd, text] of q) this.write(fd, text)
+  }
+  write(fd, text) {
+    const parts = text.split('\n')
+    parts.forEach((part, i) => {
+      if (i > 0) { if (!this.open) this.row(); this.open = null }
+      if (!part) return
+      if (!this.open) this.open = this.row()
+      const last = this.open.lastChild
+      if (last && last.dataset.fd === String(fd)) last.textContent += part
+      else { const s = el('span', fd === 2 ? 's2' : ''); s.dataset.fd = fd; s.textContent = part; this.open.append(s) }
+    })
+    this.scrolled()
+  }
+  note(text) { this.line(`Playground: ${text}`, 'ln-note') }
+  status(text) {
+    this.drain()
+    if (text == null) { this.statusRow?.remove(); this.statusRow = null; return }
+    if (!this.statusRow) { this.open = null; this.statusRow = this.row('ln-info') }
+    this.statusRow.textContent = text; this.scrolled()
+  }
+  scrolled() {
+    this.box.scrollTop = this.box.scrollHeight
+    // Scroll regions with nothing focusable inside get a tab stop once they actually scroll,
+    // so keyboard users can scroll them. The tab stop is never removed again, so focus can't be lost.
+    if (!this.box.hasAttribute('tabindex') && (this.box.scrollHeight > this.box.clientHeight + 1 || this.box.scrollWidth > this.box.clientWidth + 1)) this.box.tabIndex = 0
+  }
+}
+
+// ================================================================ C: clang in a worker, each program in its own worker
+const C = { worker: null, queue: Promise.resolve(), loaded: false }
+function compileC(code, term) {
+  const job = C.queue.then(() => new Promise((resolve, reject) => {
+    if (!C.worker) C.worker = new Worker(workerURL('c-compile-worker'), { type: 'module' })
+    if (!C.loaded) term.status('Downloading clang 22 (about 23 MB). This happens once.')
+    C.worker.onmessage = ({ data }) => {
+      if (data.t === 'progress') {
+        if (!C.loaded && data.total) term.status(`Downloading clang 22: ${pct(data.done, data.total)}`)
+        return
+      }
+      term.status(null)
+      if (data.t === 'fail') {
+        C.worker.terminate(); C.worker = null
+        reject(new Error(`couldn't load clang from cdn.jsdelivr.net (${data.msg}). Check your connection and run again.`))
+        return
+      }
+      C.loaded = true
+      resolve(data)
+    }
+    C.worker.onerror = (e) => {
+      term.status(null); C.worker.terminate(); C.worker = null
+      reject(new Error(`couldn't start clang (${e.message || 'worker error'}). Run again to retry.`))
+    }
+    C.worker.postMessage({ code })
+  }))
+  C.queue = job.catch(() => {})
+  return job
+}
+const decodeAll = (chunks) => { const d = new TextDecoder(); return chunks.map((b) => d.decode(b, { stream: true })).join('') + d.decode() }
+async function runC(code, term) {
+  term.line('$ clang -Wall main.c -o main && ./main', 'ln-cmd')
+  const res = await compileC(code, term)
+  const diag = decodeAll(res.diag)
+  if (diag) term.push(2, diag)
+  if (!res.ok) return
+  await new Promise((resolve) => {
+    const w = new Worker(workerURL('c-run-worker'), { type: 'module' })
+    let timer = 0, over = false
+    const stop = (note) => { over = true; clearTimeout(timer); w.terminate(); term.drain(); if (note) term.note(note); resolve() }
+    w.onmessage = ({ data }) => {
+      if (over) return
+      if (data.t === 'started') { timer = setTimeout(() => stop('stopped after 10 seconds. The program was still running.'), LIMIT_MS); return }
+      if (data.t === 'out') {
+        term.push(data.fd, data.text)
+        if (term.chars > LIMIT_CHARS) stop('stopped after 100,000 characters of output. The program was still running.')
+        return
+      }
+      if (data.t === 'exit') { if (data.code !== 0) term.line(`[exit status ${data.code}]`, 'ln-info'); stop(); return }
+      if (data.t === 'trap') {
+        const why = /unreachable/.test(data.msg) ? 'it called abort() or reached a trap'
+          : /out of bounds/.test(data.msg) ? 'it read or wrote memory outside the program. On Linux this is usually a segmentation fault'
+          : /call stack|stack/i.test(data.msg) ? 'it ran out of stack space. On Linux this is usually a segmentation fault'
+          : 'of a WebAssembly error'
+        stop(`the program crashed because ${why} (WebAssembly error: ${data.msg}).`)
+        return
+      }
+      stop(`couldn't start the compiled program (${data.msg}).`)
+    }
+    w.onerror = (e) => { e.preventDefault(); stop(`couldn't run the program (${e.message || 'worker error'}). Check your connection and run again.`) }
+    w.postMessage({ wasm: res.wasm }, [res.wasm.buffer])
+  })
+}
+
+// ================================================================ Haskell: one GHC session in a worker
+const HS = { worker: null, queue: Promise.resolve(), booted: false }
+function runHaskellJob(code, term) {
+  return new Promise((resolve, reject) => {
+    if (!HS.worker) { HS.worker = new Worker(workerURL('hs-worker'), { type: 'module' }); HS.booted = false }
+    const w = HS.worker
+    if (!HS.booted) term.status('Starting GHC 9.14 in your browser. The first start downloads about 50 MB and takes 10 to 20 seconds.')
+    let timer = 0, ready = false, over = false
+    const kill = () => { over = true; clearTimeout(timer); w.terminate(); if (HS.worker === w) HS.worker = null; HS.booted = false }
+    w.onmessage = ({ data }) => {
+      if (over) return
+      if (data.t === 'progress') { if (data.total) term.status(`Downloading GHC 9.14: ${pct(data.done, data.total)}`); return }
+      if (data.t === 'starting') { term.status('Starting GHC 9.14…'); return }
+      if (data.t === 'ready') {
+        term.status(null); HS.booted = true; ready = true
+        timer = setTimeout(() => { kill(); term.note('stopped after 10 seconds. The program was still running. GHC restarts on the next run, which takes a few seconds.'); resolve() }, LIMIT_MS)
+        return
+      }
+      if (data.t === 'out') {
+        term.push(data.fd, data.text)
+        if (term.chars > LIMIT_CHARS) { kill(); term.note('stopped after 100,000 characters of output. The program was still running. GHC restarts on the next run.'); resolve() }
+        return
+      }
+      clearTimeout(timer)
+      if (data.t === 'exit') {
+        term.drain()
+        if (data.code !== 0) term.line(`[exit status ${data.code}]`, 'ln-info')
+        resolve(); return
+      }
+      term.status(null)
+      kill()
+      if (/upstream-changed/.test(data.msg)) reject(new Error('the in-browser GHC at haskell-wasm.github.io has changed, and this page can no longer load it.'))
+      else if (!ready) reject(new Error(`couldn't start GHC from haskell-wasm.github.io (${data.msg}). Check your connection and run again.`))
+      else reject(new Error(`GHC stopped unexpectedly (${data.msg}). It restarts on the next run.`))
+    }
+    w.onerror = (e) => { e.preventDefault(); term.status(null); kill(); reject(new Error(`couldn't start GHC (${e.message || 'worker error'}). Run again to retry.`)) }
+    w.postMessage({ code })
+  })
+}
+function runHaskell(code, term) {
+  term.line('$ runghc -Wall Main.hs', 'ln-cmd')
+  const job = HS.queue.then(() => runHaskellJob(code, term))
+  HS.queue = job.catch(() => {})
+  return job
+}
+
+// ================================================================ lesson grids
+const RUN = { c: runC, hs: runHaskell }
+const setBusy = (btn, busy, label) => {
+  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
+  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
+  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+}
+function mountCmp(root) {
+  const cols = $$(':scope > .col', root).map((node) => ({
+    label: node.dataset.label, lang: node.dataset.lang, file: node.dataset.file,
+    original: dedent(node.querySelector('script').textContent),
+  }))
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', 'Run both')
+  const resetCode = el('button', 'btn', 'Reset code')
+  actions.append(runAll, resetCode)
+  root.before(actions)
+
+  root.innerHTML = ''
+  for (const c of cols) {
+    const col = el('div', 'col')
+    col.style.setProperty('--c', `var(--${c.lang === 'c' ? 'clang' : 'hs'})`)
+    const head = el('div', 'col-head')
+    head.append(el('span', 'name', esc(c.label)), el('span', 'file', esc(c.file)))
+    c.runBtn = el('button', 'run', 'Run')
+    c.runBtn.setAttribute('aria-label', `Run ${c.label}`)
+    c.runBtn.onclick = () => runCol(c)
+    head.append(c.runBtn)
+    col.append(head)
+    c.editor = makeEditor(c.original, c.lang, () => runCol(c))
+    c.editor.label(`${c.label} code, ${c.file}`)
+    col.append(c.editor.wrap)
+    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output`)
+    col.append(out)
+    c.term = new Term(out)
+    root.append(col)
+  }
+
+  async function runCol(c) {
+    if (c.busy) return
+    c.busy = true; setBusy(c.runBtn, true, 'Running')
+    c.term.reset()
+    try { await RUN[c.lang](c.editor.value, c.term) }
+    catch (e) { c.term.status(null); c.term.note(e.message) }
+    finally { c.busy = false; setBusy(c.runBtn, false) }
+  }
+  let allBusy = false
+  runAll.onclick = async () => {
+    if (allBusy) return
+    allBusy = true; setBusy(runAll, true, 'Running both')
+    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+  }
+  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) c.term.reset() })
+}
+$$('.cmp').forEach(mountCmp)
+</script>
+</body>
+</html>
