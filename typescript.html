@@ -1,0 +1,1692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TypeScript, side by side with JavaScript</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="TypeScript compared with plain JavaScript: the same code in both, a real TypeScript type checker running in your browser, and what types can and can't do once the code runs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --js:#d4a106; --ts:#3178c6;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:72px 0 40px}
+.back{margin:0 0 28px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:60ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-line{font-family:var(--mono);font-size:clamp(17px,2.5vw,30px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
+.sig-line.before{color:var(--faint);margin-bottom:28px}
+.sig-line.after{padding-bottom:40px}
+.sig-line .g{white-space:nowrap}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap}
+.sig-line .p.a{--c:var(--ts)} .sig-line .p.e{--c:var(--ok)} .sig-line .p.r{--c:var(--need)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+.sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .a b{color:var(--ts)} .sig-legend .e b{color:var(--ok)} .sig-legend .r b{color:var(--need)}
+.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
+.toc h2{font-size:17px;margin:0 0 8px}
+.toc ol{margin:0;padding-left:22px;color:var(--muted)}
+.toc li{margin:3px 0}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:64px 0 16px}
+.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.lesson{padding:48px 0 8px}
+.lesson h3{font-size:25px;margin:0 0 10px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-js{--c:var(--js)} .l-ts{--c:var(--ts)}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,max-content));gap:12px 28px;margin:18px 0 6px}
+.files figure{margin:0}
+.files figcaption{font-size:14px;color:var(--muted);margin-bottom:4px}
+.files pre{margin:0;background:var(--code);border-radius:6px;padding:10px 14px;font:12.5px/1.6 var(--mono);overflow-x:auto}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#30394c}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--paper);padding:7px 12px;border-left:1px solid var(--rule);font-family:var(--mono);font-size:13px}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg-label{color:var(--muted);font-size:14px;margin-left:auto}
+
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:#1f2328;pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+.t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
+.t-type{color:#953800} .t-fn{color:#8250df}
+.typerow{padding:10px 16px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);color:#1f2328;white-space:pre-wrap;overflow-wrap:anywhere}
+.typerow small{display:block;font:13px var(--sans);color:var(--muted);margin-bottom:2px;white-space:normal}
+.typerow .none{font:13px var(--sans);color:var(--faint)}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:520px;overflow:auto}
+.out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;gap:10px}
+.ln-pre{white-space:pre;overflow-wrap:normal;width:max-content;min-width:100%}
+.ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)}
+.ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+/* tsc's report wraps long lines, like a terminal narrower than the message */
+.ln-tsc{color:#1f2328}
+/* tsc's terminal colours, adjusted to read on white */
+.a-red{color:var(--bad)} .a-yellow{color:var(--warn)} .a-cyan{color:#0b7285} .a-grey{color:var(--faint)} .a-bold{font-weight:600}
+.a-rev{background:var(--ink);color:#fff}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible,.out:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+.sum{border-collapse:collapse;width:100%;max-width:1100px;font-size:15.5px}
+.sum th,.sum td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+.sum th{font-weight:600}
+.good{color:var(--ok)} .meh{color:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:1000px}
+.two h3{margin:18px 0 6px;font-size:18px}
+.two ul{margin:0;padding-left:20px}
+.two li{margin:4px 0}
+.steps{max-width:74ch;padding-left:22px}
+.steps li{margin:8px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:640px){
+  /* every column stays visible: the table wraps instead of scrolling */
+  .sum{table-layout:fixed;font-size:14px}
+  .sum th,.sum td{padding:8px 8px 8px 0;overflow-wrap:anywhere}
+  .sum th:first-child,.sum td:first-child{width:30%}
+  /* code editors wrap long lines instead of scrolling sideways; the highlighted copy
+     underneath wraps the same way because it has the same width, font and padding */
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+@media (max-width:760px){
+  .sig-line.after{padding-bottom:0}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+  .seg-label{margin-left:0}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="back"><a href="./">All explainers</a></p>
+  <h1>TypeScript, side by side with JavaScript</h1>
+  <p class="lede">TypeScript is JavaScript with types added. Each idea below is written in plain JavaScript and in TypeScript, next to each other. All the code is editable and runs on this page, and the TypeScript is checked by the real TypeScript compiler, running in your browser.</p>
+
+  <figure class="sig" aria-label="The JavaScript signature function first(items) next to the TypeScript signature function first<T>(items: T[]): T | undefined">
+    <div class="sig-line before">function first(items)</div>
+    <div class="sig-line after"><span class="g">function first</span><span class="g"><span class="p a"><b>&lt;T&gt;</b><span>any type</span></span>(items:&nbsp;</span><span class="g"><span class="p e"><b>T[]</b><span>what it takes</span></span>):&nbsp;</span><span class="g"><span class="p r"><b>T | undefined</b><span>what it gives back</span></span></span></div>
+    <ul class="sig-legend"><li class="a"><b>&lt;T&gt;</b>: any type</li><li class="e"><b>T[]</b>: what it takes</li><li class="r"><b>T | undefined</b>: what it gives back</li></ul>
+    <figcaption>In JavaScript, a function's signature only names its parameters. In TypeScript it also says what goes in and what comes out. The checker, <code>tsc</code>, compares every call with it before the code runs. Here: give <code>first</code> an array of any type <code>T</code>, and you get back a <code>T</code>, or <code>undefined</code> if the array is empty.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents">
+    <h2>Lessons</h2>
+    <ol start="0">
+      <li><a href="#t0">Catch mistakes before running</a></li>
+      <li><a href="#t1">Say what shape your data has</a></li>
+      <li><a href="#t2">One value, several kinds</a></li>
+      <li><a href="#t3">Generics: one function, many types</a></li>
+      <li><a href="#t4">Types are gone when the code runs</a></li>
+      <li><a href="#t5">Add types to JavaScript you already have</a></li>
+      <li><a href="#how">How TypeScript works</a></li>
+      <li><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+</div></header>
+
+<main>
+<section class="part" id="lessons"><div class="wrap">
+  <h2>What TypeScript is</h2>
+  <div class="prose">
+    <p>TypeScript adds type annotations to JavaScript, like <code>price: number</code>. A checker called <code>tsc</code> reads your code and reports places where the types don't fit. Then the types are removed, and what's left is plain JavaScript that runs as usual.</p>
+    <p>Each JavaScript column runs <code>node file.js</code>. Each TypeScript column runs <code>tsc --noEmit &amp;&amp; tsx file.ts</code>:</p>
+    <ul>
+      <li><code>tsc --noEmit</code> checks the types. <code>--noEmit</code> means "only check, don't write any JavaScript files".</li>
+      <li><code>&amp;&amp;</code> runs the next command only if the first one succeeded. If <code>tsc</code> finds an error, <code>tsx</code> doesn't run.</li>
+      <li><code>tsx</code> removes the types and runs the file with Node. It doesn't check anything.</li>
+    </ul>
+    <p>The checker is the real one: TypeScript 6.0.3, loaded into your browser the first time you run a TypeScript column. Every column is its own small project with these two files next to the code:</p>
+  </div>
+  <div class="files">
+    <figure><figcaption><code>tsconfig.json</code>, the compiler settings</figcaption><pre id="cfg-tsconfig">{
+  "compilerOptions": {
+    "strict": true,
+    "target": "es2024",
+    "module": "nodenext",
+    "lib": ["es2024"],
+    "types": ["node"],
+    "allowJs": true,
+    "skipLibCheck": true
+  }
+}</pre></figure>
+    <figure><figcaption><code>package.json</code></figcaption><pre id="cfg-package">{ "type": "module" }</pre></figure>
+  </div>
+  <div class="prose">
+    <p><code>strict</code> turns on the full set of checks. <code>lib</code> and <code>types</code> say which built-in names exist: the JavaScript standard library up to ES2024, and Node's own APIs from <code>@types/node</code>. <code>allowJs</code> lets <code>tsc</code> read <code>.js</code> files too, which lesson 5 uses. Under each TypeScript column, the row "tsc infers" shows the types <code>tsc</code> worked out, updated every time it checks the code.</p>
+  </div>
+
+  <section class="lesson" id="t0">
+    <h3>0. Catch mistakes before running</h3>
+    <div class="prose"><p>Both files add up the prices in a shopping cart, and both have the same typo: <code>item.prce</code>. The TypeScript file has no type annotations at all. <code>tsc</code> works out the types from the array itself. Run both, then fix the typo in each and run again.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="cart.js" data-steps="node"><script type="text/plain">
+        const cart = [
+          { name: "Book", price: 12 },
+          { name: "Pen", price: 3 },
+        ]
+
+        let total = 0
+        for (const item of cart) {
+          total += item.prce
+        }
+        console.log("Total:", total)
+      </script></div>
+      <div class="col" data-label="TypeScript" data-lang="ts" data-file="cart.ts" data-steps="tsc,tsx" data-types="cart total"><script type="text/plain">
+        const cart = [
+          { name: "Book", price: 12 },
+          { name: "Pen", price: 3 },
+        ]
+
+        let total = 0
+        for (const item of cart) {
+          total += item.prce
+        }
+        console.log("Total:", total)
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span>: reading a property that doesn't exist gives <code>undefined</code>, and <code>0 + undefined</code> is <code>NaN</code> ("not a number"). The program runs to the end and prints a wrong answer.</li>
+      <li><span class="lang l-ts">TypeScript</span>: <code>tsc</code> knows each item has <code>name</code> and <code>price</code>, so <code>prce</code> is an error, with a suggestion. The program never runs with the mistake in it.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="t1">
+    <h3>1. Say what shape your data has</h3>
+    <div class="prose"><p>A <code>type</code> describes an object: which properties it has and what's in them. The <code>?</code> in <code>email?</code> means the property may be missing. Grace has no email, so <code>user.email</code> is <code>undefined</code> for her. In the TypeScript file, try <code>user.email?.toLowerCase() ?? "no email"</code>: <code>?.</code> stops if the value is missing, and <code>??</code> gives a fallback.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="user.js" data-steps="node"><script type="text/plain">
+        function label(user) {
+          return `${user.name} <${user.email.toLowerCase()}>`
+        }
+
+        console.log(label({ name: "Ada", email: "ADA@EXAMPLE.COM" }))
+        console.log(label({ name: "Grace" }))
+      </script></div>
+      <div class="col" data-label="TypeScript" data-lang="ts" data-file="user.ts" data-steps="tsc,tsx" data-types="label"><script type="text/plain">
+        type User = {
+          name: string
+          email?: string  // may be missing
+        }
+
+        function label(user: User) {
+          return `${user.name} <${user.email.toLowerCase()}>`
+        }
+
+        console.log(label({ name: "Ada", email: "ADA@EXAMPLE.COM" }))
+        console.log(label({ name: "Grace" }))
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span>: the first user works. The second one crashes the program, and only when the code reaches a user without an email.</li>
+      <li><span class="lang l-ts">TypeScript</span>: the type says <code>email</code> may be missing, so <code>tsc</code> won't let you use it as if it were always there. It also checks every call: try <code>label({ name: "Grace", mail: "g@example.com" })</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="t2">
+    <h3>2. One value, several kinds</h3>
+    <div class="prose"><p>A shape is a circle or a square or a triangle, and each kind has different properties. The <code>kind</code> property says which one it is. Someone has added triangles, but <code>area</code> doesn't handle them yet. Add a <code>case "triangle":</code> that returns <code>shape.base * shape.height / 2</code> to both files.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="shapes.js" data-steps="node"><script type="text/plain">
+        function area(shape) {
+          switch (shape.kind) {
+            case "circle":
+              return Math.PI * shape.radius ** 2
+            case "square":
+              return shape.size ** 2
+          }
+        }
+
+        const shapes = [
+          { kind: "circle", radius: 1 },
+          { kind: "square", size: 2 },
+          { kind: "triangle", base: 3, height: 4 },
+        ]
+        let total = 0
+        for (const shape of shapes) total += area(shape)
+        console.log("Total area:", total)
+      </script></div>
+      <div class="col" data-label="TypeScript" data-lang="ts" data-file="shapes.ts" data-steps="tsc,tsx" data-types="area shapes"><script type="text/plain">
+        type Shape =
+          | { kind: "circle"; radius: number }
+          | { kind: "square"; size: number }
+          | { kind: "triangle"; base: number; height: number }
+
+        function area(shape: Shape): number {
+          switch (shape.kind) {
+            case "circle":
+              return Math.PI * shape.radius ** 2
+            case "square":
+              return shape.size ** 2
+            default: {
+              // Every kind is handled above, so nothing is left.
+              const unhandled: never = shape
+              throw new Error(`Unknown shape: ${unhandled}`)
+            }
+          }
+        }
+
+        const shapes: Shape[] = [
+          { kind: "circle", radius: 1 },
+          { kind: "square", size: 2 },
+          { kind: "triangle", base: 3, height: 4 },
+        ]
+        let total = 0
+        for (const shape of shapes) total += area(shape)
+        console.log("Total area:", total)
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span>: <code>area</code> falls out of the <code>switch</code> and returns <code>undefined</code>, which turns the total into <code>NaN</code>. Nothing says which case was missed.</li>
+      <li><span class="lang l-ts">TypeScript</span>: the type <code>Shape</code> is a <em>union</em>, one of several object types. Inside each <code>case</code>, <code>tsc</code> knows which kind you have, so <code>shape.radius</code> is only allowed for circles. <code>never</code> is the type with no values: assigning <code>shape</code> to it only works if every kind was handled before. Add a kind to <code>Shape</code>, and <code>tsc</code> points at every <code>switch</code> that forgot it.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="t3">
+    <h3>3. Generics: one function, many types</h3>
+    <div class="prose"><p><code>first</code> returns the first item of any array. <code>&lt;T&gt;</code> is a type parameter: a placeholder that <code>tsc</code> fills in from each call. Watch the "tsc infers" row: <code>T</code> becomes <code>number</code> for the scores and <code>string</code> for the names. Try changing the scores to strings, or use <code>guest?.toUpperCase()</code> to fix the error.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="first.js" data-steps="node"><script type="text/plain">
+        function first(items) {
+          return items[0]
+        }
+
+        const scores = [90, 72, 85]
+        const guests = []
+
+        const topScore = first(scores)
+        const guest = first(guests)
+
+        console.log(topScore)
+        console.log(guest.toUpperCase())
+      </script></div>
+      <div class="col" data-label="TypeScript" data-lang="ts" data-file="first.ts" data-steps="tsc,tsx" data-types="first topScore guest"><script type="text/plain">
+        function first<T>(items: T[]): T | undefined {
+          return items[0]
+        }
+
+        const scores = [90, 72, 85]
+        const guests: string[] = []
+
+        const topScore = first(scores)
+        const guest = first(guests)
+
+        console.log(topScore)
+        console.log(guest.toUpperCase())
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span>: <code>first</code> works with any array, but nothing remembers what's in it or that it can come back empty.</li>
+      <li><span class="lang l-ts">TypeScript</span>: one function, still fully typed for every caller. The return type <code>T | undefined</code> reminds every caller that the array might be empty.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="t4">
+    <h3>4. Types are gone when the code runs</h3>
+    <div class="prose">
+      <p>Data from outside your program, like a file, an API response or a form, is just text. Here the total arrives as the string <code>"12.50"</code>, not a number. <code>as Order</code> tells <code>tsc</code> "trust me, this is an Order", and nothing checks it: <code>tsc</code> finds no errors, and the program crashes exactly like the JavaScript one.</p>
+      <p>In the TypeScript file, replace <code>JSON.parse(text) as Order</code> with <code>parseOrder(text)</code>, which checks the data while the program runs. Then switch the TypeScript command to <code>tsx</code> alone, add a type error such as <code>const n: number = "5"</code>, and run it: <code>tsx</code> runs it anyway.</p>
+    </div>
+    <div class="cmp">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="order.js" data-steps="node"><script type="text/plain">
+        // Text from outside: a file, an API, a form.
+        const text = '{ "id": 7, "total": "12.50" }'
+
+        const order = JSON.parse(text)
+        console.log("Total:", order.total.toFixed(2))
+      </script></div>
+      <div class="col" data-label="TypeScript" data-lang="ts" data-file="order.ts" data-steps="tsc,tsx" data-steps-alt="tsx" data-types="order"><script type="text/plain">
+        type Order = { id: number; total: number }
+
+        // Text from outside: a file, an API, a form.
+        const text = '{ "id": 7, "total": "12.50" }'
+
+        const order = JSON.parse(text) as Order
+        console.log("Total:", order.total.toFixed(2))
+
+        // A check that runs with the program. `unknown` means
+        // "could be anything": tsc makes you check before use.
+        function parseOrder(text: string): Order {
+          const data: unknown = JSON.parse(text)
+          if (typeof data === "object" && data !== null &&
+              "id" in data && typeof data.id === "number" &&
+              "total" in data && typeof data.total === "number") {
+            return { id: data.id, total: data.total }
+          }
+          throw new Error(`Not an order: ${text}`)
+        }
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span> and <span class="lang l-ts">TypeScript</span> with <code>as</code>: the same crash, far from where the bad data came in. Types only exist while <code>tsc</code> checks. By the time the code runs they have been removed, so they can't check data.</li>
+      <li><span class="lang l-ts">TypeScript</span> with <code>parseOrder</code>: the program stops where the data comes in, with a message that says what's wrong. <code>tsc</code> only accepts <code>data.total</code> as a number after the <code>typeof</code> check, so the check can't be skipped by accident: try deleting part of it. Libraries such as Zod write checks like this for you.</li>
+      <li><code>tsx</code> alone never checks types: it just removes them. Run <code>tsc</code> too (here, in your editor, or in CI) to get the checking.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="t5">
+    <h3>5. Add types to JavaScript you already have</h3>
+    <div class="prose"><p>You don't have to rename files to <code>.ts</code> to get checking. A <code>// @ts-check</code> comment at the top of a <code>.js</code> file asks <code>tsc</code> to check it, and types can be written in JSDoc comments (<code>/** @param {number} price */</code>). Node runs the file unchanged, because the types are only comments. Fix the call with <code>Number(price)</code>, or delete the <code>// @ts-check</code> line.</p></div>
+    <div class="cmp">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="price.js" data-steps="node"><script type="text/plain">
+        /**
+         * @param {number} price
+         * @param {number} shipping
+         */
+        function total(price, shipping) {
+          return price + shipping
+        }
+
+        // Read from a form field, so it's a string.
+        const price = "20"
+        console.log("Total:", total(price, 5))
+      </script></div>
+      <div class="col" data-label="JavaScript + @ts-check" data-lang="js" data-color="ts" data-file="price.js" data-steps="tsc,node" data-types="total price"><script type="text/plain">
+        // @ts-check
+
+        /**
+         * @param {number} price
+         * @param {number} shipping
+         */
+        function total(price, shipping) {
+          return price + shipping
+        }
+
+        // Read from a form field, so it's a string.
+        const price = "20"
+        console.log("Total:", total(price, 5))
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-js">JavaScript</span>: <code>"20" + 5</code> joins the two as text and gives <code>"205"</code>. The JSDoc comment says <code>number</code>, but nothing reads it.</li>
+      <li><span class="lang l-ts">JavaScript + @ts-check</span>: the same file, checked by <code>tsc</code> as if it were TypeScript. It's a way to add checking to an existing project one file at a time, with no build step. To check every <code>.js</code> file without the comment, set <code>"checkJs": true</code> in <code>tsconfig.json</code>.</li>
+    </ul>
+  </section>
+</div></section>
+
+<section class="part" id="how"><div class="wrap">
+  <h2>How TypeScript works</h2>
+  <ol class="steps">
+    <li>You write <code>.ts</code> files: JavaScript plus type annotations.</li>
+    <li><code>tsc</code> reads them along with type declarations for everything else they use: <code>lib.*.d.ts</code> files describe JavaScript's built-ins such as <code>Array</code> and <code>JSON</code>, and packages such as <code>@types/node</code> describe libraries. A <code>.d.ts</code> file contains only types, no code.</li>
+    <li><code>tsc</code> works out a type for every value and reports every place where they don't fit. Errors don't stop anything by themselves: they're a report.</li>
+    <li>The types are removed. <code>tsc</code> can do it, writing <code>.js</code> files (without <code>--noEmit</code>). Tools such as <code>tsx</code>, esbuild and Node's built-in type stripping (<code>node file.ts</code>) remove them too, much faster, but don't check anything.</li>
+    <li>Node, or a browser, runs the plain JavaScript that's left. It knows nothing about the types.</li>
+  </ol>
+  <div class="prose">
+    <p>A few TypeScript features aren't just types, because they turn into code, for example <code>enum</code> and <code>namespace</code>. Node's type stripping rejects them, and the <code>erasableSyntaxOnly</code> setting makes <code>tsc</code> reject them too, so many projects avoid them.</p>
+    <p>TypeScript 7, the current version, is <code>tsc</code> rewritten in Go, and Microsoft reports it's about ten times faster. It has no build that runs in a browser, so this page runs TypeScript 6.0.3, the last version written in JavaScript. For the code as it starts on this page, both report the same errors. The footer lists the small differences in how they print them.</p>
+  </div>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2>Summary</h2>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: JavaScript and TypeScript compared"><table class="sum">
+    <tr><th></th><th><span class="lang l-js">JavaScript</span></th><th><span class="lang l-ts">TypeScript</span></th></tr>
+    <tr><td>Typos and wrong properties</td><td class="meh">Found when that line runs, often as <code>undefined</code> or <code>NaN</code></td><td class="good">Found before running</td></tr>
+    <tr><td>Values that may be missing</td><td class="meh">Crash when they're missing</td><td class="good">Must be checked first</td></tr>
+    <tr><td>A new kind of value</td><td class="meh">Silently unhandled</td><td class="good">Every <code>switch</code> that misses it is an error</td></tr>
+    <tr><td>Data from outside</td><td>Unchecked</td><td>Unchecked, unless you check it at runtime</td></tr>
+    <tr><td>Editor help</td><td>Guesses</td><td class="good">Accurate completion and renames</td></tr>
+    <tr><td>Setup</td><td class="good">None</td><td class="meh">A <code>tsconfig.json</code>, and <code>tsc</code> in your editor or CI</td></tr>
+  </table></div>
+  <div class="two">
+    <div><h3>Worth it for</h3><ul>
+      <li>code that lives longer than a few weeks, or that several people change,</li>
+      <li>refactoring: rename or change a type, and <code>tsc</code> lists every place to update,</li>
+      <li>libraries, whose types document how to call them.</li>
+    </ul></div>
+    <div><h3>Not worth it for</h3><ul>
+      <li>small one-off scripts,</li>
+      <li>projects where adding a compile or check step isn't possible. <code>// @ts-check</code> with JSDoc still works there.</li>
+    </ul></div>
+  </div>
+  <p class="prose">TypeScript doesn't change what your code does. It reads your code before it runs, and tells you where the values won't fit.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  The type checker is real: TypeScript 6.0.3's own <code>tsc</code> runs in your browser. It's loaded from jsDelivr the first time you run a TypeScript column, together with the standard library declarations it needs, <code>@types/node</code> 24.19.4 and its dependency <code>undici-types</code> 7.24.6. What it prints is exactly what <code>tsc --noEmit</code> prints in a terminal with the <code>tsconfig.json</code> above, with its colours adjusted to read on white. TypeScript 7.0.2 reports the same errors for the code as it starts on this page, with two differences: it prints a note such as "'price' is declared here" next to its location instead of below the code, and it exits with code 1 instead of 2. After some edits its messages differ a little, in wording or in the order it lists an object's properties. Types are removed with esbuild 0.28.2, using the settings tsx 4.23 uses, and error positions are mapped back to the <code>.ts</code> file through esbuild's source map, as Node does for tsx. The code then runs in your browser's JavaScript engine as an ES module, as in a project whose <code>package.json</code> says <code>"type": "module"</code>. Values and errors are formatted with Node's own <code>util.inspect</code> code, and the output is what Node 24.22.3 and tsx print. Node itself is simulated: the parts of <code>process</code>, timers and globals that short programs use. Anything the page doesn't simulate, such as imports or <code>fetch</code>, stops the program with a note instead of guessing. The lines in italics are the page's own remarks, not output.
+</div></footer>
+
+<script type="module">
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+class PlaygroundNote extends Error { constructor(msg) { super(msg); this.name = 'Playground' } }
+
+// ================================================================ syntax highlighting
+const KW = {
+  js: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void',
+  ts: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void type interface as satisfies keyof readonly enum namespace declare',
+}
+const LIT = { js: 'true false null undefined', ts: 'true false null undefined' }
+// Built-in type names, coloured like other types in TypeScript code.
+const PRIM = 'string number boolean unknown never any void object bigint symbol'
+function rulesFor(L) {
+  const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
+  const base = [['kw', words(KW[L])], ['lit', words(LIT[L])], ...(L === 'ts' ? [['type', words(PRIM)]] : []), ['num', /\b\d+(?:\.\d+)?\b/y]]
+  return [
+    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
+    ['str', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+    ...base, ['type', /[A-Z][\w$]*/y], ['fn', /[A-Za-z_$][\w$]*(?=\s*\()/y], ['id', /[A-Za-z_$][\w$]*/y],
+  ]
+}
+const ruleCache = {}
+function hl(code, lang) {
+  const L = lang === 'ts' ? 'ts' : 'js'
+  const rules = (ruleCache[L] ||= rulesFor(L))
+  const lead = rules.filter(([c]) => c === 'com' || c === 'str')
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of lead) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    const c = code[i]
+    if (/[\s.,;:(){}\[\]=+\-*\/<>!?&|%^~@]/.test(c)) { out += esc(c); i++; continue }
+    for (const [cls, re] of rules) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(c); i++
+  }
+  return out
+}
+
+// ================================================================ editor
+function makeEditor(code, lang, onRun, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines (the highlighted copy wraps the same way, see the CSS);
+  // wider screens keep lines whole and scroll sideways.
+  const narrow = matchMedia('(max-width: 640px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value, lang) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() }
+  })
+  render()
+  return { wrap, ta, get value() { return ta.value }, set(v) { ta.value = v; render() } }
+}
+
+// ================================================================ output, formatted like Node's console
+// Values are formatted with Node's own util.inspect code (node-inspect-extracted), so the
+// pane matches what `node` / `tsx` print in a terminal. A small fallback covers loading failures.
+let nodeUtil = null, nodeUtilP = null
+const loadNodeUtil = () => nodeUtilP ||= import('https://esm.sh/node-inspect-extracted@3.3.6')
+  .then((m) => (nodeUtil = m.default ?? m))
+  .catch(() => { nodeUtilP = null; return null })
+const IDENT = /^[A-Za-z_$][\w$]*$/
+function quoteStr(s) {
+  const q = s.includes("'") && !s.includes('"') ? '"' : "'"
+  return q + s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\t/g, '\\t').split(q).join('\\' + q) + q
+}
+function inspect(v, opts) {
+  if (nodeUtil) return nodeUtil.inspect(v, opts)
+  if (v === null) return 'null'
+  if (v === undefined) return 'undefined'
+  if (typeof v === 'string') return quoteStr(v)
+  if (typeof v !== 'object') return String(v)
+  if (v instanceof Error) return errHeader(v)
+  try { return JSON.stringify(v) } catch { return String(v) }
+}
+// An error's header is its first stack line, plus any further lines of a multi-line message.
+const errHeader = (e) => {
+  const lines = String(e.stack || `${e.name}: ${e.message}`).split('\n')
+  const i = lines.findIndex((l, j) => j > 0 && /^\s+at /.test(l))
+  return (i < 0 ? lines.slice(0, 1 + String(e.message ?? '').split('\n').length - 1) : lines.slice(0, i)).join('\n')
+}
+
+// Stack frames from code run in the playground look like
+//   at getUser (playground-run-3.js:5:22)        (each run is named with a sourceURL)
+//   at getUser (eval at runJS (https://…/typescript.html:1:2), <anonymous>:5:22)
+// The function body starts on line 3 of that source, so the user's line is N - 2.
+const FRAME = /^\s*at (async )?(?:(.+?) \()?(?:eval at .*, <anonymous>|playground-run-\d+\.js):(\d+):(\d+)\)?$/
+function userFrames(e, run) {
+  const out = []
+  if (nodeViews.get(e)?.stackless) return out
+  const raw = String(nodeViews.get(e)?.site?.stack ?? e?.stack ?? '').split('\n').slice(1)
+  raw.forEach((text, i) => {
+    const m = FRAME.exec(text)
+    if (!m) return
+    const line = +m[3] - 2
+    // The script's own top level is the frame the page's runner called directly; a callback
+    // the script gave to setTimeout/setInterval is called through nodeTimer.
+    const top = /^\s*at (?:async )?runJS \(/.test(raw[i + 1] ?? '')
+    const timer = /^\s*at __nodeTimer \(/.test(raw[i + 1] ?? '')
+    const immediate = /^\s*at __nodeImmediate \(/.test(raw[i + 1] ?? '')
+    // Under tsx the code that runs is esbuild's output; node reports positions in the .ts file
+    // through the source map.
+    const pos = { line, col: line === 1 ? +m[4] - STRICT.length : +m[4] }
+    const { line: l, col: c } = run?.map ? run.map(pos.line, pos.col) : pos
+    out.push({ async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line: l, col: c, top, timer, immediate })
+  })
+  return out
+}
+// How Node prints a frame: `node` runs .js files as ES modules (file:// URLs, unnamed top-level
+// frames), `tsx` prints plain paths and names top-level code <anonymous>.
+function nodeFrame(f, run) {
+  const where = run.cmd === 'node' ? `file:///playground/${run.file}:${f.line}:${f.col}` : `/playground/${run.file}:${f.line}:${f.col}`
+  const name = f.timer ? (f.name ? `Timeout.${f.name} [as _onTimeout]` : 'Timeout._onTimeout')
+    : f.immediate ? `Immediate.${f.name ?? '<anonymous>'}`
+    : f.name ?? (run.cmd === 'node' ? null : '<anonymous>')
+  return `    at ${f.async ? 'async ' : ''}${name ? `${name} (${where})` : where}`
+}
+function nodeStack(e, run) {
+  const frames = userFrames(e, run)
+  const last = frames.at(-1)
+  const tail = last?.timer ? NODE_TIMER_TAIL : last?.immediate ? NODE_IMMEDIATE_TAIL : last?.top && !last.async ? NODE_MODULE_TAIL : []
+  const inner = (nodeViews.get(e)?.frames ?? []).map((f) => '    at ' + f)
+  return [errHeader(e), ...inner, ...frames.map((f) => nodeFrame(f, run)), ...tail].join('\n')
+}
+// Temporarily give every Error reachable from `values` a Node-style stack, run fn, then restore.
+function withNodeStacks(values, run, fn) {
+  const restore = [], seen = new Set()
+  const visit = (v, depth) => {
+    if (!v || typeof v !== 'object' || seen.has(v) || depth > 3) return
+    seen.add(v)
+    if (v instanceof Error && run) {
+      nodeifyError(v, run.shadow)
+      const d = Object.getOwnPropertyDescriptor(v, 'stack')
+      try { Object.defineProperty(v, 'stack', { value: nodeStack(v, run), configurable: true, writable: true, enumerable: false }); restore.push([v, d]) } catch {}
+      visit(v.cause, depth + 1)
+    }
+    if (Array.isArray(v)) v.slice(0, 50).forEach((x) => visit(x, depth + 1))
+    else if (Object.getPrototypeOf(v) === Object.prototype) Object.values(v).slice(0, 50).forEach((x) => visit(x, depth + 1))
+  }
+  values.forEach((v) => visit(v, 0))
+  try { return fn() } finally {
+    for (const [v, d] of restore.reverse()) { try { if (d) Object.defineProperty(v, 'stack', d); else delete v.stack } catch {} }
+  }
+}
+function formatArgs(args, run, opts = {}) {
+  return withNodeStacks(args, run, () => nodeUtil
+    ? nodeUtil.formatWithOptions(opts, ...args)
+    : args.map((a) => typeof a === 'string' ? a : inspect(a)).join(' '))
+}
+// What Node prints when an exception reaches the top level: the source line with a caret,
+// then the error with its stack and own properties. Thrown primitives print as themselves.
+function uncaughtText(e, run) {
+  const v = e instanceof TimerThrow || e instanceof RejectionThrow ? e.value : e
+  nodeifyError(v, run?.shadow); explainModuleScope(v, run)
+  return uncaughtBody(e, run) + NODE_TRAILER
+}
+const USE_TRACE = '\n(Use `node --trace-uncaught ...` to show where the exception was thrown)'
+const isPrimitive = (v) => v === null || (typeof v !== 'object' && typeof v !== 'function')
+// node prints a thrown value that isn't an Error as itself (strings without quotes), after a blank
+// line and the place it was thrown: the source line for a timer callback, else its own run_main line.
+function thrownValueBody(v, run, loc) {
+  if (loc && run?.map) loc = run.map(loc.line, loc.col)
+  const text = (typeof v === 'string' ? v : inspect(v)) + (isPrimitive(v) ? USE_TRACE : '')
+  if (loc && run?.lines[loc.line - 1] !== undefined)
+    return `\n${run.cmd === 'node' ? 'file:///playground/' : '/playground/'}${run.file}:${loc.line}\n${run.lines[loc.line - 1]}\n${' '.repeat(Math.max(0, loc.col - 1))}^\n${text}`
+  return `\n${RUN_MAIN_HEAD}\n${text}`
+}
+function uncaughtBody(e, run, fromTimer = false, bareHead = RUN_MAIN_HEAD) {
+  if (e instanceof TimerThrow) return e.value instanceof Error ? uncaughtBody(e.value, run, true) : thrownValueBody(e.value, run, e.loc)
+  if (e instanceof RejectionThrow) return uncaughtBody(e.value, run, false, PROMISE_HEAD)
+  const view = nodeViews.get(e)
+  if (view?.stackless) return `${bareHead}\n\n${inspect(e)}`
+  // An Error whose stack has no frames at all (some library errors are made that way) is
+  // printed by node below its own uncaught-exception line, in brackets.
+  if (e instanceof Error && !view && !/\n {4}at /.test(String(e.stack ?? ''))) return `${bareHead}\n\n${withFullHeader(e, () => inspect(e, UNCAUGHT_INSPECT))}`
+  if (view?.head) return `${view.head}\n\n` + withNodeStacks([e], run, () => inspect(e, UNCAUGHT_INSPECT))
+  if (!(e instanceof Error)) return thrownValueBody(e, run, null)
+  const frames = userFrames(e, run)
+  let head = ''
+  const first = String(e.stack ?? '').split('\n').find((l, j) => j > 0 && /^\s+at /.test(l)) ?? ''
+  if (frames.length && FRAME.test(first) && run.lines[frames[0].line - 1] !== undefined) {
+    const f = frames[0]
+    let col = f.col
+    // For an exception thrown in a timer callback, node points at the throw statement; the stack
+    // only says where the error was created, which for `throw new X()` is just after the throw.
+    if (fromTimer) { const m = /throw\s+$/.exec(run.lines[f.line - 1].slice(0, f.col - 1)); if (m) col = m.index + 1 }
+    head = `${run.cmd === 'node' ? 'file:///playground/' : '/playground/'}${run.file}:${f.line}\n${run.lines[f.line - 1]}\n${' '.repeat(col - 1)}^\n\n`
+  }
+  if (!frames.length) {
+    const keys = Object.keys(e).filter((k) => k !== 'stack' && k !== 'message')
+    const props = keys.length ? ' ' + inspect(Object.fromEntries(keys.map((k) => [k, e[k]])), { breakLength: 0 }) : ''
+    return head + errHeader(e) + props
+  }
+  return head + withNodeStacks([e], run, () => inspect(e, UNCAUGHT_INSPECT))
+}
+// node prints an uncaught error with inspect(err, { customInspect: false, depth: max(default, 5) }).
+const UNCAUGHT_INSPECT = { customInspect: false, depth: 5 }
+// V8 writes an error's first stack line when the stack is first read, from its name and message
+// at that moment. Errors whose message is only known after construction (a getter) can end up
+// with just the name here; node shows "Name: message", so that header is used while printing.
+function withFullHeader(e, fn) {
+  const stack = String(e.stack ?? ''), msg = String(e.message ?? '')
+  if (!msg || stack.includes(msg) || stack !== String(e.name)) return fn()
+  const d = Object.getOwnPropertyDescriptor(e, 'stack')
+  try { Object.defineProperty(e, 'stack', { value: `${e.name}: ${msg}`, configurable: true, writable: true, enumerable: false }) } catch { return fn() }
+  try { return fn() } finally { try { if (d) Object.defineProperty(e, 'stack', d); else delete e.stack } catch {} }
+}
+function formatTime(ms) {
+  if (ms >= 60000) { const m = Math.floor(ms / 60000); return `${m}:${((ms - m * 60000) / 1000).toFixed(3).padStart(6, '0')} (m:ss.mmm)` }
+  return ms >= 1000 ? `${(ms / 1000).toFixed(3)}s` : `${ms.toFixed(3)}ms`
+}
+class Con {
+  constructor(box, timing) {
+    this.box = box; this.timing = timing; this.t0 = performance.now(); this.run = null
+    this.indent = ''; this.counts = new Map(); this.timers = new Map()
+    this.pend = { log: '', err: '' }; this.exited = false
+    const say = (kind) => (...a) => this.out(kind, formatArgs(a, this.run))
+    this.api = {
+      log: say('log'), info: say('log'), debug: say('log'), dirxml: say('log'),
+      warn: say('err'), error: say('err'),
+      dir: (v, opts) => this.out('log', withNodeStacks([v], this.run, () => inspect(v, { ...opts, customInspect: opts?.customInspect ?? true }))),
+      group: (...a) => { if (a.length) this.out('log', formatArgs(a, this.run)); this.indent += '  ' },
+      groupCollapsed: (...a) => this.api.group(...a),
+      groupEnd: () => { this.indent = this.indent.slice(2) },
+      count: (label = 'default') => { const n = (this.counts.get(String(label)) ?? 0) + 1; this.counts.set(String(label), n); this.out('log', `${label}: ${n}`) },
+      countReset: (label = 'default') => { if (this.counts.has(String(label))) this.counts.set(String(label), 0); else this.out('err', `Count for '${label}' does not exist`) },
+      time: (label = 'default') => { if (this.timers.has(String(label))) this.out('err', `(node) Warning: Label '${label}' already exists for console.time()`); else this.timers.set(String(label), performance.now()) },
+      timeLog: (label = 'default', ...a) => { const t = this.timers.get(String(label)); if (t == null) return this.out('err', `(node) Warning: No such label '${label}' for console.timeLog()`); this.out('log', `${label}: ${formatTime(performance.now() - t)}${a.length ? ' ' + formatArgs(a, this.run) : ''}`) },
+      timeEnd: (label = 'default') => { const t = this.timers.get(String(label)); if (t == null) return this.out('err', `(node) Warning: No such label '${label}' for console.timeEnd()`); this.timers.delete(String(label)); this.out('log', `${label}: ${formatTime(performance.now() - t)}`) },
+      assert: (cond, ...a) => { if (!cond) this.out('err', a.length ? `Assertion failed: ${formatArgs(a, this.run)}` : 'Assertion failed') },
+      trace: (...a) => { const e = new Error(); this.out('err', [`Trace${a.length ? ': ' + formatArgs(a, this.run) : ''}`, ...(this.run ? userFrames(e, this.run).map((f) => nodeFrame(f, this.run)) : [])].join('\n')) },
+      clear: () => this.reset(),
+      table: () => this.out('err', "Playground: console.table isn't simulated here. Use console.log instead."),
+    }
+  }
+  reset() { this.box.innerHTML = ''; this.t0 = performance.now(); this.indent = ''; this.counts.clear(); this.timers.clear(); this.pend = { log: '', err: '' }; this.exited = false }
+  // process.stdout.write / process.stderr.write: text without a newline waits for the rest of its line.
+  write(kind, s) {
+    if (this.exited) return
+    const parts = (this.pend[kind] + s).split('\n')
+    this.pend[kind] = ''
+    const last = parts.pop()
+    for (const p of parts) this.out(kind, p)
+    this.pend[kind] = last
+  }
+  flush() { for (const k of ['log', 'err']) if (this.pend[k]) { const t = this.pend[k]; this.pend[k] = ''; this.out(k, t) } }
+  mark() { this.t0 = performance.now() }
+  out(kind, text, ts = this.timing) {
+    if (kind === 'log' || kind === 'err') {
+      if (this.exited) return
+      if (this.pend[kind]) { text = this.pend[kind] + text; this.pend[kind] = '' }
+    }
+    const row = el('div', 'ln ln-' + kind)
+    if (ts) row.append(el('span', 'ts', ((performance.now() - this.t0) / 1000).toFixed(1) + 's'))
+    const m = el('span'); m.textContent = this.indent ? text.replace(/^/gm, this.indent) : text
+    row.append(m); this.box.append(row); this.box.scrollTop = this.box.scrollHeight
+  }
+  // What tsc printed, with its colours.
+  ansi(text) {
+    const row = el('div', 'ln ln-tsc'), m = el('span')
+    m.innerHTML = ansiToHtml(text)
+    row.append(m); this.box.append(row); this.box.scrollTop = this.box.scrollHeight
+  }
+  // A remark from the page, not something a tool printed.
+  note(text) { this.out('note', text, false) }
+  log(text) { this.out('log', text) }
+  info(text) { this.out('info', text) }
+  err(text) { this.out('err', text) }
+  raw(text, kind = 'log') { this.out(kind, text, false) }
+}
+// Anything a library writes to the global console (instead of the console a lesson passes in)
+// goes to the pane of the program that is running. With several programs running at once
+// there is no way to tell whose output it is, so it stays in the browser's developer console.
+const activeRuns = new Set()
+const realConsole = {}
+{
+  const real = realConsole
+  for (const k of ['log', 'info', 'debug', 'warn', 'error', 'dir', 'dirxml', 'group', 'groupCollapsed', 'groupEnd', 'count', 'countReset', 'time', 'timeLog', 'timeEnd', 'assert', 'trace']) {
+    real[k] = console[k].bind(console)
+    console[k] = (...a) => (activeRuns.size === 1 ? [...activeRuns][0].api[k](...a) : real[k](...a))
+  }
+}
+
+// ================================================================ JS runner
+const AsyncFunction = (async function () {}).constructor
+// Files run as ES modules under node and tsx, so the code runs in strict mode. The directive sits
+// on the first line, so only columns on line 1 shift (see STRICT.length in userFrames).
+const STRICT = '"use strict";'
+let runSeq = 0
+async function runJS(code, globals, tag) {
+  const fn = new AsyncFunction(...Object.keys(globals), STRICT + code + (tag ? `\n//# sourceURL=${tag}` : ''))
+  // No await here: code resumed after a top-level await must not appear to be called by runJS.
+  return fn(...Object.values(globals)).catch((e) => { throw nodeifyError(e, shadowByTag.get(tag)) })
+}
+
+// ================================================================ Node's globals and module scope
+// The files run as ES modules (the project's package.json says "type": "module"). Browser-only
+// globals (window, document, alert…) don't exist in Node, and CommonJS names (require,
+// __dirname…) don't exist in an ES module, so using them must fail the way Node fails. They are
+// declared at the very end of the program's scope, after a `return`, so they are never initialised
+// and any use throws a ReferenceError, which is reworded to Node's "X is not defined". `typeof X`
+// is replaced by "undefined", as in Node. Names the program declares itself are left alone.
+const BROWSER_ONLY = ['window', 'document', 'location', 'history', 'alert', 'prompt', 'confirm', 'print', 'open', 'close', 'stop', 'find', 'focus', 'blur', 'scroll', 'scrollTo', 'scrollBy', 'moveTo', 'resizeTo', 'getComputedStyle', 'matchMedia', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'localStorage', 'sessionStorage', 'indexedDB', 'XMLHttpRequest', 'self', 'name', 'status', 'parent', 'origin', 'opener', 'frames', 'event', 'screen', 'external', 'HTMLElement', 'Element', 'Node', 'Image', 'Audio', 'Option', 'Worker', 'SharedWorker', 'Notification', 'customElements', 'caches']
+const CJS_NAMES = ['require', 'module', 'exports', '__filename', '__dirname']
+const shadowByTag = new Map()
+const FUNCTION_NODES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'])
+function walkAst(node, depth, visit, parent = null, key = null) {
+  visit(node, depth, parent, key)
+  const d = FUNCTION_NODES.has(node.type) ? depth + 1 : depth
+  for (const k in node) {
+    if (k === 'loc') continue
+    const v = node[k]
+    if (Array.isArray(v)) { for (const c of v) if (c && typeof c.type === 'string') walkAst(c, d, visit, node, k) }
+    else if (v && typeof v.type === 'string') walkAst(v, d, visit, node, k)
+  }
+}
+// Whether an Identifier is read as a variable (rather than being a property name, a label,
+// or something assigned to).
+function isPlainRead(parent, key) {
+  if (!parent) return true
+  switch (parent.type) {
+    case 'MemberExpression': return key !== 'property' || parent.computed
+    case 'Property': return !parent.shorthand && (key !== 'key' || parent.computed)
+    case 'MethodDefinition': case 'PropertyDefinition': return key !== 'key' || parent.computed
+    case 'LabeledStatement': case 'BreakStatement': case 'ContinueStatement': return false
+    case 'AssignmentExpression': return key !== 'left'
+    case 'UpdateExpression': return false
+    case 'UnaryExpression': return parent.operator !== 'typeof' && parent.operator !== 'delete'
+    case 'ForInStatement': case 'ForOfStatement': return key !== 'left'
+    case 'ArrayPattern': case 'ObjectPattern': case 'RestElement': case 'AssignmentPattern': return false
+    case 'VariableDeclarator': return key !== 'id'
+    case 'CatchClause': return key !== 'param'
+    case 'FunctionDeclaration': case 'FunctionExpression': case 'ArrowFunctionExpression': return key === 'body'
+    case 'ClassDeclaration': case 'ClassExpression': return key !== 'id'
+    default: return true
+  }
+}
+function patternNames(p, out) {
+  if (!p) return
+  if (p.type === 'Identifier') out.add(p.name)
+  else if (p.type === 'ObjectPattern') p.properties.forEach((q) => patternNames(q.type === 'RestElement' ? q.argument : q.value, out))
+  else if (p.type === 'ArrayPattern') p.elements.forEach((e) => patternNames(e, out))
+  else if (p.type === 'RestElement') patternNames(p.argument, out)
+  else if (p.type === 'AssignmentPattern') patternNames(p.left, out)
+}
+// Returns the program to run plus what Node would know about it: whether it uses top-level await
+// (which changes how Node words errors about CommonJS names) and which names it lacks.
+// `tool` is 'node' or 'tsx'. Under tsx, an ES module without top-level await still gets
+// `module` and `exports` objects (tsx's own compatibility shim), but not require or __dirname.
+async function nodeScope(js, tool) {
+  const none = { js, shadow: new Set(), tla: false, helpers: {} }
+  const A = await loadAcorn()
+  if (!A) return none
+  let ast
+  try { ast = A.parse(js, { ecmaVersion: 'latest', sourceType: 'script', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true }) }
+  catch { return none }
+  const declared = new Set(), typeofs = [], idents = [], used = new Set()
+  let tla = false
+  walkAst(ast, 0, (n, depth, parent, key) => {
+    if (n.type === 'Identifier') { used.add(n.name); idents.push({ n, read: isPlainRead(parent, key) }) }
+    if (n.type === 'VariableDeclarator') patternNames(n.id, declared)
+    else if (FUNCTION_NODES.has(n.type)) { if (n.id) declared.add(n.id.name); n.params.forEach((q) => patternNames(q, declared)) }
+    else if (n.type === 'ClassDeclaration' || n.type === 'ClassExpression') { if (n.id) declared.add(n.id.name) }
+    else if (n.type === 'CatchClause') patternNames(n.param, declared)
+    else if (n.type === 'UnaryExpression' && n.operator === 'typeof' && n.argument.type === 'Identifier') typeofs.push(n)
+    if (depth === 0 && (n.type === 'AwaitExpression' || (n.type === 'ForOfStatement' && n.await))) tla = true
+  })
+  const cjs = tool === 'tsx' && !tla ? ['require', '__filename', '__dirname'] : CJS_NAMES
+  const shadow = new Set([...BROWSER_ONLY, ...cjs].filter((n) => !declared.has(n)))
+  // A plain read of a missing name becomes a call to a helper that throws Node's own
+  // ReferenceError, padded to the same length so columns don't move: `window.x` → `$0()  .x`.
+  const pool = [...'0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => '$' + c).filter((h) => !used.has(h))
+  const helperOf = new Map(), helpers = {}
+  const edits = []
+  for (const t of typeofs) if (shadow.has(t.argument.name)) {
+    const orig = js.slice(t.start, t.end)
+    // Same length and line breaks, so line and column numbers in error messages don't move.
+    const head = orig.slice(0, 11), rest = orig.slice(11)
+    edits.push({ start: t.start, end: t.end, text: '"undefined"' + '\n'.repeat((head.match(/\n/g) || []).length) + rest.replace(/[^\n]/g, ' ') })
+  }
+  for (const { n, read } of idents) {
+    if (!read || !shadow.has(n.name) || edits.some((e) => n.start >= e.start && n.end <= e.end)) continue
+    if (!helperOf.has(n.name)) {
+      const h = pool.shift()
+      if (!h) continue
+      helperOf.set(n.name, h)
+      const name = n.name
+      // The stack starts at the program's own line, as if the name itself had failed.
+      const helper = () => { const e = new ReferenceError(`${name} is not defined`); Error.captureStackTrace?.(e, helper); throw e }
+      helpers[h] = helper
+    }
+    const call = helperOf.get(n.name) + '()'
+    edits.push({ start: n.start, end: n.end, text: call + ' '.repeat(n.end - n.start - call.length) })
+  }
+  let out = js
+  for (const e of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.text + out.slice(e.end)
+  // Anything else (an assignment like `window = 1`, a shorthand `{ window }`) meets a declaration
+  // that is never initialised, which throws a ReferenceError reworded to Node's message.
+  if (shadow.size) out += `\n;return;let ${[...shadow].join(', ')};`
+  return { js: out, shadow, tla, helpers }
+}
+function rewordError(e, msg) {
+  const old = String(e.message), stack = String(e.stack ?? '')
+  try { Object.defineProperty(e, 'message', { value: msg, writable: true, configurable: true, enumerable: false }) } catch {}
+  try { Object.defineProperty(e, 'stack', { value: stack.replace(`${e.name}: ${old}`, `${e.name}: ${msg}`), writable: true, configurable: true, enumerable: false }) } catch {}
+}
+// A use of a name Node doesn't have: V8 reports the never-initialised declaration; Node says
+// "X is not defined".
+function nodeifyError(e, shadow) {
+  if (!(e instanceof ReferenceError) || !shadow?.size) return e
+  const m = /^Cannot access '([^']+)' before initialization$/.exec(String(e.message))
+  if (m && shadow.has(m[1])) rewordError(e, `${m[1]} is not defined`)
+  return e
+}
+// When such an error about a CommonJS name reaches the top level, Node explains it further.
+const AMBIGUOUS_FIX = {
+  __dirname: 'use import.meta.dirname instead', __filename: 'use import.meta.filename instead',
+  require: 'replace require() with import',
+  module: 'use export instead of module.exports/exports', exports: 'use export instead of module.exports/exports',
+}
+function explainModuleScope(e, run) {
+  if (!(e instanceof ReferenceError) || !run?.shadow) return
+  const m = /^(\S+) is not defined$/.exec(String(e.message))
+  if (!m || !CJS_NAMES.includes(m[1]) || !run.shadow.has(m[1])) return
+  const n = m[1]
+  if (run.tla) {
+    rewordError(e, `Cannot determine intended module format because both '${n}' and top-level await are present. If the code is intended to be CommonJS, wrap await in an async function. If the code is intended to be an ES module, ${AMBIGUOUS_FIX[n]}.`)
+    e.code = 'ERR_AMBIGUOUS_MODULE_SYNTAX'
+    return
+  }
+  let msg = `${n} is not defined in ES module scope${n === 'require' ? ', you can use import instead' : ''}`
+  if (run.cmd === 'node') msg += `\nThis file is being treated as an ES module because it has a '.js' file extension and '/playground/package.json' contains "type": "module". To treat it as a CommonJS script, rename it to use the '.cjs' file extension.`
+  rewordError(e, msg)
+}
+
+// A program ended by process.exit(). Node prints nothing for it.
+class ProcessExit { constructor(code) { this.code = code } }
+const notSimulated = (what) => new PlaygroundNote(`${what} isn't simulated on this page.`)
+// An object that answers for the properties this page models and gives a playground note for
+// any other property, instead of quietly returning undefined. Listing or printing it whole
+// (console.log(process)) also gets a note: Node's real object has far more in it.
+function modelled(target, label) {
+  return new Proxy(target, {
+    get(t, k, r) {
+      if (typeof k === 'symbol' || k in t) return Reflect.get(t, k, r)
+      throw notSimulated(`${label}.${k}`)
+    },
+    ownKeys() { throw notSimulated(`Printing or listing all of ${label}`) },
+  })
+}
+const NODE_EXEC = '/usr/bin/node'
+function nodeWriteChunk(chunk) {
+  if (typeof chunk === 'string') return chunk
+  if (chunk instanceof Uint8Array) return new TextDecoder().decode(chunk)
+  const got = chunk == null ? String(chunk) : typeof chunk === 'object' || typeof chunk === 'function'
+    ? `an instance of ${chunk.constructor?.name ?? 'Object'}` : `type ${typeof chunk} (${inspect(chunk)})`
+  const site = new Error()
+  const e = new TypeError(`The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received ${got}`)
+  e.code = 'ERR_INVALID_ARG_TYPE'
+  try { Object.defineProperty(e, 'stack', { value: String(e.stack).replace(/^TypeError:/, 'TypeError [ERR_INVALID_ARG_TYPE]:'), configurable: true, writable: true }) } catch {}
+  throw asNodeError(e, { site, head: 'node:internal/streams/writable:484\n      throw new ERR_INVALID_ARG_TYPE(\n            ^', frames: ['_write (node:internal/streams/writable:484:13)', 'Writable.write (node:internal/streams/writable:512:10)'] })
+}
+// Node's `process`, for the parts a short program uses. `life.exit()` ends the program.
+function makeProcess(run, con, life) {
+  const t0 = performance.now()
+  let exitCode
+  const env = new Proxy({ HOME: '/home/user', USER: 'user', PATH: '/usr/local/bin:/usr/bin:/bin', PWD: '/playground', SHELL: '/bin/bash', LANG: 'C.UTF-8', TERM: 'xterm-256color' }, {
+    set(t, k, v) { if (typeof k !== 'symbol') t[k] = String(v); return true },
+    ownKeys() { throw notSimulated('Listing process.env') },
+  })
+  const stream = (kind, fd) => modelled({ fd, isTTY: true, columns: 80, rows: 24, write(chunk) { con.write(kind, nodeWriteChunk(chunk)); return true } }, kind === 'log' ? 'process.stdout' : 'process.stderr')
+  const ns = () => BigInt(Math.round((performance.now() + 1e7) * 1e6))
+  const hrtime = (prev) => {
+    let n = ns()
+    if (Array.isArray(prev)) n -= BigInt(prev[0]) * 1000000000n + BigInt(prev[1])
+    return [Number(n / 1000000000n), Number(n % 1000000000n)]
+  }
+  hrtime.bigint = ns
+  const target = {
+    version: NODE_VERSION, platform: 'linux', arch: 'x64', title: 'node', pid: 4242, ppid: 4241,
+    argv: [NODE_EXEC, `/playground/${run.file}`], argv0: 'node', execArgv: [], execPath: NODE_EXEC,
+    env, stdout: stream('log', 1), stderr: stream('err', 2),
+    cwd: () => '/playground',
+    uptime: () => (performance.now() - t0) / 1000 + 0.03,
+    hrtime,
+    nextTick: () => { throw notSimulated('process.nextTick (its order relative to promise callbacks)') },
+    exit(code) {
+      if (code !== undefined) exitCode = code
+      life.exit()
+      throw new ProcessExit(exitCode)
+    },
+    get exitCode() { return exitCode },
+    set exitCode(v) { exitCode = v },
+  }
+  return modelled(target, 'process')
+}
+const BufferStub = new Proxy(function Buffer() {}, {
+  get(t, k, r) { if (typeof k === 'symbol' || k === 'name' || k === 'length' || k === 'prototype') return Reflect.get(t, k, r); throw notSimulated('Buffer') },
+  ownKeys() { throw notSimulated('Buffer') },
+  apply() { throw notSimulated('Buffer') },
+  construct() { throw notSimulated('Buffer') },
+})
+// Everything Node puts in scope for a program that the browser doesn't (or has differently).
+function nodeGlobals(run, con, T, life, tool, tla) {
+  const g = { process: makeProcess(run, con, life), Buffer: BufferStub, global: globalThis, setImmediate: T.api.setImmediate, clearImmediate: T.api.clearImmediate }
+  if (tool === 'tsx' && !tla) { const exports = {}; Object.assign(g, { exports, module: { exports } }) }
+  return g
+}
+
+// ================================================================ unhandled promise rejections
+// node ends a program as soon as a promise rejects with nobody handling it, and prints the error.
+// Every JavaScript and TypeScript run registers here; a rejection is matched to the run whose code
+// created the error (its stack frames carry the run's sourceURL), or to the only run going on.
+const jsRuns = new Set()
+// An exception thrown by a timer callback. `loc` is where the browser says it was thrown.
+class TimerThrow { constructor(value, loc) { this.value = value; this.loc = loc } }
+window.addEventListener('error', (ev) => {
+  const runs = [...jsRuns]
+  if (!runs.length) return
+  const target = runs.find((r) => ev.filename === r.tag) ?? (runs.length === 1 ? runs[0] : null)
+  if (!target) return
+  ev.preventDefault()
+  if (ev.error instanceof ProcessExit) return
+  nodeifyError(ev.error, shadowByTag.get(target.tag))
+  let loc = null
+  if (ev.filename === target.tag && ev.lineno > 2) {
+    const line = ev.lineno - 2
+    loc = { line, col: line === 1 ? ev.colno - STRICT.length : ev.colno }
+  }
+  target.end(new TimerThrow(ev.error, loc))
+})
+window.addEventListener('unhandledrejection', (ev) => {
+  const runs = [...jsRuns]
+  if (!runs.length) return
+  if (ev.reason instanceof ProcessExit) { ev.preventDefault(); return }
+  const stack = ev.reason instanceof Error ? String(ev.reason.stack ?? '') : ''
+  const target = runs.find((r) => stack.includes(`(${r.tag}:`) || stack.includes(` ${r.tag}:`)) ?? (runs.length === 1 ? runs[0] : null)
+  if (!target) return
+  ev.preventDefault()
+  nodeifyError(ev.reason, shadowByTag.get(target.tag))
+  target.end(unhandledRejection(ev.reason))
+})
+// V8's side-effect-free description of a value, which node puts in its message.
+function nodeReasonString(v) {
+  if (typeof v === 'symbol') return v.toString()
+  if (typeof v === 'function') return Function.prototype.toString.call(v)
+  if (v === null || typeof v !== 'object') return String(v)
+  if (Array.isArray(v)) return '[object Array]'
+  const ctor = typeof v.constructor === 'function' ? v.constructor.name : ''
+  if (!ctor || v.toString !== Object.prototype.toString) return Object.prototype.toString.call(v)
+  return `#<${ctor}>`
+}
+// Errors are printed like any uncaught exception; other values get node's UnhandledPromiseRejection.
+// An error a promise rejected with that nobody handled. node prints it like an uncaught exception,
+// except that an error without stack frames is shown below node's promise-rejection line.
+class RejectionThrow { constructor(value) { this.value = value } }
+const PROMISE_HEAD = 'node:internal/process/promises:394\n    triggerUncaughtException(err, true /* fromPromise */);\n    ^'
+function unhandledRejection(reason) {
+  if (reason instanceof Error) return new RejectionThrow(reason)
+  return new ToolOutput(`node:internal/process/promises:392
+      new UnhandledPromiseRejection(reason);
+      ^
+
+UnhandledPromiseRejection: This error originated either by throwing inside of an async function without a catch block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason "${nodeReasonString(reason)}".
+    at throwUnhandledRejectionsMode (node:internal/process/promises:392:7)
+    at processPromiseRejections (node:internal/process/promises:475:17)
+    at process.processTicksAndRejections (node:internal/process/task_queues:106:37) {
+  code: 'ERR_UNHANDLED_REJECTION'
+}${NODE_TRAILER}`)
+}
+// Runs a JavaScript or TypeScript program until it finishes like node would: its top-level code,
+// then its pending timers, then one more turn so unhandled rejections are noticed.
+// A rejection nobody handles ends the program at once.
+// `life.exit` (process.exit) ends the program at once; nothing more runs or prints, and
+// `life.stop(note)` ends it with a playground note.
+async function runNodeProgram(start, T, onNote, inFlight = () => false, life = {}) {
+  const tag = `playground-run-${++runSeq}.js`
+  let fail
+  const fatal = new Promise((_, reject) => { fail = reject })
+  fatal.catch(() => {})
+  const entry = { tag, end: (error) => { T.fail(error); fail(error) } }
+  life.exit = () => { life.onExit?.(); entry.end(new ProcessExit()) }
+  life.stop = (note) => entry.end(note)
+  jsRuns.add(entry)
+  try {
+    await Promise.race([start(tag), fatal])
+    await Promise.race([T.idle(onNote), fatal])
+    while (inFlight()) {
+      await Promise.race([new Promise((r) => setTimeout(r, 20)), fatal])
+      await Promise.race([T.idle(onNote), fatal])
+    }
+    const turn = () => new Promise((r) => setTimeout(r, 0))
+    await Promise.race([turn().then(turn), fatal])
+  } catch (e) { if (!(e instanceof ProcessExit)) throw e }
+  finally { jsRuns.delete(entry); shadowByTag.delete(tag) }
+}
+
+// ================================================================ what node and tsx print for errors
+const NODE_VERSION = 'v24.22.3'
+const NODE_TRAILER = `\n\nNode.js ${NODE_VERSION}`
+// node's frames below the script's own top-level code, when it threw synchronously.
+const NODE_MODULE_TAIL = [
+  '    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)',
+  '    at async node:internal/modules/esm/loader:647:26',
+  '    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)',
+]
+// node's frames below a setTimeout/setInterval callback.
+const NODE_TIMER_TAIL = [
+  '    at listOnTimeout (node:internal/timers:685:17)',
+  '    at process.processTimers (node:internal/timers:618:7)',
+]
+// node's frames below a setImmediate callback.
+const NODE_IMMEDIATE_TAIL = ['    at process.processImmediate (node:internal/timers:574:21)']
+// Timers behave like node's event loop: a program ends only when its pending timers have run,
+// and an exception thrown in a timer callback ends it as an uncaught exception. Callbacks run
+// through a function named __nodeTimer so their stack frames can be shown as node shows them.
+// The exception isn't caught here: the browser reports it to the page's error handler together
+// with where it was thrown, which node prints (see TimerThrow).
+const INTERVAL_LIMIT_MS = 15000
+function makeNodeTimers() {
+  const live = new Map()   // browser handle -> 'timeout' | 'interval'
+  let failed = false, error
+  const stop = () => { for (const [h, kind] of live) (kind === 'interval' ? clearInterval : clearTimeout)(h); live.clear() }
+  const fail = (e) => { if (failed) return; failed = true; error = e; stop() }
+  // node validates the callback in node:timers and names the function that rejected it.
+  const check = (cb, fn, line) => {
+    if (typeof cb === 'function') return
+    const site = new Error()
+    const e = new TypeError(`The "callback" argument must be of type function. Received ${cb == null ? cb : `type ${typeof cb} (${inspect(cb)})`}`)
+    e.code = 'ERR_INVALID_ARG_TYPE'
+    try { Object.defineProperty(e, 'stack', { value: String(e.stack).replace(/^TypeError:/, 'TypeError [ERR_INVALID_ARG_TYPE]:'), configurable: true, writable: true }) } catch {}
+    throw asNodeError(e, { site, head: `node:timers:${line}\n  validateFunction(callback, 'callback');\n  ^`, frames: [`${fn} (node:timers:${line}:3)`] })
+  }
+  const api = {
+    setTimeout(cb, ms, ...args) {
+      check(cb, 'setTimeout', 124)
+      const h = setTimeout(function __nodeTimer() { live.delete(h); if (failed) return; cb(...args) }, ms)
+      live.set(h, 'timeout'); return h
+    },
+    setInterval(cb, ms, ...args) {
+      check(cb, 'setInterval', 168)
+      const h = setInterval(function __nodeTimer() { if (failed) return; cb(...args) }, ms)
+      live.set(h, 'interval'); return h
+    },
+    setImmediate(cb, ...args) {
+      check(cb, 'setImmediate', 216)
+      const h = setTimeout(function __nodeImmediate() { live.delete(h); if (failed) return; cb(...args) }, 0)
+      live.set(h, 'immediate'); return h
+    },
+    clearImmediate(h) { clearTimeout(h); if (live.get(h) === 'immediate') live.delete(h) },
+    clearTimeout(h) { clearTimeout(h); if (live.get(h) === 'timeout') live.delete(h) },
+    clearInterval(h) { clearInterval(h); if (live.get(h) === 'interval') live.delete(h) },
+  }
+  return {
+    api, stop, fail,
+    async idle(onNote) {
+      const start = performance.now()
+      while (!failed && live.size) {
+        if ([...live.values()].every((k) => k === 'interval') && performance.now() - start > INTERVAL_LIMIT_MS) {
+          stop(); onNote(`a setInterval timer was still running after ${INTERVAL_LIMIT_MS / 1000} seconds. node would keep running until clearInterval is called; this page stopped the program.`)
+          break
+        }
+        await new Promise((r) => setTimeout(r, 20))
+      }
+      if (failed) throw error
+    },
+  }
+}
+// node's frames when an ES module can't be parsed (it prints its first 10 frames).
+const NODE_PARSE_FRAMES = [
+  'compileSourceTextModule (node:internal/modules/esm/utils:319:16)',
+  'ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:89:18)',
+  '#translate (node:internal/modules/esm/loader:438:20)',
+  'afterLoad (node:internal/modules/esm/loader:506:29)',
+  'ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:511:12)',
+  '#getOrCreateModuleJobAfterResolve (node:internal/modules/esm/loader:564:36)',
+  'afterResolve (node:internal/modules/esm/loader:611:52)',
+  'ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:617:12)',
+  'node:internal/modules/esm/loader:636:32',
+  'TracingChannel.tracePromise (node:diagnostics_channel:370:14)',
+].map((f) => '    at ' + f)
+// tsx compiles with esbuild; when esbuild rejects a file, tsx prints esbuild's TransformError.
+const TSX_TRANSFORM_FRAMES = [
+  'failureErrorWithLog (/playground/node_modules/esbuild/lib/main.js:1752:15)',
+  '/playground/node_modules/esbuild/lib/main.js:1019:50',
+  'responseCallbacks.<computed> (/playground/node_modules/esbuild/lib/main.js:886:9)',
+  'handleIncomingPacket (/playground/node_modules/esbuild/lib/main.js:941:12)',
+  'Socket.readFromStdout (/playground/node_modules/esbuild/lib/main.js:864:7)',
+  'Socket.emit (node:events:514:28)',
+  'addChunk (node:internal/streams/readable:569:12)',
+  'readableAddChunkPushByteMode (node:internal/streams/readable:520:3)',
+  'Readable.push (node:internal/streams/readable:400:5)',
+  'Pipe.onStreamRead (node:internal/stream_base_commons:194:23)',
+].map((f) => '    at ' + f)
+// Errors that come from inside node (its fetch implementation) carry what node prints for them:
+// the internal source line it points at, its internal frames, and where the script called in.
+const nodeViews = new WeakMap()
+const RUN_MAIN_HEAD = 'node:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^'
+function asNodeError(e, view) {
+  nodeViews.set(e, view)
+  // node's fetch rejects with errors whose stack has no frames, printed as [TypeError: ...]
+  if (view.stackless) { try { Object.defineProperty(e, 'stack', { value: `${e.name}: ${e.message}`, configurable: true, writable: true, enumerable: false }) } catch {} }
+  return e
+}
+// Text a tool printed that should be shown exactly as is.
+class ToolOutput extends Error { constructor(text) { super('tool output'); this.text = text } }
+
+let acornP = null
+const loadAcorn = () => acornP ||= import('https://esm.sh/acorn@8.15.0').catch(() => { acornP = null; return null })
+// What `node file.js` prints when the file isn't valid module code: V8's own message (taken from
+// the browser's V8 by importing the source as a module that throws before running anything),
+// placed at the position a JavaScript parser reports.
+async function nodeParseError(src, file) {
+  const text = src.endsWith('\n') ? src : src + '\n'
+  const A = await loadAcorn()
+  let loc = null, pos = 0, acornMsg = null
+  try { A?.parse(text, { ecmaVersion: 'latest', sourceType: 'module', locations: true }) }
+  catch (e) { loc = e.loc; pos = e.pos; acornMsg = String(e.message).replace(/ \(\d+:\d+\)$/, '') }
+  if (A && !loc) return null
+  let msg = null
+  try { await import('data:text/javascript;charset=utf-8,' + encodeURIComponent('throw 0;' + text)) }
+  catch (e) { if (e instanceof SyntaxError) msg = e.message }
+  if (!msg && !loc) return null
+  msg ||= acornMsg
+  const head = loc
+    ? `file:///playground/${file}:${loc.line}\n${text.split('\n')[loc.line - 1] ?? ''}\n${pos >= text.length - 1 && !text.slice(pos).trim() ? '' : ' '.repeat(loc.column) + '^'}\n\n`
+    : ''
+  return new ToolOutput(`${head}SyntaxError: ${msg}\n${NODE_PARSE_FRAMES.join('\n')}${NODE_TRAILER}`)
+}
+let esbuildP = null, esbuildReady = false
+const ESBUILD = 'https://cdn.jsdelivr.net/npm/esbuild-wasm@0.28.2/'
+const loadEsbuild = () => esbuildP ||= import(ESBUILD + 'esm/browser.min.js')
+  .then(async (m) => { await m.initialize({ wasmURL: ESBUILD + 'esbuild.wasm' }); esbuildReady = true; return m })
+  .catch(() => { esbuildP = null; return null })
+// When esbuild rejects a file, tsx prints esbuild's TransformError.
+function esbuildFailure(e) {
+  const errors = e?.errors ?? []
+  if (!errors.length) return null
+  const lines = errors.slice(0, 6).map((x, i) => i === 5 ? '\n...' : x.location
+    ? `\n${x.location.file}:${x.location.line}:${x.location.column}: ERROR: ${x.text}` : `\nerror: ${x.text}`)
+  const msg = `Transform failed with ${errors.length} error${errors.length < 2 ? '' : 's'}:${lines.join('')}`
+  return new ToolOutput(`node:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^\n\nError: ${msg}\n${TSX_TRANSFORM_FRAMES.join('\n')} {\n  name: 'TransformError'\n}${NODE_TRAILER}`)
+}
+
+// ================================================================ ES modules in the playground
+// Rewrites `import ... from "x"` into checked lookups and `export` statements into plain
+// declarations, keeping line numbers stable. A missing named export fails like real ESM.
+function rewriteModules(code) {
+  code = code.replace(/^[ \t]*import\s+([\s\S]*?)\s+from\s+(["'])([^"']+)\2\s*;?/gm, (all, clause, _q, spec) => {
+    const lines = all.split('\n').length - 1
+    const parts = [], s = JSON.stringify(spec)
+    clause = clause.trim()
+    const ns = /^\*\s+as\s+([A-Za-z_$][\w$]*)$/.exec(clause)
+    if (ns) parts.push(`const ${ns[1]} = __mod(${s});`)
+    else {
+      const m = /^(?:([A-Za-z_$][\w$]*)\s*,?\s*)?(?:\{([\s\S]*)\})?$/.exec(clause)
+      if (!m) throw new SyntaxError(`Unsupported import syntax: import ${clause} from "${spec}"`)
+      if (m[1]) parts.push(`const ${m[1]} = __named(${s}, ["default"]).default;`)
+      if (m[2] !== undefined) {
+        const imported = [], binds = []
+        for (const x of m[2].split(',').map((x) => x.trim()).filter(Boolean)) {
+          const r = /^(?:type\s+)?([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(x)
+          if (!r) throw new SyntaxError(`Unsupported import name: ${x}`)
+          imported.push(r[1]); binds.push(r[2] ? `${r[1]}: ${r[2]}` : r[1])
+        }
+        if (binds.length) parts.push(`const { ${binds.join(', ')} } = __named(${s}, ${JSON.stringify(imported)});`)
+      }
+    }
+    return parts.join(' ') + '\n'.repeat(lines)
+  })
+  code = code.replace(/^[ \t]*import\s+(["'])([^"']+)\1\s*;?/gm, (_a, _q, spec) => `__mod(${JSON.stringify(spec)});`)
+  code = code.replace(/^([ \t]*)export\s+default\s+/gm, '$1__exports.default = ')
+  code = code.replace(/^([ \t]*)export\s+(?=(?:const|let|var|function|async\s+function|class)\b)/gm, '$1')
+  code = code.replace(/^[ \t]*export\s*\{[^}]*\}\s*;?[ \t]*$/gm, '')
+  return code
+}
+// Module-only syntax this page can't run inside a function.
+function noteUnsupportedSyntax(code) {
+  if (/\bimport\.meta\b/.test(code)) throw new PlaygroundNote("import.meta isn't simulated on this page.")
+}
+// The JavaScript columns run plain node. Their imports aren't simulated.
+const jsModules = {
+  mod: (spec) => { throw new PlaygroundNote(`Importing "${spec}" isn't simulated in the JavaScript columns. The lessons only use built-in globals like console.`) },
+  named: (spec) => jsModules.mod(spec),
+}
+async function prepareJS(code, file) {
+  noteUnsupportedSyntax(code)
+  const err = await nodeParseError(code, file)
+  if (err) throw err
+  return rewriteModules(code)
+}
+
+// A run that couldn't start because something failed to load. Printed as a plain line.
+class LoadError extends Error {}
+// There is no network on this page. A program that calls fetch stops with a note, since
+// everything after it would run differently from real life.
+const noFetch = (life) => () => {
+  life.stop(new PlaygroundNote("fetch isn't simulated on this page. The lessons don't use the network."))
+  return new Promise(() => {})
+}
+
+// ================================================================ tsc, the real one
+// TypeScript 7 (the Go version) has no build that runs in a browser, so the page runs
+// TypeScript 6.0.3, the last JavaScript version. The `tsc` command is TypeScript's own
+// executeCommandLine, the function the tsc binary calls, run against an in-memory folder:
+//   /playground/tsconfig.json, /playground/package.json, /playground/<file>
+//   /playground/node_modules/@types/node, /playground/node_modules/undici-types
+//   /playground/node_modules/typescript/lib/lib.*.d.ts
+// so every error, code frame and "Found N errors" line is printed by tsc itself.
+const TS_VERSION = '6.0.3', TYPES_NODE = '24.19.4', UNDICI_TYPES = '7.24.6'
+const CDN = 'https://cdn.jsdelivr.net/npm/'
+const TS_LIB_DIR = '/playground/node_modules/typescript/lib'
+const TSCONFIG = document.getElementById('cfg-tsconfig').textContent + '\n'
+const PACKAGE_JSON = document.getElementById('cfg-package').textContent + '\n'
+async function fetchText(url) {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`)
+  return r.text()
+}
+// Everything tsc reads besides the project's own files: the standard library declarations it
+// needs (the libs named in tsconfig, and every lib those and @types/node reference), and all of
+// @types/node with its dependency undici-types. @types/node's ts5.6 and ts5.7 folders are only
+// used by TypeScript 5.7 and older (its typesVersions), so they aren't fetched.
+async function loadTscFiles(tsReady) {
+  const files = new Map()
+  const list = async (pkg) => JSON.parse(await fetchText(`https://data.jsdelivr.com/v1/packages/npm/${pkg}?structure=flat`)).files.map((f) => f.name)
+  const pkgFiles = async (pkg, dir) => {
+    const names = (await list(pkg)).filter((n) => (n.endsWith('.d.ts') && !/^\/ts\d/.test(n)) || n === '/package.json')
+    await Promise.all(names.map(async (n) => files.set(dir + n, await fetchText(CDN + pkg + n))))
+  }
+  await Promise.all([
+    pkgFiles(`@types/node@${TYPES_NODE}`, '/playground/node_modules/@types/node'),
+    pkgFiles(`undici-types@${UNDICI_TYPES}`, '/playground/node_modules/undici-types'),
+  ])
+  const ts = await tsReady
+  const refs = (text) => [...text.matchAll(/^\/\/\/\s*<reference\s+lib\s*=\s*["']([^"']+)["']/gm)].map((m) => m[1].toLowerCase())
+  const seen = new Set()
+  let todo = [...JSON.parse(TSCONFIG).compilerOptions.lib.map((l) => l.toLowerCase()), ...[...files.values()].flatMap(refs)]
+  while (todo.length) {
+    const names = [...new Set(todo)].filter((n) => !seen.has(n)); todo = []
+    names.forEach((n) => seen.add(n))
+    const texts = await Promise.all(names.map(async (n) => {
+      const file = ts.libMap.get(n)
+      if (!file) return ''
+      const text = await fetchText(`${CDN}typescript@${TS_VERSION}/lib/${file}`)
+      files.set(`${TS_LIB_DIR}/${file}`, text)
+      return text
+    }))
+    for (const t of texts) todo.push(...refs(t))
+  }
+  return files
+}
+let tsP = null, tsLoaded = false
+const loadTypeScript = () => tsP ||= (async () => {
+  const tsReady = import(`${CDN}typescript@${TS_VERSION}/+esm`).then((m) => m.default ?? m)
+  const [ts, files] = await Promise.all([tsReady, loadTscFiles(tsReady)])
+  tsLoaded = true
+  return { ts, files }
+})().catch((e) => { tsP = null; throw new LoadError(`Could not load TypeScript ${TS_VERSION} and its type definitions from jsDelivr. Check your connection and run again.`) })
+
+// Runs `tsc <args>` in /playground. Returns what it printed, its exit code, and the types of the
+// named top-level declarations, as tsc's checker sees them.
+function runTsc(ts, base, project) {
+  const files = new Map(base)
+  for (const [name, text] of Object.entries(project.files)) files.set('/playground/' + name, text)
+  const dirs = new Set(['/'])
+  for (const p of files.keys()) { let d = p; while ((d = d.slice(0, d.lastIndexOf('/')) || '/') !== '/') dirs.add(d) }
+  const entries = (dir) => {
+    const pre = dir === '/' ? '/' : dir + '/'
+    const f = new Set(), d = new Set()
+    for (const p of files.keys()) if (p.startsWith(pre)) { const rest = p.slice(pre.length), i = rest.indexOf('/'); if (i < 0) f.add(rest); else d.add(rest.slice(0, i)) }
+    return { files: [...f].sort(), directories: [...d].sort() }
+  }
+  let out = '', exitCode = 0, program = null
+  const system = {
+    args: project.args, newLine: '\n', useCaseSensitiveFileNames: true,
+    write: (s) => { out += s },
+    // a terminal, so tsc uses its "pretty" output with colours and code frames
+    writeOutputIsTTY: () => true,
+    readFile: (p) => files.get(p),
+    writeFile: () => { throw new PlaygroundNote('tsc tried to write a file, which this page doesn\'t simulate.') },
+    fileExists: (p) => files.has(p),
+    directoryExists: (p) => dirs.has(p),
+    createDirectory: () => {},
+    getExecutingFilePath: () => TS_LIB_DIR + '/tsc.js',
+    getCurrentDirectory: () => '/playground',
+    getDirectories: (p) => entries(p).directories,
+    readDirectory: (p, ext, exc, inc, depth) => ts.matchFiles(p, ext, exc, inc, true, '/playground', depth, entries, (x) => x),
+    realpath: (p) => p,
+    getEnvironmentVariable: () => '',
+    exit: (code) => { exitCode = code ?? 0 },
+  }
+  ts.executeCommandLine(system, (p) => { program = p }, project.args)
+  return { output: out, exitCode, types: program ? declaredTypes(ts, program, project.typeFile, project.types ?? []) : null }
+}
+// What an editor shows when you hover over each name: `const x: number`, `function f(a: string): void`.
+function declaredTypes(ts, program, file, names) {
+  const checker = program.getTypeChecker()
+  const sf = program.getSourceFile('/playground/' + file)
+  const flags = ts.TypeFormatFlags.NoTruncation
+  return names.map((name) => {
+    for (const st of sf?.statements ?? []) {
+      if (ts.isFunctionDeclaration(st) && st.name?.text === name) {
+        const sig = checker.getSignatureFromDeclaration(st)
+        return { name, text: sig ? `function ${name}${checker.signatureToString(sig, st, flags)}` : null }
+      }
+      if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) {
+        if (!ts.isIdentifier(d.name) || d.name.text !== name) continue
+        const f = st.declarationList.flags
+        const kw = f & ts.NodeFlags.Const ? 'const' : f & ts.NodeFlags.Let ? 'let' : 'var'
+        return { name, text: `${kw} ${name}: ${checker.typeToString(checker.getTypeAtLocation(d.name), d, flags)}` }
+      }
+    }
+    return { name, text: null }
+  })
+}
+// tsc's colours (ANSI escape codes) as spans. The text itself is exactly what tsc printed.
+const ANSI = { 1: 'a-bold', 7: 'a-rev', 90: 'a-grey', 91: 'a-red', 93: 'a-yellow', 96: 'a-cyan' }
+function ansiToHtml(s) {
+  let html = '', open = []
+  const parts = s.split(/\x1b\[([\d;]*)m/)
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 0) { if (parts[i]) html += open.length ? `<span class="${open.join(' ')}">${esc(parts[i])}</span>` : esc(parts[i]); continue }
+    for (const code of parts[i].split(';').map(Number)) {
+      if (code === 0) open = []
+      else if (code === 22) open = open.filter((c) => c !== 'a-bold')
+      else if (code === 39) open = open.filter((c) => c === 'a-bold' || c === 'a-rev')
+      else if (ANSI[code]) { if (code >= 90) open = open.filter((c) => c === 'a-bold' || c === 'a-rev'); open.push(ANSI[code]) }
+    }
+  }
+  return html
+}
+
+// ================================================================ tsx: esbuild, as tsx runs it
+// tsx compiles each file with esbuild (the same version, 0.28, and the same settings as below) and
+// node maps error positions back to the .ts file through esbuild's source map. The page does both,
+// so line and column numbers in errors are the ones tsx prints.
+const TSX_ESBUILD_OPTIONS = { loader: 'ts', format: 'esm', target: 'node24.22.3', sourcemap: true, sourcesContent: false, minifyWhitespace: true, keepNames: true }
+// A source map's mappings, decoded the way node decodes them, and node's lookup: the last
+// mapping at or before a generated position.
+const B64 = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((c, i) => [c, i]))
+function parseMappings(s) {
+  const out = []
+  let i = 0, line = 0, col = 0, src = 0, sl = 0, sc = 0, nm = 0
+  const vlq = () => { let r = 0, shift = 0, d; do { d = B64[s[i++]]; r += (d & 31) * 2 ** shift; shift += 5 } while (d & 32); return r % 2 ? -(r - 1) / 2 : r / 2 }
+  const sep = () => i >= s.length || s[i] === ',' || s[i] === ';'
+  while (i < s.length) {
+    if (s[i] === ';') { line++; col = 0; i++; continue }
+    if (s[i] === ',') { i++; continue }
+    col += vlq()
+    if (sep()) { out.push([line, col]); continue }
+    src += vlq(); sl += vlq(); sc += vlq()
+    if (!sep()) nm += vlq()
+    out.push([line, col, src, sl, sc])
+  }
+  return out
+}
+function sourceMapper(mapText) {
+  const m = parseMappings(JSON.parse(mapText).mappings)
+  return (line, col) => {
+    const L = line - 1, C = col - 1
+    let first = 0, count = m.length
+    while (count > 1) {
+      const step = count >> 1, mid = first + step, e = m[mid]
+      if (L < e[0] || (L === e[0] && C < e[1])) count = step
+      else { first = mid; count -= step }
+    }
+    const e = m[first]
+    if (!e || e.length < 5 || (first === 0 && (L < e[0] || (L === e[0] && C < e[1])))) return { line, col }
+    return { line: e[3] + 1, col: e[4] + 1 }
+  }
+}
+// The compiled file is an ES module. The page runs it inside a function, so `export` keywords are
+// blanked out (same length, so positions don't move); imports aren't simulated.
+async function moduleToScript(js) {
+  const A = await loadAcorn()
+  if (!A) throw new LoadError('Could not load the JavaScript parser (acorn) from esm.sh. Check your connection and run again.')
+  const ast = A.parse(js, { ecmaVersion: 'latest', sourceType: 'module' })
+  const edits = []
+  const blank = (from, to, word = '') => edits.push({ start: from, end: to, text: word + ' '.repeat(to - from - word.length) })
+  walkAst(ast, 0, (n) => {
+    if (n.type === 'ImportExpression' || (n.type === 'MetaProperty' && n.meta.name === 'import')) throw new PlaygroundNote(`${n.type === 'ImportExpression' ? 'import()' : 'import.meta'} isn't simulated on this page.`)
+  })
+  for (const n of ast.body) {
+    if (n.type === 'ImportDeclaration' || n.type === 'ExportAllDeclaration' || (n.type === 'ExportNamedDeclaration' && n.source))
+      throw new PlaygroundNote(`Importing "${n.source.value}" isn't simulated on this page. The lessons only use built-in globals like console.`)
+    if (n.type === 'ExportNamedDeclaration') n.declaration ? blank(n.start, n.declaration.start) : blank(n.start, n.end)
+    if (n.type === 'ExportDefaultDeclaration') {
+      const d = n.declaration
+      if ((d.type === 'FunctionDeclaration' || d.type === 'ClassDeclaration') && d.id) blank(n.start, d.start)
+      else blank(n.start, d.start, 'void')
+    }
+  }
+  let out = js
+  for (const e of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.text + out.slice(e.end)
+  return out
+}
+// The tsx side of a TypeScript column: compile like tsx, or print the error tsx prints when
+// esbuild rejects the file.
+async function prepareTsx(code, file) {
+  const B = await loadEsbuild()
+  if (!B) throw new LoadError('Could not load esbuild, the compiler tsx uses, from jsDelivr. Check your connection and run again.')
+  let r
+  try { r = await B.transform(code, { ...TSX_ESBUILD_OPTIONS, sourcefile: `/playground/${file}`, tsconfigRaw: TSCONFIG }) }
+  catch (e) {
+    const f = esbuildFailure(e)
+    if (f) throw f
+    throw e
+  }
+  const js = await moduleToScript(r.code)
+  try { new AsyncFunction(STRICT + js) }
+  catch (e) { throw new PlaygroundNote(`esbuild compiled the file, but this browser rejected the result (${e.message}), so it can't run here the way tsx runs it.`) }
+  return { js, map: sourceMapper(r.map) }
+}
+
+// ================================================================ lesson grids
+const COMMAND = { tsc: () => 'tsc --noEmit', node: (f) => `node ${f}`, tsx: (f) => `tsx ${f}` }
+const commandLine = (steps, file) => steps.map((s) => COMMAND[s](file)).join(' && ')
+const setBusy = (btn, busy, label) => {
+  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
+  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
+  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+}
+function mountCmp(root) {
+  const cols = $$(':scope > .col', root).map((node) => ({
+    label: node.dataset.label, lang: node.dataset.lang, color: node.dataset.color || node.dataset.lang, file: node.dataset.file,
+    steps: node.dataset.steps.split(','), defaultSteps: node.dataset.steps.split(','),
+    altSteps: node.dataset.stepsAlt?.split(','),
+    types: node.dataset.types?.split(' ').filter(Boolean),
+    original: dedent(node.querySelector('script').textContent),
+  }))
+  root.style.setProperty('--rows', 4)
+  root.style.setProperty('--cols', cols.length)
+
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', cols.length === 2 ? 'Run both' : 'Run all')
+  const resetCode = el('button', 'btn', 'Reset code')
+  actions.append(runAll, resetCode)
+  const segs = []
+  for (const c of cols.filter((c) => c.altSteps)) {
+    const label = el('span', 'seg-label', `${esc(c.label)} command`)
+    const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `${c.label} command`)
+    const sync = () => $$('button', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.steps === c.steps.join(','))))
+    for (const steps of [c.defaultSteps, c.altSteps]) {
+      const b = el('button', '', esc(commandLine(steps, c.file))); b.dataset.steps = steps.join(',')
+      b.onclick = () => { c.steps = steps; sync(); c.typeRow && showTypes(c, null) }
+      seg.append(b)
+    }
+    segs.push(() => { c.steps = c.defaultSteps; sync() })
+    actions.append(label, seg); sync()
+  }
+  root.before(actions)
+
+  root.innerHTML = ''
+  for (const c of cols) {
+    const col = el('div', 'col')
+    col.style.setProperty('--c', `var(--${c.color})`)
+    const head = el('div', 'col-head')
+    head.append(el('span', 'name', esc(c.label)))
+    c.runBtn = el('button', 'run', 'Run')
+    c.runBtn.setAttribute('aria-label', `Run ${c.label}`)
+    c.runBtn.onclick = () => runCol(c)
+    head.append(c.runBtn)
+    col.append(head)
+    c.editor = makeEditor(c.original, c.lang, () => runCol(c), `${c.label} code, ${c.file}`)
+    col.append(c.editor.wrap)
+    c.typeRow = el('div', 'typerow')
+    col.append(c.typeRow)
+    showTypes(c, null)
+    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output`); out.tabIndex = 0
+    col.append(out)
+    c.con = new Con(out, false)
+    root.append(col)
+  }
+
+  // ---------- the "tsc infers" row
+  function showTypes(c, types) {
+    const row = c.typeRow
+    if (!c.types) { row.innerHTML = `<small>${c.steps.includes('tsc') ? 'tsc checks this file' : 'Nothing checks this file'}</small><span class="none">${c.lang === 'js' ? 'node runs it as it is.' : 'tsx removes the types and runs it.'}</span>`; return }
+    if (!c.steps.includes('tsc') && types === null) { row.innerHTML = '<small>tsc infers</small><span class="none">tsc doesn\'t run with this command, so nothing is checked.</span>'; return }
+    if (!types) { row.innerHTML = '<small>tsc infers</small><span class="none">Appears when tsc has checked the code. Press Run.</span>'; return }
+    row.innerHTML = '<small>tsc infers</small>' + types.map((t) => t.text ? hl(t.text, 'ts') : `<span class="none">No top-level declaration named <code>${esc(t.name)}</code> any more.</span>`).join('\n')
+  }
+
+  // ---------- running
+  async function execute(c) {
+    const code = c.editor.value, con = c.con, steps = c.steps
+    con.raw(`$ ${commandLine(steps, c.file)}`, 'cmd')
+    await loadNodeUtil()
+    for (const [i, step] of steps.entries()) {
+      const next = steps[i + 1]
+      if (step === 'tsc') {
+        if (!tsLoaded) con.info(`Loading TypeScript ${TS_VERSION} and the type definitions it checks against…`)
+        const { ts, files } = await loadTypeScript()
+        const r = runTsc(ts, files, { files: { 'tsconfig.json': TSCONFIG, 'package.json': PACKAGE_JSON, [c.file]: code }, args: ['--noEmit'], typeFile: c.file, types: c.types })
+        if (c.types) showTypes(c, r.types ?? [])
+        if (r.output) con.ansi(r.output)
+        if (r.exitCode !== 0) { if (next) con.note(`tsc exited with code ${r.exitCode}, so ${next} didn't run.`); return }
+        if (next) con.note(`tsc found no errors, so ${next} runs next.`)
+      } else await runProgram(c, code, step)
+    }
+  }
+  // `node file.js`, or `tsx file.ts` (which is node running the file after esbuild has removed the types).
+  async function runProgram(c, code, tool) {
+    const con = c.con
+    c.run = con.run = { cmd: tool, file: c.file, lines: code.split('\n') }
+    let js
+    if (tool === 'tsx') {
+      if (!esbuildReady) con.info('Loading esbuild, which tsx uses to remove the types…')
+      const p = await prepareTsx(code, c.file)
+      js = p.js; c.run.map = p.map
+    } else js = await prepareJS(code, c.file)
+    const scope = await nodeScope(js, tool)
+    Object.assign(c.run, { shadow: scope.shadow, tla: scope.tla })
+    const T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
+    const node = nodeGlobals(c.run, con, T, life, tool, scope.tla)
+    con.mark()
+    activeRuns.add(con)
+    try {
+      await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); return runJS(scope.js, { console: con.api, fetch: noFetch(life), ...T.api, ...node, ...scope.helpers, __mod: jsModules.mod, __named: jsModules.named, __exports: {} }, tag) },
+        T, (msg) => con.err(`Playground: ${msg}`), undefined, life)
+    } catch (e) { T.stop(); throw e }
+    finally { activeRuns.delete(con) }
+  }
+  async function runCol(c) {
+    if (c.busy) return
+    c.busy = true; setBusy(c.runBtn, true, 'Running')
+    c.con.reset()
+    try { await execute(c) }
+    catch (e) {
+      c.con.flush()
+      // A playground note raised inside a timer callback or a rejected promise.
+      if ((e instanceof TimerThrow || e instanceof RejectionThrow) && e.value instanceof PlaygroundNote) e = e.value
+      if (e instanceof PlaygroundNote) { if (!e.reported) c.con.err(`Playground: ${e.message}`) }
+      else if (e instanceof LoadError) c.con.err(e.message)
+      else if (e instanceof ToolOutput) c.con.out('err ln-pre', e.text, false)
+      else c.con.out('err ln-pre', uncaughtText(e, c.run), false)
+    } finally { c.con.flush(); c.busy = false; setBusy(c.runBtn, false) }
+  }
+  let allBusy = false
+  runAll.onclick = async () => {
+    if (allBusy) return
+    allBusy = true; setBusy(runAll, true, cols.length === 2 ? 'Running both' : 'Running all')
+    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+  }
+  resetCode.onclick = () => {
+    segs.forEach((f) => f())
+    cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) c.con.reset(); showTypes(c, null) })
+  }
+  // Start loading the checker as soon as someone starts editing or reaches for a Run button.
+  root.parentElement.addEventListener('focusin', warmUp, { once: true })
+  root.parentElement.addEventListener('pointerover', warmUp, { once: true })
+}
+function warmUp() {
+  loadNodeUtil(); loadAcorn()
+  loadTypeScript().catch(() => {}); loadEsbuild()
+}
+$$('.cmp').forEach(mountCmp)
+setTimeout(() => { loadNodeUtil(); loadAcorn() }, 1000)
+</script>
+</body>
+</html>
