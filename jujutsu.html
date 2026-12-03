@@ -98,6 +98,9 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-cmd:first-child{margin-top:0}
 .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-hint{color:var(--muted)}
 .ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+/* text git wrote and then erased or overwrote in the terminal: kept, but dimmed and labelled */
+.ln-erased{color:var(--faint);text-decoration:line-through;text-decoration-color:rgba(138,147,163,.6)}
+.ln-erased::after{content:"  erased";text-decoration:none;display:inline-block;margin-left:8px;font:italic 12px var(--sans);color:var(--faint)}
 .graph{border-top:1px solid var(--rule);padding:10px 0 14px;background:#fbfcfd}
 .graph small{display:block;padding:0 16px 6px;font:13px/1.4 var(--sans);color:var(--muted)}
 .graph small code{background:none;padding:0}
@@ -122,6 +125,12 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .cmp{grid-template-columns:1fr;grid-template-rows:none}
   .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
   .col:first-child{border-top:0}
+}
+@media (max-width:600px){
+  /* code wraps instead of scrolling sideways; the text and its highlighting wrap the same way */
+  .editor{overflow-x:visible}
+  .ed-inner{width:auto}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 }
 @media (max-width:640px){
   .sig .meta,.sig-line .p span{display:none}
@@ -166,7 +175,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 <main>
 <section class="part"><div class="wrap">
   <div class="prose">
-    <p>Each lesson gives both tools the same starting repository. Press <em>Run both</em> to run the scripts, or edit them first. Every run starts again from that starting repository, and the bottom row shows the history afterwards. Lines starting with <code>#</code> are comments. Output is shown as it ends up in a terminal: lines git rewrites in place, like its <em>Rebasing (1/2)</em> counter, show only their final text. If a line uses something the playground can't simulate, it says so and stops there.</p>
+    <p>Each lesson gives both tools the same starting repository. Press <em>Run both</em> to run the scripts, or edit them first. Every run starts again from that starting repository, and the bottom row shows the history afterwards. Lines starting with <code>#</code> are comments. Output is shown as it ends up in a terminal. Some lines git writes and then wipes or overwrites in place, like its <em>Rebasing (1/2)</em> counter and its <em>Waiting for your editor</em> hint; those are kept too, dimmed, struck through and marked <em>erased</em>, so you see everything git printed and what stayed on screen. If a line uses something the playground can't simulate, it says so and stops there.</p>
   </div>
 
   <section class="lesson" id="l0">
@@ -840,8 +849,20 @@ function unified(a, b, ctx = 3, style = 'git', path = '') {
 
 // ---------- output, errors, argument parsing
 class Out {
-  constructor() { this.lines = [] }
-  add(k, t) { for (const line of String(t).split('\n')) this.lines.push({ k, t: line }) }
+  constructor() { this.lines = []; this.cr = null }
+  add(k, t) {
+    for (let line of String(t).split('\n')) {
+      // text written over a line that ended in a carriage return only covers it as far as it
+      // reaches; in a terminal the rest of the old line stays visible
+      if (this.cr !== null) { if (line.length < this.cr.length) line += this.cr.slice(line.length); this.cr = null }
+      this.lines.push({ k, t: line })
+    }
+  }
+  // A line git writes and then erases in a terminal (progress counters, "Waiting for your
+  // editor"). It's kept in the transcript, dimmed, so the raw output isn't hidden.
+  // cleared: git also wipes the line (ESC [K), so nothing of it stays on screen.
+  erased(t, cleared = false) { this.lines.push({ k: 'erased', t }); this.cr = cleared ? null : t }
+  clearLine() { this.cr = null }
   out(t) { this.add('out', t) }
   err(t) { this.add('err', t) }
   warn(t) { this.add('warn', t) }
@@ -1289,6 +1310,17 @@ Specific git-branch actions:
     --[no-]format <format>
                           format to use for the output
 `
+// Which editor git would start, as git picks it from the environment
+const gitEditor = (env) => env.GIT_EDITOR ?? env.VISUAL ?? env.EDITOR
+const gitSeqEditor = (env) => env.GIT_SEQUENCE_EDITOR ?? gitEditor(env)
+// Runs the editor if it's one the playground can: ':' (git skips starting it) or 'true'
+// (starts, changes nothing, exits; git's waiting hint shows and is then erased). Returns false
+// for a real editor, which can't be shown here.
+function runEditor(o, ed) {
+  if (ed === ':') return true
+  if (ed === 'true') { o.erased('hint: Waiting for your editor to close the file... ', true); return true }
+  return false
+}
 class Git {
   constructor(seed) {
     this.ids = makeIds(seed); this.clock = makeClock(); this.seq = 0
@@ -1388,7 +1420,7 @@ class Git {
   // ----- status
   // hit: an optional path filter. git lists a folder holding no tracked files as one
   // untracked entry, 'dir/', when the whole folder is selected.
-  changes(hit = () => true, H = this.tree(this.headId)) {
+  changes(hit = () => true, H = this.tree(this.headId), untrackedMode = 'normal') {
     const I = this.index, W = this.files
     const staged = [], unstaged = [], untracked = []
     const ren = findRenames(H, I)
@@ -1402,10 +1434,11 @@ class Git {
     const tracked = [...Object.keys(I), ...this.unmerged]
     const ign = ignoreChecker(W)
     for (const p of Object.keys(W).sort()) {
-      if (p in I || this.unmerged.has(p) || !hit(p) || ign(p)) continue
+      if (untrackedMode === 'no' || p in I || this.unmerged.has(p) || !hit(p) || ign(p)) continue
       const parts = p.split('/')
       let shown = p
-      for (let k = 1; k < parts.length; k++) {
+      // normally a folder git knows nothing about is listed once, as dir/; -uall lists every file
+      for (let k = 1; untrackedMode !== 'all' && k < parts.length; k++) {
         const d = parts.slice(0, k).join('/')
         if (hit(d + '/') && !tracked.some((t) => t.startsWith(d + '/'))) { shown = d + '/'; break }
       }
@@ -1414,13 +1447,27 @@ class Git {
     return { staged: staged.filter(([, p, src]) => hit(p) || (src !== undefined && hit(src))), unstaged: unstaged.filter(([, p]) => hit(p)), untracked, unmerged: [...this.unmerged].sort().filter(hit), unsure: ren.unsure }
   }
   cmd_status(rest, env, o) {
+    // -u[MODE] / --untracked-files[=MODE] take an optional value glued to the flag
+    let untrackedMode = 'normal'
+    const dd = rest.indexOf('--')
+    rest = rest.filter((x, i) => {
+      if (dd >= 0 && i > dd) return true
+      const m = /^(?:-u|--untracked-files)(?:(?<=-u)(.*)|=(.*))?$/.exec(x)
+      if (!m) return true
+      const v = m[1] || m[2]
+      if (v === undefined || v === '') { untrackedMode = 'all'; return false }
+      if (!['no', 'normal', 'all'].includes(v)) throw new GitFatal(`fatal: Invalid untracked files mode '${v}'`)
+      untrackedMode = v
+      return false
+    })
     const a = parseArgs(o, rest, { bools: { '-s': 'short', '--short': 'short' } }, 'git status')
     const specs = [...a._, ...(a.dd || [])]
     const tests = specs.map((s) => gitPathspec(o, s))
     // a folder 'd/' counts as selected when the filter selects everything in it
     const hit = (p) => !specs.length || tests.some((t) => t(p.replace(/\/$/, '')) && (!p.endsWith('/') || t(p + '\u0000')))
-    const ch = this.changes(hit)
+    const ch = this.changes(hit, undefined, untrackedMode)
     if (ch.unsure) { o.note(RENAME_NOTE('git')); return }
+    if (untrackedMode === 'no' && !a.short) { o.note('Playground: the long git status with -uno isn\'t simulated. Add --short.'); return }
     if (a.short) {
       const map = new Map(), from = new Map()
       for (const [k, p, src] of ch.staged) { map.set(p, [k, ' ']); if (src !== undefined) from.set(p, src) }
@@ -1486,10 +1533,49 @@ class Git {
 
   // ----- add / commit
   cmd_add(rest, env, o) {
-    const a = parseArgs(o, rest, { bools: { '-A': 'all', '--all': 'all', '-f': 'force', '--force': 'force' } }, 'git add')
+    const a = parseArgs(o, rest, { bools: { '-A': 'all', '--all': 'all', '--no-ignore-removal': 'all', '--no-all': 'noAll', '--ignore-removal': 'noAll', '-u': 'update', '--update': 'update', '-f': 'force', '--force': 'force', '-n': 'dry', '--dry-run': 'dry', '-v': 'verbose', '--verbose': 'verbose' } }, 'git add')
+    // -A and --no-all are one switch turned on and off: the last one given wins
+    const flagsSeen = rest.slice(0, a.dd ? rest.indexOf('--') : rest.length)
+    const lastAll = Math.max(...['-A', '--all', '--no-ignore-removal'].map((f) => flagsSeen.lastIndexOf(f)))
+    const lastNoAll = Math.max(...['--no-all', '--ignore-removal'].map((f) => flagsSeen.lastIndexOf(f)))
+    const all = lastAll > lastNoAll, noAll = lastNoAll > lastAll
+    if (a.update && all) throw new GitFatal("fatal: options '-u/--update' and '-A/--all' cannot be used together")
+    if (a.update && noAll) { o.note('Playground: -u together with --no-all isn\'t simulated.'); return }
     const specs = [...a._, ...(a.dd || [])]
-    if (a.all) specs.push('.')
+    if (!specs.length && (all || a.update)) specs.push('.')
     if (!specs.length) { o.out('Nothing specified, nothing added.'); o.hint("hint: Maybe you wanted to say 'git add .'?\nhint: Disable this message with \"git config set advice.addEmptyPathspec false\""); return }
+    // what git would do to one path; returns null when nothing changes
+    const action = (q) => {
+      if (q in this.files) return this.index[q] === this.files[q] && !this.unmerged.has(q) ? null : 'add'
+      return q in this.index || this.unmerged.has(q) ? 'remove' : null
+    }
+    const apply = (picks) => {
+      // git updates tracked files first, then adds new ones, each group in path order
+      const order = [...picks].filter((q) => action(q)).sort((x, y) => {
+        const tx = x in this.index || this.unmerged.has(x) ? 0 : 1, ty = y in this.index || this.unmerged.has(y) ? 0 : 1
+        return tx - ty || (x < y ? -1 : x > y ? 1 : 0)
+      })
+      if (a.dry || a.verbose) for (const q of order) o.out(`${action(q)} '${q}'`)
+      if (a.dry) return
+      for (const q of order) { if (q in this.files) this.index[q] = this.files[q]; else delete this.index[q]; this.unmerged.delete(q) }
+    }
+    if (a.update) {
+      // -u only looks at files git already knows; every path given must match one of them
+      const tracked = [...new Set([...Object.keys(this.index), ...this.unmerged])].sort()
+      const picks = new Set()
+      for (const s of specs) {
+        const h = tracked.filter(gitPathspec(o, s))
+        if (!h.length && cleanPath(s) !== '') {
+          // a path that exists but isn't tracked gets git's "known to git" error; one that matches nothing at all is fatal
+          if (this.dirs?.has(cleanPath(s)) || Object.keys(this.files).some(gitPathspec(o, s))) o.err(`error: pathspec '${s}' did not match any file(s) known to git`)
+          else o.err(`fatal: pathspec '${s}' did not match any files`)
+          return
+        }
+        for (const q of h) picks.add(q)
+      }
+      apply(picks)
+      return
+    }
     const known = [...new Set([...Object.keys(this.files), ...Object.keys(this.index), ...this.unmerged])].sort()
     // Untracked files that a .gitignore hides are left out, unless -f. Naming one (or a
     // file inside an ignored folder) is an error that names it; a pattern that only
@@ -1515,19 +1601,41 @@ class Git {
       }
       for (const q of hits) picks.add(q)
     }
-    for (const q of picks) { if (q in this.files) this.index[q] = this.files[q]; else delete this.index[q]; this.unmerged.delete(q) }
+    // --no-all (--ignore-removal) leaves deleted files alone
+    if (noAll) for (const q of [...picks]) if (!(q in this.files)) picks.delete(q)
+    apply(picks)
     if (ignored.size) {
       o.err(`The following paths are ignored by one of your .gitignore files:\n${[...ignored].sort().join('\n')}`)
       o.hint('hint: Use -f if you really want to add them.\nhint: Disable this message with "git config set advice.addIgnoredFile false"')
     }
   }
   cmd_commit(rest, env, o) {
-    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg', '--fixup': 'fixup' }, bools: { '-a': 'all', '--all': 'all', '-am': 'am', '--amend': 'amend', '--no-edit': 'noEdit' }, multi: ['msg'] }, 'git commit')
+    const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg', '--fixup': 'fixup' }, bools: { '-a': 'all', '--all': 'all', '-am': 'am', '--amend': 'amend', '--no-edit': 'noEdit', '-o': 'only', '--only': 'only', '-i': 'include', '--include': 'include' }, multi: ['msg'] }, 'git commit')
     if (a.am) { a.all = true; if (!a._.length) { o.err("error: switch `m' requires a value"); return } (a.msg ||= []).unshift(a._.shift()) }
-    if (a._.length || a.dd) { o.note('Playground: committing only some paths isn\'t simulated. git commit here commits what you staged with git add.'); return }
+    // git commit PATHS commits just those paths, as they are in your folder (--only, the default),
+    // or adds them to what's staged (--include). Every path must match a file git knows.
+    const paths = [...a._, ...(a.dd || [])]
+    let pathTree = null, pathIndex = null
+    if (paths.length) {
+      if (a.all) throw new GitFatal(`fatal: paths '${paths[0]} ...' with -a does not make sense`)
+      if (a.only && a.include) throw new GitFatal("fatal: options '-i/--include' and '-o/--only' cannot be used together")
+      if (a.amend || a.fixup !== undefined) { o.note('Playground: committing some paths together with --amend or --fixup isn\'t simulated.'); return }
+      if (this.unmerged.size) { o.note('Playground: committing some paths while a merge conflict is unresolved isn\'t simulated.'); return }
+      // git knows a path if it's staged or in the last commit (a file removed with git rm --cached still counts)
+      const known = [...new Set([...Object.keys(this.index), ...Object.keys(this.tree(this.headId)), ...this.unmerged])].sort()
+      const picks = new Set()
+      for (const s of paths) {
+        const h = known.filter(gitPathspec(o, s))
+        if (!h.length) { o.err(`error: pathspec '${s}' did not match any file(s) known to git`); return }
+        for (const q of h) picks.add(q)
+      }
+      const upd = (t) => { for (const q of picks) { if (q in this.files) t[q] = this.files[q]; else delete t[q] } return t }
+      pathIndex = upd({ ...this.index })
+      pathTree = a.include ? { ...pathIndex } : upd({ ...this.tree(this.headId) })
+    } else if (a.only || a.include) throw new GitFatal('fatal: No paths with --include/--only does not make sense.')
     if (a.fixup !== undefined && /^(amend|reword):/.test(a.fixup)) { o.note(`Playground: --fixup=${a.fixup.split(':')[0]}: isn't simulated. Plain --fixup=COMMIT is.`); return }
     if (a.fixup !== undefined && a.msg) { o.note('Playground: --fixup together with -m isn\'t simulated.'); return }
-    if (a.amend) return this.amend(o, a)
+    if (a.amend) return this.amend(o, a, env)
     if (a.noEdit && !a.msg) { o.note('Playground: git commit --no-edit without --amend opens your editor. Add -m "message" instead.'); return }
     let msg = a.msg ? a.msg.join('\n\n') : undefined
     if (a.fixup !== undefined) {
@@ -1536,11 +1644,15 @@ class Git {
       msg = `fixup! ${this.c(t).subj}`
     }
     if (msg === undefined && !this.unmerged.size) {
-      const idx = a.all ? { ...this.index, ...Object.fromEntries(Object.keys(this.index).map((p) => [p, this.files[p]])) } : this.index
+      const idx = pathTree ? { ...pathTree } : a.all ? { ...this.index, ...Object.fromEntries(Object.keys(this.index).map((p) => [p, this.files[p]])) } : this.index
       for (const p of Object.keys(idx)) if (idx[p] === undefined) delete idx[p]
-      if (same(idx, this.tree(this.headId))) { this.longStatus(o, this.changes()); return }
+      if (same(idx, this.tree(this.headId))) { this.statusFor(o, pathTree); return }
     }
-    if (msg === undefined) { o.note('Playground: git commit without -m opens your editor. Add -m "message" instead.'); return }
+    if (msg === undefined) {
+      // an editor that leaves the file alone gives git an empty message, so it gives up
+      if (runEditor(o, gitEditor(env))) { o.err('Aborting commit due to empty commit message.'); return }
+      o.note('Playground: git commit without -m opens your editor. Add -m "message" instead, or put GIT_EDITOR=true in front to see what happens when the editor changes nothing.'); return
+    }
     if (this.unmerged.size) {
       for (const p of [...this.unmerged].sort()) o.out(`U\t${p}`)
       o.err("error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.")
@@ -1548,16 +1660,16 @@ class Git {
     }
     // Work out what would be committed without changing the staging area yet: git leaves
     // it alone when the commit is refused.
-    const idx = { ...this.index }
+    const idx = pathTree ? { ...pathTree } : { ...this.index }
     if (a.all) for (const p of Object.keys(idx)) { if (p in this.files) idx[p] = this.files[p]; else delete idx[p] }
     const parent = this.headId
-    if (same(idx, this.tree(parent))) { this.longStatus(o, this.changes()); return }
+    if (same(idx, this.tree(parent))) { this.statusFor(o, pathTree); return }
     // git tidies a -m message (trailing spaces, extra blank lines) and refuses an empty one
     msg = cleanMessage(msg)
     if (!msg) { o.err('Aborting commit due to empty commit message.'); return }
     if (findRenames(this.tree(parent), idx).unsure) { o.note(RENAME_NOTE('git')); return }
-    this.index = idx
-    const c = this.mk(parent ? [parent] : [], this.index, msg)
+    this.index = pathIndex ?? idx
+    const c = this.mk(parent ? [parent] : [], idx, msg)
     this.setHead(c.id)
     this.logRef(c.id, `commit${parent ? '' : ' (initial)'}: ${subject(msg)}`)
     const st = statOf(this.tree(parent), c.tree)
@@ -1565,12 +1677,23 @@ class Git {
     o.out(st.line); for (const m of st.modes) o.out(m)
   }
 
-  amend(o, a) {
+  // "nothing to commit" status. git commit PATHS works on a temporary staging area (the last
+  // commit plus those paths), and the status it prints describes that one.
+  statusFor(o, tempIndex) {
+    if (!tempIndex) return this.longStatus(o, this.changes())
+    const keep = this.index; this.index = tempIndex
+    try { this.longStatus(o, this.changes()) } finally { this.index = keep }
+  }
+  amend(o, a, env = {}) {
     if (a.fixup !== undefined) { o.note('Playground: --fixup together with --amend isn\'t simulated.'); return }
     if (!this.headId) { o.err('fatal: You have nothing to amend.'); return }
     const old = this.c(this.headId)
     let msg = a.msg ? a.msg.join('\n\n') : a.noEdit ? old.msg : undefined
-    if (msg === undefined) { o.note('Playground: git commit --amend opens your editor with the old message. Add -m "message", or --no-edit to keep it.'); return }
+    // git refuses unmerged files before it starts the editor; an editor that changes nothing keeps the old message
+    if (msg === undefined && !this.unmerged.size) {
+      if (!runEditor(o, gitEditor(env))) { o.note('Playground: git commit --amend opens your editor with the old message. Add -m "message", or --no-edit to keep it.'); return }
+      msg = old.msg
+    }
     if (this.unmerged.size) {
       for (const p of [...this.unmerged].sort()) o.out(`U\t${p}`)
       o.err("error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.")
@@ -1751,7 +1874,8 @@ class Git {
     this.reflog.slice().reverse().map((e, i) => ({ e, i })).filter(({ e }) => !e.hidden).slice(0, n).forEach(({ e, i }) => o.out(`${this.short(e.id)}${this.commits.has(e.id) ? this.decor(e.id) : ''} HEAD@{${i}}: ${e.msg}`))
   }
   cmd_diff(rest, env, o) {
-    const a = parseArgs(o, rest, { bools: { '--staged': 'staged', '--cached': 'staged', '--stat': 'stat' } }, 'git diff')
+    const a = parseArgs(o, rest, { bools: { '--staged': 'staged', '--cached': 'staged', '--stat': 'stat', '--name-only': 'nameOnly', '--name-status': 'nameStatus' } }, 'git diff')
+    if ([a.stat, a.nameOnly, a.nameStatus].filter(Boolean).length > 1) { o.note('Playground: combining --stat, --name-only and --name-status isn\'t simulated.'); return }
     const { revs, paths } = this.revsAndPaths(o, a._, a.dd)
     const tests = paths.map((s) => gitPathspec(o, s))
     const pick = (p) => !tests.length || tests.some((t) => t(p))
@@ -1767,6 +1891,13 @@ class Git {
     const paths2 = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().filter((p) => from[p] !== to[p] && pick(p) && !(plain && this.unmerged.has(p)))
     if (plain && this.unmerged.size) for (const p of [...this.unmerged].filter(pick)) o.note(`Playground: ${p} has a conflict. Real git shows a combined diff here; cat the file to see the markers.`)
     if (a.stat) return this.diffStat(o, from, to, paths2)
+    if (a.nameOnly || a.nameStatus) {
+      // one line per changed file; a rename shows as R<similarity> old new
+      const rows = this.diffEntries(o, from, to, paths2).map(({ p, src }) => [p, src !== undefined ? `R100\t${src}\t${p}` : `${from[p] === undefined ? 'A' : to[p] === undefined ? 'D' : 'M'}\t${p}`])
+      const um = a.staged && !ids.length ? [...this.unmerged].filter(pick).map((p) => [p, `U\t${p}`]) : []
+      for (const [p, line] of [...rows, ...um].sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))) o.out(a.nameOnly ? p : line)
+      return
+    }
     // git diff --staged lists conflicted files as unmerged, in path order with the rest
     const unmergedHere = a.staged && !ids.length ? [...this.unmerged].filter(pick) : []
     this.patch(o, from, to, paths2, unmergedHere)
@@ -2098,7 +2229,7 @@ class Git {
       const h = tracked.filter(t)
       if (!h.length) { o.err(`fatal: pathspec '${s}' did not match any files`); return }
       // a folder name matches the files in it, which needs -r
-      if (!a.r && !GLOB.test(s) && !h.includes(cleanPath(s))) { o.err(`fatal: not removing '${cleanPath(s)}' recursively without -r`); return }
+      if (!a.r && !GLOB.test(s) && !h.includes(cleanPath(s))) { o.err(`fatal: not removing '${cleanPath(s) || '.'}' recursively without -r`); return }
       for (const p of h) hits.add(p)
     }
     const list = [...hits].sort()
@@ -2151,9 +2282,36 @@ class Git {
     if (this.rebase || this.unmerged.size) { o.note('Playground: stashing in the middle of a rebase or with conflicts isn\'t simulated. Finish the rebase first.'); return }
     if (sub === 'push') {
       const a = parseArgs(o, args, { values: { '-m': 'msg', '--message': 'msg' } }, 'git stash push')
-      if (a._.length || a.dd) { o.note('Playground: stashing only some paths isn\'t simulated. Plain git stash saves all your changes to tracked files.'); return }
       if (!this.headId) { o.err('You do not have the initial commit yet'); return }
       const H = this.tree(this.headId)
+      const specs = [...a._, ...(a.dd || [])]
+      if (specs.length) {
+        // git stash push PATHS: every path must match a file git knows. The stash records the
+        // whole staging area plus the folder's version of those paths; only those paths are
+        // then put back the way HEAD has them, everything else is left alone.
+        // only what's in the staging area counts (a file removed with git rm --cached doesn't)
+        const known = [...new Set([...Object.keys(this.index), ...this.unmerged])].sort()
+        const picks = new Set()
+        for (const s of specs) {
+          const h = known.filter(gitPathspec(o, s))
+          if (!h.length) { o.err(`error: pathspec ':(prefix:0)${cleanPath(s) || '.'}' did not match any file(s) known to git\nDid you forget to 'git add'?`); return }
+          for (const q of h) picks.add(q)
+        }
+        const changed = [...picks].filter((p) => this.index[p] !== H[p] || (p in this.index && this.files[p] !== this.index[p]))
+        if (!changed.length) { o.out('No local changes to save'); return }
+        const base = this.c(this.headId), where = this.head.ref ?? '(no branch)'
+        const head = `${this.short(base.id)} ${base.subj}`
+        const ic = this.mk([base.id], this.index, `index on ${where}: ${head}`)
+        const wtree = { ...this.index }
+        for (const p of picks) { if (p in this.index && this.files[p] !== undefined) wtree[p] = this.files[p]; else delete wtree[p] }
+        const w = this.mk([base.id, ic.id], wtree, a.msg !== undefined ? `On ${where}: ${a.msg}` : `WIP on ${where}: ${head}`)
+        this.stashes.unshift({ id: w.id, index: ic.id, base: base.id })
+        for (const p of picks) {
+          if (p in H) { this.index[p] = H[p]; this.files[p] = H[p] } else { delete this.index[p]; delete this.files[p] }
+        }
+        o.out(`Saved working directory and index state ${w.msg}`)
+        return
+      }
       const wtree = Object.fromEntries(Object.keys(this.index).filter((p) => this.files[p] !== undefined).map((p) => [p, this.files[p]]))
       if (same(this.index, H) && same(wtree, this.index)) { o.out('No local changes to save'); return }
       const base = this.c(this.headId), where = this.head.ref ?? '(no branch)'
@@ -2277,9 +2435,9 @@ class Git {
       if (this.unmerged.size) { for (const p of [...this.unmerged].sort()) o.err(`${p}: needs merge`); o.err('You must edit all merge conflicts and then\nmark them as resolved using git add'); return }
       const rb = this.rebase, st = rb.stopped
       if (st) {
-        if (!['true', ':'].includes(env.GIT_EDITOR)) o.note('Playground: git now opens your editor to confirm the commit message. This playground keeps it as it is.')
         const base = this.tree(rb.current)
         if (same(this.index, base)) { o.note('Playground: the resolution leaves this commit empty. Real git stops here; use git rebase --skip to drop it.'); return }
+        if (!runEditor(o, gitEditor(env))) { o.note('Playground: git now opens your editor to confirm the commit message, which this playground can\'t show. Put GIT_EDITOR=true in front of the command to keep the message as it is.'); return }
         const msg = this.c(st.id).msg
         const c = this.mk(rb.current ? [rb.current] : [], this.index, msg, this.c(st.id).author)
         rb.current = c.id; this.head = { id: c.id }; rb.stopped = null
@@ -2304,7 +2462,7 @@ class Git {
       o.err(`There is no tracking information for the current branch.\nPlease specify which branch you want to rebase against.\nSee git-rebase(1) for details.\n\n    git rebase '<branch>'\n\nIf you wish to set tracking information for this branch you can do so with:\n\n    git branch --set-upstream-to=<remote>/<branch> ${this.head.ref}\n`)
       return
     }
-    if (a.i && !['true', ':'].includes(env.GIT_SEQUENCE_EDITOR) && !['true', ':'].includes(env.GIT_EDITOR)) {
+    if (a.i && !['true', ':'].includes(gitSeqEditor(env))) {
       o.note('Playground: git rebase -i opens your editor with a list of commits to edit. This playground can\'t open an editor. Put GIT_SEQUENCE_EDITOR=: in front of the command to accept the list as written.')
       return
     }
@@ -2346,6 +2504,8 @@ class Git {
         todo.splice(at, 0, { action: 'fixup', id: f.id })
       }
     }
+    // -i hands the list to the editor before anything is checked out
+    if (a.i) runEditor(o, gitSeqEditor(env))
     // git checks out the new base first; untracked files in the way stop it there. Ones a
     // later commit would need to overwrite would stop it partway, which isn't simulated.
     const way = onto ? this.untrackedInWay(this.tree(onto)) : []
@@ -2381,6 +2541,8 @@ class Git {
     const rb = this.rebase
     while (rb.todo.length) {
       const item = rb.todo.shift(); rb.done.push(item)
+      // git counts each step on one line, rewriting it in place with a carriage return
+      o.erased(`Rebasing (${rb.done.length}/${rb.done.length + rb.todo.length})`)
       const c = this.c(item.id), parent = c.parents[0] ?? null
       if (item.action === 'pick' && rb.fresh && parent === rb.current) {
         rb.current = c.id; this.head = { id: c.id }
@@ -2445,6 +2607,7 @@ class Git {
     this.resetWorktree(this.tree(rb.current))
     this.logRef(rb.current, `rebase (finish): returning to refs/heads/${rb.branch}`)
     this.rebase = null
+    o.clearLine()
     o.out(`Successfully rebased and updated refs/heads/${rb.branch}.`)
   }
 
@@ -2890,7 +3053,8 @@ class Jj {
     if (id == null) { if (a.stat) o.out('0 files changed, 0 insertions(+), 0 deletions(-)'); return }
     const c = this.c(id)
     const pt = this.parentTree(c)
-    a.pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [c.tree])
+    // names are looked up on both sides, so a file this commit deleted still matches
+    a.pick = this.pathFilter(o, [...a._, ...(a.dd || [])], [c.tree, pt])
     this.diffBody(o, pt, c.tree, a)
   }
 
@@ -3093,8 +3257,9 @@ class Jj {
   }
   cmd_commit(rest, o, argStr, before) {
     const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg' }, multi: ['msg'] }, 'jj commit')
-    if (a._.length || a.dd) { o.note('Playground: jj commit here commits all your changes; picking paths isn\'t simulated.'); return }
     if (a.msg === undefined) { o.note('Playground: jj commit without -m opens your editor. Add -m "message" instead.'); return }
+    const specs = [...a._, ...(a.dd || [])]
+    if (specs.length) return this.commitPaths(o, argStr, before, specs, a.msg.join('\n\n'))
     const oldId = this.view.wc
     const res = this.transact({ rewrite: { [oldId]: { desc: a.msg.join('\n\n') } } })
     if (res.rebased) o.out(`Rebased ${res.rebased} descendant commits.`)
@@ -3105,6 +3270,27 @@ class Jj {
     this.view.visible.add(n.id); this.view.wc = n.id
     this.report(o, before)
     this.record(`commit ${oldId}`, argStr)
+  }
+  // jj commit PATHS: the named changes stay in @ (which gets the message and keeps its change
+  // ID); everything else moves into a new working-copy commit on top
+  commitPaths(o, argStr, before, specs, msg) {
+    const id = this.view.wc, c = this.c(id)
+    if (c.parents.length !== 1 || this.children(id).length || this.bms(id).length) { o.note('Playground: jj commit PATHS on a working copy with children, bookmarks or several parents isn\'t simulated.'); return }
+    const pt = this.parentTree(c)
+    const fs = jjFileset(o, specs)
+    const all = [...new Set([...Object.keys(c.tree), ...Object.keys(pt)])]
+    const changed = all.filter((p) => !same(c.tree[p], pt[p]))
+    // jj warns when the names pick none of the changes (an unchanged file counts as no match)
+    const sel = changed.filter(fs.test)
+    if (!sel.length) o.warn(`Warning: The given paths do not match any file: ${specs.join(' ')}`)
+    const first = { ...pt }
+    for (const p of sel) { if (p in c.tree) first[p] = c.tree[p]; else delete first[p] }
+    const res = this.transact({ rewrite: { [id]: { tree: first, desc: msg } } })
+    const f = this.c(res.map.get(id))
+    const n = this.mk({ parents: [f.id], tree: c.tree, desc: '' })
+    this.view.visible.add(n.id); this.view.wc = n.id
+    this.report(o, before, res)
+    this.record(`commit ${id}`, argStr)
   }
   cmd_edit(rest, o, argStr, before) {
     const a = parseArgs(o, rest, { values: { '-r': 'r' } }, 'jj edit')
@@ -3133,7 +3319,7 @@ class Jj {
       const used = rest.map((x) => names[x.split('=')[0]]).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i)
       clapErr(o, `the argument '${used[0]}' cannot be used with '${used[1]}'`, `jj squash ${used[0]} ${a._.length || a.dd?.length ? '<FILESETS>' : '[FILESETS]'}...`)
     }
-    if (a._.length) { o.note('Playground: squashing only some paths isn\'t simulated; jj squash here moves the whole change.'); return }
+    const specs = [...a._, ...(a.dd || [])]
     const src = this.rev(o, a.r ?? a.from ?? '@')
     if (a.into === undefined && a.from === undefined && this.c(src).parents.length !== 1) { o.err('Error: Cannot squash merge commits without a specified destination'); o.hint('Hint: Use `--into` to specify which parent to squash into'); return }
     this.mutable(o, src)
@@ -3144,6 +3330,32 @@ class Jj {
     if (dst === src) { o.out('Nothing changed.'); return }
     if (this.ancestors(dst).has(src)) { o.note('Playground: squashing into a descendant isn\'t simulated here.'); return }
     const d = this.c(dst)
+    if (specs.length) {
+      // squash only the named paths into the parent; the rest stays in the source
+      if (dst !== s.parents[0] || a.keep) { o.note('Playground: jj squash PATHS is simulated only into the source\'s parent (no --into, --from or -k).'); return }
+      const sp0 = this.c(s.parents[0]).tree
+      // jj only looks in the source commit's files when it warns about names that match nothing
+      const pick = this.pathFilter(o, specs, [s.tree])
+      const sel = [...new Set([...Object.keys(s.tree), ...Object.keys(sp0)])].filter((p) => !same(s.tree[p], sp0[p]) && pick(p))
+      const rest2 = [...new Set([...Object.keys(s.tree), ...Object.keys(sp0)])].filter((p) => !same(s.tree[p], sp0[p]) && !pick(p))
+      // if anything stays behind, only the named changes move; if nothing does, the source is
+      // emptied and abandoned, exactly like a plain jj squash (its description moves too)
+      if (rest2.length) {
+        if (!sel.length) {
+          // (only when the name could also be read as a revision, like @- or a change ID)
+          if (specs.length === 1 && /^[^\s'"]+$/.test(specs[0])) o.warn(`Warning: The argument "${specs[0]}" is being interpreted as a fileset expression. To specify a revset, pass -r "${specs[0]}" instead.`)
+          o.out('Nothing changed.'); return
+        }
+        const tree = { ...d.tree }
+        for (const p of sel) { if (p in s.tree) tree[p] = s.tree[p]; else delete tree[p] }
+        const res = this.transact({ rewrite: { [dst]: { tree, desc: a.msg ?? d.desc } } })
+        if (res.rebased) o.out(`Rebased ${res.rebased} descendant commits.`)
+        this.report(o, before, res)
+        this.record(`squash commits into ${dst}`, argStr)
+        return
+      }
+      // every change was named and the source has no description: same as a full squash
+    }
     if (a.msg === undefined && !a.useDest && s.desc && d.desc) { o.note('Playground: both commits have descriptions, so real jj opens your editor to combine them. Add -m "message", or -u to keep the destination\'s.'); return }
     const desc = a.msg ?? (a.useDest ? d.desc : d.desc || s.desc)
     const sp = this.c(s.parents[0])
@@ -3824,7 +4036,11 @@ function makeEditor(code, onRun, label) {
   const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
   const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
   const ta = el('textarea')
-  ta.value = code; ta.spellcheck = false; ta.wrap = 'off'
+  ta.value = code; ta.spellcheck = false
+  // long lines scroll sideways on wide screens and wrap on narrow ones (see the CSS)
+  const narrow = matchMedia('(max-width:600px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
   ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
   inner.append(pre, ta); wrap.append(inner)
   const render = () => { pre.innerHTML = hlShell(ta.value) + '\n' }

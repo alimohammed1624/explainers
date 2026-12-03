@@ -134,6 +134,9 @@ th{font-weight:600}
 footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
 
 @media (max-width:600px){
+  .editor{overflow-x:visible}
+  .ed-inner{width:auto}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
   table{font-size:13.5px}
   th,td{padding:7px 8px 7px 0;overflow-wrap:break-word;hyphens:auto}
   td code{hyphens:none}
@@ -517,7 +520,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 </main>
 
 <footer><div class="wrap prose">
-  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide, the first time you use them. TypeScript types are removed with sucrase before code runs, so they aren't checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The HTTP server is a simulation that runs in this page.
+  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide, the first time you use them. TypeScript types are removed with sucrase before code runs, so they aren't checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page.
 </div></footer>
 
 <script type="module">
@@ -579,7 +582,12 @@ function makeEditor(code, lang, onRun) {
   const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
   const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
   const ta = el('textarea')
-  ta.value = code; ta.spellcheck = false; ta.wrap = 'off'
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines (the highlighted copy wraps the same way, see the CSS);
+  // wider screens keep lines whole and scroll sideways.
+  const narrow = matchMedia('(max-width: 600px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
   ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off')
   inner.append(pre, ta); wrap.append(inner)
   const render = () => { pre.innerHTML = hl(ta.value, lang) + '\n' }
@@ -612,7 +620,12 @@ function inspect(v, opts) {
   if (v instanceof Error) return errHeader(v)
   try { return JSON.stringify(v) } catch { return String(v) }
 }
-const errHeader = (e) => String(e.stack || `${e.name}: ${e.message}`).split('\n')[0]
+// An error's header is its first stack line, plus any further lines of a multi-line message.
+const errHeader = (e) => {
+  const lines = String(e.stack || `${e.name}: ${e.message}`).split('\n')
+  const i = lines.findIndex((l, j) => j > 0 && /^\s+at /.test(l))
+  return (i < 0 ? lines.slice(0, 1 + String(e.message ?? '').split('\n').length - 1) : lines.slice(0, i)).join('\n')
+}
 
 // Stack frames from code run in the playground look like
 //   at getUser (playground-run-3.js:5:22)        (each run is named with a sourceURL)
@@ -631,7 +644,8 @@ function userFrames(e) {
     // the script gave to setTimeout/setInterval is called through nodeTimer.
     const top = /^\s*at (?:async )?runJS \(/.test(raw[i + 1] ?? '')
     const timer = /^\s*at __nodeTimer \(/.test(raw[i + 1] ?? '')
-    out.push({ async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line, col: line === 1 ? +m[4] - STRICT.length : +m[4], top, timer })
+    const immediate = /^\s*at __nodeImmediate \(/.test(raw[i + 1] ?? '')
+    out.push({ async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line, col: line === 1 ? +m[4] - STRICT.length : +m[4], top, timer, immediate })
   })
   return out
 }
@@ -639,13 +653,15 @@ function userFrames(e) {
 // frames), `tsx` prints plain paths and names top-level code <anonymous>.
 function nodeFrame(f, run) {
   const where = run.cmd === 'node' ? `file:///playground/${run.file}:${f.line}:${f.col}` : `/playground/${run.file}:${f.line}:${f.col}`
-  const name = f.timer ? (f.name ? `Timeout.${f.name} [as _onTimeout]` : 'Timeout._onTimeout') : f.name ?? (run.cmd === 'node' ? null : '<anonymous>')
+  const name = f.timer ? (f.name ? `Timeout.${f.name} [as _onTimeout]` : 'Timeout._onTimeout')
+    : f.immediate ? `Immediate.${f.name ?? '<anonymous>'}`
+    : f.name ?? (run.cmd === 'node' ? null : '<anonymous>')
   return `    at ${f.async ? 'async ' : ''}${name ? `${name} (${where})` : where}`
 }
 function nodeStack(e, run) {
   const frames = userFrames(e)
   const last = frames.at(-1)
-  const tail = last?.timer ? NODE_TIMER_TAIL : last?.top && !last.async ? NODE_MODULE_TAIL : []
+  const tail = last?.timer ? NODE_TIMER_TAIL : last?.immediate ? NODE_IMMEDIATE_TAIL : last?.top && !last.async ? NODE_MODULE_TAIL : []
   const inner = (nodeViews.get(e)?.frames ?? []).map((f) => '    at ' + f)
   return [errHeader(e), ...inner, ...frames.map((f) => nodeFrame(f, run)), ...tail].join('\n')
 }
@@ -656,6 +672,7 @@ function withNodeStacks(values, run, fn) {
     if (!v || typeof v !== 'object' || seen.has(v) || depth > 3) return
     seen.add(v)
     if (v instanceof Error && run) {
+      nodeifyError(v, run.shadow)
       const d = Object.getOwnPropertyDescriptor(v, 'stack')
       try { Object.defineProperty(v, 'stack', { value: nodeStack(v, run), configurable: true, writable: true, enumerable: false }); restore.push([v, d]) } catch {}
       visit(v.cause, depth + 1)
@@ -675,7 +692,11 @@ function formatArgs(args, run, opts = {}) {
 }
 // What Node prints when an exception reaches the top level: the source line with a caret,
 // then the error with its stack and own properties. Thrown primitives print as themselves.
-function uncaughtText(e, run) { return uncaughtBody(e, run) + NODE_TRAILER }
+function uncaughtText(e, run) {
+  const v = e instanceof TimerThrow || e instanceof RejectionThrow ? e.value : e
+  nodeifyError(v, run?.shadow); explainModuleScope(v, run)
+  return uncaughtBody(e, run) + NODE_TRAILER
+}
 const USE_TRACE = '\n(Use `node --trace-uncaught ...` to show where the exception was thrown)'
 const isPrimitive = (v) => v === null || (typeof v !== 'object' && typeof v !== 'function')
 // node prints a thrown value that isn't an Error as itself (strings without quotes), after a blank
@@ -698,7 +719,7 @@ function uncaughtBody(e, run, fromTimer = false, bareHead = RUN_MAIN_HEAD) {
   if (!(e instanceof Error)) return thrownValueBody(e, run, null)
   const frames = userFrames(e)
   let head = ''
-  const first = String(e.stack ?? '').split('\n')[1] ?? ''
+  const first = String(e.stack ?? '').split('\n').find((l, j) => j > 0 && /^\s+at /.test(l)) ?? ''
   if (frames.length && FRAME.test(first) && run.lines[frames[0].line - 1] !== undefined) {
     const f = frames[0]
     let col = f.col
@@ -734,6 +755,7 @@ class Con {
   constructor(box, timing) {
     this.box = box; this.timing = timing; this.t0 = performance.now(); this.run = null
     this.indent = ''; this.counts = new Map(); this.timers = new Map()
+    this.pend = { log: '', err: '' }; this.exited = false
     const say = (kind) => (...a) => this.out(kind, formatArgs(a, this.run))
     this.api = {
       log: say('log'), info: say('log'), debug: say('log'), dirxml: say('log'),
@@ -753,9 +775,23 @@ class Con {
       table: () => this.out('err', "Playground: console.table isn't simulated here. Use console.log instead."),
     }
   }
-  reset() { this.box.innerHTML = ''; this.t0 = performance.now(); this.indent = ''; this.counts.clear(); this.timers.clear() }
+  reset() { this.box.innerHTML = ''; this.t0 = performance.now(); this.indent = ''; this.counts.clear(); this.timers.clear(); this.pend = { log: '', err: '' }; this.exited = false }
+  // process.stdout.write / process.stderr.write: text without a newline waits for the rest of its line.
+  write(kind, s) {
+    if (this.exited) return
+    const parts = (this.pend[kind] + s).split('\n')
+    this.pend[kind] = ''
+    const last = parts.pop()
+    for (const p of parts) this.out(kind, p)
+    this.pend[kind] = last
+  }
+  flush() { for (const k of ['log', 'err']) if (this.pend[k]) { const t = this.pend[k]; this.pend[k] = ''; this.out(k, t) } }
   mark() { this.t0 = performance.now() }
   out(kind, text, ts = this.timing) {
+    if (kind === 'log' || kind === 'err') {
+      if (this.exited) return
+      if (this.pend[kind]) { text = this.pend[kind] + text; this.pend[kind] = '' }
+    }
     const row = el('div', 'ln ln-' + kind)
     if (ts) row.append(el('span', 'ts', ((performance.now() - this.t0) / 1000).toFixed(1) + 's'))
     const m = el('span'); m.textContent = this.indent ? text.replace(/^/gm, this.indent) : text
@@ -795,7 +831,222 @@ const STRICT = '"use strict";'
 let runSeq = 0
 async function runJS(code, globals, tag) {
   const fn = new AsyncFunction(...Object.keys(globals), STRICT + code + (tag ? `\n//# sourceURL=${tag}` : ''))
-  return fn(...Object.values(globals))
+  // No await here: code resumed after a top-level await must not appear to be called by runJS.
+  return fn(...Object.values(globals)).catch((e) => { throw nodeifyError(e, shadowByTag.get(tag)) })
+}
+
+// ================================================================ Node's globals and module scope
+// The files run as ES modules (the project's package.json says "type": "module"). Browser-only
+// globals (window, document, alert…) don't exist in Node, and CommonJS names (require,
+// __dirname…) don't exist in an ES module, so using them must fail the way Node fails. They are
+// declared at the very end of the program's scope, after a `return`, so they are never initialised
+// and any use throws a ReferenceError, which is reworded to Node's "X is not defined". `typeof X`
+// is replaced by "undefined", as in Node. Names the program declares itself are left alone.
+const BROWSER_ONLY = ['window', 'document', 'location', 'history', 'alert', 'prompt', 'confirm', 'print', 'open', 'close', 'stop', 'find', 'focus', 'blur', 'scroll', 'scrollTo', 'scrollBy', 'moveTo', 'resizeTo', 'getComputedStyle', 'matchMedia', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'localStorage', 'sessionStorage', 'indexedDB', 'XMLHttpRequest', 'self', 'name', 'status', 'parent', 'origin', 'opener', 'frames', 'event', 'screen', 'external', 'HTMLElement', 'Element', 'Node', 'Image', 'Audio', 'Option', 'Worker', 'SharedWorker', 'Notification', 'customElements', 'caches']
+const CJS_NAMES = ['require', 'module', 'exports', '__filename', '__dirname']
+const shadowByTag = new Map()
+const FUNCTION_NODES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'])
+function walkAst(node, depth, visit, parent = null, key = null) {
+  visit(node, depth, parent, key)
+  const d = FUNCTION_NODES.has(node.type) ? depth + 1 : depth
+  for (const k in node) {
+    if (k === 'loc') continue
+    const v = node[k]
+    if (Array.isArray(v)) { for (const c of v) if (c && typeof c.type === 'string') walkAst(c, d, visit, node, k) }
+    else if (v && typeof v.type === 'string') walkAst(v, d, visit, node, k)
+  }
+}
+// Whether an Identifier is read as a variable (rather than being a property name, a label,
+// or something assigned to).
+function isPlainRead(parent, key) {
+  if (!parent) return true
+  switch (parent.type) {
+    case 'MemberExpression': return key !== 'property' || parent.computed
+    case 'Property': return !parent.shorthand && (key !== 'key' || parent.computed)
+    case 'MethodDefinition': case 'PropertyDefinition': return key !== 'key' || parent.computed
+    case 'LabeledStatement': case 'BreakStatement': case 'ContinueStatement': return false
+    case 'AssignmentExpression': return key !== 'left'
+    case 'UpdateExpression': return false
+    case 'UnaryExpression': return parent.operator !== 'typeof' && parent.operator !== 'delete'
+    case 'ForInStatement': case 'ForOfStatement': return key !== 'left'
+    case 'ArrayPattern': case 'ObjectPattern': case 'RestElement': case 'AssignmentPattern': return false
+    case 'VariableDeclarator': return key !== 'id'
+    case 'CatchClause': return key !== 'param'
+    case 'FunctionDeclaration': case 'FunctionExpression': case 'ArrowFunctionExpression': return key === 'body'
+    case 'ClassDeclaration': case 'ClassExpression': return key !== 'id'
+    default: return true
+  }
+}
+function patternNames(p, out) {
+  if (!p) return
+  if (p.type === 'Identifier') out.add(p.name)
+  else if (p.type === 'ObjectPattern') p.properties.forEach((q) => patternNames(q.type === 'RestElement' ? q.argument : q.value, out))
+  else if (p.type === 'ArrayPattern') p.elements.forEach((e) => patternNames(e, out))
+  else if (p.type === 'RestElement') patternNames(p.argument, out)
+  else if (p.type === 'AssignmentPattern') patternNames(p.left, out)
+}
+// Returns the program to run plus what Node would know about it: whether it uses top-level await
+// (which changes how Node words errors about CommonJS names) and which names it lacks.
+// `tool` is 'node' or 'tsx'. Under tsx, an ES module without top-level await still gets
+// `module` and `exports` objects (tsx's own compatibility shim), but not require or __dirname.
+async function nodeScope(js, tool) {
+  const none = { js, shadow: new Set(), tla: false, helpers: {} }
+  const A = await loadAcorn()
+  if (!A) return none
+  let ast
+  try { ast = A.parse(js, { ecmaVersion: 'latest', sourceType: 'script', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true }) }
+  catch { return none }
+  const declared = new Set(), typeofs = [], idents = [], used = new Set()
+  let tla = false
+  walkAst(ast, 0, (n, depth, parent, key) => {
+    if (n.type === 'Identifier') { used.add(n.name); idents.push({ n, read: isPlainRead(parent, key) }) }
+    if (n.type === 'VariableDeclarator') patternNames(n.id, declared)
+    else if (FUNCTION_NODES.has(n.type)) { if (n.id) declared.add(n.id.name); n.params.forEach((q) => patternNames(q, declared)) }
+    else if (n.type === 'ClassDeclaration' || n.type === 'ClassExpression') { if (n.id) declared.add(n.id.name) }
+    else if (n.type === 'CatchClause') patternNames(n.param, declared)
+    else if (n.type === 'UnaryExpression' && n.operator === 'typeof' && n.argument.type === 'Identifier') typeofs.push(n)
+    if (depth === 0 && (n.type === 'AwaitExpression' || (n.type === 'ForOfStatement' && n.await))) tla = true
+  })
+  const cjs = tool === 'tsx' && !tla ? ['require', '__filename', '__dirname'] : CJS_NAMES
+  const shadow = new Set([...BROWSER_ONLY, ...cjs].filter((n) => !declared.has(n)))
+  // A plain read of a missing name becomes a call to a helper that throws Node's own
+  // ReferenceError, padded to the same length so columns don't move: `window.x` → `$0()  .x`.
+  const pool = [...'0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => '$' + c).filter((h) => !used.has(h))
+  const helperOf = new Map(), helpers = {}
+  const edits = []
+  for (const t of typeofs) if (shadow.has(t.argument.name)) {
+    const orig = js.slice(t.start, t.end)
+    // Same length and line breaks, so line and column numbers in error messages don't move.
+    const head = orig.slice(0, 11), rest = orig.slice(11)
+    edits.push({ start: t.start, end: t.end, text: '"undefined"' + '\n'.repeat((head.match(/\n/g) || []).length) + rest.replace(/[^\n]/g, ' ') })
+  }
+  for (const { n, read } of idents) {
+    if (!read || !shadow.has(n.name) || edits.some((e) => n.start >= e.start && n.end <= e.end)) continue
+    if (!helperOf.has(n.name)) {
+      const h = pool.shift()
+      if (!h) continue
+      helperOf.set(n.name, h)
+      const name = n.name
+      // The stack starts at the program's own line, as if the name itself had failed.
+      const helper = () => { const e = new ReferenceError(`${name} is not defined`); Error.captureStackTrace?.(e, helper); throw e }
+      helpers[h] = helper
+    }
+    const call = helperOf.get(n.name) + '()'
+    edits.push({ start: n.start, end: n.end, text: call + ' '.repeat(n.end - n.start - call.length) })
+  }
+  let out = js
+  for (const e of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, e.start) + e.text + out.slice(e.end)
+  // Anything else (an assignment like `window = 1`, a shorthand `{ window }`) meets a declaration
+  // that is never initialised, which throws a ReferenceError reworded to Node's message.
+  if (shadow.size) out += `\n;return;let ${[...shadow].join(', ')};`
+  return { js: out, shadow, tla, helpers }
+}
+function rewordError(e, msg) {
+  const old = String(e.message), stack = String(e.stack ?? '')
+  try { Object.defineProperty(e, 'message', { value: msg, writable: true, configurable: true, enumerable: false }) } catch {}
+  try { Object.defineProperty(e, 'stack', { value: stack.replace(`${e.name}: ${old}`, `${e.name}: ${msg}`), writable: true, configurable: true, enumerable: false }) } catch {}
+}
+// A use of a name Node doesn't have: V8 reports the never-initialised declaration; Node says
+// "X is not defined".
+function nodeifyError(e, shadow) {
+  if (!(e instanceof ReferenceError) || !shadow?.size) return e
+  const m = /^Cannot access '([^']+)' before initialization$/.exec(String(e.message))
+  if (m && shadow.has(m[1])) rewordError(e, `${m[1]} is not defined`)
+  return e
+}
+// When such an error about a CommonJS name reaches the top level, Node explains it further.
+const AMBIGUOUS_FIX = {
+  __dirname: 'use import.meta.dirname instead', __filename: 'use import.meta.filename instead',
+  require: 'replace require() with import',
+  module: 'use export instead of module.exports/exports', exports: 'use export instead of module.exports/exports',
+}
+function explainModuleScope(e, run) {
+  if (!(e instanceof ReferenceError) || !run?.shadow) return
+  const m = /^(\S+) is not defined$/.exec(String(e.message))
+  if (!m || !CJS_NAMES.includes(m[1]) || !run.shadow.has(m[1])) return
+  const n = m[1]
+  if (run.tla) {
+    rewordError(e, `Cannot determine intended module format because both '${n}' and top-level await are present. If the code is intended to be CommonJS, wrap await in an async function. If the code is intended to be an ES module, ${AMBIGUOUS_FIX[n]}.`)
+    e.code = 'ERR_AMBIGUOUS_MODULE_SYNTAX'
+    return
+  }
+  let msg = `${n} is not defined in ES module scope${n === 'require' ? ', you can use import instead' : ''}`
+  if (run.cmd === 'node') msg += `\nThis file is being treated as an ES module because it has a '.js' file extension and '/playground/package.json' contains "type": "module". To treat it as a CommonJS script, rename it to use the '.cjs' file extension.`
+  rewordError(e, msg)
+}
+
+// A program ended by process.exit(). Node prints nothing for it.
+class ProcessExit { constructor(code) { this.code = code } }
+const notSimulated = (what) => new PlaygroundNote(`${what} isn't simulated on this page.`)
+// An object that answers for the properties this page models and gives a playground note for
+// any other property, instead of quietly returning undefined. Listing or printing it whole
+// (console.log(process)) also gets a note: Node's real object has far more in it.
+function modelled(target, label) {
+  return new Proxy(target, {
+    get(t, k, r) {
+      if (typeof k === 'symbol' || k in t) return Reflect.get(t, k, r)
+      throw notSimulated(`${label}.${k}`)
+    },
+    ownKeys() { throw notSimulated(`Printing or listing all of ${label}`) },
+  })
+}
+const NODE_EXEC = '/usr/bin/node'
+function nodeWriteChunk(chunk) {
+  if (typeof chunk === 'string') return chunk
+  if (chunk instanceof Uint8Array) return new TextDecoder().decode(chunk)
+  const got = chunk == null ? String(chunk) : typeof chunk === 'object' || typeof chunk === 'function'
+    ? `an instance of ${chunk.constructor?.name ?? 'Object'}` : `type ${typeof chunk} (${inspect(chunk)})`
+  const site = new Error()
+  const e = new TypeError(`The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received ${got}`)
+  e.code = 'ERR_INVALID_ARG_TYPE'
+  try { Object.defineProperty(e, 'stack', { value: String(e.stack).replace(/^TypeError:/, 'TypeError [ERR_INVALID_ARG_TYPE]:'), configurable: true, writable: true }) } catch {}
+  throw asNodeError(e, { site, head: 'node:internal/streams/writable:484\n      throw new ERR_INVALID_ARG_TYPE(\n            ^', frames: ['_write (node:internal/streams/writable:484:13)', 'Writable.write (node:internal/streams/writable:512:10)'] })
+}
+// Node's `process`, for the parts a short program uses. `life.exit()` ends the program.
+function makeProcess(run, con, life) {
+  const t0 = performance.now()
+  let exitCode
+  const env = new Proxy({ HOME: '/home/user', USER: 'user', PATH: '/usr/local/bin:/usr/bin:/bin', PWD: '/playground', SHELL: '/bin/bash', LANG: 'C.UTF-8', TERM: 'xterm-256color' }, {
+    set(t, k, v) { if (typeof k !== 'symbol') t[k] = String(v); return true },
+    ownKeys() { throw notSimulated('Listing process.env') },
+  })
+  const stream = (kind, fd) => modelled({ fd, isTTY: true, columns: 80, rows: 24, write(chunk) { con.write(kind, nodeWriteChunk(chunk)); return true } }, kind === 'log' ? 'process.stdout' : 'process.stderr')
+  const ns = () => BigInt(Math.round((performance.now() + 1e7) * 1e6))
+  const hrtime = (prev) => {
+    let n = ns()
+    if (Array.isArray(prev)) n -= BigInt(prev[0]) * 1000000000n + BigInt(prev[1])
+    return [Number(n / 1000000000n), Number(n % 1000000000n)]
+  }
+  hrtime.bigint = ns
+  const target = {
+    version: NODE_VERSION, platform: 'linux', arch: 'x64', title: 'node', pid: 4242, ppid: 4241,
+    argv: [NODE_EXEC, `/playground/${run.file}`], argv0: 'node', execArgv: [], execPath: NODE_EXEC,
+    env, stdout: stream('log', 1), stderr: stream('err', 2),
+    cwd: () => '/playground',
+    uptime: () => (performance.now() - t0) / 1000 + 0.03,
+    hrtime,
+    nextTick: () => { throw notSimulated('process.nextTick (its order relative to promise callbacks)') },
+    exit(code) {
+      if (code !== undefined) exitCode = code
+      life.exit()
+      throw new ProcessExit(exitCode)
+    },
+    get exitCode() { return exitCode },
+    set exitCode(v) { exitCode = v },
+  }
+  return modelled(target, 'process')
+}
+const BufferStub = new Proxy(function Buffer() {}, {
+  get(t, k, r) { if (typeof k === 'symbol' || k === 'name' || k === 'length' || k === 'prototype') return Reflect.get(t, k, r); throw notSimulated('Buffer') },
+  ownKeys() { throw notSimulated('Buffer') },
+  apply() { throw notSimulated('Buffer') },
+  construct() { throw notSimulated('Buffer') },
+})
+// Everything Node puts in scope for a program that the browser doesn't (or has differently).
+function nodeGlobals(run, con, T, life, tool, tla) {
+  const g = { process: makeProcess(run, con, life), Buffer: BufferStub, global: globalThis, setImmediate: T.api.setImmediate, clearImmediate: T.api.clearImmediate }
+  if (tool === 'tsx' && !tla) { const exports = {}; Object.assign(g, { exports, module: { exports } }) }
+  return g
 }
 
 // ================================================================ unhandled promise rejections
@@ -811,6 +1062,8 @@ window.addEventListener('error', (ev) => {
   const target = runs.find((r) => ev.filename === r.tag) ?? (runs.length === 1 ? runs[0] : null)
   if (!target) return
   ev.preventDefault()
+  if (ev.error instanceof ProcessExit) return
+  nodeifyError(ev.error, shadowByTag.get(target.tag))
   let loc = null
   if (ev.filename === target.tag && ev.lineno > 2) {
     const line = ev.lineno - 2
@@ -821,10 +1074,12 @@ window.addEventListener('error', (ev) => {
 window.addEventListener('unhandledrejection', (ev) => {
   const runs = [...jsRuns]
   if (!runs.length) return
+  if (ev.reason instanceof ProcessExit) { ev.preventDefault(); return }
   const stack = ev.reason instanceof Error ? String(ev.reason.stack ?? '') : ''
   const target = runs.find((r) => stack.includes(`(${r.tag}:`) || stack.includes(` ${r.tag}:`)) ?? (runs.length === 1 ? runs[0] : null)
   if (!target) return
   ev.preventDefault()
+  nodeifyError(ev.reason, shadowByTag.get(target.tag))
   target.end(unhandledRejection(ev.reason))
 })
 // V8's side-effect-free description of a value, which node puts in its message.
@@ -859,12 +1114,14 @@ UnhandledPromiseRejection: This error originated either by throwing inside of an
 // then its pending timers and HTTP requests (node's event loop stays alive while a fetch is in
 // flight, even one nobody waits for), then one more turn so unhandled rejections are noticed.
 // A rejection nobody handles ends the program at once.
-async function runNodeProgram(start, T, onNote, inFlight = () => false) {
+// `life.exit` (process.exit) ends the program at once; nothing more runs or prints.
+async function runNodeProgram(start, T, onNote, inFlight = () => false, life = {}) {
   const tag = `playground-run-${++runSeq}.js`
   let fail
   const fatal = new Promise((_, reject) => { fail = reject })
   fatal.catch(() => {})
   const entry = { tag, end: (error) => { T.fail(error); fail(error) } }
+  life.exit = () => { life.onExit?.(); entry.end(new ProcessExit()) }
   jsRuns.add(entry)
   try {
     await Promise.race([start(tag), fatal])
@@ -875,7 +1132,8 @@ async function runNodeProgram(start, T, onNote, inFlight = () => false) {
     }
     const turn = () => new Promise((r) => setTimeout(r, 0))
     await Promise.race([turn().then(turn), fatal])
-  } finally { jsRuns.delete(entry) }
+  } catch (e) { if (!(e instanceof ProcessExit)) throw e }
+  finally { jsRuns.delete(entry); shadowByTag.delete(tag) }
 }
 
 // ================================================================ what node and tsx print for errors
@@ -892,6 +1150,8 @@ const NODE_TIMER_TAIL = [
   '    at listOnTimeout (node:internal/timers:685:17)',
   '    at process.processTimers (node:internal/timers:618:7)',
 ]
+// node's frames below a setImmediate callback.
+const NODE_IMMEDIATE_TAIL = ['    at process.processImmediate (node:internal/timers:574:21)']
 // Timers behave like node's event loop: a program ends only when its pending timers have run,
 // and an exception thrown in a timer callback ends it as an uncaught exception. Callbacks run
 // through a function named __nodeTimer so their stack frames can be shown as node shows them.
@@ -923,6 +1183,12 @@ function makeNodeTimers() {
       const h = setInterval(function __nodeTimer() { if (failed) return; cb(...args) }, ms)
       live.set(h, 'interval'); return h
     },
+    setImmediate(cb, ...args) {
+      check(cb, 'setImmediate', 216)
+      const h = setTimeout(function __nodeImmediate() { live.delete(h); if (failed) return; cb(...args) }, 0)
+      live.set(h, 'immediate'); return h
+    },
+    clearImmediate(h) { clearTimeout(h); if (live.get(h) === 'immediate') live.delete(h) },
     clearTimeout(h) { clearTimeout(h); if (live.get(h) === 'timeout') live.delete(h) },
     clearInterval(h) { clearInterval(h); if (live.get(h) === 'interval') live.delete(h) },
   }
@@ -1308,13 +1574,12 @@ function effectForColumn(E, consoleApi) {
     W[k] = (services) => { const run = E.Effect[k](services); return (eff, ...rest) => run(provide(eff), ...rest) }
   return { ...E, Effect: W }
 }
-async function runEffect(code, con, fetch, timers, tag) {
+async function runEffect(code, con, fetch, extra, tag) {
   const E0 = await loadEffect()
   const E = effectForColumn(E0, con.api)
   const M = effectModules(E)
-  const globals = { console: con.api, fetch, ...timers, __mod: M.mod, __named: M.named, __exports: {} }
-  // Without imports, the common modules are provided so short snippets still run.
-  if (!/__(?:mod|named)\("effect/.test(code)) Object.assign(globals, { Effect: E.Effect, Data: E.Data, Schedule: E.Schedule, Context: E.Context, Layer: E.Layer, Cause: E.Cause, Duration: E.Duration, Console: E.Console })
+  // Like tsx, nothing from effect is in scope unless the file imports it.
+  const globals = { console: con.api, fetch, ...extra, __mod: M.mod, __named: M.named, __exports: {} }
   try { await runJS(code, globals, tag) }
   catch (e) {
     // Effect 4 rejects with the error itself; Effect 3 wrapped it in a FiberFailure.
@@ -1720,19 +1985,25 @@ function mountCmp(root) {
     activeRuns.add(entry)
     try {
       if (c.lang === 'js') {
-        const js = await prepareJS(code, c.file)
-        const rec = startRec(), T = makeNodeTimers()
+        const scope = await nodeScope(await prepareJS(code, c.file), 'node')
+        Object.assign(c.run, { shadow: scope.shadow, tla: scope.tla })
+        const rec = startRec(), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
+        const node = nodeGlobals(c.run, con, T, life, 'node', scope.tla)
         try {
-          await runNodeProgram((tag) => runJS(js, { console: con.api, fetch: rec.fetch, ...T.api, __mod: jsModules.mod, __named: jsModules.named, __exports: {} }, tag),
-            T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null))
+          await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); return runJS(scope.js, { console: con.api, fetch: rec.fetch, ...T.api, ...node, ...scope.helpers, __mod: jsModules.mod, __named: jsModules.named, __exports: {} }, tag) },
+            T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null), life)
         } catch (e) { T.stop(); throw e } finally { rec.finish() }
       } else if (c.lang === 'effect') {
         if (!effectLoaded) { con.info('Loading Effect…'); await loadEffect() }
         const js = await prepareEffect(code, c.file)
         checkEffectImports(code, js, await loadEffect(), c.run)
-        const rec = startRec(), T = makeNodeTimers()
+        const scope = await nodeScope(js, 'tsx')
+        Object.assign(c.run, { shadow: scope.shadow, tla: scope.tla })
+        const rec = startRec(), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
+        const node = nodeGlobals(c.run, con, T, life, 'tsx', scope.tla)
         try {
-          await runNodeProgram((tag) => runEffect(js, con, rec.fetch, T.api, tag), T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null))
+          await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); return runEffect(scope.js, con, rec.fetch, { ...T.api, ...node, ...scope.helpers }, tag) },
+            T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null), life)
         } catch (e) { T.stop(); throw e } finally { rec.finish() }
       } else if (c.lang === 'py') {
         await runPython(code, c.file, con, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() })
@@ -1745,12 +2016,15 @@ function mountCmp(root) {
     c.con.reset()
     try { await execute(c) }
     catch (e) {
+      c.con.flush()
+      // A playground note raised inside a timer callback or a rejected promise.
+      if ((e instanceof TimerThrow || e instanceof RejectionThrow) && e.value instanceof PlaygroundNote) e = e.value
       if (e instanceof PlaygroundNote) { if (!e.reported) c.con.err(`Playground: ${e.message}`) }
       else if (e instanceof ToolOutput) c.con.out('err ln-pre', e.text, false)
       else if (e?.pyText !== undefined) c.con.out('err ln-pre', e.pyText, false)
       else if (e?.pyLast !== undefined) { if (e.pyLast) c.con.err(e.pyLast) }
       else c.con.out('err ln-pre', uncaughtText(e, c.run), false)
-    } finally { c.busy = false; setBusy(c.runBtn, false) }
+    } finally { c.con.flush(); c.busy = false; setBusy(c.runBtn, false) }
   }
   let allBusy = false
   runAll.onclick = async () => {

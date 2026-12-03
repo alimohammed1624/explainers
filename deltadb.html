@@ -92,8 +92,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .term{margin:0;border-top:1px solid var(--rule);background:var(--code);padding:12px 14px;font:12.5px/1.6 var(--mono);color:#1f2328;white-space:pre;max-height:560px;overflow:auto}
 .term .cmd{color:var(--faint)} .term .dim{color:var(--faint)} .term .err{color:var(--bad)} .term .okc{color:var(--ok)} .term .warn{color:var(--warn)}
 .term .hl{background:#fff3c4;border-radius:2px}
+.term .hlok{background:#e6f0fb;border-radius:2px}
 .term .you{color:var(--you)} .term .agent{color:var(--agent)}
 .term .del{color:var(--faint);text-decoration:line-through}
+.term .anno{display:inline-block;font:italic 12.5px/1.5 var(--sans);color:var(--muted);border-left:2px solid var(--rule);padding-left:8px;user-select:none;white-space:normal}
 .colnote{border-top:1px solid var(--rule);padding:10px 14px 12px;font-size:14.5px;color:var(--muted)}
 .colnote p{margin:0}
 .colnote strong{color:var(--ink);font-weight:600}
@@ -179,7 +181,7 @@ snapshot working copy   args: jj status</pre></div>
 <section class="part" id="lessons"><div class="wrap">
   <h2>Hands-on</h2>
   <div class="prose"><p>Each lesson has one shared file that you edit. The three columns show what each system records about the same edits.</p>
-  <p>About the text boxes: pasted text keeps its line endings, so Windows line endings (CRLF) reach Git, jj and DeltaDB unchanged, and the box shows each carriage return as ␍. Other invisible control characters are shown as symbols too, such as ␀ for a NUL byte. Undo and redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z; ⌘ on a Mac) are recorded like any other edit.</p></div>
+  <p>About the text boxes: pasted text keeps its line endings, so Windows line endings (CRLF) reach Git, jj and DeltaDB unchanged, and the box shows each carriage return as ␍. Other invisible control characters are shown as symbols too, such as ␀ for a NUL byte. Undo and redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z; ⌘ on a Mac) are recorded like any other edit; they undo your own edits, including the ones the edit buttons make for you, one step at a time, and never the agent's. In the box, a real carriage return and the literal character ␍ look the same; the outputs show the literal character as ⟨U+240D⟩. Notes in <span style="font-style:italic;color:var(--muted)">italic</span> inside the outputs are explanations, not part of a command's output.</p></div>
 
   <section class="lesson" id="d1">
     <h3>1. What gets recorded</h3>
@@ -290,11 +292,15 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)]
 // Control characters are invisible (and the HTML parser drops NUL), so every view shows them as
 // symbols: C0 controls (not tab or newline) as Unicode control pictures such as ␀, DEL as ␡,
 // and C1 controls as ⟨U+0085⟩.
-const visibleCtrl = (s) => String(s).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, (c) => {
+// A literal control-picture character (such as ␍ typed or pasted as text) is shown as ⟨U+240D⟩,
+// so it can never be mistaken for a real control character.
+const visibleCtrl = (s) => String(s).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2400-\u2426]/g, (c) => {
   const n = c.charCodeAt(0)
   return n < 0x20 ? String.fromCharCode(0x2400 + n) : n === 0x7f ? '␡' : `⟨U+${n.toString(16).toUpperCase().padStart(4, '0')}⟩`
 })
-const esc = (s) => visibleCtrl(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+// escHtml is for text that has already been made visible (e.g. by quote()); esc is for raw text.
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const esc = (s) => escHtml(visibleCtrl(s))
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
 const btn = (label, cls = 'btn small') => { const b = el('button', cls, esc(label)); b.type = 'button'; return b }
 const span = (cls, text) => `<span class="${cls}">${esc(text)}</span>`
@@ -383,16 +389,18 @@ function trackEdits(ta, getPrev, onEdit, hist) {
   function step(from, to, tag) {
     lastGroup = null; sel = null
     const doc = hist.doc()
-    while (from.length) {
-      const g = from.pop()
-      if (g.doc !== doc) { from.length = 0; to.length = 0; return }
-      const d = doc.invert(hist.actor, g.ids, { [tag]: g.ids.slice() })
-      if (!d) continue
-      to.push({ doc, ids: [d.id], fam: null })
-      setTxt(ta, doc.text()); setCaret(ta, d.pos + cps(d.inserted).length)
-      hist.after(d)
-      return
-    }
+    // History from an earlier document (before Start over, a new example or a combine) no
+    // longer applies; drop it without touching the current document's history.
+    for (const st of [undoStack, redoStack]) for (let i = st.length - 1; i >= 0; i--) if (st[i].doc !== doc) st.splice(i, 1)
+    // One press undoes (or redoes) exactly one group. If other edits have already removed
+    // everything that group did, the press does nothing rather than reaching further back.
+    if (!from.length) return
+    const g = from.pop()
+    const d = doc.invert(hist.actor, g.ids, { [tag]: g.ids.slice() })
+    if (!d) return
+    to.push({ doc, ids: [d.id], fam: null })
+    setTxt(ta, doc.text()); setCaret(ta, d.pos + cps(d.inserted).length)
+    hist.after(d)
   }
   const snap = (type) => { sel = { s: cpIndex(ta.value, ta.selectionStart), e: cpIndex(ta.value, ta.selectionEnd), text: ta.value, type } }
   const settle = () => {
@@ -417,9 +425,16 @@ function trackEdits(ta, getPrev, onEdit, hist) {
     const v = ta.value, s = cpIndex(v, ta.selectionStart), en = cpIndex(v, ta.selectionEnd)
     return { s, en, text: cps(getPrev()).slice(s, en).join('') }
   }
+  // Apply an edit the page performs itself, recorded from the event (selection + inserted text),
+  // so it is right even when the box would look the same afterwards (e.g. ␍ typed over a CR).
   function replaceSel(raw, type) {
     const m = selModel(), e = { pos: m.s, del: m.en - m.s, ins: raw }
-    setTxt(ta, spliceText(getPrev(), m.s, m.en - m.s, raw)); setCaret(ta, m.s + cps(raw).length)
+    if (!e.del && !e.ins) return
+    const model = spliceText(getPrev(), m.s, m.en - m.s, raw)
+    const v = ta.value
+    ta._model = model
+    ta.setRangeText(toView(raw), u16At(v, m.s), u16At(v, m.en), 'end')
+    if (ta.value !== toView(model)) { setTxt(ta, model); setCaret(ta, m.s + cps(raw).length) }
     record(onEdit(e), type, e)
   }
   ta.addEventListener('keydown', (ev) => {
@@ -431,12 +446,19 @@ function trackEdits(ta, getPrev, onEdit, hist) {
   ta.addEventListener('beforeinput', (ev) => {
     if (ev.inputType === 'historyUndo') { ev.preventDefault(); step(undoStack, redoStack, 'undo'); return }
     if (ev.inputType === 'historyRedo') { ev.preventDefault(); step(redoStack, undoStack, 'redo'); return }
-    if (!composing) snap(ev.inputType)
+    if (composing || ev.isComposing) return
+    // Typing and Enter are applied by the page from the event itself, so the edit is recorded
+    // exactly where it happened even if the text looks unchanged afterwards.
+    if ((ev.inputType === 'insertText' && ev.data != null) || ev.inputType === 'insertLineBreak' || ev.inputType === 'insertParagraph') {
+      ev.preventDefault(); sel = null; replaceSel(ev.inputType === 'insertText' ? ev.data : '\n', ev.inputType); return
+    }
+    snap(ev.inputType)
   })
-  // Text containing CR is inserted by the page itself, since the browser would turn it into LF.
+  // Pasted text is inserted by the page itself: the browser would turn CR into LF, and the edit
+  // must be recorded even when it replaces identical-looking text.
   ta.addEventListener('paste', (ev) => {
     const raw = ev.clipboardData?.getData('text/plain')
-    if (!raw || !raw.includes('\r')) return
+    if (!raw) return
     ev.preventDefault(); sel = null; replaceSel(raw, 'insertFromPaste')
   })
   ta.addEventListener('copy', (ev) => { const m = selModel(); if (!m.text.includes('\r') || !ev.clipboardData) return; ev.preventDefault(); ev.clipboardData.setData('text/plain', m.text) })
@@ -450,7 +472,16 @@ function trackEdits(ta, getPrev, onEdit, hist) {
   ta.addEventListener('compositionstart', () => { snap('insertCompositionText'); composing = true })
   ta.addEventListener('compositionend', () => { composing = false; settle() })
   ta.addEventListener('input', (ev) => { if (composing || ev.isComposing) return; settle() })
-  return { clear() { undoStack.length = 0; redoStack.length = 0; lastGroup = null } }
+  return {
+    clear() { undoStack.length = 0; redoStack.length = 0; lastGroup = null },
+    // An edit made on your behalf by a button: it changes the box and is one undo step.
+    userEdit(e) {
+      sel = null; lastGroup = null
+      if (!e.del && !e.ins) return
+      setTxt(ta, spliceText(getPrev(), e.pos, e.del, e.ins)); setCaret(ta, e.pos + cps(e.ins).length)
+      record(onEdit(e), 'button', e)
+    },
+  }
 }
 // An agent's edit: replace the first occurrence of `from` with `to`, as the smallest change inside
 // that occurrence, in code points. Returns null when `from` isn't in the text.
@@ -481,7 +512,9 @@ const gitStatLine = (ins, del, binary) => {
   return parts.join(', ')
 }
 // A file's text for display: shows that the last line has no newline, like `git diff` does.
-const showFile = (t) => t === '' ? span('dim', '(empty file)') : esc(t.endsWith('\n') ? t.slice(0, -1) : t) + (t.endsWith('\n') ? '' : '\n' + span('dim', '(no newline at end of file)'))
+// Notes about output (not part of it) use the .anno style: a different typeface, set apart.
+const anno = (text) => `<span class="anno">${esc(text)}</span>`
+const showFile = (t) => t === '' ? anno('cat printed nothing: the file is empty') : esc(t.endsWith('\n') ? t.slice(0, -1) : t) + (t.endsWith('\n') ? '' : '\n' + anno('the file has no newline at the end'))
 // Unified-diff body lines ("-x", "+y", " z"); a line without a terminator is followed by Git's marker.
 const diffText = (d) => d.map((l) => l.endsWith('\n') ? l : l + '\n\\ No newline at end of file\n').join('')
 
@@ -601,7 +634,7 @@ function deltaLines(deltas, limit = 14) {
   const list = deltas.slice().reverse()
   const w = Math.max(...list.slice(0, limit).map((d) => d.id.length))
   for (const d of list.slice(0, limit)) {
-    out.push(`<span class="${d.author}">${esc(d.id.padEnd(w))}</span>  ${esc(describeDelta(d))}${d.base.length ? span('dim', `  after ${d.base.join(' + ')}`) : ''}`)
+    out.push(`<span class="${d.author}">${esc(d.id.padEnd(w))}</span>  ${escHtml(describeDelta(d))}${d.base.length ? span('dim', `  after ${d.base.join(' + ')}`) : ''}`)
   }
   if (list.length > limit) out.push(span('dim', `… ${list.length - limit} older deltas`))
   return out.join('\n')
@@ -817,7 +850,7 @@ function lesson1() {
     // like real jj: a commit whose files equal its parent's is marked (empty)
     const head = `Working copy  (@) : ${jj.wc.change} ${jj.wc.commit} ${t === jj.parent.text ? '(empty) ' : ''}${jj.wc.desc || '(no description set)'}\nParent commit (@-): ${jj.parent.change} ${jj.parent.commit} ${jj.parent.empty ? '(empty) ' : ''}${jj.parent.desc}`
     lastJjOut = `${span('cmd', '$ jj st')}\n` + (t !== jj.parent.text ? `Working copy changes:\nM notes.txt\n` : 'The working copy has no changes.\n') + esc(head)
-    if (!changed) lastJjOut += '\n' + span('dim', '(files unchanged since the last command, so no new snapshot)')
+    if (!changed) lastJjOut += '\n' + anno('files unchanged since the last command, so no new snapshot')
     render()
   }
   jjCommit.onclick = () => {
@@ -834,7 +867,7 @@ function lesson1() {
   function render() {
     const t = txt(ta)
     const dirty = t !== git.head.text
-    cols.git.term.innerHTML = `${span('cmd', '$ git log --oneline')}\n${git.logOneline()}\n\n${span('cmd', '$ git status --short')}\n${dirty ? ' M notes.txt' : span('dim', '(no output: nothing has changed since the last commit)')}` + (lastGitOut ? `\n\n${lastGitOut}` : '')
+    cols.git.term.innerHTML = `${span('cmd', '$ git log --oneline')}\n${git.logOneline()}\n\n${span('cmd', '$ git status --short')}\n${dirty ? ' M notes.txt' : anno('no output: nothing has changed since the last commit')}` + (lastGitOut ? `\n\n${lastGitOut}` : '')
     cols.git.note.innerHTML = `<p><strong>${git.commits.length} commit${git.commits.length === 1 ? '' : 's'}</strong>. ${dirty ? 'Your latest edits exist only in the file on disk.' : 'Everything is committed.'}</p>`
     const snapshots = jj.ops.filter((o) => o.desc === 'snapshot working copy').length
     cols.jj.term.innerHTML = `${span('cmd', '$ jj op log --limit 4')}\n${jj.opLog(4)}` + (lastJjOut ? `\n\n${lastJjOut}` : '')
@@ -895,11 +928,9 @@ function lesson2() {
     doc.note('reviewer', 'comment', `comment "Why 3 tries?" anchored to ${quote(commentText.trim())}`)
     renderSel(); render()
   }
-  function applyEdit(pos, del, ins) {
-    setTxt(ta, spliceText(txt(ta), pos, del, ins))
-    doc.edit('you', pos, del, ins); lastText = txt(ta); render()
-  }
-  trackEdits(ta, () => lastText, (e) => {
+  // The buttons edit on your behalf, so they are part of your undo history.
+  const applyEdit = (pos, del, ins) => tracker.userEdit({ pos, del, ins })
+  const tracker = trackEdits(ta, () => lastText, (e) => {
     const d = e.del || e.ins ? doc.edit('you', e.pos, e.del, e.ins) : null
     lastText = txt(ta); render()
     return d
@@ -938,7 +969,14 @@ function lesson2() {
       ? `<p>The permalink is pinned to commit <code>${commentGit.short}</code>. Your edits aren't committed yet, so nothing has changed for Git. Press <em>git commit</em>.</p>`
       : `<p>The permalink still opens the old snapshot. ${moved ? '<span class="bad-t">Line ' + line + ' in the latest commit is different code.</span>' : 'Line ' + line + ' in the latest commit happens to be the same code.'}</p>`
     const now = lineAt(jjSnap.text, line), jmoved = now !== commentText
-    cols.jj.term.innerHTML = `${span('dim', 'Comment refers to change')} ${span('warn', jjChange)}${span('dim', ', line ' + line)}\n\n${span('dim', `$ jj file show -r ${jjChange} retry.js`)}\n${span('dim', '(latest version of the change, line ' + line + ')')}\n${now === undefined ? span('dim', '(file has fewer lines)') : `${line}  <span class="${jmoved ? 'hl' : ''}">${esc(now)}</span>`}\n\n${span('dim', `$ jj file show -r ${jjCommitAtComment} retry.js`)}\n${span('dim', '(the exact commit that was reviewed, line ' + line + ')')}\n${line}  ${esc(commentText)}`
+    // jj file show prints the whole file; line `line` is only highlighted, not changed.
+    const fileWithLine = (t, cls) => {
+      const ls = textLines(t)
+      if (t === '') return anno('jj file show printed nothing: the file is empty')
+      const body = ls.map((l, i) => i === line - 1 && cls ? `<span class="${cls}">${esc(l)}</span>` : esc(l)).join('\n')
+      return body + (t.endsWith('\n') ? '' : '\n' + anno('the file has no newline at the end'))
+    }
+    cols.jj.term.innerHTML = `${span('dim', 'Comment refers to change')} ${span('warn', jjChange)}${span('dim', ', line ' + line)}\n\n${anno('The latest version of the change. Line ' + line + ' is highlighted.')}\n${span('cmd', `$ jj file show -r ${jjChange} retry.js`)}\n${fileWithLine(jjSnap.text, jmoved ? 'hl' : 'hlok')}\n\n${anno('The exact commit that was reviewed. Line ' + line + ' is highlighted.')}\n${span('cmd', `$ jj file show -r ${jjCommitAtComment} retry.js`)}\n${fileWithLine(START, 'hlok')}`
     cols.jj.note.innerHTML = jjSnap.text === START
       ? `<p>You're editing the working-copy change <code>${jjChange}</code>. Nothing is snapshotted until a jj command runs. Press <em>jj st</em>.</p>`
       : `<p>The change ID follows the change as it's rewritten, but line numbers don't follow code. ${jmoved ? '<span class="bad-t">Line ' + line + ' is now different code.</span>' : 'Line ' + line + ' is still the same code.'} The old commit ID still shows the reviewed version.</p>`
@@ -975,7 +1013,9 @@ function lesson3() {
     same: { you: 'name = "fetcher"\nretries = 5\nbackoff = "100ms"\ntimeout = "2s"\n', agent: 'name = "fetcher"\nretries = 10\nbackoff = "100ms"\ntimeout = "2s"\n' },
     different: { you: 'name = "fetcher"\nretries = 5\nbackoff = "100ms"\ntimeout = "2s"\n', agent: 'name = "fetcher"\nretries = 3\nbackoff = "100ms"\ntimeout = "10s"\n' },
   }
-  let baseDoc, you, agent, lastYou, lastAgent, ids
+  // base: the text both copies started this round from. After a combine, both copies hold the
+  // combined text and the next round starts from it (in Git and jj, a commit holding that text).
+  let baseDoc, you, agent, lastYou, lastAgent, ids, base, baseLabel, round, combined, lastJj, roundStart
   const shared = makeShared(root, { title: 'config.toml', hint: 'Both copies start from the same version.', panes: [
     { label: 'Your copy', rows: 5 }, { label: "Agent's copy", rows: 5 },
   ] })
@@ -984,20 +1024,27 @@ function lesson3() {
   shared.row.append(go, sameB, diffB)
   const cols = makeCmp(root)
 
+  const hintEl = shared.head.querySelector('.hint')
+  const newIds = (b) => ({
+    base: b ?? { change: changeId(nextSeed('b')), commit: hex(nextSeed('bc'), 8), git: hex(nextSeed('bg'), 7) },
+    you: { change: changeId(nextSeed('y')), commit: hex(nextSeed('yc'), 8), git: hex(nextSeed('yg'), 7) },
+    agent: { change: changeId(nextSeed('a')), commit: hex(nextSeed('ac'), 8), git: hex(nextSeed('ag'), 7) },
+    merge: { change: changeId(nextSeed('m')), commit: hex(nextSeed('mc'), 8) },
+  })
   function load(p) {
     baseDoc = new Doc(); baseDoc.setText('base', BASE, { note: 'shared starting version' })
     you = baseDoc.clone(); agent = baseDoc.clone()
+    base = BASE; baseLabel = 'Add config'; round = 1; combined = false; lastJj = ''
+    roundStart = new Set(baseDoc.deltas.map((d) => d.id))
+    hintEl.textContent = 'Both copies start from the same version.'
     setTxt(taYou, BASE); setTxt(taAgent, BASE); lastYou = BASE; lastAgent = BASE
     setTxt(taYou, p.you); typed(taYou)
     setTxt(taAgent, p.agent); typed(taAgent)
-    ids = {
-      base: { change: changeId(nextSeed('b')), commit: hex(nextSeed('bc'), 8), git: hex(nextSeed('bg'), 7) },
-      you: { change: changeId(nextSeed('y')), commit: hex(nextSeed('yc'), 8), git: hex(nextSeed('yg'), 7) },
-      agent: { change: changeId(nextSeed('a')), commit: hex(nextSeed('ac'), 8), git: hex(nextSeed('ag'), 7) },
-      merge: { change: changeId(nextSeed('m')), commit: hex(nextSeed('mc'), 8) },
-    }
+    ids = newIds()
     idle()
   }
+  // Deltas one replica has that the other hasn't received yet.
+  const unsent = (from, to) => { const have = new Set(to.deltas.map((d) => d.id)); return from.deltas.filter((d) => !have.has(d.id)) }
   function typed(ta) {
     const mine = ta === taYou
     const d = mine ? you : agent, prev = mine ? lastYou : lastAgent
@@ -1013,13 +1060,26 @@ function lesson3() {
   sameB.onclick = () => load(PRESETS.same)
   diffB.onclick = () => load(PRESETS.different)
   function idle() {
+    if (combined && !unsent(you, agent).length && !unsent(agent, you).length) return
+    combined = false
     for (const k of ['git', 'jj', 'ddb']) cols[k].note.innerHTML = '<p>Press <em>Combine both copies</em>.</p>'
-    const youSame = txt(taYou) === BASE, agentSame = txt(taAgent) === BASE
-    cols.git.term.innerHTML = `${span('dim', 'Two branches:')}\n  main   ${youSame ? span('warn', ids.base.git) + ' Add config' : span('warn', ids.you.git) + ' Your edit'}\n  agent  ${agentSame ? span('warn', ids.base.git) + ' Add config' : span('warn', ids.agent.git) + ' Agent edit'}`
+    const youSame = txt(taYou) === base, agentSame = txt(taAgent) === base
+    cols.git.term.innerHTML = `${span('dim', 'Two branches:')}\n  main   ${youSame ? span('warn', ids.base.git) + ' ' + esc(baseLabel) : span('warn', ids.you.git) + ' Your edit'}\n  agent  ${agentSame ? span('warn', ids.base.git) + ' ' + esc(baseLabel) : span('warn', ids.agent.git) + ' Agent edit'}`
     cols.jj.term.innerHTML = `${span('dim', 'Two changes on the same parent:')}\n  ${ids.you.change} Your edit\n  ${ids.agent.change} Agent edit`
-    cols.ddb.term.innerHTML = `${span('dim', 'Two replicas, each with its own deltas:')}\n<span class="you">you</span>    ${you.deltas.filter((d) => d.author === 'you').length} deltas not yet sent\n<span class="agent">agent</span>  ${agent.deltas.filter((d) => d.author === 'agent').length} deltas not yet sent`
+    cols.ddb.term.innerHTML = `${span('dim', 'Two replicas, each with its own deltas:')}\n<span class="you">you</span>    ${unsent(you, agent).length} deltas not yet sent\n<span class="agent">agent</span>  ${unsent(agent, you).length} deltas not yet sent`
   }
   go.onclick = () => {
+    // Pressing again with nothing new: every system has nothing left to do.
+    if (combined && !unsent(you, agent).length && !unsent(agent, you).length) {
+      cols.git.term.innerHTML = `${span('cmd', '$ git merge agent')}\nAlready up to date.`
+      cols.git.note.innerHTML = '<p>Nothing new to merge: the agent\'s commit is already part of <code>main</code>.</p>'
+      cols.jj.term.innerHTML = lastJj
+      cols.jj.note.innerHTML = '<p>Nothing new to merge: both changes are already parents of the merge commit above.</p>'
+      cols.ddb.term.innerHTML = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receives 0: none\n<span class="agent">agent</span> receives 0: none\n\n${span('dim', 'Both replicas still read the same text:')}\n${esc(you.text())}`
+      cols.ddb.note.innerHTML = '<p><span class="ok-t">Nothing to send.</span> Each replica already has every delta, so combining again changes nothing.</p>'
+      return
+    }
+    const BASE = base
     const B = fileLines(BASE), O = fileLines(txt(taYou)), T = fileLines(txt(taAgent))
     const chunks = merge3(B, O, T)
     const conflicts = chunks.filter((c) => c.conflict)
@@ -1058,7 +1118,7 @@ function lesson3() {
       const side = (ls) => { const x = fromLines(ls); return esc(x && !x.endsWith('\n') ? x + '\n' : x) }
       const hunks = gitHunks(chunks)
       g += hunks.map((h) => h.ok ? esc(fromLines(h.ok)) : span('err', '<<<<<<< HEAD') + '\n' + side(h.O) + span('err', '=======') + '\n' + side(h.T) + span('err', '>>>>>>> agent') + '\n').join('')
-      if (hunks.at(-1).ok && endsOpen(hunks.at(-1).ok)) g += '\n' + span('dim', '(no newline at end of file)')
+      if (hunks.at(-1).ok && endsOpen(hunks.at(-1).ok)) g += '\n' + anno('the file has no newline at the end')
       cols.git.note.innerHTML = '<p><span class="bad-t">The merge stopped.</span> Git is now mid-merge: you have to fix the file, <code>git add</code> it and commit before doing anything else. Changes on neighbouring lines conflict too.</p>'
     }
     cols.git.term.innerHTML = g
@@ -1073,8 +1133,9 @@ function lesson3() {
     const mergedOk = !conflicted && chunks.flatMap((c) => c.ok)
     if (conflicted || !same(mergedOk, T)) j += 'Added 0 files, modified 1 files, removed 0 files\n'
     if (conflicted) j += `${span('warn', 'Warning: There are unresolved conflicts at these paths:')}\nconfig.toml    2-sided conflict\n`
-    j += `\n${span('cmd', '$ jj log')}\n`
-    j += esc(`@    ${ids.merge.change} you@example.com ${t} ${ids.merge.commit}${conflicted ? ' (conflict)' : ''}\n├─╮  (empty) Merge\n│ ○  ${ids.agent.change} agent@example.com ${t} ${ids.agent.commit}\n│ │  ${ea}Agent edit\n○ │  ${ids.you.change} you@example.com ${t} ${ids.you.commit}\n├─╯  ${ey}Your edit\n○  ${ids.base.change} you@example.com ${t} ${ids.base.commit}\n│  Add config\n◆  zzzzzzzz root() 00000000\n`)
+    // From the second round on, only this round's commits are shown; jj marks the hidden ancestors with ~.
+    j += `\n${span('cmd', round === 1 ? '$ jj log' : `$ jj log -r '${ids.base.change}::'`)}\n`
+    j += esc(`@    ${ids.merge.change} you@example.com ${t} ${ids.merge.commit}${conflicted ? ' (conflict)' : ''}\n├─╮  (empty) Merge\n│ ○  ${ids.agent.change} agent@example.com ${t} ${ids.agent.commit}\n│ │  ${ea}Agent edit\n○ │  ${ids.you.change} you@example.com ${t} ${ids.you.commit}\n├─╯  ${ey}Your edit\n○  ${ids.base.change} you@example.com ${t} ${ids.base.commit}\n│  ${baseLabel}\n` + (round === 1 ? '◆  zzzzzzzz root() 00000000\n' : '~\n'))
     j += `\n${span('cmd', '$ cat config.toml')}\n`
     if (conflicts.some((c) => endsOpen(c.conflict.B) || endsOpen(c.conflict.O) || endsOpen(c.conflict.T))) {
       j += span('warn', 'Playground: one side of this conflict has no newline at the end of the file. jj labels such a side "(no terminating newline)" and lays out its markers specially, and this demo does not reproduce that layout. The merge commit above still records the conflict.')
@@ -1083,7 +1144,7 @@ function lesson3() {
     } else {
       let k = 0
       const label = { you: 'Your edit', agent: 'Agent edit' }
-      const diffPart = (who, d) => esc(`%%%%%%% diff from: ${ids.base.change} ${ids.base.commit} "Add config"\n\\\\\\\\\\\\\\        to: ${ids[who].change} ${ids[who].commit} "${label[who]}"\n` + diffText(d))
+      const diffPart = (who, d) => esc(`%%%%%%% diff from: ${ids.base.change} ${ids.base.commit} "${baseLabel}"\n\\\\\\\\\\\\\\        to: ${ids[who].change} ${ids[who].commit} "${label[who]}"\n` + diffText(d))
       const snapPart = (who, ls) => esc(`+++++++ ${ids[who].change} ${ids[who].commit} "${label[who]}"\n` + fromLines(ls))
       j += chunks.map((c) => {
         if (c.ok) return esc(fromLines(c.ok))
@@ -1097,22 +1158,22 @@ function lesson3() {
         return span('err', `<<<<<<< conflict ${k} of ${conflicts.length}`) + '\n' + body +
           span('err', `>>>>>>> conflict ${k} of ${conflicts.length} ends`) + '\n'
       }).join('')
-      if (chunks.at(-1).ok && endsOpen(chunks.at(-1).ok)) j += '\n' + span('dim', '(no newline at end of file)')
+      if (chunks.at(-1).ok && endsOpen(chunks.at(-1).ok)) j += '\n' + anno('the file has no newline at the end')
     }
-    cols.jj.term.innerHTML = j
+    cols.jj.term.innerHTML = j; lastJj = j
     cols.jj.note.innerHTML = conflicted
       ? '<p><span class="bad-t">The merge commit holds the conflict</span>, but jj didn\'t stop. You can keep working and resolve it later, then <code>jj squash</code> the fix in.</p>'
       : '<p><span class="ok-t">Merged cleanly</span> into a new merge commit.</p>'
     // ---------- DeltaDB
     const a = you.clone(), b = agent.clone()
+    const youOnly = unsent(you, agent), agentOnly = unsent(agent, you)
     const sentY = a.receive(agent), sentA = b.receive(you)
     const ta = a.text(), tb = b.text()
-    const youOnly = you.deltas.filter((d) => d.author === 'you'), agentOnly = agent.deltas.filter((d) => d.author === 'agent')
     let h = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receives ${sentY}: ${esc(agentOnly.map((d) => d.id).join(', ') || 'none')}\n<span class="agent">agent</span> receives ${sentA}: ${esc(youOnly.map((d) => d.id).join(', ') || 'none')}\n\n`
     h += `${span('dim', 'Both replicas now read' + (ta === tb ? ' the same text:' : ' (mismatch!)'))}\n`
-    h += a.visible().map((e) => e.delta.startsWith('base') ? esc(e.ch) : `<span class="${e.delta.split('/')[0]}">${esc(e.ch)}</span>`).join('')
-    // explain the first place where both inserted after the same character
-    const tie = findSiblingRace(a)
+    h += a.visible().map((e) => roundStart.has(e.delta) ? esc(e.ch) : `<span class="${e.delta.split('/')[0]}">${esc(e.ch)}</span>`).join('')
+    // explain the first place where both inserted after the same character this round
+    const tie = findSiblingRace(a, roundStart)
     let tieNote = ''
     if (tie) {
       const [first, second] = tie
@@ -1124,11 +1185,18 @@ function lesson3() {
     cols.ddb.term.innerHTML = h
     const sameText = ta === tb
     const retyped = [['you', O, youOnly], ['agent', T, agentOnly]].filter(([, L, ds]) => same(L, B) && ds.length).map(([w]) => w)
-    cols.ddb.note.innerHTML = `<p>${sameText ? '<span class="ok-t">Both copies converged</span> on identical text, whatever order the deltas arrive in.' : '<span class="bad-t">The copies differ.</span>'}${tieNote} ${conflicted ? 'Converging isn\'t the same as being right, though: read the combined line before trusting it.' : ''}${retyped.length ? ` The ${retyped.join(' and ')} copy looks unchanged, but it was edited and changed back. Git and jj compare snapshots, so they see no change; DeltaDB recorded the retyped characters as new edits.` : ''}</p>`
+    cols.ddb.note.innerHTML = `<p>${sameText ? '<span class="ok-t">Both copies converged</span> on identical text, whatever order the deltas arrive in. Both boxes above now show it.' : '<span class="bad-t">The copies differ.</span>'}${tieNote} ${conflicted ? 'Converging isn\'t the same as being right, though: read the combined line before trusting it.' : !binaryMerge && fromLines(mergedOk) !== ta ? 'Converging isn\'t the same as being right, though: here DeltaDB\'s text differs from Git\'s merge, because both copies\' edits were kept, one after the other. Read it before trusting it.' : ''}${retyped.length ? ` The ${retyped.join(' and ')} copy looks unchanged, but it was edited and changed back. Git and jj compare snapshots, so they see no change; DeltaDB recorded the retyped characters as new edits.` : ''}</p>`
+    // Both copies are now the converged replicas. The next round starts from this text.
+    you = a; agent = b
+    setTxt(taYou, ta); setTxt(taAgent, tb); lastYou = ta; lastAgent = tb
+    roundStart = new Set(a.deltas.map((d) => d.id))
+    base = ta; baseLabel = 'Combined version'; round++; combined = true
+    ids = newIds({ change: changeId(nextSeed('cb')), commit: hex(nextSeed('cbc'), 8), git: hex(nextSeed('cbg'), 7) })
+    hintEl.textContent = 'Both copies now hold the combined text. Edit either one to start another round from it (for Git and jj, from a commit holding this text).'
   }
-  function findSiblingRace(d) {
+  function findSiblingRace(d, old) {
     const firstByDelta = new Map()
-    for (const e of d.seq) { if (e.del || e.delta.startsWith('base')) continue; if (!firstByDelta.has(e.delta)) firstByDelta.set(e.delta, e) }
+    for (const e of d.seq) { if (e.del || old.has(e.delta)) continue; if (!firstByDelta.has(e.delta)) firstByDelta.set(e.delta, e) }
     const heads = [...firstByDelta.values()]
     for (let i = 0; i < heads.length; i++) for (let j = i + 1; j < heads.length; j++) {
       const x = heads[i], y = heads[j]
@@ -1241,7 +1309,7 @@ function lesson4() {
     if (play.disabled && (document.activeElement === play || document.activeElement === document.body)) list.querySelector(`[data-fk="back-${played}"]`)?.focus()
     file.innerHTML = doc.text() ? esc(doc.text()) : span('dim', "(no retry.js yet)")
     // Git
-    let g = `${span('cmd', '$ git log --oneline')}\n` + (git.length ? git.slice().reverse().map((c) => `${span('warn', c.short)} ${esc(c.msg)}`).join('\n') : span('dim', '(no commits yet)'))
+    let g = `${span('cmd', '$ git log --oneline')}\n` + (git.length ? git.slice().reverse().map((c) => `${span('warn', c.short)} ${esc(c.msg)}`).join('\n') : "fatal: your current branch 'main' does not have any commits yet")
     if (gitOut) g += `\n\n${gitOut}`
     let gn = `<p>${git.length} commit${git.length === 1 ? '' : 's'}. The conversation itself lives in the agent's chat, not in Git.</p>`
     if (lastAction) {
@@ -1258,7 +1326,7 @@ function lesson4() {
       const last = i === evo.length - 1, bar = last ? ' ' : '│'
       return `${i === 0 ? '@' : '○'}  ${jjChange}${i ? '/' + i : ''} you@example.com ${c.at} ${span('warn', c.commit)}${i ? span('dim', ' (hidden)') : ''}\n${bar}  ${c.desc}\n${bar}  ${span('dim', `-- operation ${c.op} ${c.what}`)}`
     }).join('\n')
-    if (!jjSnaps.length) j += '\n' + span('dim', '(no snapshots yet: no jj command has run)')
+    if (!jjSnaps.length) j += '\n' + anno('no snapshots yet: no jj command has run')
     let jn = '<p>A snapshot is taken only when a jj command runs. Agents that only edit files don\'t create any.</p>'
     if (lastAction) {
       j += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`

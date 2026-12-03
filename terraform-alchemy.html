@@ -85,6 +85,12 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
 .editor textarea::selection{background:rgba(11,92,173,.2);color:transparent}
 .editor:focus-within{box-shadow:inset 0 0 0 2px rgba(11,92,173,.35)}
+/* On narrow screens code wraps instead of scrolling sideways; the highlighted copy and the textarea wrap identically. */
+@media (max-width:600px){
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+}
 .t-com{color:#6e7781;font-style:italic} .t-str{color:#0a3069} .t-kw{color:#cf222e} .t-lit,.t-num{color:#0550ae}
 .t-type{color:#953800} .t-fn{color:#8250df} .t-prop{color:#116329}
 .out{border-top:1px solid var(--rule);padding:10px 0;overflow-x:auto;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto}
@@ -158,7 +164,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     <div class="sig-line before">POST /r2/buckets {"name": "uploads"}</div>
     <div class="sig-line after">resource&nbsp;<span class="p k"><b>"cloudflare_r2_bucket"</b><span>what kind of thing</span></span>&nbsp;<span class="p i"><b>"uploads"</b><span>its name in Terraform</span></span>&nbsp;{&nbsp;<span class="p d"><b>name = "uploads"</b><span>how it should look</span></span>&nbsp;}</div>
     <ul class="sig-legend"><li class="k"><b>"cloudflare_r2_bucket"</b>: what kind of thing</li><li class="i"><b>"uploads"</b>: its name in Terraform</li><li class="d"><b>name = "uploads"</b>: how it should look</li></ul>
-    <figcaption>The first line is an action. Run it twice and the second time fails, because the bucket already exists. The second line is a description. Terraform compares it with what it created last time and only does what's missing.</figcaption>
+    <figcaption>The first line is an action. Run it twice and the second time fails, because the bucket already exists, unless you also write code that checks first. The second line is a description. Terraform compares it with what it created last time and only does what's missing.</figcaption>
   </figure>
 </div></header>
 
@@ -241,7 +247,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-js">Scripts</span> mean "do this now". They don't remember anything, so a second run fails.</li>
+      <li><span class="lang l-js">Scripts</span> mean "do this now". This one doesn't check first, so a second run fails. A script can check (lesson 2 does), but you write and maintain each check yourself.</li>
       <li><span class="lang l-tf">Terraform</span> and <span class="lang l-alc">Alchemy</span> mean "make sure this exists", so running twice is safe. Open their state to see what they remember.</li>
     </ul>
   </section>
@@ -492,7 +498,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
       <li>Save the new state <span>for next time.</span></li>
     </ol>
     <div class="prose">
-      <p>The state is the key piece. It's the tool's memory. Scripts skip steps 2, 3 and 5, which is why they can't tell "create this" from "this already exists".</p>
+      <p>The state is the key piece. It's the tool's memory. A script can do steps 2 and 3 too, by asking the API what exists before acting, but you write that check by hand for every kind of resource, and it only knows what it can find, not what it created. The tools do this for every resource, the same way, from their state.</p>
       <p><span class="lang l-tf">Terraform</span> plans everything at once and shows you the whole plan: <code>terraform plan</code> only previews, and <code>terraform apply</code> prints the plan and then makes the changes. Its state lives in <code>terraform.tfstate</code>, which teams usually store remotely, for example in S3.</p>
       <p><span class="lang l-alc">Alchemy</span> also plans everything first: <code>alchemy plan</code> prints the plan without changing anything, and <code>alchemy deploy</code> prints it and then applies it. With <code>Cloudflare.state()</code> its state is kept in your Cloudflare account; <code>State.localState()</code> from <code>alchemy/State</code> keeps it in <code>.alchemy/</code> on disk instead.</p>
     </div>
@@ -503,9 +509,9 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     <div class="tablewrap" tabindex="0" role="region" aria-label="Summary: scripts, Terraform and Alchemy compared"><table>
       <tr><th></th><th><span class="lang l-js">Scripts</span></th><th><span class="lang l-tf">Terraform</span></th><th><span class="lang l-alc">Alchemy</span></th></tr>
       <tr><td>Language</td><td>JavaScript, Python</td><td>HCL, its own language</td><td>TypeScript, with Effect</td></tr>
-      <tr><td>Safe to run twice</td><td class="meh">No</td><td class="good">Yes</td><td class="good">Yes</td></tr>
-      <tr><td>Remembers what it made</td><td class="meh">No</td><td class="good">State file</td><td class="good">State store</td></tr>
-      <tr><td>Preview before changes</td><td class="meh">No</td><td class="good"><code>terraform plan</code></td><td class="good"><code>alchemy plan</code></td></tr>
+      <tr><td>Safe to run twice</td><td>Only if you write the checks</td><td class="good">Yes, built in</td><td class="good">Yes, built in</td></tr>
+      <tr><td>Remembers what it made</td><td class="meh">No, unless you build that</td><td class="good">State file</td><td class="good">State store</td></tr>
+      <tr><td>Preview before changes</td><td class="meh">Only if you write it</td><td class="good"><code>terraform plan</code></td><td class="good"><code>alchemy plan</code></td></tr>
       <tr><td>Ecosystem</td><td></td><td class="good">Huge, industry standard</td><td>Small and newer; v2 is in beta</td></tr>
       <tr><td>Custom resources</td><td></td><td>Write a provider in Go</td><td class="good">Write a provider in TypeScript</td></tr>
     </table></div>
@@ -595,7 +601,11 @@ function makeEditor(code, lang, onRun) {
   const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
   const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
   const ta = el('textarea')
-  ta.value = code; ta.spellcheck = false; ta.wrap = 'off'
+  ta.value = code; ta.spellcheck = false
+  // long lines scroll sideways on wide screens and wrap on narrow ones (see the CSS)
+  const narrow = matchMedia('(max-width:600px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
   ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off')
   inner.append(pre, ta); wrap.append(inner)
   let curLang = lang
@@ -651,6 +661,40 @@ let NI = null, niP = null
 const loadInspect = () => niP ||= import('https://esm.sh/node-inspect-extracted@3.3.6')
   .then((m) => (NI = m.formatWithOptions ? m : m.default)).catch(() => { niP = null; return null })
 const NODE_VERSION = 'v24.22.3'
+// The bits of Node's `process` a script here commonly uses. Anything else stops the run with a note
+// rather than quietly returning undefined.
+class NodeExit extends Error { constructor(code) { super('process.exit'); this.code = code } }
+function makeProcess(con, file) {
+  let out = '', err = ''
+  const writer = (kind, get, set) => (chunk) => {
+    const parts = (get() + String(chunk)).split('\n'); set(parts.pop())
+    parts.forEach((l) => con.raw(l, kind)); return true
+  }
+  const stdout = { isTTY: true, columns: 80, rows: 24, write: writer('log', () => out, (v) => { out = v }) }
+  const stderr = { isTTY: true, columns: 80, rows: 24, write: writer('err', () => err, (v) => { err = v }) }
+  const strict = (obj, name) => new Proxy(obj, { get(t, k) { if (typeof k === 'symbol' || k in t) return t[k]; throw new PlaygroundNote(`${name}.${String(k)} isn't simulated on this page.`) } })
+  const p = {
+    version: NODE_VERSION, platform: 'linux', arch: 'x64', pid: 4242, ppid: 4200, title: 'node',
+    execPath: '/usr/bin/node', argv0: 'node', argv: ['/usr/bin/node', `/home/you/demo/${file}`], execArgv: [],
+    env: { HOME: '/home/you', USER: 'you', LOGNAME: 'you', SHELL: '/bin/bash', PATH: '/usr/local/bin:/usr/bin:/bin', PWD: '/home/you/demo', LANG: 'en_US.UTF-8', TERM: 'xterm-256color' },
+    exitCode: undefined, stdout, stderr,
+    cwd: () => '/home/you/demo',
+    exit: (code) => { throw new NodeExit(code ?? p.exitCode ?? 0) },
+    nextTick: (fn, ...args) => { queueMicrotask(() => fn(...args)) },
+    uptime: () => performance.now() / 1000,
+    hrtime: Object.assign((prev) => { const ns = Math.round(performance.now() * 1e6); const t = [Math.floor(ns / 1e9), ns % 1e9]; return prev ? [t[0] - prev[0] - (t[1] < prev[1] ? 1 : 0), (t[1] - prev[1] + 1e9) % 1e9] : t }, { bigint: () => BigInt(Math.round(performance.now() * 1e6)) }),
+  }
+  p.versions = strict({ node: NODE_VERSION.slice(1) }, 'process.versions')
+  const proxy = strict(p, 'process')
+  proxy.__flush = () => { if (out) con.raw(out); if (err) con.raw(err, 'err'); out = err = '' }
+  return proxy
+}
+// Buffer exists in Node, but this page doesn't simulate it: using it stops the run with a note.
+const NODE_BUFFER = new Proxy(function Buffer() {}, {
+  get(t, k) { if (k === 'name') return 'Buffer'; if (typeof k === 'symbol') return undefined; throw new PlaygroundNote('Node\'s Buffer isn\'t simulated on this page.') },
+  apply() { throw new PlaygroundNote('Node\'s Buffer isn\'t simulated on this page.') },
+  construct() { throw new PlaygroundNote('Node\'s Buffer isn\'t simulated on this page.') },
+})
 const fileUrl = (file) => `file:///home/you/demo/${file}`
 // Rewrites a browser stack into the frames Node would print for the learner's own file.
 function nodeStack(e, file) {
@@ -754,7 +798,7 @@ async function stripTypes(code) {
   const S = await sucraseP
   if (!S) throw new Error('Could not load the TypeScript type stripper (sucrase) from esm.sh. Check your connection and run again.')
   try { return S.transform(code, { transforms: ['typescript'], disableESTransforms: true }).code }
-  catch (e) { throw Object.assign(new SyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, '')), { name: 'SyntaxError' }) }
+  catch (e) { throw Object.assign(new SyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, '')), { name: 'SyntaxError', strip: true }) }
 }
 // Rewrites `import ... from "x"` into lookups through __mod("x") and
 // `export` statements into plain declarations, keeping line numbers stable.
@@ -1146,6 +1190,14 @@ function mismatch(g, w) {
   return friendly(w) === friendly(g) ? `${friendly(w)} required` : `${friendly(w)} required, but have ${friendly(g)}`
 }
 class ConvError extends Error {}
+// An output with a type constraint (Terraform 1.17+): convert, or report the mismatch on the value line.
+function outConvert(v, type, valueExpr, ctx) {
+  if (!type || v === UNKNOWN) return v
+  try { return convert(v, type) } catch (e) {
+    if (!(e instanceof ConvError)) throw e
+    throw new TfDiag('Invalid output value', `The value expression does not match this output value's type constraint: ${e.message}.`, valueExpr.line, ctx)
+  }
+}
 const ctyPath = (path) => path.map((s) => typeof s === 'number' ? `[${s}]` : s.attr ? `.${s.attr}` : `[${JSON.stringify(s.key)}]`).join('')
 const NUM_RE = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/
 // A number JavaScript can't hold exactly (an integer beyond 2^53). Terraform keeps all numbers exact.
@@ -1159,19 +1211,31 @@ function numLit(str) {
   return Number(str)
 }
 const isBig = (v) => v instanceof BigNum
+// Collections converted to list/set/map types remember their type, so outputs print tolist(...) etc. like Terraform.
+const CTY = Symbol('cty collection type')
+const tagColl = (v, w) => { Object.defineProperty(v, CTY, { value: w, configurable: true }); return v }
+const primOrder = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : typeof a === 'boolean' && typeof b === 'boolean' ? Number(a) - Number(b) : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)
+function tyJson(w) {
+  if (typeof w === 'string') return w
+  if (w.k === 'list' || w.k === 'set' || w.k === 'map') return [w.k, tyJson(w.e)]
+  if (w.k === 'tuple') return ['tuple', w.es.map(tyJson)]
+  return ['object', Object.fromEntries(Object.keys(w.attrs).sort().map((a) => [a, tyJson(w.attrs[a])]))]
+}
 function convertValue(v, w, path) {
   const fail = (msg) => { throw new ConvError(path.length ? `${ctyPath(path)}: ${msg}` : msg) }
   if (v === null || v === UNKNOWN || w === 'dynamic') return v
   if (w === 'string') return typeof v === 'string' ? v : String(v)
   if (w === 'number') { if (typeof v === 'number' || isBig(v)) return v; if (typeof v === 'string' && NUM_RE.test(v)) return numLit(v); fail('a number is required') }
   if (w === 'bool') { if (typeof v === 'boolean') return v; if (v === 'true' || v === 'false') return v === 'true'; fail('a bool is required') }
-  if (w.k === 'list' || w.k === 'tuple') return v.map((x, i) => convertValue(x, w.k === 'list' ? w.e : w.es[i], [...path, i]))
+  if (w.k === 'tuple') return v.map((x, i) => convertValue(x, w.es[i], [...path, i]))
+  if (w.k === 'list') return tagColl(v.map((x, i) => convertValue(x, w.e, [...path, i])), w)
   if (w.k === 'set') {
     const out = []
     v.forEach((x, i) => { const c = convertValue(x, w.e, [...path, i]); if (!out.some((y) => deepEq(y, c))) out.push(c) })
-    return out
+    if (out.every((x) => x === null || typeof x !== 'object' || isBig(x))) out.sort(primOrder)
+    return tagColl(out, w)
   }
-  if (w.k === 'map') return Object.fromEntries(Object.entries(v).map(([a, x]) => [a, convertValue(x, w.e, [...path, { key: a }])]))
+  if (w.k === 'map') return tagColl(Object.fromEntries(Object.keys(v).sort().map((a) => [a, convertValue(v[a], w.e, [...path, { key: a }])])), w)
   const keys = Object.keys(w.attrs).sort().filter((a) => !w.sparse || (a in v && v[a] !== null))
   return Object.fromEntries(keys.map((a) => [a, a in v ? convertValue(v[a], w.attrs[a], [...path, { attr: a }]) : null]))
 }
@@ -1609,6 +1673,8 @@ function tfLoad(src) {
   const providerDiags = []
   for (const [k, ex] of Object.entries(ast.attrs)) err1('Unsupported argument', `An argument named "${k}" is not expected here.`, ex.line, null)
   const cfg = { vars: {}, res: {}, outputs: {}, order: [], hasRequiredProviders: false }
+  // HCL only suggests names that aren't already set in the same block
+  const unset = (candidates, attrs) => [...candidates].filter((c) => !(c in attrs))
   const unsupportedArg = (k, ex, ctx, candidates = [], phase = 1) => (phase === 1 ? err1 : err)('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, candidates)}`, ex.line, ctx)
   const unsupportedBlock = (nb, ctx, candidates = [], phase = 1) => (phase === 1 ? err1 : err)('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.${didYouMean(nb.type, candidates)}`, nb.line, ctx)
   const declared = { variable: {}, output: {}, resource: {}, provider: null }
@@ -1636,6 +1702,7 @@ function tfLoad(src) {
     try { return convert(v, 'string') } catch (e) { if (!(e instanceof ConvError)) throw e; throw new TfDiag('Unsuitable value type', `Unsuitable value: ${e.message}`, ex.line, ctx) }
   }
   const providerBlocks = []
+  let rpSeen = null
   for (const b of ast.blocks) {
     if (b.type === 'terraform') {
       for (const [k, ex] of Object.entries(b.attrs)) {
@@ -1645,11 +1712,16 @@ function tfLoad(src) {
             if (!validConstraint(v)) throw new TfDiag('Invalid version constraint', 'This string does not use correct version constraint syntax.', ex.line, b.ctx)
             if (!satisfies(TF_VERSION, v)) throw new TfDiag('Unsupported Terraform Core version', `This configuration does not support Terraform version ${TF_VERSION}. To proceed, either choose another supported Terraform version or update this version constraint. Version constraints are normally set for good reason, so updating the constraint may lead to other errors or unexpected behavior.`, ex.line, b.ctx)
           }, 1)
-        } else if (k === 'experiments') note('Terraform experiments aren\'t simulated.')
-        else unsupportedArg(k, ex, b.ctx, ['required_version', 'experiments'])
+        } else if (k === 'experiments') err1('Module uses experimental features', 'Experimental features are intended only for gathering early feedback on new language designs, and so are available only in alpha releases of Terraform.', ex.line, b.ctx)
+        else if (k === 'language') {
+          if (ex.k === 'ref' && ex.parts.length === 1) { if (ex.parts[0] !== 'TF2021') err1('Unsupported language edition', `Terraform v${TF_VERSION} only supports language edition TF2021. This module requires a newer version of Terraform CLI.`, ex.line, b.ctx) }
+          else err1('Invalid language edition', `The language argument expects a bare language edition keyword. Terraform ${TF_VERSION} supports only language edition TF2021, which is the default.`, ex.line, b.ctx)
+        } else unsupportedArg(k, ex, b.ctx, unset(['required_version', 'experiments', 'language'], b.attrs))
       }
       for (const nb of b.blocks) {
         if (nb.type === 'required_providers') {
+          if (rpSeen) { err1('Duplicate required providers configuration', `A module may have only one required providers configuration. The required providers were previously configured at ${rpSeen}.`, nb.line, b.ctx); continue }
+          rpSeen = nb.range
           for (const [name, ex] of Object.entries(nb.attrs)) {
             // each entry is an object { source, version } (or, in the old style, a version string)
             if ((ex.k === 'tmpl' && ex.parts.every((x) => typeof x === 'string')) || (ex.k === 'lit' && typeof ex.v === 'number')) {
@@ -1702,7 +1774,7 @@ function tfLoad(src) {
       declared.variable[name] = b.range
       const known = ['default', 'type', 'description', 'sensitive', 'nullable', 'ephemeral', 'const', 'deprecated']
       let bad = false
-      for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, known); bad = true }
+      for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, unset(known, b.attrs)); bad = true }
       for (const nb of b.blocks) {
         if (nb.type === 'validation') { note('variable validation blocks aren\'t simulated.'); continue }
         unsupportedBlock(nb, b.ctx, ['validation']); bad = true
@@ -1744,12 +1816,21 @@ function tfLoad(src) {
       const r = { addr, type, name, spec, exprs: b.attrs, line: b.line, ctx: b.ctx, deps: new Set(), diags: [], refDiags: [], notes: [], refAttrs: [], cfg }
       const rerr = (...a) => r.diags.push(new TfDiag(...a))
       for (const nb of b.blocks) {
-        if (['lifecycle', 'provisioner', 'connection', 'dynamic'].includes(nb.type)) { r.notes.push(`"${nb.type}" blocks aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`); continue }
-        rerr('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.${didYouMean(nb.type, ['lifecycle', 'provisioner', 'connection', 'dynamic'])}`, nb.line, b.ctx)
+        if (nb.type === 'lifecycle') {
+          const LC = ['create_before_destroy', 'prevent_destroy', 'ignore_changes', 'replace_triggered_by']
+          let lbad = false
+          for (const [k, ex] of Object.entries(nb.attrs)) if (!LC.includes(k)) { rerr('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, LC.filter((c) => !(c in nb.attrs)))}`, ex.line, b.ctx); lbad = true }
+          for (const bb of nb.blocks) if (!['precondition', 'postcondition', 'action_trigger'].includes(bb.type)) { rerr('Unsupported block type', `Blocks of type "${bb.type}" are not expected here.${didYouMean(bb.type, ['precondition', 'postcondition', 'action_trigger'])}`, bb.line, b.ctx); lbad = true }
+          // an empty lifecycle block changes nothing, so it runs normally
+          if (!lbad && (Object.keys(nb.attrs).length || nb.blocks.length)) r.notes.push(`"lifecycle" settings aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`)
+          continue
+        }
+        if (['provisioner', 'connection', 'dynamic'].includes(nb.type)) { r.notes.push(`"${nb.type}" blocks aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`); continue }
+        rerr('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
       }
       for (const [k, ex] of Object.entries(b.attrs)) {
         if (META_ARGS.includes(k)) { r.notes.push(`the "${k}" meta-argument isn't simulated, so nothing was planned. Remove it to run this demo (${addr}).`); continue }
-        if (!schema[k]) { rerr('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...Object.keys(schema), ...META_ARGS])}`, ex.line, b.ctx); continue }
+        if (!schema[k]) { rerr('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, Object.keys(schema).filter((c) => !(c in b.attrs)))}`, ex.line, b.ctx); continue }
         const fl = schema[k][1]
         if (!fl.includes('r') && !fl.includes('o')) {
           // the value is still evaluated and type-checked before the provider says it's read-only
@@ -1774,9 +1855,9 @@ function tfLoad(src) {
       if (!VALID_NAME.test(name)) { err1('Invalid output name', NAME_RULE, b.line, b.ctx); continue }
       if (declared.output[name]) { err1('Duplicate output definition', `An output named "${name}" was already defined at ${declared.output[name]}. Output names must be unique within a module.`, b.line, null); continue }
       declared.output[name] = b.range
-      const known = ['value', 'description', 'sensitive', 'ephemeral', 'depends_on']
+      const known = ['value', 'description', 'sensitive', 'ephemeral', 'depends_on', 'type', 'deprecated']
       let bad = false
-      for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, known); bad = true }
+      for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, unset(known, b.attrs)); bad = true }
       for (const nb of b.blocks) {
         if (nb.type === 'precondition') { note('output preconditions aren\'t simulated.'); continue }
         unsupportedBlock(nb, b.ctx, ['precondition']); bad = true
@@ -1784,6 +1865,24 @@ function tfLoad(src) {
       if (!b.attrs.value) { err1('Missing required argument', 'The argument "value" is required, but no definition was found.', b.line, b.ctx); bad = true }
       if (bad) continue
       if (b.attrs.description) metaValue(b.attrs.description, 'string', b.ctx)
+      let otype = null
+      if (b.attrs.type) {
+        // outputs (new in Terraform 1.17) take a type constraint; a quoted one gets the general message
+        const tex = b.attrs.type
+        if (tex.k === 'tmpl') { err1('Invalid type specification', 'A type specification is either a primitive type keyword (bool, number, string) or a complex type constructor call, like list(string).', tex.line, b.ctx); continue }
+        otype = guard(() => parseTypeExpr(tex, b.ctx), 1)
+        if (otype === undefined) continue
+      }
+      if (b.attrs.deprecated) {
+        metaValue(b.attrs.deprecated, 'string', b.ctx)
+        err1('Root module output deprecated', 'Root module outputs cannot be deprecated, as there is no higher-level module to inform of the deprecation.', b.attrs.deprecated.line, b.ctx); continue
+      }
+      if (otype) {
+        // a constant value is checked against the type right away; others when they're known
+        let refs = false
+        try { walkExpr(b.attrs.value, () => { refs = true }, b.ctx) } catch { refs = true }
+        if (!refs) guard(() => outConvert(evalExpr(b.attrs.value, () => UNKNOWN), otype, b.attrs.value, b.ctx))
+      }
       const sensitive = b.attrs.sensitive ? metaValue(b.attrs.sensitive, 'bool', b.ctx) : false
       const eph = b.attrs.ephemeral ? metaValue(b.attrs.ephemeral, 'bool', b.ctx) : false
       if (eph) { err('Ephemeral output not allowed', 'Ephemeral outputs are not allowed in context of a root module', b.line, null); continue }
@@ -1792,7 +1891,7 @@ function tfLoad(src) {
         note('depends_on on outputs isn\'t simulated.')
       }
       if (sensitive) note('sensitive outputs aren\'t simulated.')
-      cfg.outputs[name] = { expr: b.attrs.value, line: b.line, ctx: b.ctx }
+      cfg.outputs[name] = { expr: b.attrs.value, line: b.line, ctx: b.ctx, type: otype }
     } else if (b.type === 'data') {
       const type = b.labels[0] ?? ''
       if (b.labels.length !== 2) { err1('Missing name for data', 'All data blocks must have 2 labels (type, name).', b.line, null); continue }
@@ -1810,7 +1909,7 @@ function tfLoad(src) {
   for (const b of providerBlocks) {
     const schema = schemaAttrs('provider'), vals = {}
     for (const [k, ex] of Object.entries(b.attrs)) {
-      if (!schema[k]) { providerDiags.push(new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...Object.keys(schema), 'alias'])}`, ex.line, b.ctx)); continue }
+      if (!schema[k]) { providerDiags.push(new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...Object.keys(schema), 'alias'].filter((c) => !(c in b.attrs)))}`, ex.line, b.ctx)); continue }
       if (k === 'base_url') { note('a custom base_url isn\'t simulated; this page always talks to its own simulated API.'); continue }
       try { vals[k] = convert(evalExpr(ex, resolver(cfg, {})), 'string') }
       catch (e) {
@@ -2225,6 +2324,7 @@ const isColl = (v) => v !== null && typeof v === 'object' && !isBig(v)
 const hclKey = (k) => VALID_NAME.test(k) ? k : JSON.stringify(k)
 function tfType(v) {
   if (v === null || v === undefined) return 'dynamic'
+  if (typeof v === 'object' && v[CTY]) return tyJson(v[CTY])
   if (Array.isArray(v)) return ['tuple', v.map(tfType)]
   if (isBig(v)) return 'number'
   if (typeof v === 'object') return ['object', Object.fromEntries(Object.keys(v).sort().map((k) => [k, tfType(v[k])]))]
@@ -2327,6 +2427,11 @@ function renderOutputChanges(P, changes, allNames) {
 }
 // How `terraform apply` prints an output value under "Outputs:".
 function outVal(v, ind = 0) {
+  const k = v !== null && typeof v === 'object' ? v[CTY]?.k : undefined
+  if (k === 'list' || k === 'set' || k === 'map') {
+    const plain = Array.isArray(v) ? [...v] : { ...v }
+    return `to${k}(${outVal(plain, ind)})`
+  }
   if (isMultiline(v)) return ind ? ['<<-EOT', ...v.split('\n').map((l) => sp(ind + 2) + l), `${sp(ind)}EOT`].join('\n') : ['<<EOT', ...v.split('\n'), 'EOT'].join('\n')
   if (Array.isArray(v)) return v.length ? ['[', ...v.map((x) => `${sp(ind + 2)}${outVal(x, ind + 2)},`), `${sp(ind)}]`].join('\n') : '[]'
   if (isColl(v)) {
@@ -2464,7 +2569,7 @@ async function tfApply(A, src, con) {
   // outputs (planned)
   const outPlanned = {}
   for (const [name, o] of Object.entries(cfg.outputs)) {
-    try { const v = evalExpr(o.expr, resolver(cfg, values)); if (v !== null) outPlanned[name] = v }
+    try { const v = outConvert(evalExpr(o.expr, resolver(cfg, values)), o.type, o.expr, o.ctx); if (v !== null) outPlanned[name] = v }
     catch (e) { if (e instanceof TfDiag) { if (!e.ctx) e.ctx = o.ctx; e.line ??= o.line; renderDiag(con, e, srcLines); return } throw e }
   }
   const outChanges = []
@@ -2530,7 +2635,12 @@ async function tfApply(A, src, con) {
   for (const g of gone) renderDiag(con, { summary: 'Resource not found', detail: 'The resource was not found on the server and will be removed from state.', line: g.line, ctx: g.ctx, withAddr: g.addr }, srcLines, 'Warning')
   P(''); P(`Apply complete! Resources: ${done.add} added, ${done.change} changed, ${done.destroy} destroyed.`, 'ok')
   const outs = {}
-  for (const [name, o] of Object.entries(cfg.outputs)) { const v = evalExpr(o.expr, resolver(cfg, live)); if (v !== null) outs[name] = v }
+  for (const [name, o] of Object.entries(cfg.outputs)) {
+    let v
+    try { v = outConvert(evalExpr(o.expr, resolver(cfg, live)), o.type, o.expr, o.ctx) }
+    catch (e) { if (!(e instanceof TfDiag)) throw e; renderDiag(con, e, srcLines); A.tf.resources = cur; A.tf.serial++; A.onChange(); return }
+    if (v !== null) outs[name] = v
+  }
   if (Object.keys(outs).length) {
     P(''); P('Outputs:'); P('')
     for (const name of Object.keys(outs).sort()) outVal(outs[name]).split('\n').forEach((l, i) => P(i ? l : `${name} = ${l}`))
@@ -2569,11 +2679,64 @@ const ALC_BUILD_FRAMES = [
   'Effect.fn (definition) (/home/you/demo/node_modules/alchemy/src/Cli/commands/deploy.ts:152:25)',
   'cli.deploy (/home/you/demo/node_modules/alchemy/src/Cli/commands/instrument.ts:47:14)',
 ]
-function alcErrorFrames(e) {
+// ...and under an error thrown while importing alchemy.run.ts (a parse error, or code at the top level).
+const ALC_IMPORT_FRAMES = [
+  'Alchemist.importStack (/home/you/demo/node_modules/alchemy/src/Cli/commands/deploy.ts:163:27)',
+  'Alchemist.importStack (definition) (/home/you/demo/node_modules/alchemy/src/Alchemist/Entrypoint.ts:50:35)',
+  'Effect.fn (/home/you/demo/node_modules/alchemy/src/Cli/commands/instrument.ts:46:50)',
+  'Effect.fn (definition) (/home/you/demo/node_modules/alchemy/src/Cli/commands/deploy.ts:152:25)',
+  'cli.deploy (/home/you/demo/node_modules/alchemy/src/Cli/commands/instrument.ts:47:14)',
+]
+function alcFileFrame(e) {
   const m = /<anonymous>:(\d+):(\d+)/.exec(String(e?.stack ?? ''))
-  if (!m) return []
+  if (!m) return null
   const line = +m[1] - 2, col = line === 1 ? Math.max(1, +m[2] - 14) : +m[2]
-  return [`    at <anonymous> (/home/you/demo/alchemy.run.ts:${line}:${col})`, ...ALC_BUILD_FRAMES.map((f) => `    at ${f}`)]
+  return `    at <anonymous> (/home/you/demo/alchemy.run.ts:${line}:${col})`
+}
+function alcErrorFrames(e) {
+  const f = alcFileFrame(e)
+  return f ? [f, ...ALC_BUILD_FRAMES.map((x) => `    at ${x}`)] : []
+}
+// The real CLI bundles alchemy.run.ts with rolldown 1.2.16, whose parser is oxc 0.156. The same parser
+// (oxc-parser@0.156.0) runs here, and its diagnostic is drawn the way rolldown draws it.
+let oxcP = null
+async function oxcFirstError(code) {
+  const M = await (oxcP ||= import('https://esm.sh/oxc-parser@0.156.0').catch(() => { oxcP = null; return null }))
+  if (!M) return undefined
+  const r = await M.parseSync('alchemy.run.ts', code)
+  return r.errors?.find((x) => x.severity === 'Error') ?? null
+}
+// Terminal column width of a character, as rolldown's diagnostics use it to line up the markers.
+const cpWidth = (cp) => ((cp >= 0x300 && cp <= 0x36f) || (cp >= 0x200b && cp <= 0x200f) || cp === 0xfe0f) ? 0
+  : ((cp >= 0x1100 && cp <= 0x115f) || (cp >= 0x2e80 && cp <= 0xa4cf) || (cp >= 0xac00 && cp <= 0xd7a3) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) || (cp >= 0xff00 && cp <= 0xff60) || (cp >= 0xffe0 && cp <= 0xffe6) || (cp >= 0x1f300 && cp <= 0x1faff) || (cp >= 0x20000 && cp <= 0x3fffd)) ? 2 : 1
+const strWidth = (str) => [...str].reduce((n, ch) => n + cpWidth(ch.codePointAt(0)), 0)
+function parseErrorFrame(code, err) {
+  const starts = [0]
+  for (let i = 0; i < code.length; i++) if (code[i] === '\n') starts.push(i + 1)
+  const pos = (off) => { let l = 0; while (l + 1 < starts.length && starts[l + 1] <= off) l++; return { line: l + 1, col: [...code.slice(starts[l], off)].length + 1 } }
+  const lineText = (n) => code.slice(starts[n - 1]).split('\n')[0]
+  const labels = (err.labels?.length ? err.labels : [{ start: 0, end: 0, message: null }]).map((L) => {
+    const p = pos(L.start)
+    // a span ends at the end of its first line at the latest (the line break counts, as rolldown draws it)
+    const end = Math.min(L.end, starts[p.line] ?? code.length)
+    return { ...L, p, before: strWidth(code.slice(starts[p.line - 1], L.start)), len: Math.max(1, strWidth(code.slice(L.start, end))) }
+  })
+  const first = labels[0].p
+  labels.sort((a, b) => a.p.line - b.p.line || a.p.col - b.p.col)
+  const digits = String(Math.max(...labels.map((x) => x.p.line))).length
+  const pad = ' '.repeat(digits + 2)
+  const out = [`${pad}╭─[ alchemy.run.ts:${first.line}:${first.col} ]`, `${pad}│`]
+  let prev = null
+  for (const L of labels) {
+    if (prev !== null && L.p.line > prev + 1) out.push(`${pad}│ `)
+    if (L.p.line !== prev) out.push(` ${String(L.p.line).padStart(digits)} │ ${lineText(L.p.line)}`)
+    const mid = Math.floor(L.len / 2)
+    out.push(`${pad}│ ${' '.repeat(L.before)}${'─'.repeat(mid)}┬${'─'.repeat(L.len - 1 - mid)}  `)
+    out.push(`${pad}│ ${' '.repeat(L.before + mid)}╰${'─'.repeat(L.len - 1 - mid + 2)} ${L.message ?? ''}`)
+    prev = L.p.line
+  }
+  out.push(`${'─'.repeat(digits + 2)}╯`)
+  return out
 }
 const ALC_TOKEN = Symbol('alchemy output')
 const ALC_STACK = Symbol('alchemy stack')
@@ -2840,7 +3003,25 @@ function makeAlchemyRuntime(E, A, con) {
     }
     if (result !== undefined) con.raw(inspect(resolve(result)))
   }
-  return { modules, named, begin, planningFailed, deploy }
+  // alchemy.run.ts failed to import: a parse error, or an error thrown by its top-level code
+  async function importFailed(e, code) {
+    if (e instanceof PlaygroundNote) { planningFailed(); throw e }
+    if (e instanceof SyntaxError && (e.strip || e.compile)) {
+      const pe = await oxcFirstError(code)
+      if (pe === undefined) throw new PlaygroundNote('the parser the real CLI uses couldn\'t be loaded from esm.sh, so this syntax error can\'t be shown the way alchemy shows it. Check your connection and run again.')
+      if (pe === null) throw new PlaygroundNote(`this page's TypeScript stripper can't read this file (${e.message}), but the real CLI's parser can, so the stack didn't run here.`)
+      con.raw(`[${clock()}] ERROR (#1): Error: [PARSE_ERROR] ${pe.message}`, 'err')
+      parseErrorFrame(code, pe).forEach((l) => con.raw(l, 'err'))
+      con.raw('', 'err')
+      ALC_IMPORT_FRAMES.forEach((f) => con.raw(`    at ${f}`, 'err'))
+      return
+    }
+    con.raw(`[${clock()}] ERROR (#1): ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`, 'err')
+    const f = alcFileFrame(e)
+    if (f) [f, '    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)', '    at async node:internal/modules/esm/loader:647:26'].forEach((l) => con.raw(l, 'err'))
+    ALC_IMPORT_FRAMES.forEach((x) => con.raw(`    at ${x}`, 'err'))
+  }
+  return { modules, named, begin, planningFailed, deploy, importFailed }
 }
 
 // ================================================================ lesson grids
@@ -2966,7 +3147,16 @@ function mountCmp(root) {
       const __exports = {}
       const require = (spec) => { if (esm) throw new ReferenceError('require is not defined in ES module scope, you can use import instead'); return nodeModule(spec) }
       run.esm = esm
-      await runJS(esm ? rewriteModules(code) : code, { console: con.api, fetch: cloudFetch(A, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token', __mod: nodeModule, __named: nodeNamed, __exports, require }, esm)
+      const proc = makeProcess(con, v.file)
+      const g = { console: con.api, fetch: cloudFetch(A, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token', __mod: nodeModule, __named: nodeNamed, __exports, require, process: proc, Buffer: NODE_BUFFER, global: globalThis }
+      // CommonJS files get Node's module wrapper variables; ES modules don't have them
+      if (!esm) { const module = { exports: {} }; Object.assign(g, { __dirname: '/home/you/demo', __filename: `/home/you/demo/${v.file}`, module, exports: module.exports }) }
+      try { await runJS(esm ? rewriteModules(code) : code, g, esm) }
+      catch (e) {
+        if (e instanceof NodeExit) return
+        if (esm && e instanceof ReferenceError && /^(__dirname|__filename|module|exports) is not defined$/.test(e.message)) e.message += ' in ES module scope'
+        throw e
+      } finally { proc.__flush() }
     }
     else if (v.lang === 'py') await runPython(code, con, v.file, () => { pyCtx.account = A })
     else if (v.lang === 'tf') await tfApply(A, code, con)
@@ -2976,7 +3166,7 @@ function mountCmp(root) {
       RT.begin('dev')
       const __exports = {}
       try { await runJS(rewriteModules(await stripTypes(code)), { console: con.api, __mod: RT.modules, __named: RT.named, __exports }, true) }
-      catch (e) { RT.planningFailed(); throw e }
+      catch (e) { if (e instanceof Abandoned) throw e; return RT.importFailed(e, code) }
       await RT.deploy(__exports.default)
     }
   }

@@ -156,6 +156,17 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .sum{table-layout:fixed;font-size:14px}
   .sum th,.sum td{padding:8px 8px 8px 0;overflow-wrap:anywhere}
   .sum th:first-child,.sum td:first-child{width:25%}
+  /* "Running now" tables become one small block per row, so no column is cut off */
+  .panel table,.panel tbody,.panel tr,.panel td{display:block}
+  .panel tr.hd{display:none}
+  .panel tr{padding:5px 0;border-bottom:1px solid var(--rule)}
+  .panel td{white-space:normal;overflow-wrap:anywhere;padding:0}
+  .panel td::before{content:attr(data-label) ": ";font:600 12px/1.5 var(--sans);color:var(--muted)}
+  /* code editors wrap long lines instead of scrolling sideways; the highlighted copy
+     underneath wraps the same way because it has the same width, font and padding */
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
 }
 </style>
 </head>
@@ -601,7 +612,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 </main>
 
 <footer><div class="wrap prose">
-  Docker, Compose and Kubernetes on this page are simulations that run in your browser. Their output is modelled on the Docker 29 CLI and Engine, Docker Compose 5.8 and kubectl 1.37 with a Kubernetes 1.37 cluster made with kind, all in a terminal. They cover the commands in the lessons and the options you're likely to try around them, and the YAML files are checked against the real Kubernetes field list. Container IDs, names, IP addresses, times and the <code>/home/you/myapp</code> folder are made up, and real progress output from <code>docker compose</code> is animated rather than printed once. The only images are <code>nginx:1.30</code> and <code>nginx:1.31</code>, plus <code>nginx:1.299</code>, a version that doesn't exist. Anything the playground doesn't simulate says so instead of guessing, and the script stops at that line, because the lines after it would run against a different machine than in real life.
+  Docker, Compose and Kubernetes on this page are simulations that run in your browser. Their output is modelled on the Docker 29 CLI and Engine, Docker Compose 5.8 and kubectl 1.37 with a Kubernetes 1.37 cluster made with kind, all in a terminal. They cover the commands in the lessons and the options you're likely to try around them, and the YAML files are checked against the real Kubernetes field list. Container IDs, names, IP addresses, times and the <code>/home/you/myapp</code> folder are made up. The simulated shell has <code>HOME</code>, <code>USER</code>, <code>LOGNAME</code>, <code>SHELL</code>, <code>PATH</code>, <code>PWD</code>, <code>LANG</code> and <code>TERM</code> set and nothing else, which is what <code>${VAR}</code> in <code>compose.yaml</code> sees. Real progress output from <code>docker compose</code> is animated rather than printed once. The only images are <code>nginx:1.30</code> and <code>nginx:1.31</code>, plus <code>nginx:1.299</code>, a version that doesn't exist. Anything the playground doesn't simulate says so instead of guessing, and the script stops at that line, because the lines after it would run against a different machine than in real life.
 </div></footer>
 
 <script type="module">
@@ -832,12 +843,21 @@ function parseYaml(text, yaml11) {
       if (p < s.length) throw new Note(`Text after a closing bracket on line ${ln} isn't something the playground can read.`)
       return v
     }
-    const unesc = (c) => ({ n: '\n', t: '\t', '"': '"', '\\': '\\', '/': '/', 0: '\0', r: '\r' }[c] ?? (() => { throw new Note(`The escape \\${c} isn't simulated.`) })())
+    const unesc = (c) => ({ n: '\n', t: '\t', '\t': '\t', '"': '"', '\\': '\\', '/': '/', 0: '\0', r: '\r', a: '\x07', b: '\b', e: '\x1b', f: '\f', v: '\v', ' ': ' ', N: '\x85', _: '\xa0', L: '\u2028', P: '\u2029' }[c] ?? (() => { throw new Note(`The escape \\${c} isn't simulated.`) })())
+    const HEX_ESC = { x: 2, u: 4, U: 8 }
     const scalar = (s, ln) => {
       if (s[0] === '"' || s[0] === "'") {
         const q = s[0]; let v = '', j = 1
         for (; j < s.length; j++) {
-          if (q === '"' && s[j] === '\\') { if (s[j + 1] === 'u') { v += String.fromCharCode(parseInt(s.slice(j + 2, j + 6), 16)); j += 5; continue } v += unesc(s[++j]); continue }
+          if (q === '"' && s[j] === '\\') {
+            const n = HEX_ESC[s[j + 1]]
+            if (n) {
+              const hex = s.slice(j + 2, j + 2 + n)
+              if (!new RegExp(`^[0-9a-fA-F]{${n}}$`).test(hex)) throw new Note(`The escape \\${s[j + 1]}${hex} on line ${ln} isn't something the playground can read.`)
+              v += String.fromCodePoint(parseInt(hex, 16)); j += 1 + n; continue
+            }
+            v += unesc(s[++j]); continue
+          }
           if (s[j] === q) { if (q === "'" && s[j + 1] === "'") { v += "'"; j++; continue } break }
           v += s[j]
         }
@@ -1153,111 +1173,274 @@ function simCheck(obj, kind) {
 }
 const RFC1123_SUB = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/
 const RFC1123_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
-const MSG_SUB = (v) => `Invalid value: ${JSON.stringify(v)}: a lowercase RFC 1123 subdomain must consist of lower case alphanumeric characters, '-' or '.', and must start and end with an alphanumeric character (e.g. 'example.com', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*')`
-const MSG_LABEL = (v) => `Invalid value: ${JSON.stringify(v)}: a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')`
+const SUB_RE_MSG = "a lowercase RFC 1123 subdomain must consist of lower case alphanumeric characters, '-' or '.', and must start and end with an alphanumeric character (e.g. 'example.com', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*')"
+const LABEL_RE_MSG = "a lowercase RFC 1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc', regex used for validation is '[a-z0-9]([-a-z0-9]*[a-z0-9])?')"
+const QNAME = /^([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$/
+const QNAME_RE_MSG = "must consist of alphanumeric characters, '-', '_' or '.', and must start and end with an alphanumeric character (e.g. 'MyName',  or 'my.name',  or '123-abc', regex used for validation is '([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]')"
 const LABEL_VAL = /^(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])?$/
-const LABEL_KEY = /^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*\/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$/
-// Server-side validation, limited to the rules whose messages were checked against a real
-// API server. Anything else that looks invalid gets a note instead of a guessed message.
+const LABEL_VAL_MSG = "a valid label must be an empty string or consist of alphanumeric characters, '-', '_' or '.', and must start and end with an alphanumeric character (e.g. 'MyValue',  or 'my_value',  or '12345', regex used for validation is '(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])?')"
+const CONFIG_KEY = /^[-._a-zA-Z0-9]+$/
+const CONFIG_KEY_MSG = "a valid config key must consist of alphanumeric characters, '-', '_' or '.' (e.g. 'key.name',  or 'KEY_NAME',  or 'key-name', regex used for validation is '[-._a-zA-Z0-9]+')"
+const PCT_MSG = "a valid percent string must be a numeric string followed by an ending '%' (e.g. '1%',  or '93%', regex used for validation is '[0-9]+%')"
+const PORT_RANGE_MSG = 'must be between 1 and 65535, inclusive'
+const bytes = (s) => new TextEncoder().encode(s).length
+// Go's %q, which the API server uses to print string values in errors
+function goQuote(s) {
+  let out = '"'
+  for (const ch of String(s)) {
+    const c = ch.codePointAt(0)
+    if (ch === '"' || ch === '\\') out += '\\' + ch
+    else if (c === 7) out += '\\a'; else if (c === 8) out += '\\b'; else if (c === 12) out += '\\f'; else if (c === 10) out += '\\n'
+    else if (c === 13) out += '\\r'; else if (c === 9) out += '\\t'; else if (c === 11) out += '\\v'
+    else if (c < 0x20 || c === 0x7f) out += '\\x' + c.toString(16).padStart(2, '0')
+    else if (c >= 0x80 && c < 0xa0) out += '\\u' + c.toString(16).padStart(4, '0')
+    else out += ch
+  }
+  return out + '"'
+}
+// Go's json.Marshal: maps sorted by key, no spaces
+function goJson(v) {
+  if (v === null || v === undefined) return 'null'
+  if (Array.isArray(v)) return '[' + v.map(goJson).join(',') + ']'
+  if (typeof v === 'object') return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + goJson(v[k])).join(',') + '}'
+  return JSON.stringify(v)
+}
+const showVal = (v) => (typeof v === 'string' ? goQuote(v) : typeof v === 'number' ? String(v) : goJson(v))
+function dns1123Label(v) {
+  const m = []
+  if (v.length > 63) m.push('must be no more than 63 characters')
+  if (!RFC1123_LABEL.test(v)) m.push(RFC1123_SUB.test(v) ? 'must not contain dots' : LABEL_RE_MSG)
+  return m
+}
+function dns1123Subdomain(v) {
+  const m = []
+  if (v.length > 253) m.push('must be no more than 253 characters')
+  if (!RFC1123_SUB.test(v)) m.push(SUB_RE_MSG)
+  return m
+}
+function qualifiedName(v) {
+  const parts = v.split('/')
+  let name
+  const m = []
+  if (parts.length === 1) name = parts[0]
+  else if (parts.length === 2) {
+    const prefix = parts[0]; name = parts[1]
+    if (!prefix.length) m.push('prefix part must be non-empty')
+    else {
+      if (bytes(prefix) > 253) m.push('prefix part must be no more than 253 bytes')
+      if (!RFC1123_SUB.test(prefix)) m.push('prefix part ' + SUB_RE_MSG)
+    }
+  } else return ["a valid label key " + QNAME_RE_MSG + " with an optional DNS subdomain prefix and '/' (e.g. 'example.com/MyName')"]
+  if (!name.length) m.push('name part must be non-empty')
+  else if (bytes(name) > 63) m.push('name part must be no more than 63 bytes')
+  if (!QNAME.test(name)) m.push('name part ' + QNAME_RE_MSG)
+  return m
+}
+function labelValue(v) {
+  const m = []
+  if (bytes(v) > 63) m.push('must be no more than 63 bytes')
+  if (!LABEL_VAL.test(v)) m.push(LABEL_VAL_MSG)
+  return m
+}
+function portName(v) {
+  const m = []
+  if (v.length > 15) m.push('must be no more than 15 characters')
+  if (!/^[-a-z0-9]+$/.test(v)) m.push('must contain only alpha-numeric characters (a-z, 0-9), and hyphens (-)')
+  if (!/[a-z]/.test(v)) m.push('must contain at least one letter (a-z)')
+  if (v.includes('--')) m.push('must not contain consecutive hyphens')
+  if (v.length && (v[0] === '-' || v[v.length - 1] === '-')) m.push('must not begin or end with a hyphen')
+  return m
+}
+function configMapKey(v) {
+  const m = []
+  if (v.length > 253) m.push('must be no more than 253 characters')
+  if (!CONFIG_KEY.test(v)) m.push(CONFIG_KEY_MSG)
+  if (v === '.') m.push("must not be '.'")
+  else if (v === '..') m.push("must not be '..'")
+  else if (v.startsWith('..')) m.push("must not start with '..'")
+  return m
+}
+const portOk = (n) => n >= 1 && n <= 65535
+// Server-side validation of the fields the playground simulates, in the order the API
+// server checks them and with its messages. It returns the errors, the warnings the
+// server would send back, and notes for valid settings the playground can't simulate.
 function validate(obj, kind) {
-  const errs = []
-  const name = obj.metadata?.name
-  if (kind === 'Service' ? !RFC1123_LABEL.test(name) : !RFC1123_SUB.test(name) || name.length > 253) errs.push(`metadata.name: ${kind === 'Service' ? MSG_LABEL(name) : MSG_SUB(name)}`)
-  const labels = (m, at) => {
+  const errs = [], warns = [], notes = []
+  const inv = (path, v, msg) => errs.push(`${path}: Invalid value: ${showVal(v)}: ${msg}`)
+  const labels = (m, path) => {
     for (const [k, v] of Object.entries(m || {})) {
       if (typeof v !== 'string') continue
-      if (!LABEL_KEY.test(k) || !LABEL_VAL.test(v) || v.length > 63) throw new Note(`The label ${k}: ${v} at ${at} isn't a valid Kubernetes label, and the playground doesn't model that error message. Use letters, digits, - _ and . only.`)
+      for (const msg of qualifiedName(k)) inv(path, k, msg)
+      for (const msg of labelValue(v)) inv(path, v, msg)
     }
   }
-  labels(obj.metadata?.labels, 'metadata.labels')
+  const annotations = (m, path) => { for (const k of Object.keys(m || {})) for (const msg of qualifiedName(k.toLowerCase())) inv(path, k, msg) }
+  const meta = (md, nameFn) => {
+    const name = md?.name
+    for (const msg of nameFn(name)) inv('metadata.name', name, msg)
+    labels(md?.labels, 'metadata.labels')
+    annotations(md?.annotations, 'metadata.annotations')
+  }
+  const podWarnings = (spec, at) => {
+    ;(spec?.containers || []).forEach((c, i) => {
+      const seen = []
+      ;(c?.ports || []).forEach((pt, j) => {
+        const key = `${pt?.containerPort}/${pt?.protocol || 'TCP'}`
+        const first = seen.findIndex((x) => x === key)
+        if (first >= 0) warns.push(`${at}.containers[${i}].ports[${j}]: duplicate port definition with ${at}.containers[${i}].ports[${first}]`)
+        seen.push(key)
+      })
+    })
+  }
   const podSpec = (spec, at) => {
     const cs = spec?.containers
-    if (!cs || !cs.length) { errs.push(`${at}.containers: Required value`); return }
-    const seen = new Set()
-    cs.forEach((c, i) => {
+    if (!cs || !cs.length) errs.push(`${at}.containers: Required value`)
+    const names = new Set()
+    ;(cs || []).forEach((c0, i) => {
+      const c = c0 || {}
       const p = `${at}.containers[${i}]`
-      if (c == null) { errs.push(`${p}.name: Required value`); return }
       if (!c.name) errs.push(`${p}.name: Required value`)
-      else if (!RFC1123_LABEL.test(c.name)) errs.push(`${p}.name: ${MSG_LABEL(c.name)}`)
-      else if (seen.has(c.name)) errs.push(`${p}.name: Duplicate value: ${JSON.stringify(c.name)}`)
-      seen.add(c.name)
-      if (!c.image) errs.push(`${p}.image: Required value`)
-      ;(c.ports || []).forEach((pt, j) => {
-        const v = pt?.containerPort
-        if (v != null && (v < 1 || v > 65535)) errs.push(`${p}.ports[${j}].containerPort: Invalid value: ${v}: must be between 1 and 65535, inclusive`)
-        if (v == null) throw new Note(`${p}.ports[${j}] has no containerPort. The playground doesn't model that error message.`)
-        if (pt.protocol != null && pt.protocol !== 'TCP') throw new Note(`Only TCP ports are simulated (${p}.ports[${j}].protocol).`)
-      })
-      ;(c.env || []).forEach((e, j) => {
-        if (!e || typeof e.name !== 'string' || !/^[-._a-zA-Z][-._a-zA-Z0-9]*$/.test(e.name)) throw new Note(`The environment variable at ${p}.env[${j}] needs a simple name such as GREETING. The playground doesn't model that error message.`)
-        const vf = e.valueFrom
-        if (vf && e.value != null) throw new Note(`${p}.env[${j}] sets both value and valueFrom. The playground doesn't model that error message.`)
-        if (vf) {
-          const ref = vf.configMapKeyRef || vf.secretKeyRef
-          if (!ref || (vf.configMapKeyRef && vf.secretKeyRef) || !ref.name || !ref.key) throw new Note(`${p}.env[${j}].valueFrom needs exactly one configMapKeyRef or secretKeyRef with a name and a key. The playground doesn't model that error message.`)
+      else for (const msg of dns1123Label(c.name)) inv(`${p}.name`, c.name, msg)
+      const pnames = new Set()
+      ;(c.ports || []).forEach((pt0, j) => {
+        const pt = pt0 || {}
+        const pp = `${p}.ports[${j}]`
+        if (pt.name) {
+          const msgs = portName(pt.name)
+          if (msgs.length) for (const msg of msgs) inv(`${pp}.name`, pt.name, msg)
+          else if (pnames.has(pt.name)) errs.push(`${pp}.name: Duplicate value: ${goQuote(pt.name)}`)
+          else pnames.add(pt.name)
         }
+        if (!pt.containerPort) errs.push(`${pp}.containerPort: Required value`)
+        else if (!portOk(pt.containerPort)) inv(`${pp}.containerPort`, pt.containerPort, PORT_RANGE_MSG)
+        const proto = pt.protocol || 'TCP'
+        if (!['SCTP', 'TCP', 'UDP'].includes(proto)) errs.push(`${pp}.protocol: Unsupported value: ${goQuote(proto)}: supported values: "SCTP", "TCP", "UDP"`)
+        else if (proto !== 'TCP') notes.push(`Only TCP ports are simulated (${pp}.protocol: ${proto}).`)
       })
-      if (c.imagePullPolicy != null && !['Always', 'IfNotPresent', 'Never'].includes(c.imagePullPolicy)) throw new Note(`imagePullPolicy must be Always, IfNotPresent or Never. The playground doesn't model that error message.`)
+      ;(c.env || []).forEach((e0, j) => {
+        const e = e0 || {}
+        const ep = `${p}.env[${j}]`
+        if (!e.name) errs.push(`${ep}.name: Required value`)
+        else if (!/^[\x20-\x3c\x3e-\x7e]+$/.test(e.name)) inv(`${ep}.name`, e.name, "a valid environment variable name must consist only of printable ASCII characters other than '='")
+        const vf = e.valueFrom
+        if (vf == null) return
+        let n = 0
+        for (const ref of ['configMapKeyRef', 'secretKeyRef']) {
+          const r = vf[ref]
+          if (r == null) continue
+          n++
+          const rp = `${ep}.valueFrom.${ref}`
+          for (const msg of dns1123Subdomain(r.name ?? '')) inv(`${rp}.name`, r.name ?? '', msg)
+          if (!r.key) errs.push(`${rp}.key: Required value`)
+          else for (const msg of configMapKey(r.key)) inv(`${rp}.key`, r.key, msg)
+        }
+        if (n === 0) inv(`${ep}.valueFrom`, '', 'must specify one of: `fieldRef`, `resourceFieldRef`, `configMapKeyRef`, `secretKeyRef` or `fileKeyRef`')
+        else if (e.value) inv(`${ep}.valueFrom`, '', 'may not be specified when `value` is not empty')
+        else if (n > 1) inv(`${ep}.valueFrom`, '', 'may not have more than one field specified at a time')
+      })
+      if (c.imagePullPolicy && !['Always', 'IfNotPresent', 'Never'].includes(c.imagePullPolicy)) errs.push(`${p}.imagePullPolicy: Unsupported value: ${goQuote(c.imagePullPolicy)}: supported values: "Always", "IfNotPresent", "Never"`)
+      if (c.name) { if (names.has(c.name)) errs.push(`${p}.name: Duplicate value: ${goQuote(c.name)}`); else names.add(c.name) }
+      if (!c.image) errs.push(`${p}.image: Required value`)
     })
-    if (spec.restartPolicy != null && !['Always', 'OnFailure', 'Never'].includes(spec.restartPolicy)) errs.push(`${at}.restartPolicy: Unsupported value: ${JSON.stringify(spec.restartPolicy)}: supported values: "Always", "OnFailure", "Never"`)
+    const rp = spec?.restartPolicy
+    if (rp && !['Always', 'OnFailure', 'Never'].includes(rp)) errs.push(`${at}.restartPolicy: Unsupported value: ${goQuote(rp)}: supported values: "Always", "OnFailure", "Never"`)
   }
-  if (kind === 'Pod') podSpec(obj.spec, 'spec')
+  const hostnameWarn = (name, what) => { const m = dns1123Label(name); if (m.length) warns.push(`metadata.name: this is used in ${what}, which can result in surprising behavior; a DNS label is recommended: [${m.join(' ')}]`) }
+  if (kind === 'Pod') {
+    meta(obj.metadata, dns1123Subdomain)
+    podSpec(obj.spec, 'spec')
+    if (!errs.length) { hostnameWarn(obj.metadata.name, "the Pod's hostname"); podWarnings(obj.spec, 'spec') }
+  }
   if (kind === 'Deployment') {
+    meta(obj.metadata, dns1123Subdomain)
     const s = obj.spec || {}
-    if (s.replicas != null && s.replicas < 0) errs.push(`spec.replicas: Invalid value: ${s.replicas}: must be greater than or equal to 0`)
-    const sel = s.selector?.matchLabels
-    if (!s.selector || !sel || !Object.keys(sel).length) errs.push('spec.selector: Required value')
-    labels(sel, 'spec.selector.matchLabels')
-    const tl = s.template?.metadata?.labels || {}
-    labels(tl, 'spec.template.metadata.labels')
-    const matches = sel && Object.keys(sel).length && Object.entries(sel).every(([k, v]) => tl[k] === v)
-    if (!matches) errs.push(`spec.template.metadata.labels: Invalid value: ${JSON.stringify(Object.fromEntries(Object.keys(tl).sort().map((k) => [k, tl[k]])))}: \`selector\` does not match template \`labels\``)
-    podSpec(s.template?.spec, 'spec.template.spec')
-    const st = s.strategy
-    if (st && st.type != null && !['Recreate', 'RollingUpdate'].includes(st.type)) {
-      if (st.rollingUpdate) throw new Note(`spec.strategy.type must be Recreate or RollingUpdate. The playground doesn't model the exact error message when rollingUpdate is also set.`)
-      errs.push(`spec.strategy: Unsupported value: ${JSON.stringify({ Type: st.type, RollingUpdate: null })}: supported values: "Recreate", "RollingUpdate"`)
+    if (s.replicas != null && s.replicas < 0) inv('spec.replicas', s.replicas, 'must be greater than or equal to 0')
+    const sel = s.selector
+    let selOk = true
+    if (sel == null) errs.push('spec.selector: Required value')
+    else {
+      const before = errs.length
+      labels(sel.matchLabels, 'spec.selector.matchLabels')
+      if (errs.length > before) selOk = false
+      if (!Object.keys(sel.matchLabels || {}).length && !(sel.matchExpressions || []).length) errs.push(`spec.selector: Invalid value: ${goJson(sel.matchLabels && Object.keys(sel.matchLabels).length ? { matchLabels: sel.matchLabels } : {})}: empty selector is invalid for deployment`)
     }
-    if (st?.rollingUpdate) {
-      for (const k of ['maxSurge', 'maxUnavailable']) {
-        const v = st.rollingUpdate[k]
-        if (v == null) continue
-        if (!(Number.isInteger(v) && v >= 0) && !(typeof v === 'string' && /^\d+%$/.test(v))) throw new Note(`${k} must be a whole number or a percentage like "25%". The playground doesn't model that error message.`)
+    if (!selOk) errs.push(`spec.selector: Invalid value: ${goJson({ matchLabels: sel.matchLabels })}: invalid label selector`)
+    else {
+      const t = s.template || {}
+      const tl = t.metadata?.labels || {}
+      const req = sel ? Object.entries(sel.matchLabels || {}) : null
+      const matches = req == null ? false : req.every(([k, v]) => tl[k] === v)
+      if (!matches) inv('spec.template.metadata.labels', Object.fromEntries(Object.keys(tl).sort().map((k) => [k, tl[k]])), '`selector` does not match template `labels`')
+      labels(t.metadata?.labels, 'spec.template.labels')
+      annotations(t.metadata?.annotations, 'spec.template.annotations')
+      podSpec(t.spec, 'spec.template.spec')
+      const rp = t.spec?.restartPolicy || 'Always'
+      if (rp !== 'Always') errs.push(`spec.template.spec.restartPolicy: Unsupported value: ${goQuote(rp)}: supported values: "Always"`)
+    }
+    const st = s.strategy || {}
+    const type = st.type || 'RollingUpdate'
+    const asIs = (v) => (v == null ? 0 : v)
+    if (type === 'Recreate') { if (st.rollingUpdate) errs.push("spec.strategy.rollingUpdate: Forbidden: may not be specified when strategy `type` is 'Recreate'") }
+    else if (type === 'RollingUpdate') {
+      const ru = { maxUnavailable: st.rollingUpdate?.maxUnavailable ?? '25%', maxSurge: st.rollingUpdate?.maxSurge ?? '25%' }
+      const pctVal = (v) => { if (typeof v !== 'string') return null; const n = v.replace(/%/g, ''); return /^[+-]?\d+$/.test(n) ? parseInt(n, 10) : null }
+      const intVal = (v) => (typeof v === 'number' ? v : /^[+-]?\d+$/.test(v) ? parseInt(v, 10) : 0)
+      for (const k of ['maxUnavailable', 'maxSurge']) {
+        const v = ru[k], path = `spec.strategy.rollingUpdate.${k}`
+        if (typeof v === 'string') { if (!/^[0-9]+%$/.test(v)) inv(path, v, PCT_MSG) }
+        else if (v < 0) inv(path, v, 'must be greater than or equal to 0')
       }
-      if (st.type === 'Recreate') throw new Note('rollingUpdate settings with type: Recreate are rejected by Kubernetes, and the playground doesn\'t model that error message.')
+      const val = (v) => pctVal(v) ?? intVal(v)
+      if (val(ru.maxUnavailable) === 0 && val(ru.maxSurge) === 0) inv('spec.strategy.rollingUpdate.maxUnavailable', ru.maxUnavailable, 'may not be 0 when `maxSurge` is 0')
+      const pu = pctVal(ru.maxUnavailable)
+      if (pu != null && pu > 100) inv('spec.strategy.rollingUpdate.maxUnavailable', ru.maxUnavailable, 'must not be greater than 100%')
+    } else {
+      const ruv = st.rollingUpdate ? `{"MaxUnavailable":${goJson(asIs(st.rollingUpdate.maxUnavailable))},"MaxSurge":${goJson(asIs(st.rollingUpdate.maxSurge))}}` : 'null'
+      errs.push(`spec.strategy: Unsupported value: {"Type":${goQuote(type)},"RollingUpdate":${ruv}}: supported values: "Recreate", "RollingUpdate"`)
     }
-    if (st?.type === 'RollingUpdate' || !st?.type) {
-      const ms = st?.rollingUpdate?.maxSurge, mu = st?.rollingUpdate?.maxUnavailable
-      if ((ms === 0 || ms === '0%') && (mu === 0 || mu === '0%')) throw new Note('maxSurge and maxUnavailable can\'t both be 0, and the playground doesn\'t model that error message.')
-    }
+    if (!errs.length) { hostnameWarn(obj.metadata.name, 'Pod names and hostnames'); podWarnings(s.template?.spec, 'spec.template.spec') }
   }
   if (kind === 'Service') {
+    meta(obj.metadata, dns1123Label)
     const s = obj.spec || {}
-    if (s.type != null && !['ClusterIP', 'NodePort'].includes(s.type)) throw new Note(`Services of type ${s.type} aren't simulated. ClusterIP and NodePort are.`)
-    labels(s.selector, 'spec.selector')
+    const type = s.type || 'ClusterIP'
     const ports = s.ports || []
-    if (!ports.length) errs.push('spec.ports: Required value')
-    ports.forEach((p, i) => {
-      if (p == null) { errs.push(`spec.ports[${i}].port: Invalid value: 0: must be between 1 and 65535, inclusive`); return }
-      const port = p.port ?? 0
-      const bad = (v) => v < 1 || v > 65535
-      if (bad(port)) errs.push(`spec.ports[${i}].port: Invalid value: ${port}: must be between 1 and 65535, inclusive`)
-      const tp = p.targetPort == null || p.targetPort === 0 || p.targetPort === '' ? port : p.targetPort
-      if (typeof tp === 'number' && bad(tp)) errs.push(`spec.ports[${i}].targetPort: Invalid value: ${tp}: must be between 1 and 65535, inclusive`)
-      if (typeof tp === 'string') throw new Note(`Named target ports like "${tp}" aren't simulated. Use the container's port number.`)
-      if (p.nodePort != null) {
-        if (s.type !== 'NodePort') throw new Note('nodePort only applies to type: NodePort Services. The playground doesn\'t model that error message.')
-        if (p.nodePort < 30000 || p.nodePort > 32767) errs.push(`spec.ports[${i}].nodePort: Invalid value: ${p.nodePort}: provided port is not in the valid range. The range of valid ports is 30000-32767`)
+    if (!ports.length && type !== 'ExternalName') errs.push('spec.ports: Required value')
+    const pnames = new Set()
+    ports.forEach((p0, i) => {
+      const p = p0 || {}
+      const pp = `spec.ports[${i}]`
+      if (ports.length > 1 && !p.name) errs.push(`${pp}.name: Required value`)
+      else if (p.name) {
+        for (const msg of dns1123Label(p.name)) inv(`${pp}.name`, p.name, msg)
+        if (pnames.has(p.name)) errs.push(`${pp}.name: Duplicate value: ${goQuote(p.name)}`); else pnames.add(p.name)
       }
-      if (p.protocol != null && p.protocol !== 'TCP') throw new Note('Only TCP ports are simulated.')
-      if (ports.length > 1 && !p.name) throw new Note('Services with several ports need a name for each port. The playground doesn\'t model that error message.')
+      const port = p.port ?? 0
+      if (!portOk(port)) inv(`${pp}.port`, port, PORT_RANGE_MSG)
+      const proto = p.protocol || 'TCP'
+      if (!['SCTP', 'TCP', 'UDP'].includes(proto)) errs.push(`${pp}.protocol: Unsupported value: ${goQuote(proto)}: supported values: "SCTP", "TCP", "UDP"`)
+      else if (proto !== 'TCP') notes.push(`Only TCP ports are simulated (${pp}.protocol: ${proto}).`)
+      const tp = p.targetPort == null || p.targetPort === 0 || p.targetPort === '' ? port : p.targetPort
+      if (typeof tp === 'number') { if (!portOk(tp)) inv(`${pp}.targetPort`, tp, PORT_RANGE_MSG) }
+      else { const msgs = portName(tp); for (const msg of msgs) inv(`${pp}.targetPort`, tp, msg); if (!msgs.length) notes.push(`Named target ports like "${tp}" aren't simulated. Use the container's port number.`) }
+    })
+    labels(s.selector, 'spec.selector')
+    if (!['ClusterIP', 'ExternalName', 'LoadBalancer', 'NodePort'].includes(type)) errs.push(`spec.type: Unsupported value: ${goQuote(type)}: supported values: "ClusterIP", "ExternalName", "LoadBalancer", "NodePort"`)
+    else if (type !== 'ClusterIP' && type !== 'NodePort') notes.push(`Services of type ${type} aren't simulated. ClusterIP and NodePort are.`)
+    if (type === 'ClusterIP') ports.forEach((p, i) => { if (p?.nodePort) errs.push(`spec.ports[${i}].nodePort: Forbidden: may not be used when \`type\` is 'ClusterIP'`) })
+    const seen = new Map()
+    ports.forEach((p, i) => {
+      const key = `${p?.port ?? 0}/${p?.protocol || 'TCP'}`
+      if (seen.has(key)) errs.push(`spec.ports[${i}]: Duplicate value: {"Name":"","Protocol":${goQuote(p?.protocol || 'TCP')},"AppProtocol":null,"Port":${p?.port ?? 0},"TargetPort":0,"NodePort":0}`)
+      else seen.set(key, i)
     })
   }
   if (kind === 'ConfigMap' || kind === 'Secret') {
-    for (const k of [...Object.keys(obj.data || {}), ...Object.keys(obj.stringData || {})]) if (!/^[-._a-zA-Z0-9]+$/.test(k)) errs.push(`data[${k}]: Invalid value: ${JSON.stringify(k)}: a valid config key must consist of alphanumeric characters, '-', '_' or '.' (e.g. 'key.name',  or 'KEY_NAME',  or 'key-name', regex used for validation is '[-._a-zA-Z0-9]+')`)
-    if (kind === 'Secret' && obj.type != null && obj.type !== 'Opaque') throw new Note(`Secrets of type ${obj.type} aren't simulated. Opaque is.`)
+    meta(obj.metadata, dns1123Subdomain)
+    for (const k of [...Object.keys(obj.data || {}), ...Object.keys(obj.stringData || {})]) for (const msg of configMapKey(k)) inv(`data[${k}]`, k, msg)
+    if (kind === 'Secret' && obj.type != null && obj.type !== 'Opaque') notes.push(`Secrets of type ${obj.type} aren't simulated. Opaque is.`)
   }
-  return errs
+  return { errs, warns, notes }
 }
 function b64decode(s, kind) {
   // Go's base64.StdEncoding, which reports the byte offset of the first bad character
@@ -1459,6 +1642,10 @@ class Cluster {
 
 // ================================================================ CLI START
 const FLAGS = {"docker run":{"add-host":["",1],"annotation":["",1],"attach":["a",1],"blkio-weight":["",1],"blkio-weight-device":["",1],"cap-add":["",1],"cap-drop":["",1],"cgroup-parent":["",1],"cgroupns":["",1],"cidfile":["",1],"cpu-period":["",1],"cpu-quota":["",1],"cpu-rt-period":["",1],"cpu-rt-runtime":["",1],"cpu-shares":["c",1],"cpus":["",1],"cpuset-cpus":["",1],"cpuset-mems":["",1],"detach":["d",0],"detach-keys":["",1],"device":["",1],"device-cgroup-rule":["",1],"device-read-bps":["",1],"device-read-iops":["",1],"device-write-bps":["",1],"device-write-iops":["",1],"dns":["",1],"dns-option":["",1],"dns-search":["",1],"domainname":["",1],"entrypoint":["",1],"env":["e",1],"env-file":["",1],"expose":["",1],"gpus":["",1],"group-add":["",1],"health-cmd":["",1],"health-interval":["",1],"health-retries":["",1],"health-start-interval":["",1],"health-start-period":["",1],"health-timeout":["",1],"help":["",0],"hostname":["h",1],"init":["",0],"interactive":["i",0],"ip":["",1],"ip6":["",1],"ipc":["",1],"isolation":["",1],"label":["l",1],"label-file":["",1],"link":["",1],"link-local-ip":["",1],"log-driver":["",1],"log-opt":["",1],"mac-address":["",1],"memory":["m",1],"memory-reservation":["",1],"memory-swap":["",1],"memory-swappiness":["",1],"mount":["",1],"name":["",1],"network":["",1],"network-alias":["",1],"no-healthcheck":["",0],"oom-kill-disable":["",0],"oom-score-adj":["",1],"pid":["",1],"pids-limit":["",1],"platform":["",1],"privileged":["",0],"publish":["p",1],"publish-all":["P",0],"pull":["",1],"quiet":["q",0],"read-only":["",0],"restart":["",1],"rm":["",0],"runtime":["",1],"security-opt":["",1],"shm-size":["",1],"sig-proxy":["",0],"stop-signal":["",1],"stop-timeout":["",1],"storage-opt":["",1],"sysctl":["",1],"tmpfs":["",1],"tty":["t",0],"ulimit":["",1],"use-api-socket":["",0],"user":["u",1],"userns":["",1],"uts":["",1],"volume":["v",1],"volume-driver":["",1],"volumes-from":["",1],"workdir":["w",1]},"docker ps":{"all":["a",0],"filter":["f",1],"format":["",1],"last":["n",1],"latest":["l",0],"no-trunc":["",0],"quiet":["q",0],"size":["s",0]},"docker stop":{"signal":["s",1],"timeout":["t",1]},"docker start":{"attach":["a",0],"detach-keys":["",1],"interactive":["i",0]},"docker restart":{"signal":["s",1],"timeout":["t",1]},"docker rm":{"force":["f",0],"link":["l",0],"volumes":["v",0]},"docker logs":{"details":["",0],"follow":["f",0],"since":["",1],"tail":["n",1],"timestamps":["t",0],"until":["",1]},"docker exec":{"detach":["d",0],"detach-keys":["",1],"env":["e",1],"env-file":["",1],"interactive":["i",0],"privileged":["",0],"tty":["t",0],"user":["u",1],"workdir":["w",1]},"docker kill":{"signal":["s",1]},"compose up":{"abort-on-container-exit":["",0],"abort-on-container-failure":["",0],"always-recreate-deps":["",0],"attach":["",1],"attach-dependencies":["",0],"build":["",0],"detach":["d",0],"dry-run":["",0],"exit-code-from":["",1],"force-recreate":["",0],"menu":["",0],"no-attach":["",1],"no-build":["",0],"no-color":["",0],"no-deps":["",0],"no-log-prefix":["",0],"no-recreate":["",0],"no-start":["",0],"pull":["",1],"quiet-build":["",0],"quiet-pull":["",0],"remove-orphans":["",0],"renew-anon-volumes":["V",0],"scale":["",1],"timeout":["t",1],"timestamps":["",0],"wait":["",0],"wait-timeout":["",1],"watch":["w",0],"yes":["y",0]},"compose ps":{"all":["a",0],"dry-run":["",0],"filter":["",1],"format":["",1],"no-trunc":["",0],"orphans":["",0],"quiet":["q",0],"services":["",0],"status":["",1]},"compose down":{"dry-run":["",0],"remove-orphans":["",0],"rmi":["",1],"timeout":["t",1],"volumes":["v",0]},"compose stop":{"dry-run":["",0],"timeout":["t",1]},"compose start":{"dry-run":["",0],"wait":["",0],"wait-timeout":["",1]},"compose exec":{"detach":["d",0],"dry-run":["",0],"env":["e",1],"index":["",1],"no-tty":["T",0],"privileged":["",0],"user":["u",1],"workdir":["w",1]},"compose logs":{"dry-run":["",0],"follow":["f",0],"index":["",1],"no-color":["",0],"no-log-prefix":["",0],"since":["",1],"tail":["n",1],"timestamps":["t",0],"until":["",1]},"compose restart":{"dry-run":["",0],"no-deps":["",0],"timeout":["t",1]},"compose":{"all-resources":["",0],"ansi":["",1],"compatibility":["",0],"dry-run":["",0],"env-file":["",1],"file":["f",1],"parallel":["",1],"profile":["",1],"progress":["",1],"project-directory":["",1],"project-name":["p",1]},"kubectl get":{"all-namespaces":["A",0],"allow-missing-template-keys":["",0],"chunk-size":["",1],"field-selector":["",1],"filename":["f",1],"ignore-not-found":["",0],"kustomize":["k",1],"label-columns":["L",1],"no-headers":["",0],"output":["o",1],"output-watch-events":["",0],"raw":["",1],"recursive":["R",0],"selector":["l",1],"server-print":["",0],"show-kind":["",0],"show-labels":["",0],"show-managed-fields":["",0],"sort-by":["",1],"subresource":["",1],"template":["",1],"watch":["w",0],"watch-only":["",0]},"kubectl apply":{"all":["",0],"allow-missing-template-keys":["",0],"cascade":["",1],"dry-run":["",1],"field-manager":["",1],"filename":["f",1],"force":["",0],"force-conflicts":["",0],"grace-period":["",1],"kustomize":["k",1],"openapi-patch":["",0],"output":["o",1],"overwrite":["",0],"prune":["",0],"prune-allowlist":["",1],"recursive":["R",0],"selector":["l",1],"server-side":["",0],"show-managed-fields":["",0],"subresource":["",1],"template":["",1],"timeout":["",1],"validate":["",1],"wait":["",0]},"kubectl delete":{"all":["",0],"all-namespaces":["A",0],"cascade":["",1],"dry-run":["",1],"field-selector":["",1],"filename":["f",1],"force":["",0],"grace-period":["",1],"ignore-not-found":["",0],"interactive":["i",0],"kustomize":["k",1],"now":["",0],"output":["o",1],"raw":["",1],"recursive":["R",0],"selector":["l",1],"timeout":["",1],"wait":["",0]},"kubectl scale":{"all":["",0],"allow-missing-template-keys":["",0],"current-replicas":["",1],"dry-run":["",1],"filename":["f",1],"kustomize":["k",1],"output":["o",1],"recursive":["R",0],"replicas":["",1],"resource-version":["",1],"selector":["l",1],"show-managed-fields":["",0],"template":["",1],"timeout":["",1]},"kubectl set image":{"all":["",0],"allow-missing-template-keys":["",0],"dry-run":["",1],"field-manager":["",1],"filename":["f",1],"kustomize":["k",1],"local":["",0],"output":["o",1],"recursive":["R",0],"selector":["l",1],"show-managed-fields":["",0],"template":["",1]},"kubectl rollout status":{"filename":["f",1],"kustomize":["k",1],"recursive":["R",0],"revision":["",1],"selector":["l",1],"timeout":["",1],"watch":["w",0]},"kubectl rollout history":{"allow-missing-template-keys":["",0],"filename":["f",1],"kustomize":["k",1],"output":["o",1],"recursive":["R",0],"revision":["",1],"selector":["l",1],"show-managed-fields":["",0],"template":["",1]},"kubectl rollout undo":{"allow-missing-template-keys":["",0],"dry-run":["",1],"filename":["f",1],"kustomize":["k",1],"output":["o",1],"recursive":["R",0],"selector":["l",1],"show-managed-fields":["",0],"template":["",1],"to-revision":["",1]},"kubectl rollout restart":{"allow-missing-template-keys":["",0],"field-manager":["",1],"filename":["f",1],"kustomize":["k",1],"output":["o",1],"recursive":["R",0],"selector":["l",1],"show-managed-fields":["",0],"template":["",1]},"kubectl logs":{"all-containers":["",0],"all-pods":["",0],"container":["c",1],"follow":["f",0],"ignore-errors":["",0],"insecure-skip-tls-verify-backend":["",0],"limit-bytes":["",1],"max-log-requests":["",1],"pod-running-timeout":["",1],"prefix":["",0],"previous":["p",0],"selector":["l",1],"since":["",1],"since-time":["",1],"tail":["",1],"timestamps":["",0]},"kubectl exec":{"container":["c",1],"filename":["f",1],"pod-running-timeout":["",1],"quiet":["q",0],"stdin":["i",0],"tty":["t",0]},"kubectl describe":{"all-namespaces":["A",0],"chunk-size":["",1],"filename":["f",1],"kustomize":["k",1],"recursive":["R",0],"selector":["l",1],"show-events":["",0]},"kubectl global":{"as":["",1],"as-group":["",1],"as-uid":["",1],"as-user-extra":["",1],"cache-dir":["",1],"certificate-authority":["",1],"client-certificate":["",1],"client-key":["",1],"cluster":["",1],"context":["",1],"disable-compression":["",0],"insecure-skip-tls-verify":["",0],"kubeconfig":["",1],"kuberc":["",1],"log-flush-frequency":["",1],"match-server-version":["",0],"namespace":["n",1],"password":["",1],"profile":["",1],"profile-output":["",1],"proxy-url":["",1],"request-timeout":["",1],"server":["s",1],"tls-server-name":["",1],"token":["",1],"user":["",1],"username":["",1],"v":["v",1],"vmodule":["",1],"warnings-as-errors":["",0]}}
+// docker's opts.ValidateEnv: the variable name before = can't be empty
+const envFlagCheck = (v) => (v.split('=')[0] === '' ? `invalid environment variable: ${v}` : null)
+FLAGS['docker run'].env = ['e', 1, envFlagCheck]
+FLAGS['docker exec'].env = ['e', 1, envFlagCheck]
 class World {
   constructor(kind, seed, files) {
     this.kind = kind; this.ds = 0; this.rand = mulberry32(seed); this.files = { ...files }
@@ -1503,6 +1690,8 @@ function parseFlags(args, table, interspersed = true) {
       if (!(name in table)) return { error: `unknown flag: --${name}` }
       if (table[name][1]) {
         if (val === undefined) { if (i + 1 >= args.length) return { error: `flag needs an argument: --${name}` }; val = args[++i] }
+        const bad = table[name][2]?.(val)
+        if (bad) return { error: `invalid argument "${val}" for "${table[name][0] ? '-' + table[name][0] + ', ' : ''}--${name}" flag: ${bad}` }
       } else if (val !== undefined) {
         if (!/^(1|0|t|f|T|F|true|false|TRUE|FALSE|True|False)$/.test(val)) return { error: `invalid argument "${val}" for "--${name}" flag: strconv.ParseBool: parsing "${val}": invalid syntax` }
         val = /^(1|t|T|true|TRUE|True)$/.test(val)
@@ -1518,6 +1707,8 @@ function parseFlags(args, table, interspersed = true) {
           let val = a.slice(j + 1)
           if (val.startsWith('=')) val = val.slice(1)
           if (!val) { if (i + 1 >= args.length) return { error: `flag needs an argument: '${ch}' in ${a}` }; val = args[++i] }
+          const bad = table[long][2]?.(val)
+          if (bad) return { error: `invalid argument "${val}" for "-${ch}, --${long}" flag: ${bad}` }
           ;(flags[long] ||= []).push(val)
           break
         }
@@ -1571,29 +1762,63 @@ function eachContainer(d, p, o, fn) {
   }
   if (failed) throw new Fail()
 }
-function parseRestart(v, sub, o) {
-  if (v === undefined) return { name: 'no' }
-  const m = /^(no|always|unless-stopped|on-failure)(?::(\d+))?$/.exec(v)
-  if (!m || (m[2] && m[1] !== 'on-failure')) {
-    if (m && m[2]) throw new Note(`A retry count only goes with on-failure (--restart ${v}). The playground doesn't model that error message.`)
-    dockerDaemonErr(o, `invalid restart policy: unknown policy '${v.split(':')[0]}'; use one of 'no', 'always', 'on-failure', or 'unless-stopped'`, sub)
+// The daemon's check of a restart policy (moby's ValidateRestartPolicy). Returns the
+// policy, or { err } with the daemon's message.
+function daemonRestart(name, count) {
+  if (name === '' || name === 'no' || name === 'always' || name === 'unless-stopped') {
+    if (count !== 0) return { err: `invalid restart policy: maximum retry count can only be used with 'on-failure'${count < 0 ? ' and cannot be negative' : ''}` }
+    return { name: name || 'no', max: 0 }
   }
-  return { name: m[1], max: m[2] ? Number(m[2]) : 0 }
+  if (name === 'on-failure') return count < 0 ? { err: 'invalid restart policy: maximum retry count cannot be negative' } : { name, max: count }
+  return { err: `invalid restart policy: unknown policy '${name}'; use one of 'no', 'always', 'on-failure', or 'unless-stopped'` }
 }
+// docker run --restart: the CLI parses NAME[:COUNT], then the daemon checks it
+function parseRestart(v, sub, o) {
+  if (v === undefined || v === '') return { name: 'no', max: 0 }
+  const i = v.indexOf(':')
+  const name = i < 0 ? v : v.slice(0, i), cs = i < 0 ? '' : v.slice(i + 1)
+  const client = (m) => { o.err(`docker: ${m}\n\nRun 'docker ${sub} --help' for more information`); throw new Fail() }
+  if (i >= 0 && name === '') client('invalid restart policy format: no policy provided before colon')
+  if (cs !== '' && !/^[+-]?\d+$/.test(cs)) client('invalid restart policy format: maximum retry count must be an integer')
+  return { name, count: cs === '' ? 0 : parseInt(cs, 10) }
+}
+// compose's restart: NAME[:COUNT], where a count that isn't a number counts as 0
+function composeRestart(v) {
+  if (v == null) return { name: 'no', max: 0 }
+  const i = v.indexOf(':')
+  const cs = i < 0 ? '' : v.slice(i + 1)
+  return daemonRestart(i < 0 ? v : v.slice(0, i), /^[+-]?\d+$/.test(cs) ? parseInt(cs, 10) : 0)
+}
+// -p / ports: parsed the way docker's nat.ParsePortSpecs and compose-go do, with their
+// error messages. Forms the playground can't simulate (UDP, addresses, ranges) get a note.
 function parsePorts(list, o, sub, composeStyle) {
   const ports = []
+  const fail = (m) => { if (composeStyle) o.err(m); else o.err(`docker: ${m}\n\nRun 'docker ${sub} --help' for more information`); throw new Fail() }
   for (const raw of list) {
     const s = String(raw)
-    if (/\//.test(s) && !/\/tcp$/.test(s)) throw new Note(`Only TCP ports are simulated (${s}).`)
-    const spec = s.replace(/\/tcp$/, '')
-    const parts = spec.split(':')
-    if (parts.length > 2) throw new Note(`Publishing on a specific address (${s}) isn't simulated. Use HOST:CONTAINER, like 8080:80.`)
-    if (parts.some((x) => x.includes('-'))) throw new Note(`Port ranges (${s}) aren't simulated.`)
-    const [h, c] = parts.length === 2 ? parts : [null, parts[0]]
-    if (h !== null && !/^\d+$/.test(h)) { if (composeStyle) { o.err(`invalid hostPort: ${h}`); throw new Fail() } o.err(`docker: invalid hostPort: ${h}\n\nRun 'docker ${sub} --help' for more information`); throw new Fail() }
-    if (!/^\d+$/.test(c)) throw new Note(`The container port "${c}" isn't a number, and the playground doesn't model that error message.`)
-    const hp = h === null ? null : Number(h), cp = Number(c)
-    if ((hp !== null && (hp < 1 || hp > 65535)) || cp < 1 || cp > 65535) throw new Note(`Port numbers must be between 1 and 65535 (${s}). The playground doesn't model that error message.`)
+    const slash = s.lastIndexOf('/')
+    const spec = slash < 0 ? s : s.slice(0, slash)
+    const proto = slash < 0 ? 'tcp' : (s.slice(slash + 1).toLowerCase() || 'tcp')
+    const colon = spec.lastIndexOf(':')
+    const c = colon < 0 ? spec : spec.slice(colon + 1)
+    const rest = colon < 0 ? null : spec.slice(0, colon)
+    const hc = rest === null ? -1 : rest.lastIndexOf(':')
+    const h = rest === null ? '' : hc < 0 ? rest : rest.slice(hc + 1)
+    const ip = rest === null || hc < 0 ? null : rest.slice(0, hc)
+    if (ip !== null) {
+      const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip)
+      if (!(v4 && v4.slice(1).every((x) => Number(x) <= 255)) && !/^\[[0-9a-fA-F:.]+\]$/.test(ip)) fail(`invalid IP address: ${ip}`)
+      throw new Note(`Publishing on a specific address (${s}) isn't simulated. Use HOST:CONTAINER, like 8080:80.`)
+    }
+    if (c === '') { if (composeStyle) fail(`no port specified: ${s}<empty>`); fail('invalid proto: ') }
+    const range = (x) => /^\d+-\d+$/.test(x)
+    if (!range(c) && !(/^\d+$/.test(c) && Number(c) <= 65535)) fail(`invalid containerPort: ${c}`)
+    if (h !== '' && !range(h) && !(/^\d+$/.test(h) && Number(h) <= 65535)) fail(`invalid hostPort: ${h}`)
+    if (!['tcp', 'udp', 'sctp'].includes(proto)) fail(`invalid proto: ${s.slice(slash + 1)}`)
+    if (proto !== 'tcp') throw new Note(`Only TCP ports are simulated (${s}).`)
+    if (range(c) || range(h)) throw new Note(`Port ranges (${s}) aren't simulated.`)
+    const cp = Number(c), hp = h === '' || Number(h) === 0 ? null : Number(h)
+    if (cp === 0) { if (composeStyle) throw new Note(`Container port 0 (${s}) isn't simulated.`); ports.push({ zero: true }); continue }
     if (cp !== 80) throw new Note(`nginx listens on port 80, and the playground only simulates publishing port 80 (${s}). Use something like 8080:80.`)
     ports.push({ host: hp, cont: cp, publish: true })
   }
@@ -1624,8 +1849,11 @@ function dRun(d, p, o) {
   const ports = parsePorts(p.flags.publish || [], o, 'run')
   const env = parseEnv(p.flags.env)
   const name = last(p.flags.name)
-  const restart = parseRestart(last(p.flags.restart), 'run', o)
+  const rp = parseRestart(last(p.flags.restart), 'run', o)
   const image = p.pos[0]
+  const restart = rp.count === undefined ? rp : daemonRestart(rp.name, rp.count)
+  if (restart.err) dockerDaemonErr(o, restart.err, 'run')
+  if (ports.some((x) => x.zero)) dockerDaemonErr(o, 'invalid port specification: "0/tcp"', 'run')
   const st = checkImage(image)
   if (st === 'missing') {
     o.err(`Unable to find image '${image}' locally`)
@@ -1777,6 +2005,56 @@ function composeLine(icon, kind, name, status, time) {
   if (ulen(text) > 75) text = [...text].slice(0, 72).join('') + '...'
   return text + ' '.repeat(Math.max(1, 76 - ulen(text))) + time
 }
+// The simulated machine's shell environment, which compose reads for ${VAR}
+const SHELL_ENV = { HOME: SH_HOME, USER: 'you', LOGNAME: 'you', SHELL: '/bin/bash', PATH: '/usr/local/bin:/usr/bin:/bin', PWD: COMPOSE_DIR, LANG: 'C.UTF-8', TERM: 'xterm-256color' }
+class InterpError extends Error {}
+// compose-go's interpolation of one string value
+function interpolate(str, path, warns) {
+  const env = SHELL_ENV
+  const invalid = () => { throw new InterpError(`invalid interpolation format for ${path}.\nYou may need to escape any $ with another $.\n${str}`) }
+  const sub = (s) => {
+    let out = '', i = 0
+    while (i < s.length) {
+      const ch = s[i]
+      if (ch !== '$') { out += ch; i++; continue }
+      const nx = s[i + 1]
+      if (nx === '$') { out += '$'; i += 2; continue }
+      if (nx !== undefined && /[_a-zA-Z]/.test(nx)) {
+        const m = /^[_a-zA-Z][_a-zA-Z0-9]*/.exec(s.slice(i + 1))[0]
+        if (m in env) out += env[m]; else warns.push(m)
+        i += 1 + m.length; continue
+      }
+      if (nx !== '{') { out += '$'; i++; continue }
+      // ${...}: find the matching brace
+      let depth = 1, j = i + 2
+      for (; j < s.length && depth; j++) { if (s[j] === '{') depth++; else if (s[j] === '}') depth-- }
+      if (depth) invalid()
+      const body = s.slice(i + 2, j - 1)
+      const m = /^([_a-zA-Z][_a-zA-Z0-9]*)(?:(:?[-?+])([\s\S]*))?$/.exec(body)
+      if (!m) invalid()
+      const [, name, op, arg] = m
+      const set = name in env, val = set ? env[name] : '', empty = val === ''
+      if (!op) { if (!set) warns.push(name); out += val }
+      else if (op === ':-') out += set && !empty ? val : sub(arg)
+      else if (op === '-') out += set ? val : sub(arg)
+      else if (op === ':+') out += set && !empty ? sub(arg) : ''
+      else if (op === '+') out += set ? sub(arg) : ''
+      else if (op === ':?' || op === '?') {
+        if (op === ':?' ? (!set || empty) : !set) throw new InterpError(`error while interpolating ${path}: required variable ${name} is missing a value${arg ? ': ' + sub(arg) : ''}`)
+        out += val
+      }
+      i = j
+    }
+    return out
+  }
+  return sub(str)
+}
+// Interpolate every string value in the file (keys stay as written)
+function interpolateDoc(node, path, warns) {
+  if (Array.isArray(node)) return node.map((x) => interpolateDoc(x, `${path}.[]`, warns))
+  if (node && typeof node === 'object') { const out = {}; for (const [k, v] of Object.entries(node)) out[k] = interpolateDoc(v, path ? `${path}.${k}` : k, warns); return out }
+  return typeof node === 'string' ? interpolate(node, path, warns) : node
+}
 function loadCompose(w, o, file) {
   const path = `${COMPOSE_DIR}/${file}`
   if (!(file in w.files)) {
@@ -1787,21 +2065,30 @@ function loadCompose(w, o, file) {
   try { parsed = parseYaml(w.files[file], false) } catch (e) { if (e instanceof YamlError) { o.err(`yaml: line ${e.line}: ${e.message}`); throw new Fail() } throw e }
   if (parsed.dupes.length) { const d = parsed.dupes[0]; o.err(`failed to parse ${path}: yaml: construct errors: line 1: line ${d.line}: mapping key "${d.key}" already defined at line ${d.first}`); throw new Fail() }
   if (parsed.docs.length > 1) throw new Note('Several YAML documents in one compose file aren\'t simulated.')
-  const doc = parsed.docs[0]
-  if (doc == null) throw new Note('An empty compose file isn\'t simulated. Add a services: section.')
-  if (typeof doc !== 'object' || Array.isArray(doc)) throw new Note('The top of a compose file must be a mapping with a services: key. The playground doesn\'t model the exact error message.')
+  const raw = parsed.docs[0]
+  if (raw == null) throw new Note('An empty compose file isn\'t simulated. Add a services: section.')
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Note('The top of a compose file must be a mapping with a services: key. The playground doesn\'t model the exact error message.')
+  const unset = []
+  let doc
+  try { doc = interpolateDoc(raw, '', unset) } catch (e) {
+    if (!(e instanceof InterpError)) throw e
+    for (const n of unset) o.warn(`WARN[0000] The "${n}" variable is not set. Defaulting to a blank string.`)
+    o.err(e.message); throw new Fail()
+  }
+  for (const n of unset) o.warn(`WARN[0000] The "${n}" variable is not set. Defaulting to a blank string.`)
   const vErr = (m) => { o.err(`validating ${path}: ${m}`); throw new Fail() }
   for (const k of Object.keys(doc)) if (!COMPOSE_TOP_KEYS.includes(k) && !k.startsWith('x-')) vErr(` additional properties '${k}' not allowed`)
   for (const k of Object.keys(doc)) if (!['version', 'services'].includes(k) && !k.startsWith('x-')) throw new Note(`The top-level ${k}: section isn't simulated.`)
   const services = doc.services
   if (services == null || typeof services !== 'object' || Array.isArray(services)) throw new Note('services: must be a mapping of service names. The playground doesn\'t model the exact error message.')
   const out = []
+  for (const sname of Object.keys(services)) if (!/^[a-zA-Z0-9._-]+$/.test(sname)) vErr(`services additional properties '${sname}' not allowed`)
   for (const [sname, svc] of Object.entries(services)) {
     if (svc == null || typeof svc !== 'object' || Array.isArray(svc)) { o.err(`services.${sname} must be a mapping`); throw new Fail() }
     for (const k of Object.keys(svc)) if (!COMPOSE_SERVICE_KEYS.includes(k) && !k.startsWith('x-')) vErr(`services.${sname}.${k} false schema`)
     for (const k of Object.keys(svc)) if (!['image', 'ports', 'restart', 'environment', 'deploy'].includes(k) && !k.startsWith('x-')) throw new Note(`The ${k}: setting isn't simulated. This playground understands image, ports, restart, environment and deploy.replicas.`)
     if (svc.ports != null && !Array.isArray(svc.ports)) vErr(`services.${sname}.ports must be a array`)
-    if (svc.image == null) { o.err(`service "${sname}" has neither an image nor a build context specified: invalid compose project`); throw new Fail() }
+    if (svc.image == null || svc.image === '') { o.err(`service "${sname}" has neither an image nor a build context specified: invalid compose project`); throw new Fail() }
     if (typeof svc.image !== 'string') throw new Note('image: must be a string such as nginx:1.30. The playground doesn\'t model the exact error message.')
     let replicas = 1
     if (svc.deploy != null) {
@@ -1823,7 +2110,7 @@ function loadCompose(w, o, file) {
       else throw new Note('environment: must be a mapping or a list. The playground doesn\'t model the exact error message.')
     }
     if (svc.restart != null && typeof svc.restart !== 'string') throw new Note('restart: must be a string. The playground doesn\'t model the exact error message.')
-    out.push({ name: sname, image: svc.image, rawPorts: (svc.ports || []).map(String), restart: svc.restart, env, replicas })
+    out.push({ name: sname, image: svc.image, rawPorts: (svc.ports || []).map(String), restart: svc.restart, env, replicas, ports: parsePorts((svc.ports || []).map(String), o, 'up', true) })
   }
   if (doc.version != null) o.warn(`WARN[0000] ${path}: the attribute \`version\` is obsolete, it will be ignored, please remove it to avoid potential confusion`)
   return out
@@ -1860,7 +2147,7 @@ function cUp(w, d, services, p, o) {
     scale[m[1]] = Number(m[2])
   }
   if (p.pos.length) throw new Note('Starting only some services isn\'t simulated. Run docker compose up -d on its own.')
-  for (const s of services) { checkImage(s.image); s.ports = parsePorts(s.rawPorts, o, 'up', true) }
+  for (const s of services) checkImage(s.image)
   const lines = []
   let failure = null
   if (!d.networks.has('myapp_default')) { d.networks.add('myapp_default'); lines.push(['✔', 'Network', 'myapp_default', 'Created', '0.0s']) }
@@ -1871,7 +2158,8 @@ function cUp(w, d, services, p, o) {
       failure = `failed to resolve reference "docker.io/library/${s.image}": docker.io/library/${s.image}: not found`
       break
     }
-    const restart = s.restart == null ? { name: 'no' } : /^(no|always|unless-stopped|on-failure)(:\d+)?$/.test(s.restart) ? { name: s.restart.split(':')[0], max: Number(s.restart.split(':')[1] || 0) } : null
+    const rs = composeRestart(s.restart)
+    const restart = rs.err ? null : rs
     const want = scale[s.name] ?? s.replicas
     const hash = JSON.stringify([s.image, s.rawPorts, s.env, s.restart ?? null])
     const mine = projContainers(d).filter((c) => c.service === s.name)
@@ -1893,7 +2181,7 @@ function cUp(w, d, services, p, o) {
     for (const it of plan) {
       if (failure) { lines.push(['✘', 'Container', it.name, `not started: interrupted by the failure of Container ${failure.by}`, '0.0s']); continue }
       if (it.bad) {
-        const msg = `invalid restart policy: unknown policy '${s.restart}'; use one of 'no', 'always', 'on-failure', or 'unless-stopped'`
+        const msg = rs.err
         lines.push(['✘', 'Container', it.name, `Error response from daemon: ${msg}`, '0.0s'])
         failure = { msg, by: it.name }
         continue
@@ -1947,9 +2235,8 @@ function cExec(w, d, services, p, o) {
   onlyFlags(p.flags, ['interactive', 'tty', 'no-tty'], 'docker compose exec')
   if (p.pos.length < 2) throw new Note('docker compose exec needs a service and a command, like docker compose exec web printenv GREETING.')
   const [svc, ...cmd] = p.pos
-  if (!services.some((s) => s.name === svc)) throw new Note(`There's no service called ${svc}. The playground doesn't model compose's message for that.`)
   const c = projContainers(d).filter((x) => x.service === svc && x.state === 'running').sort((a, b) => a.number - b.number)[0]
-  if (!c) throw new Note(`No ${svc} container is running, and the playground doesn't model compose's message for that.`)
+  if (!c) { o.err(`service "${svc}" is not running`); throw new Fail() }
   execPrintenv(cmd, () => ({ ...IMAGE_ENV(c.image), HOSTNAME: c.id.slice(0, 12), ...c.env }), o, false)
 }
 
@@ -2237,18 +2524,32 @@ function kApply(c, p, o, w) {
     }
     const notSim = simCheck(doc, kind)
     if (notSim.length) throw new Note(`${notSim[0]} is a real ${kind} field, but this playground doesn't simulate it, so nothing from this file was applied. Remove it to continue.`)
-    const errs = validate(doc, kind)
-    if (errs.length) { plan.push({ err: `The ${kind} "${name}" is invalid: ${errs.length === 1 ? errs[0] : '\n' + errs.map((e) => '* ' + e).join('\n')}` }); continue }
+    const { errs, warns, notes } = validate(doc, kind)
+    // nodePorts are checked when the Service is stored, after validation has passed
+    if (!errs.length && kind === 'Service' && doc.spec?.type === 'NodePort') {
+      ;(doc.spec.ports || []).forEach((pt, i) => {
+        const np = pt?.nodePort
+        if (np == null || np === 0) return
+        if (np < 30000 || np > 32767) { errs.push(`spec.ports[${i}].nodePort: Invalid value: ${np}: provided port is not in the valid range. The range of valid ports is 30000-32767`); return }
+        const taken = [...c.objs.Service.values()].some((o) => o.name !== name && o.spec.type === 'NodePort' && o.spec.ports.some((q) => q.nodePortAlloc === np))
+        if (taken) errs.push(`spec.ports[${i}].nodePort: Invalid value: ${np}: provided port is already allocated`)
+      })
+    }
+    const invalid = (list) => `The ${kind} "${name}" is invalid: ${list.length === 1 ? list[0] : '\n' + list.map((e) => '* ' + e).join('\n')}`
+    if (errs.length) { plan.push({ err: invalid(errs) }); continue }
+    if (notes.length) throw new Note(`${notes[0]} Nothing from this file was applied.`)
     if (live) checkUpdate(kind, live, doc)
-    plan.push({ kind, name, doc })
+    plan.push({ kind, name, doc, warns })
   }
   const errors = []
   for (const it of plan) {
     if (it.err) { errors.push(it.err); continue }
     const live = c.objs[it.kind].get(it.name)
     const cfg = clone(it.doc)
-    if (!live) { createObject(c, it.kind, it.name, cfg); o.out(`${kindRef(it.kind)}/${it.name} created`); continue }
-    o.out(`${kindRef(it.kind)}/${it.name} ${updateObject(c, it.kind, live, cfg)}`)
+    if (!live) { for (const wn of it.warns) o.warn(`Warning: ${wn}`); createObject(c, it.kind, it.name, cfg); o.out(`${kindRef(it.kind)}/${it.name} created`); continue }
+    const how = updateObject(c, it.kind, live, cfg)
+    if (how !== 'unchanged') for (const wn of it.warns) o.warn(`Warning: ${wn}`)
+    o.out(`${kindRef(it.kind)}/${it.name} ${how}`)
   }
   if (errors.length > 1) throw new Note(`kubectl would report ${errors.length} errors here, one per failing object, and the playground doesn't model how it lists several errors together. The objects shown above were applied.`)
   if (errors.length) kErr(o, errors[0])
@@ -2685,10 +2986,26 @@ function region(label, inner) {
 }
 function tableEl(head, rows) {
   const t = el('table')
-  t.innerHTML = `<tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr>` + rows.map((r) => `<tr>${r.map((c) => `<td${c.cls ? ` class="${c.cls}"` : ''}>${esc(c.t ?? c)}</td>`).join('')}</tr>`).join('')
+  t.innerHTML = `<tr class="hd">${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr>` + rows.map((r) => `<tr>${r.map((c, i) => `<td data-label="${esc(head[i])}"${c.cls ? ` class="${c.cls}"` : ''}>${esc(c.t ?? c)}</td>`).join('')}</tr>`).join('')
   return t
 }
+// Rebuild the "Running now" panel without losing keyboard focus: if focus (or a scroll
+// position) was inside it, put it back on the matching element of the new panel, or on
+// the panel itself when that element is gone.
 function renderPanel(c) {
+  const p = c.panel
+  const ae = document.activeElement
+  const had = ae && ae !== p && p.contains(ae) ? { label: ae.getAttribute('aria-label'), left: ae.scrollLeft, top: ae.scrollTop } : null
+  const wasPanel = ae === p
+  buildPanel(c)
+  if (had) {
+    const next = had.label && [...p.querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === had.label && x.tabIndex >= 0)
+    const target = next || p
+    target.focus({ preventScroll: true })
+    if (next) { next.scrollLeft = had.left; next.scrollTop = had.top }
+  } else if (wasPanel) p.focus({ preventScroll: true })
+}
+function buildPanel(c) {
   const p = c.panel
   p.innerHTML = ''
   const w = c.world
@@ -2820,7 +3137,7 @@ function mountCmp(root, lessonIndex) {
     c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite')
     c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.info.label} output`)
     col.append(c.out)
-    c.panel = el('div', 'panel'); col.append(c.panel)
+    c.panel = el('div', 'panel'); c.panel.tabIndex = -1; col.append(c.panel)
     if (hasStrip) { c.strip = el('div', 'stripbox'); col.append(c.strip) }
     run.onclick = () => runCol(c)
     root.append(col)
