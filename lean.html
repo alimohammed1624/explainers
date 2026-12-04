@@ -1,0 +1,1357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Lean 4, side by side with Python, tests and plain English</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="Lean 4 for Python programmers: the same idea in plain English, in Python with tests, and in Lean with a proof, side by side. Python runs in your browser; Lean is checked for real on Compiler Explorer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --py:#3572a5; --lean:#0f7b6c; --en:#8a6d3b;
+  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328;
+  --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
+  --hl-com:#6e7781; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee;
+    --sel:rgba(106,168,236,.35); --focus-ring:rgba(106,168,236,.5);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-key:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff; --hl-pre:#7ee787;
+    --py:#79aee0; --lean:#3fc1ab; --en:#cfae74;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1500px;margin:0 auto;padding:0 32px}
+.prose{max-width:68ch}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.top{padding:40px 0 40px}
+.crumb{margin:0 0 40px;font-size:15px}
+.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
+.lede{font-size:20px;color:var(--muted);margin:0;max-width:64ch}
+.sig{margin:56px 0 0;padding:0}
+.sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:22px}
+.sig-tag{flex:none;width:96px;font-size:14px;color:var(--muted)}
+.sig-line{font-family:var(--mono);font-size:clamp(15px,2vw,24px);line-height:1.35;white-space:pre-wrap}
+.sig-line.plain{font-family:var(--sans);font-style:italic}
+.sig-line.after{padding-bottom:44px}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c)}
+.sig-line .p span{position:absolute;left:0;top:calc(100% + 10px);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap;border-top:2px solid var(--c);padding-top:5px}
+.sig-line .p.q{--c:var(--bad)} .sig-line .p.b{--c:var(--need)} .sig-line .p.o{--c:var(--ok)}
+.sig-legend{display:none;margin:12px 0 0;font-size:15px}
+.sig-legend span{font:600 14px var(--mono)}
+.sig-legend .q{color:var(--bad)} .sig-legend .b{color:var(--need)} .sig-legend .o{color:var(--ok)}
+.sig figcaption{margin-top:20px;color:var(--muted);max-width:68ch}
+.toc{margin-top:48px;padding-top:24px;border-top:1px solid var(--rule)}
+.toc ol{margin:0;padding-left:22px;color:var(--muted);columns:2 300px;column-gap:48px}
+.toc li{margin:3px 0;break-inside:avoid}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule);padding:56px 0 16px}
+.lesson{padding:40px 0 8px}
+.lesson:first-child{padding-top:0}
+.lesson h2{font-size:27px;margin:0 0 10px}
+.takeaways{max-width:74ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-py{--c:var(--py)} .l-lean{--c:var(--lean)} .l-en{--c:var(--en)}
+.try{max-width:74ch;margin:16px 0 0;padding:10px 14px;background:var(--code);border-radius:6px;font-size:15.5px}
+.try b{font-weight:600}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+.actions .note{color:var(--muted);font-size:14px;margin-left:4px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+.cmp{display:grid;grid-template-columns:var(--cols,repeat(2,minmax(0,1fr)));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c)}
+.col-head .name{font-weight:600}
+.col-head .file{font:12.5px var(--mono);color:var(--muted)}
+.col-head .tag{margin-left:auto;font-size:13px;color:var(--muted)}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run:hover{border-color:var(--faint)}
+.bar{border-top:1px solid var(--rule);background:var(--code);padding:8px 16px 2px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.build{font:12.5px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.build b{font-weight:500;color:var(--ink)}
+.bar .say{font-size:13.5px;color:var(--muted);padding-bottom:6px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;background:var(--paper);padding:3px 10px;font-size:13px;border-left:1px solid var(--rule)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
+.editor{background:var(--code);overflow-x:auto}
+.ed-inner{display:grid;grid-template-columns:auto minmax(0,1fr);min-width:100%;width:max-content}
+.ed-inner > .code,.ed-inner > textarea{grid-area:1/2}
+.editor pre,.editor textarea{margin:0;border:0;padding:10px 16px 14px 12px;font:12.75px/1.6 var(--mono);letter-spacing:0;tab-size:4;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
+.editor .gutter{grid-area:1/1;position:sticky;left:0;z-index:1;padding:10px 6px 14px 12px;text-align:right;color:var(--faint);background:var(--code);border-right:1px solid var(--rule);user-select:none;min-width:3.1em}
+.gutter .g-error{color:var(--bad);font-weight:600} .gutter .g-warning{color:var(--warn);font-weight:600}
+.gutter .g-hit{background:var(--sel);border-radius:3px}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-key)} .t-num,.t-lit{color:var(--hl-num)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)} .t-pre{color:var(--hl-pre)}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:560px;overflow:auto}
+.out:empty:before{content:"Output appears here. Nothing runs until you press Run.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* messages keep their columns: they scroll sideways */
+.ln-out,.ln-err,.ln-msg{white-space:pre;overflow-wrap:normal;width:max-content;min-width:100%}
+.ln-err{color:var(--bad)}
+.ln-msg{margin-top:6px}
+.ln-msg:first-child{margin-top:0}
+.sev-error{color:var(--bad);font-weight:600} .sev-warning{color:var(--warn);font-weight:600} .sev-info{color:var(--need);font-weight:600}
+.loc{font:inherit;border:0;background:none;padding:0;color:var(--ink);text-decoration:underline dotted var(--faint);text-underline-offset:3px;cursor:pointer}
+.loc:hover{text-decoration-color:var(--ink)}
+.ln-step{color:var(--ink);font:600 13.5px/1.6 var(--sans);margin-bottom:4px}
+.ln-step span{font:400 12.5px/1.6 var(--mono);color:var(--muted);margin-left:8px}
+.ln-label{color:var(--faint);font:12.5px/1.6 var(--sans);margin-top:4px}
+.ln-ok{color:var(--ok);font:500 13.5px/1.6 var(--sans);margin-top:6px} .ln-bad{color:var(--bad);font:500 13.5px/1.6 var(--sans);margin-top:6px}
+.ln-warn{color:var(--warn);font:500 13.5px/1.6 var(--sans);margin-top:6px}
+.ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+.ln-wait{color:var(--muted);font:13.5px/1.6 var(--sans)}
+.ln-fold summary{cursor:pointer;color:var(--muted);font:12.5px/1.6 var(--sans)}
+.ln-fold div{white-space:pre;color:var(--muted)}
+
+/* plain-English panels: read only */
+.words{grid-row:span 2;padding:12px 18px 16px;font-size:15.5px;line-height:1.6;background:var(--paper);border-top:1px solid var(--rule)}
+.words p{margin:0 0 10px}
+.words p:last-child{margin-bottom:0}
+.words .claim{font-style:italic}
+.words .ask{color:var(--muted)}
+.words ol,.words ul{margin:0 0 10px;padding-left:20px}
+.words li{margin:3px 0}
+.steps{border-collapse:collapse;margin:4px 0 10px;font-size:15px}
+.steps td{padding:2px 12px 2px 0;vertical-align:top}
+.steps td:first-child{white-space:nowrap;font-family:var(--mono);font-size:13.5px}
+.steps td:last-child{color:var(--muted)}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible,.out:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+.sum{border-collapse:collapse;width:100%;max-width:1100px;font-size:15.5px}
+.sum th,.sum td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+.sum th{font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:1000px}
+.two h3{margin:18px 0 6px;font-size:18px}
+.two ul{margin:0;padding-left:20px}
+.two li{margin:4px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:1200px){
+  .cmp.three{grid-template-columns:1fr;grid-template-rows:none}
+  .cmp.three .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .cmp.three .col:first-child{border-top:0}
+}
+@media (max-width:1000px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+@media (max-width:640px){
+  .sig-line .p span{display:none}
+  .sig-line.after{padding-bottom:0}
+  .sig-legend{display:block}
+  .sig-row{flex-direction:column;gap:2px}
+  .sum{table-layout:fixed;font-size:14px}
+  .sum th,.sum td{padding:8px 8px 8px 0;overflow-wrap:anywhere}
+  .sum th:first-child,.sum td:first-child{width:34%}
+  /* code editors wrap long lines instead of scrolling sideways; line numbers are hidden
+     because a wrapped line would no longer sit next to its number */
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor .gutter{display:none}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:16px}
+  .steps td:first-child{white-space:normal}
+}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <p class="crumb"><a href="./">All explainers</a></p>
+  <h1>Lean 4, side by side with Python, tests and plain English</h1>
+  <p class="lede">Lean is a functional programming language that can also check proofs. In Python you check code by running it on examples. In Lean you can state a claim about <em>every</em> input, write a proof, and Lean checks the proof before it accepts the file. Below, each idea is written in Python and in Lean, and where there's a claim, in plain English too. The code is editable, and runs for real.</p>
+
+  <figure class="sig" aria-label="The same claim three ways: in English, as a Python test on one list, and as a Lean theorem about every list">
+    <div class="sig-row"><span class="sig-tag">English</span><div class="sig-line plain">Reversing a list twice gives back the list you started with.</div></div>
+    <div class="sig-row"><span class="sig-tag">Python</span><div class="sig-line after"><span class="p b"><b>assert</b><span>checked when the test runs</span></span> rev(rev(<span class="p q"><b>[1, 2, 3]</b><span>one example</span></span>)) == [1, 2, 3]</div></div>
+    <div class="sig-row"><span class="sig-tag">Lean</span><div class="sig-line after"><span class="p b"><b>theorem</b><span>proved, and the proof is checked</span></span> rev_rev <span class="p o"><b>(xs : List α)</b><span>every list, of anything</span></span> : rev (rev xs) = xs</div></div>
+    <p class="sig-legend"><span class="b">assert</span> is checked when the test runs, on <span class="q">[1, 2, 3]</span>, one example. A Lean <span class="b">theorem</span> comes with a proof that Lean checks, and <span class="o">(xs : List α)</span> means every list, of any type of element.</p>
+    <figcaption>The English sentence is about every list, but nothing checks it. The Python test checks it for one list. The Lean theorem says it for every list, and Lean checks the proof under it: a wrong proof is an error, and a missing one, written <code>sorry</code>, gets a warning. Most of this page is about that difference.</figcaption>
+  </figure>
+
+  <nav class="toc" aria-label="Contents"><ol>
+    <li><a href="#l1">Functions and #eval</a></li>
+    <li><a href="#l2">Types are checked</a></li>
+    <li><a href="#l3">Recursion has to end</a></li>
+    <li><a href="#l4">Structures and type classes</a></li>
+    <li><a href="#l5">Tests and theorems</a></li>
+    <li><a href="#l6">A claim that is false</a></li>
+    <li><a href="#l7">English leaves things open</a></li>
+    <li><a href="#l8">A proof on paper and in Lean</a></li>
+    <li><a href="#l9">Tactics</a></li>
+    <li><a href="#l10">Types that carry facts</a></li>
+    <li><a href="#next">Where next</a></li>
+    <li><a href="#summary">Summary</a></li>
+  </ol></nav>
+</div></header>
+
+<main>
+<section class="part"><div class="wrap">
+  <div class="prose">
+    <p>The <span class="lang l-py">Python</span> columns run Python 3.12 in your browser with Pyodide, which is downloaded the first time you press Run. The <span class="lang l-lean">Lean</span> columns are sent to <a href="https://godbolt.org">Compiler Explorer</a> (godbolt.org), a free public service, which runs <code>lean</code> 4.29.1 on the file. Lean checks every definition and proof in it and runs each <code>#eval</code> as it goes, so what comes back is the <code>#eval</code> results and Lean's messages, in the order of the file. Messages start with <code>Main.lean:</code>line<code>:</code>column; click one to jump to that line. The <span class="lang l-en">Plain English</span> columns are only words: nothing checks them, which is part of the point.</p>
+    <p>Nothing is sent until you press <em>Run</em>. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the editor you're typing in. Where a column has two versions, such as <em>Rejected</em> and <em>Fixed</em>, the buttons above the editor switch between them.</p>
+  </div>
+
+  <section class="lesson" id="l1">
+    <h2>1. Functions and #eval</h2>
+    <div class="prose"><p>Lean looks like other functional languages. <code>def</code> defines a function, types go after a colon, and arguments are written after the function name with spaces, no parentheses or commas: <code>square 7</code>. Here the body is just an expression, so there's no <code>return</code> (Lean has one for step-by-step <code>do</code> blocks, used in section 10). Instead of printing at the end of a script, you write <code>#eval</code> next to any expression, and Lean shows its value while it checks the file.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain" data-variant="Python">
+        def square(x: int) -> int:
+            return x * x
+
+        def greet(name: str) -> str:
+            return f"Hello, {name}!"
+
+        print(square(7))
+        print(greet("Lean"))
+        print([square(n) for n in [1, 2, 3, 4, 5]])
+        print(sum(square(n) for n in [1, 2, 3]))
+
+        def main() -> None:
+            print(greet("world"))
+            print(f"7 squared is {square(7)}")
+
+        main()
+      </script></div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Lean">
+        def square (x : Nat) : Nat := x * x
+
+        def greet (name : String) : String :=
+          s!"Hello, {name}!"
+
+        #eval square 7
+        #eval greet "Lean"
+        #eval [1, 2, 3, 4, 5].map square
+        #eval ([1, 2, 3].map square).sum
+
+        def main : IO Unit := do
+          IO.println (greet "world")
+          IO.println s!"7 squared is {square 7}"
+
+        #eval main
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: <code>python3 main.py</code> runs the file top to bottom. The type hints are there for readers and tools; Python itself doesn't check them.</li>
+      <li><span class="lang l-lean">Lean</span>: <code>#eval greet "Lean"</code> shows <code>"Hello, Lean!"</code> with quotes, like Python's interactive prompt does, because it shows the value, not printed text. <code>IO.println</code> prints text, so <code>#eval main</code> shows it without quotes.</li>
+      <li><code>Nat</code> is the natural numbers 0, 1, 2, …, with no upper limit, like Python's <code>int</code> but never negative. <code>Int</code> has negative numbers too.</li>
+      <li>A real Lean program usually has a <code>main : IO Unit</code> and is built with <code>lake build</code>, Lean's build tool. Compiler Explorer only checks the file, so on this page <code>#eval main</code> runs it instead.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l2">
+    <h2>2. Types are checked</h2>
+    <div class="prose"><p>Call a function with the wrong kind of value. Python runs the file and finds out at the line that goes wrong, if it goes wrong at all. Lean checks each call against the types before that call runs.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain" data-variant="Python">
+        def total_length(words: list[str]) -> int:
+            return sum(len(w) for w in words)
+
+        print(total_length(["proof", "type"]))
+        print(total_length("proof"))   # a str, not a list of str
+        print(total_length([1, 2]))    # ints, not str
+      </script></div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Rejected">
+        def totalLength (words : List String) : Nat :=
+          (words.map String.length).sum
+
+        #eval totalLength ["proof", "type"]
+        #eval totalLength "proof"
+        #eval totalLength [1, 2]
+      </script><script type="text/plain" data-variant="Fixed">
+        def totalLength (words : List String) : Nat :=
+          (words.map String.length).sum
+
+        #eval totalLength ["proof", "type"]
+        #check totalLength
+        #check [1, 2]
+
+        -- Option: there may be no first word.
+        #eval ["proof", "type"].head?
+        #eval ([] : List String).head?
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: the second call quietly prints <code>5</code>, because a string is a sequence of one-letter strings. The third stops with <code>TypeError: object of type 'int' has no len()</code>, but only when that line runs. A separate checker such as mypy reports both calls, if you run it: <code>incompatible type "str"; expected "list[str]"</code>.</li>
+      <li><span class="lang l-lean">Lean</span>: the rejected version prints <code>9</code> for the first <code>#eval</code>, then stops the other two with three errors: <code>Application type mismatch</code> for <code>"proof"</code>, and <code>failed to synthesize instance of type class OfNat String 1</code> for the list, plus the same for <code>2</code>. That second one means "there's no way to read the number <code>1</code> as a <code>String</code>".</li>
+      <li><code>#check</code> shows the type of something: <code>totalLength (words : List String) : Nat</code>, and <code>[1, 2] : List Nat</code>. Lean worked out the second one itself.</li>
+      <li><code>Option</code> is Lean's version of "this may be <code>None</code>": <code>head?</code> returns <code>some "proof"</code> or <code>none</code>, and the type stops you using it as a plain <code>String</code> until you've handled <code>none</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l3">
+    <h2>3. Recursion has to end</h2>
+    <div class="prose"><p>Both languages have pattern matching, and both let a function call itself. The difference: Lean only accepts a recursive function if it can see that the function always stops. That's needed for proofs (a function that never returns would let you "prove" anything), and it catches real bugs.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain" data-variant="Python">
+        def length(xs: list[int]) -> int:
+            match xs:
+                case []:
+                    return 0
+                case [_, *rest]:
+                    return 1 + length(rest)
+
+        def count_down(n: int) -> list[int]:
+            if n == 0:
+                return [0]
+            return [n] + count_down(n - 1)
+
+        print(length([7, 8, 9]))
+        print(count_down(3))
+        print(count_down(-1))   # never reaches 0
+      </script></div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Rejected">
+        def length : List Nat → Nat
+          | [] => 0
+          | _ :: rest => 1 + length rest
+
+        #eval length [7, 8, 9]
+
+        def countDown (n : Int) : List Int :=
+          if n == 0 then [0] else n :: countDown (n - 1)
+      </script><script type="text/plain" data-variant="Fixed">
+        def length : List Nat → Nat
+          | [] => 0
+          | _ :: rest => 1 + length rest
+
+        #eval length [7, 8, 9]
+
+        -- With Nat there are no negative numbers, and each call
+        -- takes off one "+ 1", so it has to reach 0.
+        def countDown : Nat → List Nat
+          | 0 => [0]
+          | n + 1 => (n + 1) :: countDown n
+
+        #eval countDown 3
+
+        -- Lean also proves n / 10 < n here by itself.
+        def digits (n : Nat) : List Nat :=
+          if n < 10 then [n] else digits (n / 10) ++ [n % 10]
+
+        #eval digits 2026
+      </script><script type="text/plain" data-variant="partial">
+        -- partial: "trust me". Lean doesn't check that it stops,
+        -- and proofs can't look inside it to see what it does.
+        partial def countDown (n : Int) : List Int :=
+          if n == 0 then [0] else n :: countDown (n - 1)
+
+        #eval countDown 3
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: <code>count_down(-1)</code> goes -1, -2, -3, … until Python gives up with <code>RecursionError: maximum recursion depth exceeded</code>. That's found when the bad call happens, not before.</li>
+      <li><span class="lang l-lean">Lean</span>: the rejected version says <code>fail to show termination</code> for <code>countDown</code>, and shows what it couldn't prove: <code>sizeOf (n - 1) &lt; sizeOf n</code>. Lean needs a size that shrinks on every call and can't shrink forever. Going down from a negative <code>n</code> (-1, -2, -3, …) never reaches 0, so there's no such size.</li>
+      <li>The fixed <code>countDown</code> matches on <code>n + 1</code>, so the recursive call is on a smaller number. For <code>digits</code>, Lean proves <code>n / 10 &lt; n</code> itself, using the fact that <code>n &lt; 10</code> is false in that branch. When it can't, you say what gets smaller with <code>termination_by</code> and prove it with <code>decreasing_by</code>.</li>
+      <li><code>partial def</code> switches the check off, for code that really might loop, like a server. Add <code>#eval countDown (-1)</code> to that version and it recurses until Lean gives up with <code>deep recursion was detected</code>, much like Python's <code>RecursionError</code>. Unlike Python, the whole check stops, so even the earlier <code>[3, 2, 1, 0]</code> isn't shown.</li>
+      <li>Pattern matches must cover every case. Delete the <code>| [] =&gt; 0</code> line and Lean says <code>Missing cases</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l4">
+    <h2>4. Structures and type classes</h2>
+    <div class="prose"><p>A Lean <code>structure</code> is a record with named fields, like a Python dataclass. A <em>type class</em> is a set of operations a type can provide, like a Python <code>Protocol</code> or a dunder method such as <code>__add__</code>. The difference: in Lean you write an <code>instance</code> to say how a type provides them, and Lean finds the right instance while checking, not while running.</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="py"><script type="text/plain" data-variant="Python">
+        from dataclasses import dataclass
+        from typing import Protocol
+
+        @dataclass
+        class Point:
+            x: int
+            y: int
+
+            # Tells + how to add two Points.
+            def __add__(self, other: "Point") -> "Point":
+                return Point(self.x + other.x, self.y + other.y)
+
+        # Anything that has an area.
+        class HasArea(Protocol):
+            def area(self) -> int: ...
+
+        @dataclass
+        class Rect:
+            w: int
+            h: int
+            def area(self) -> int:
+                return self.w * self.h
+
+        @dataclass
+        class Square:
+            side: int
+            def area(self) -> int:
+                return self.side * self.side
+
+        def total_area(shapes: list[HasArea]) -> int:
+            return sum(s.area() for s in shapes)
+
+        print(Point(1, 2) + Point(10, 20))
+        print(total_area([Rect(2, 3), Rect(4, 5)]))
+        print(total_area([Square(3)]))
+        print(total_area(["a", "b"]))
+      </script></div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Lean">
+        structure Point where
+          x : Int
+          y : Int
+        deriving Repr
+
+        -- Like __add__: tells + how to add two Points.
+        instance : Add Point where
+          add p q := { x := p.x + q.x, y := p.y + q.y }
+
+        -- A type class: any type that has an area.
+        class HasArea (α : Type) where
+          area : α → Nat
+
+        structure Rect where
+          w : Nat
+          h : Nat
+
+        structure Square where
+          side : Nat
+
+        instance : HasArea Rect where
+          area r := r.w * r.h
+
+        instance : HasArea Square where
+          area s := s.side * s.side
+
+        def totalArea {α : Type} [HasArea α] (shapes : List α) : Nat :=
+          (shapes.map HasArea.area).sum
+
+        #eval ({ x := 1, y := 2 } : Point) + { x := 10, y := 20 }
+        #eval totalArea [Rect.mk 2 3, Rect.mk 4 5]
+        #eval totalArea [Square.mk 3]
+        #eval totalArea ["a", "b"]
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: the last line fails when it runs, with <code>AttributeError: 'str' object has no attribute 'area'</code>.</li>
+      <li><span class="lang l-lean">Lean</span>: the last line is an error, found before that line runs: <code>failed to synthesize instance of type class HasArea String</code>. The other three print <code>{ x := 11, y := 22 }</code>, <code>26</code> and <code>9</code>.</li>
+      <li><code>[HasArea α]</code> in <code>totalArea</code> means "for any type <code>α</code> that has a <code>HasArea</code> instance". <code>deriving Repr</code> asks Lean to write the instance that <code>#eval</code> uses to show a <code>Point</code>, like the <code>__repr__</code> a dataclass writes for you.</li>
+      <li>A Lean <code>List</code> holds one type of element, so <code>[Rect.mk 2 3, Square.mk 3]</code> is an error. For "a rectangle or a square", you'd define one type with two cases (an <code>inductive</code> type) and <code>match</code> on it.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l5">
+    <h2>5. Tests and theorems</h2>
+    <div class="prose"><p>Two claims about lists, three ways. Tests check the claims on the examples someone picked, or on random ones. A Lean <code>theorem</code> states the claim for every list and proves it. Lean checks each step of the proof, and if any step doesn't hold, the file is rejected.</p></div>
+    <div class="cmp three">
+      <div class="col" data-lang="en">
+        <p class="claim">Reversing a list twice gives back the list you started with.</p>
+        <p class="claim">The length of two lists joined together is the sum of their lengths.</p>
+        <p>Both are meant for every list: empty or not, any length, any kind of item. That's what a docstring or a spec would say. The reader is trusted to believe it.</p>
+      </div>
+      <div class="col" data-lang="py"><script type="text/plain" data-variant="Python">
+        import random
+
+        def rev(xs):
+            return xs[::-1]
+
+        # Tests as pytest would find them; called at the bottom here.
+        def test_rev_rev():
+            for xs in [[], [1], [1, 2, 3], ["a", "b"]]:
+                assert rev(rev(xs)) == xs
+
+        def test_length_append():
+            for xs, ys in [([], []), ([1], [2, 3]), ([1, 2], [])]:
+                assert len(xs + ys) == len(xs) + len(ys)
+
+        def test_rev_rev_random():
+            # A property test: 1000 random lists.
+            for _ in range(1000):
+                n = random.randint(0, 10)
+                xs = [random.randint(0, 9) for _ in range(n)]
+                assert rev(rev(xs)) == xs
+
+        test_rev_rev()
+        test_length_append()
+        test_rev_rev_random()
+        print("all tests passed")
+      </script></div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Lean">
+        def rev : List α → List α
+          | [] => []
+          | x :: xs => rev xs ++ [x]
+
+        -- A helper fact, proved first and then used below.
+        theorem rev_append (xs ys : List α) :
+            rev (xs ++ ys) = rev ys ++ rev xs := by
+          induction xs with
+          | nil => simp [rev]
+          | cons x xs ih => simp [rev, ih]
+
+        theorem rev_rev (xs : List α) : rev (rev xs) = xs := by
+          induction xs with
+          | nil => rfl
+          | cons x xs ih => simp [rev, rev_append, ih]
+
+        theorem length_append (xs ys : List α) :
+            (xs ++ ys).length = xs.length + ys.length := by
+          induction xs with
+          | nil => simp
+          | cons x xs ih => simp [ih]; omega
+
+        -- Lean has tests too: #guard fails the file if it's false.
+        #guard rev [1, 2, 3] == [3, 2, 1]
+        #eval rev ["a", "b", "c"]
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: prints <code>all tests passed</code>. That's good evidence: reversing twice was tried on about a thousand random lists, and the length of <code>xs + ys</code> on three picked pairs. It isn't a guarantee about the lists nobody tried.</li>
+      <li><span class="lang l-lean">Lean</span>: the only output is <code>["c", "b", "a"]</code>, and Lean accepts the file: that means all three proofs were checked. Each proof is by <code>induction</code>: prove the claim for the empty list (<code>nil</code>), then for <code>x :: xs</code> (<code>cons</code>), assuming it already holds for <code>xs</code> (that assumption is called <code>ih</code>). Section 8 does one by hand.</li>
+      <li><code>simp [rev, ih]</code> means "simplify, using the definition of <code>rev</code> and the assumption <code>ih</code>". Section 9 shows what each of these tactics does.</li>
+      <li>A proof you haven't finished can be written as <code>sorry</code>. Lean then accepts the file with a warning, <code>declaration uses `sorry`</code>, so an unfinished proof doesn't pass silently. Anything proved using it is unfinished too; <code>#print axioms</code> shows that, by listing <code>sorryAx</code>.</li>
+    </ul>
+    <p class="try"><b>Try:</b> in the Lean column, change <code>rev ys ++ rev xs</code> in <code>rev_append</code> to <code>rev xs ++ rev ys</code>. That breaks its proof, and <code>rev_rev</code>, which uses it, breaks too. The next section is about what happens.</p>
+  </section>
+
+  <section class="lesson" id="l6">
+    <h2>6. A claim that is false</h2>
+    <div class="prose"><p>Here's a claim that sounds right and isn't. A test with hand-picked examples passes. A random test finds a counterexample quickly. In Lean the proof doesn't go through, and the error shows exactly the part that can't be proved; <code>decide</code> then checks one concrete case and reports it false.</p></div>
+    <div class="cmp three">
+      <div class="col" data-lang="en">
+        <p class="claim">Reversing two lists joined together is the same as reversing each one and joining them in the same order.</p>
+        <p>It's true when either list is empty, and when all the items are the same, which is easy to stumble into with small examples. It's false for <code>[1]</code> and <code>[2]</code>: reversing <code>[1, 2]</code> gives <code>[2, 1]</code>, but joining the reversed parts gives <code>[1, 2]</code>.</p>
+        <p>The true claim joins them in the opposite order. That's <code>rev_append</code> in section 5.</p>
+      </div>
+      <div class="col" data-lang="py"><script type="text/plain" data-variant="Picked examples">
+        def rev(xs):
+            return xs[::-1]
+
+        def test_rev_append():
+            examples = [([], [1, 2]), ([1, 2], []), ([7], [7]), ([3, 3], [3])]
+            for xs, ys in examples:
+                assert rev(xs + ys) == rev(xs) + rev(ys)
+
+        test_rev_append()
+        print("test passed")
+      </script><script type="text/plain" data-variant="Random inputs">
+        import random
+
+        def rev(xs):
+            return xs[::-1]
+
+        def random_list():
+            return [random.randint(0, 9) for _ in range(random.randint(0, 3))]
+
+        for _ in range(1000):
+            xs, ys = random_list(), random_list()
+            assert rev(xs + ys) == rev(xs) + rev(ys), f"fails for {xs}, {ys}"
+        print("no counterexample found")
+      </script></div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Lean">
+        def rev : List α → List α
+          | [] => []
+          | x :: xs => rev xs ++ [x]
+
+        theorem rev_append_wrong (xs ys : List Nat) :
+            rev (xs ++ ys) = rev xs ++ rev ys := by
+          induction xs with
+          | nil => simp [rev]
+          | cons x xs ih => simp [rev, ih]
+
+        -- One concrete case, checked by computing both sides:
+        example : rev ([1] ++ [2]) = rev [1] ++ rev [2] := by decide
+
+        #eval rev ([1] ++ [2])
+        #eval rev [1] ++ rev [2]
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: the picked examples print <code>test passed</code>. The random version stops with an <code>AssertionError</code> that names the lists it failed for; which ones depends on the run.</li>
+      <li><span class="lang l-lean">Lean</span>: the empty case is proved; the other case stops with <code>unsolved goals</code> and shows what's left: <code>⊢ rev ys ++ [x] = x :: rev ys</code>. The <code>⊢</code> means "still to prove", and the lines above it are what's known, including <code>ih</code>. Lean has turned the claim into "putting <code>x</code> at the end is the same as putting it at the front", which is false as soon as <code>ys</code> has an item that isn't <code>x</code>.</li>
+      <li>A failed proof on its own doesn't show a claim is false; maybe the proof was just wrong. <code>decide</code> settles it here: <code>Tactic `decide` proved that the proposition rev ([1] ++ [2]) = rev [1] ++ rev [2] is false</code>. The two <code>#eval</code>s show <code>[2, 1]</code> and <code>[1, 2]</code>.</li>
+      <li>Random testing is cheap and catches a lot; Python's Hypothesis library does it well. Its limit is claims that fail rarely. <em>n² + n + 41 is prime</em> holds for n = 0, 1, …, 39 and fails at n = 40, where it's 1681 = 41 × 41. A test over <code>range(40)</code> passes.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l7">
+    <h2>7. English leaves things open</h2>
+    <div class="prose"><p>A sentence in a spec can mean two things, or say nothing about an edge case. Python code picks one meaning, often without anyone noticing which. In Lean you have to write the meaning down, and a theorem that leaves out a condition can't be proved.</p></div>
+    <div class="cmp three">
+      <div class="col" data-lang="en">
+        <p class="claim">"The list is sorted."</p>
+        <p class="ask">Can two equal items sit next to each other? Is <code>[1, 1, 2]</code> sorted?</p>
+        <p class="claim">"The average is the sum divided by the length."</p>
+        <p class="ask">What's the average of an empty list? Is the average of 2 and 3 equal to 2.5, or 2?</p>
+        <p class="claim">"Take b away from a and add it back, and you get a."</p>
+        <p class="ask">With negative numbers, always. With counts, which can't go below zero, only when b is at most a.</p>
+      </div>
+      <div class="col" data-lang="py"><script type="text/plain" data-variant="Python">
+        def is_sorted(xs: list[int]) -> bool:
+            return all(a <= b for a, b in zip(xs, xs[1:]))
+
+        def average(xs: list[float]) -> float:
+            return sum(xs) / len(xs)
+
+        print(is_sorted([1, 1, 2]))   # True: this "sorted" allows repeats
+        print(average([2, 3]))        # 2.5
+        print(7 // 2, 7 / 2)          # two kinds of division
+        print(3 - 5)                  # Python's int goes below zero
+        print(average([]))            # the spec never said
+      </script></div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Lean">
+        -- "Sorted" is two different definitions:
+        abbrev Sorted (xs : List Nat) : Prop :=
+          xs.Pairwise (· ≤ ·)  -- repeats allowed
+        abbrev StrictlySorted (xs : List Nat) : Prop :=
+          xs.Pairwise (· < ·)  -- no repeats
+
+        example : Sorted [1, 1, 2] := by decide
+        example : ¬ StrictlySorted [1, 1, 2] := by decide
+
+        -- Option lets the average of [] be "no answer": none.
+        def average (xs : List Float) : Option Float :=
+          if xs.isEmpty then none else some (xs.sum / xs.length.toFloat)
+
+        #eval average [2, 3]
+        #eval average []
+        #eval (7 : Nat) / 2
+
+        -- Nat stops at 0, so 3 - 5 is 0. Int goes below.
+        #eval (3 : Nat) - 5
+        #eval (3 : Int) - 5
+
+        -- So "take b away and add it back" needs a condition:
+        theorem sub_add (a b : Nat) (h : b ≤ a) : a - b + b = a := by
+          omega
+
+        -- Leave it out, and omega shows a counterexample:
+        theorem sub_add_wrong (a b : Nat) : a - b + b = a := by
+          omega
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: prints <code>True</code>, <code>2.5</code>, <code>3 3.5</code> and <code>-2</code>, then stops with <code>ZeroDivisionError: division by zero</code>. Each answer is a choice the code made; the English didn't make it.</li>
+      <li><span class="lang l-lean">Lean</span>: both <code>decide</code> lines are accepted: <code>[1, 1, 2]</code> is <code>Sorted</code> and not <code>StrictlySorted</code>. <code>Pairwise</code> compares every pair of items, not only neighbours; for <code>≤</code> and <code>&lt;</code> that comes to the same thing.</li>
+      <li>The averages are <code>some 2.500000</code> and <code>none</code>. Division on <code>Nat</code> rounds down, so <code>7 / 2</code> is <code>3</code>, and <code>3 - 5</code> is <code>0</code> for <code>Nat</code> but <code>-2</code> for <code>Int</code>. These are surprises too, but they're written in the definitions, and every proof has to deal with them.</li>
+      <li><code>sub_add</code> is proved. <code>sub_add_wrong</code> fails with <code>omega could not prove the goal</code> and constraints for a possible counterexample: in its notation <code>c := ↑b</code>, <code>d := ↑a</code> and <code>c - d ≥ 1</code>, that is, <code>b</code> bigger than <code>a</code>. The missing condition, found for you.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l8">
+    <h2>8. A proof on paper and in Lean</h2>
+    <div class="prose"><p>A classic first proof by induction, as it's written in a textbook, next to the same proof in Lean. Each rewrite in the Lean proof is a step of the paper proof. The difference is that Lean checks each step, and nothing can be skipped with "clearly".</p></div>
+    <div class="cmp">
+      <div class="col" data-lang="en" data-note="A proof on paper: a reader checks it.">
+        <p><b>Claim.</b> For every natural number n, 2 · (0 + 1 + ⋯ + n) = n(n + 1).</p>
+        <p>Write S(n) for 0 + 1 + ⋯ + n. Then S(0) = 0, and S(k + 1) = S(k) + (k + 1).</p>
+        <p><b>Proof</b>, by induction on n.</p>
+        <p><i>Base case,</i> n = 0: 2 · S(0) = 0, and 0 · (0 + 1) = 0.</p>
+        <p><i>Step.</i> Suppose 2 · S(k) = k(k + 1). Then</p>
+        <table class="steps">
+          <tr><td>2 · S(k + 1)</td><td></td></tr>
+          <tr><td>= 2 · (S(k) + (k + 1))</td><td>definition of S</td></tr>
+          <tr><td>= 2 · S(k) + 2(k + 1)</td><td>multiplying out</td></tr>
+          <tr><td>= k(k + 1) + 2(k + 1)</td><td>by the assumption</td></tr>
+          <tr><td>= (k + 1)(k + 2)</td><td>taking out k + 1</td></tr>
+        </table>
+        <p>which is the claim for k + 1. ∎</p>
+      </div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Proof">
+        -- S(n) = 0 + 1 + ... + n
+        def sumTo : Nat → Nat
+          | 0 => 0
+          | n + 1 => sumTo n + (n + 1)
+
+        theorem sumTo_formula (n : Nat) : 2 * sumTo n = n * (n + 1) := by
+          induction n with
+          -- base case: both sides are 0
+          | zero => rfl
+          -- step: ih is 2 * sumTo k = k * (k + 1)
+          | succ k ih =>
+            -- definition of S
+            rw [sumTo]
+            -- multiply out, use the assumption
+            rw [Nat.mul_add, ih]
+            -- take out k + 1
+            rw [Nat.mul_comm k, Nat.mul_comm 2, ← Nat.mul_add]
+
+        #eval sumTo 100
+      </script><script type="text/plain" data-variant="With the goals shown">
+        -- trace_state prints what is still to be proved.
+        def sumTo : Nat → Nat
+          | 0 => 0
+          | n + 1 => sumTo n + (n + 1)
+
+        theorem sumTo_formula (n : Nat) : 2 * sumTo n = n * (n + 1) := by
+          induction n with
+          | zero => rfl
+          | succ k ih =>
+            trace_state
+            rw [sumTo]
+            trace_state
+            rw [Nat.mul_add, ih]
+            trace_state
+            rw [Nat.mul_comm k, Nat.mul_comm 2, ← Nat.mul_add]
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-en">Paper</span>: the step "taking out k + 1" is where a reader has to stop and check: k(k + 1) + 2(k + 1) is (k + 1) · k + (k + 1) · 2, which is (k + 1)(k + 2).</li>
+      <li><span class="lang l-lean">Lean</span>: <code>rw</code> rewrites the goal with an equation, left to right (<code>←</code> means right to left). <code>Nat.mul_add</code> is a · (b + c) = a · b + a · c and <code>Nat.mul_comm</code> is a · b = b · a, both from Lean's library. After the last rewrite both sides compute to the same thing, and <code>rw</code> closes the goal.</li>
+      <li>The <em>goals</em> version prints the goal before each rewrite, starting with <code>⊢ 2 * sumTo (k + 1) = (k + 1) * (k + 1 + 1)</code> and ending at <code>⊢ k * (k + 1) + 2 * (k + 1) = (k + 1) * (k + 1 + 1)</code>, the paper's last line but one. The lines above <code>⊢</code> are what's known: <code>k</code> and <code>ih</code>.</li>
+      <li>You don't have to write every step. <code>simp only [sumTo]; grind</code> proves the whole step case: <code>grind</code> is a tactic in Lean 4.29 that, among other things, does this kind of algebra. With Mathlib, <code>ring</code> can finish the algebra once you've rewritten with <code>ih</code>.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l9">
+    <h2>9. Tactics</h2>
+    <div class="prose"><p>A proof after <code>by</code> is a list of <em>tactics</em>. Each one changes the goal, the thing still to be proved, until there's nothing left. They match the phrases of a paper proof:</p></div>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Phrases from paper proofs and the Lean tactics that do the same job"><table class="sum">
+      <tr><th>On paper</th><th>Tactic</th><th>What it does</th></tr>
+      <tr><td>"by definition", "both sides are equal"</td><td><code>rfl</code></td><td>Closes a goal whose two sides compute to the same value</td></tr>
+      <tr><td>"checking every case", "by computation"</td><td><code>decide</code></td><td>Works out a yes-or-no question with no unknowns in it</td></tr>
+      <tr><td>"simplifying"</td><td><code>simp</code></td><td>Rewrites with a large set of known facts, plus any you list</td></tr>
+      <tr><td>"by arithmetic"</td><td><code>omega</code></td><td>Proves facts about <code>+</code>, <code>-</code>, <code>&lt;</code> and multiplying by constants, on <code>Nat</code> and <code>Int</code></td></tr>
+      <tr><td>"substituting"</td><td><code>rw [h]</code></td><td>Replaces the left side of the equation <code>h</code> with the right side</td></tr>
+      <tr><td>"suppose …", "then"</td><td><code>intro</code>, <code>exact</code></td><td>Assumes the left side of an "if … then", gives the finished term</td></tr>
+      <tr><td>"by induction on n"</td><td><code>induction n with</code></td><td>One goal for 0 or <code>[]</code>, one for the next step, with the assumption</td></tr>
+    </table></div>
+    <div class="cmp" style="--cols:minmax(0,1fr)">
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Tactics">
+        -- rfl: both sides compute to the same value.
+        example : 2 + 2 = 4 := by rfl
+
+        -- decide: a yes/no question with no unknowns; Lean works it out.
+        example : 10 ∈ [1, 5, 10] := by decide
+
+        -- simp: rewrite with known facts until the goal is trivial.
+        example (xs : List Nat) : (xs ++ []).length = xs.length := by simp
+
+        -- omega: arithmetic with + and -, on Nat and Int.
+        example (a b : Nat) (h : a < b) : a + 1 ≤ b := by omega
+
+        -- intro and exact: assume p ∧ q, then build q ∧ p.
+        example (p q : Prop) : p ∧ q → q ∧ p := by
+          intro ⟨hp, hq⟩
+          exact ⟨hq, hp⟩
+
+        -- induction: one goal for [] and one for x :: xs.
+        theorem length_map (f : α → β) (xs : List α) :
+            (xs.map f).length = xs.length := by
+          induction xs with
+          | nil => rfl
+          | cons x xs ih => simp only [List.map, List.length, ih]
+      </script><script type="text/plain" data-variant="With the goals shown">
+        -- Each trace_state prints the goal at that point.
+        example : 2 + 2 = 4 := by
+          trace_state
+          rfl
+
+        example (a b : Nat) (h : a < b) : a + 1 ≤ b := by
+          trace_state
+          omega
+
+        example (p q : Prop) : p ∧ q → q ∧ p := by
+          trace_state
+          intro ⟨hp, hq⟩
+          trace_state
+          exact ⟨hq, hp⟩
+
+        theorem length_map (f : α → β) (xs : List α) :
+            (xs.map f).length = xs.length := by
+          induction xs with
+          | nil => trace_state; rfl
+          | cons x xs ih => trace_state; simp only [List.map, List.length, ih]
+      </script><script type="text/plain" data-variant="Asking too much">
+        -- omega doesn't multiply two unknowns together:
+        -- to it, a * b and b * a are two unrelated numbers.
+        example (a b : Nat) : a * b = b * a := by omega
+
+        -- This one is true, and simp knows a fact that proves it.
+        example (xs : List Nat) : xs.reverse.reverse = xs := by simp
+
+        -- And this one is false, so nothing can prove it.
+        example (xs : List Nat) : xs.reverse = xs := by simp
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The first version is accepted with no output: every goal was closed.</li>
+      <li>The goals version prints each state. Before <code>intro</code> it's <code>⊢ p ∧ q → q ∧ p</code>; after, <code>hp : p</code> and <code>hq : q</code> are known and the goal is <code>⊢ q ∧ p</code>. In the induction, the <code>cons</code> case has <code>ih : (List.map f xs).length = xs.length</code> to work with, and <code>simp only [List.map, List.length, ih]</code> uses it. (Plain <code>simp</code> would prove the whole theorem, because the library already knows it.)</li>
+      <li>In <em>Asking too much</em>, <code>omega</code> fails on <code>a * b = b * a</code> with a "counterexample" that treats the two products as unrelated numbers (<code>Nat.mul_comm</code> proves it). The second line is proved: <code>simp</code> knows <code>xs.reverse.reverse = xs</code>. The third gets <code>`simp` made no progress</code>. A tactic failing tells you that tactic couldn't do it, nothing more.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="l10">
+    <h2>10. Types that carry facts</h2>
+    <div class="prose"><p>"The index must be less than the length" is usually a sentence in a docstring. In Lean it can be an argument: the caller has to hand over a proof of <code>i &lt; a.size</code>, and Lean checks it where the call is written.</p></div>
+    <div class="cmp three">
+      <div class="col" data-lang="en">
+        <p class="claim"><code>get(a, i)</code> returns the item at position i. i must be less than the length of a.</p>
+        <p>"Must" is a rule for the caller, and nothing enforces it. If someone breaks it, the program finds out when that line runs, maybe in production. And the sentence doesn't say what happens with a negative i.</p>
+      </div>
+      <div class="col" data-lang="py"><script type="text/plain" data-variant="Python">
+        def get(a: list[int], i: int) -> int:
+            """Return the item at position i. i must be less than len(a)."""
+            return a[i]
+
+        scores = [90, 72, 85]
+        print(get(scores, 2))
+        print(get(scores, -1))   # allowed: counts from the end
+        print(get(scores, 3))    # IndexError, when this line runs
+      </script></div>
+      <div class="col" data-lang="lean"><script type="text/plain" data-variant="Rejected">
+        -- a[i] with nothing to show that i is in range:
+        def get (a : Array Nat) (i : Nat) : Nat := a[i]
+      </script><script type="text/plain" data-variant="Fixed">
+        -- The caller has to pass h, a proof that i is in range.
+        def get (a : Array Nat) (i : Nat) (h : i < a.size) : Nat := a[i]
+
+        def scores : Array Nat := #[90, 72, 85]
+
+        #eval get scores 2 (by decide)
+        -- Uncomment this one: 3 < 3 is false, so it's rejected.
+        -- #eval get scores 3 (by decide)
+
+        -- No proof to hand? Ask for an Option instead.
+        #eval scores[2]?
+        #eval scores[3]?
+
+        -- In a loop over the indexes, Lean finds the proof itself.
+        def total (a : Array Nat) : Nat := Id.run do
+          let mut s := 0
+          for h : i in [0:a.size] do
+            s := s + a[i]
+          return s
+
+        #eval total scores
+
+        -- The length can be part of the type.
+        def v : Vector Nat 3 := #v[90, 72, 85]
+        #eval v[2]
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-py">Python</span>: prints <code>85</code> and <code>85</code> (<code>-1</code> counts from the end), then <code>IndexError: list index out of range</code>.</li>
+      <li><span class="lang l-lean">Lean</span>: the rejected version says <code>failed to prove index is valid</code>, lists the ways to fix it, and shows the goal it couldn't prove: <code>⊢ i &lt; a.size</code>. And <code>i</code> is a <code>Nat</code>, so a negative index can't even be written.</li>
+      <li>In the fixed version, <code>get scores 2 (by decide)</code> shows <code>85</code>. Uncomment <code>get scores 3 (by decide)</code> and it doesn't run at all: <code>decide</code> reports <code>3 &lt; scores.size</code> is false, so the call is rejected before it could fail. <code>scores[3]?</code> is <code>none</code>, <code>total scores</code> is <code>247</code>, and <code>v[2]</code> is <code>85</code>.</li>
+      <li><code>Vector Nat 3</code> is an array whose type says it has exactly 3 items, so <code>v[2]</code> needs no proof from you, and <code>v[3]</code> is an error. There's also <code>a[i]!</code>, which checks at run time like Python. Out of range, it prints an error and a backtrace, but then carries on with a default value (<code>0</code> for a <code>Nat</code>) instead of stopping.</li>
+    </ul>
+  </section>
+
+  <section class="lesson" id="next">
+    <h2>Where next</h2>
+    <div class="prose">
+      <p>Everything on this page uses only what comes with Lean. Most mathematics in Lean uses <a href="https://leanprover-community.github.io/mathlib4_docs/">Mathlib</a>, a large library of definitions and theorems with tactics such as <code>ring</code> and <code>linarith</code>. Compiler Explorer doesn't have Mathlib, so <code>import Mathlib</code> won't work here; it needs a Lean setup that has Mathlib, such as a local install or the online editor below.</p>
+      <ul>
+        <li><a href="https://lean-lang.org/install/">Install Lean</a>, usually with the VS Code extension. The editor shows the goal next to your cursor as you write a proof, which is far easier than <code>trace_state</code>. To try it without installing, use the <a href="https://live.lean-lang.org/">Lean 4 web editor</a>, which has Mathlib.</li>
+        <li><a href="https://lean-lang.org/functional_programming_in_lean/">Functional Programming in Lean</a>: Lean as a programming language, for people who already program.</li>
+        <li><a href="https://lean-lang.org/theorem_proving_in_lean4/">Theorem Proving in Lean 4</a>: how propositions, proofs and tactics work.</li>
+        <li><a href="https://adam.math.hhu.de/#/g/leanprover/NNG4">The Natural Number Game</a>: proofs about addition and multiplication, one tactic at a time, in the browser.</li>
+        <li><a href="https://leanprover-community.github.io/mathematics_in_lean/">Mathematics in Lean</a>: proofs with Mathlib.</li>
+      </ul>
+    </div>
+  </section>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: Python and plain-English ideas and their Lean counterparts"><table class="sum">
+    <tr><th><span class="lang l-py">Python</span> or <span class="lang l-en">English</span></th><th><span class="lang l-lean">Lean</span></th><th>What changes</th></tr>
+    <tr><td><code>def f(x: int) -&gt; int:</code></td><td><code>def f (x : Nat) : Nat :=</code></td><td>Types are always checked, before each call runs</td></tr>
+    <tr><td><code>print(...)</code>, the interactive prompt</td><td><code>#eval</code>, <code>#check</code></td><td>Results appear while the file is checked</td></tr>
+    <tr><td><code>None</code></td><td><code>Option</code>: <code>none</code> or <code>some x</code></td><td>Has to be handled before use</td></tr>
+    <tr><td>Recursion, <code>RecursionError</code></td><td>Recursion that must end; <code>termination_by</code>; <code>partial</code></td><td>A function that might not stop is rejected, or marked</td></tr>
+    <tr><td><code>@dataclass</code>, <code>Protocol</code>, <code>__add__</code></td><td><code>structure</code>, <code>class</code>, <code>instance</code></td><td>Instances are found while checking</td></tr>
+    <tr><td><code>assert</code> on examples, property tests</td><td><code>theorem</code> with a proof</td><td>Every input, not some</td></tr>
+    <tr><td>A test suite that passes</td><td>A proof that fails; <code>decide</code> on a counterexample</td><td>A false claim can't be proved</td></tr>
+    <tr><td>"Sorted", "the average" in a docstring</td><td>A definition</td><td>You pick the exact meaning</td></tr>
+    <tr><td>A proof on paper</td><td><code>induction</code>, <code>rw</code>, <code>simp</code>, <code>omega</code>, <code>rfl</code>, <code>decide</code></td><td>Every step is checked</td></tr>
+    <tr><td><code>IndexError</code></td><td><code>a[i]</code> with a proof of <code>i &lt; a.size</code>; <code>a[i]?</code></td><td>A bad index is caught while checking</td></tr>
+  </table></div>
+  <div class="two">
+    <div><h3>Python and tests are enough when</h3><ul>
+      <li>a bug would be cheap to find and fix,</li>
+      <li>the rules change often and nobody could write them down exactly,</li>
+      <li>you need Python's libraries, or your team knows Python.</li>
+    </ul></div>
+    <div><h3>Lean is worth it when</h3><ul>
+      <li>a claim has to hold for every input, not just the ones you tried,</li>
+      <li>you want a spec that's exact, and checked against the code,</li>
+      <li>you're doing mathematics, or want to see what proving things feels like.</li>
+    </ul></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  <p>Lean code is sent to <a href="https://godbolt.org">Compiler Explorer</a> when you press Run, and nothing else is sent. It's checked by Lean 4.29.1 (compiler ID <code>lean_4_29_1</code>), which runs <code>lean</code> on the file. Compiler Explorer can't run Lean programs, so <code>main</code> only runs through <code>#eval main</code>. Only Lean's own library is there, not Mathlib. Results of <code>#eval</code>, <code>#check</code> and <code>trace_state</code> are plain lines, and errors and warnings start with a position. Lean prints them in file order with nothing between them, so the lines after an error are part of it until the next <code>#eval</code> result; a gap in the file isn't shown. Compiler Explorer names the file <code>&lt;source&gt;</code>; this page shows it as <code>Main.lean</code>. Line numbers match the editor; columns count from 0, as Lean prints them. Compiler Explorer may return a saved result if the same code ran recently. If the service can't be reached, is busy or is rate-limiting, the page says so and shows no output.</p>
+  <p>Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run. It runs in a Web Worker and is stopped after 10 seconds. The Python output was checked against CPython; the mypy message in section 2 is from mypy, which doesn't run on this page.</p>
+</div></footer>
+
+<script type="module">
+// ================================================================ settings
+const LEAN = { id: 'lean_4_29_1', name: 'Lean 4.29.1' }
+const API = 'https://godbolt.org/api/compiler/'
+const TIMEOUT_MS = 60000
+const RUN_SECONDS = 10
+const FOLD_MAX = 40
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
+const PY_DIR = '/home/pyodide'
+const COLS = {
+  en: { label: 'Plain English', color: 'en' },
+  py: { label: 'Python', color: 'py', file: 'main.py', build: '<b>Python 3.12.7</b> python3 main.py, in your browser' },
+  lean: { label: 'Lean', color: 'lean', file: 'Main.lean', build: '<b>Lean 4.29.1</b> lean Main.lean, on godbolt.org' },
+}
+
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+
+// ---------- highlighting
+function hlWith(code, rules) {
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of rules) {
+      re.lastIndex = i
+      const m = re.exec(code)
+      if (m && m[0].length) { out += cls ? `<span class="t-${cls}">${esc(m[0])}</span>` : esc(m[0]); i += m[0].length; continue outer }
+    }
+    const w = /[A-Za-z0-9_]+|[\s\S]/y; w.lastIndex = i
+    const m = w.exec(code); out += esc(m[0]); i += m[0].length
+  }
+  return out
+}
+const NUM = /\d[\d_]*(?:\.\d+)?/y
+const PY_KW = 'and as assert break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield'
+const PY_RULES = [
+  ['com', /#[^\n]*/y],
+  ['str', /[fFrRbB]{0,2}(?:"""[\s\S]*?(?:"""|$(?![\s\S]))|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)/y],
+  ['pre', /@[A-Za-z_][\w.]*/y],
+  ['kw', new RegExp(`(?:${PY_KW.split(' ').join('|')})\\b`, 'y')],
+  ['lit', /(?:None|True|False)\b/y],
+  ['type', /(?:int|str|list|float|bool|dict|[A-Z]\w*)\b/y],
+  ['num', NUM],
+  ['fn', /[A-Za-z_]\w*(?=\()/y],
+  [null, /[A-Za-z_]\w*/y],
+]
+const LEAN_KW = 'def theorem example abbrev structure class instance inductive where deriving with match fun if then else let have show from do return for in mut partial termination_by decreasing_by by at namespace end open variable'
+const LEAN_TAC = 'induction cases intro exact rfl simp only omega decide rw trace_state sorry grind apply unfold'
+const LEAN_RULES = [
+  ['com', /--[^\n]*|\/-[\s\S]*?(?:-\/|$(?![\s\S]))/y],
+  ['str', /(?:s!)?"(?:\\.|[^"\\])*"?/y],
+  ['pre', /#(?:eval|check|print|guard|reduce)\b/y],
+  ['kw', new RegExp(`(?:${LEAN_KW.split(' ').join('|')})(?![\\w'.!?])`, 'y')],
+  ['fn', new RegExp(`(?:${LEAN_TAC.split(' ').join('|')})(?![\\w'.!?])`, 'y')],
+  ['kw', /[⊢→←∀∃¬∧∨↔⟨⟩]|:=|=>/y],
+  ['type', /(?:Prop|Type|[A-Z][\w']*)(?=[^\w']|$)/y],
+  ['num', NUM],
+  [null, /[A-Za-z_α-ωΑ-Ω][\w'!?α-ω]*/y],
+]
+
+// ---------- editor with line numbers
+const narrow = matchMedia('(max-width: 640px)')
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+function makeEditor(code, rules, onRun, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const gutter = el('pre', 'gutter'); gutter.setAttribute('aria-hidden', 'true')
+  const pre = el('pre', 'code'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines (the highlighted copy wraps the same way, see the CSS);
+  // wider screens keep lines whole and scroll sideways.
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(gutter, pre, ta); wrap.append(inner)
+  let marks = new Map(), hit = 0
+  const renderGutter = () => {
+    const n = ta.value.split('\n').length
+    let h = ''
+    for (let i = 1; i <= n; i++) {
+      const cls = [marks.has(i) && 'g-' + marks.get(i), hit === i && 'g-hit'].filter(Boolean).join(' ')
+      h += (cls ? `<span class="${cls}">${i}</span>` : i) + '\n'
+    }
+    gutter.innerHTML = h
+  }
+  const render = () => { pre.innerHTML = hlWith(ta.value, rules) + '\n'; renderGutter() }
+  // Editing moves lines around, so the marks from the last run no longer apply.
+  ta.addEventListener('input', () => { marks = new Map(); hit = 0; render() })
+  // Tab is left alone so keyboard users can move on to the next control.
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() } })
+  render()
+  return {
+    wrap,
+    get value() { return ta.value },
+    set(v) { ta.value = v; marks = new Map(); hit = 0; render() },
+    mark(m) { marks = m; hit = 0; renderGutter() },
+    // Selects line n and scrolls it into view.
+    goto(n) {
+      const lines = ta.value.split('\n')
+      n = Math.min(Math.max(1, n), lines.length)
+      let start = 0
+      for (let i = 0; i < n - 1; i++) start += lines[i].length + 1
+      ta.focus({ preventScroll: true })
+      ta.setSelectionRange(start, start + lines[n - 1].length)
+      hit = n; renderGutter()
+      const cs = getComputedStyle(ta)
+      const y = ta.getBoundingClientRect().top + parseFloat(cs.paddingTop) + (n - 1) * parseFloat(cs.lineHeight)
+      if (y < 80 || y > innerHeight - 80) scrollBy({ top: y - innerHeight / 3, behavior: reduceMotion.matches ? 'auto' : 'smooth' })
+    },
+  }
+}
+
+// ================================================================ Lean on Compiler Explorer
+class RunError extends Error {}
+// Sends the source exactly as it is in the editor. Returns the parsed JSON response, or
+// throws a RunError with a message that says what went wrong (never a made-up result).
+async function checkLean(source) {
+  const body = {
+    source,
+    options: {
+      userArguments: '',
+      // Lean also turns the file into C, and Compiler Explorer into assembly; skip that part.
+      compilerOptions: { skipAsm: true },
+      filters: { execute: false },
+    },
+  }
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+  try {
+    let res
+    try {
+      res = await fetch(API + LEAN.id + '/compile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      })
+    } catch (e) {
+      if (ctrl.signal.aborted) throw new RunError(`No answer from Compiler Explorer after ${TIMEOUT_MS / 1000} seconds, so the request was cancelled. There's no result to show. Try again in a little while.`)
+      throw new RunError('Couldn\'t reach godbolt.org: you may be offline, or something is blocking the request. Nothing was checked, so there\'s no output to show.')
+    }
+    if (res.status === 429) {
+      const after = res.headers.get('Retry-After')
+      throw new RunError(`Compiler Explorer is limiting how often it accepts code right now (HTTP 429, too many requests). Nothing was checked. ${after && /^\d+$/.test(after) ? `It asks to wait ${after} seconds` : 'Wait a minute'} and press Run again.`)
+    }
+    if (!res.ok) {
+      let detail = ''
+      try { detail = (await res.text()).trim().slice(0, 300) } catch {}
+      throw new RunError(`Compiler Explorer answered with HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}, not a result${detail ? `: ${detail}` : ''}. Try again later.`)
+    }
+    try { return await res.json() }
+    catch (e) {
+      if (ctrl.signal.aborted) throw new RunError(`Compiler Explorer took longer than ${TIMEOUT_MS / 1000} seconds to send its answer, so the request was cancelled. Try again in a little while.`)
+      throw new RunError('Compiler Explorer sent an answer this page couldn\'t read, so there\'s nothing to show.')
+    }
+  } finally { clearTimeout(timer) }
+}
+
+// "<source>:7:37: error: unsolved goals", "<source>:6:19: error(lean.synthInstanceFailed): ..."
+const LEAN_MSG = /^<source>:(\d+):(\d+): (error|warning|info)(\([^)]*\))?:(.*)$/
+// Turns the response into output lines, and the editor lines to mark.
+function leanTranscript(r) {
+  const L = [], marks = new Map()
+  let errors = 0, warnings = 0, sorries = 0, panics = 0
+  L.push({ k: 'step', html: `Check <span>lean Main.lean (${esc(LEAN.name)})</span>` })
+  const lines = [...(r.stdout || []), ...(r.stderr || [])].map((x) => (x.text ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f]|\x1b\[[0-9;]*[A-Za-z]/g, ''))
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i]
+    const m = LEAN_MSG.exec(t)
+    if (m) {
+      const line = +m[1], sev = m[3]
+      if (sev === 'error') errors++
+      if (sev === 'warning') { warnings++; if (/uses `sorry`/.test(m[5])) sorries++ }
+      if (sev !== 'info' && marks.get(line) !== 'error') marks.set(line, sev)
+      L.push({ k: 'msg', html: `<button type="button" class="loc" data-line="${line}" aria-label="Go to line ${line}">Main.lean:${line}:${esc(m[2])}</button>: <span class="sev-${sev}">${sev}${esc(m[4] || '')}:</span>${esc(m[5])}` })
+      continue
+    }
+    // A panic inside #eval (a[i]! out of range, say) prints a long native backtrace, and
+    // runaway recursion a list of interpreter frames, thousands of lines long: fold them.
+    const fold = t === 'backtrace:' ? (x) => x.startsWith('/') : t === 'interpreter stacktrace:' ? (x) => /^#\d+ /.test(x) : null
+    if (fold) {
+      if (t === 'backtrace:' && i + 1 < lines.length && lines[i + 1].startsWith('/')) panics++
+      L.push({ k: 'out', html: esc(t) })
+      let j = i + 1
+      while (j < lines.length && fold(lines[j])) j++
+      const n = j - i - 1, shown = lines.slice(i + 1, Math.min(j, i + 1 + FOLD_MAX))
+      if (n) L.push({ k: 'fold', html: `<details><summary>${plural(n, 'line')} from inside Lean, hidden</summary>${shown.map((x) => `<div>${esc(x)}</div>`).join('')}${n > FOLD_MAX ? `<div>… and ${n - FOLD_MAX} more</div>` : ''}</details>` })
+      i = j - 1
+      continue
+    }
+    L.push({ k: 'out', html: esc(t) })
+  }
+  if (!lines.length) L.push({ k: 'label', html: 'Lean printed nothing.' })
+  if (r.truncated) L.push({ k: 'note', html: 'Compiler Explorer cut the output short.' })
+  if (r.timedOut) L.push({ k: 'bad', html: 'Compiler Explorer stopped Lean because it took too long.' })
+  else if (errors) L.push({ k: 'bad', html: `Lean rejected the file: ${plural(errors, 'error')}${warnings ? ` and ${plural(warnings, 'warning')}` : ''}.` })
+  else if (r.code !== 0) L.push({ k: 'bad', html: `Lean stopped${typeof r.code === 'number' ? ` with exit code ${r.code}` : ''}.` })
+  else {
+    const w = warnings ? `, with ${plural(warnings, 'warning')}` : ''
+    if (sorries) L.push({ k: 'warn', html: `Lean accepted the file${w}, but ${plural(sorries, 'declaration')} ${sorries === 1 ? 'uses' : 'use'} <code>sorry</code>. ${sorries === 1 ? 'It is' : 'They are'} unfinished, and so is anything that relies on ${sorries === 1 ? 'it' : 'them'}.` })
+    else L.push({ k: 'ok', html: `Lean accepted the file${w}: every definition and proof in it was checked.` })
+    if (panics) L.push({ k: 'note', html: `${panics === 1 ? 'An <code>#eval</code>' : `${panics} <code>#eval</code>s`} panicked while running (backtrace above). Lean put a default value in place of the failed step and carried on, so the value printed for that <code>#eval</code> is made up.` })
+  }
+  return { lines: L, marks }
+}
+
+// ================================================================ Python: Pyodide in a Web Worker
+const PY_SRC = `
+let py = null
+self.onmessage = async ({ data: { code } }) => {
+  try {
+    if (!py) {
+      const { loadPyodide } = await import(${JSON.stringify(PYODIDE + 'pyodide.mjs')})
+      py = await loadPyodide({ indexURL: ${JSON.stringify(PYODIDE)} })
+    }
+  } catch (e) { self.postMessage({ loadError: String((e && e.message) || e) }); return }
+  self.postMessage({ loaded: true })
+  const send = (fd) => ({ write: (b) => { self.postMessage({ fd, data: b.slice() }); return b.length } })
+  py.setStdout(send(1)); py.setStderr(send(2))
+  const dir = ${JSON.stringify(PY_DIR)}
+  py.FS.writeFile(dir + '/main.py', code)
+  let status = 0
+  try {
+    py.runPython('import os, sys, linecache; os.chdir(' + JSON.stringify(dir) + '); linecache.clearcache()')
+    const ns = py.globals.get('dict')()
+    ns.set('__name__', '__main__'); ns.set('__file__', dir + '/main.py')
+    py.runPython(code, { globals: ns, filename: dir + '/main.py' })
+  } catch (e) {
+    status = 1
+    // Python prints the traceback; Pyodide's own frames are left out.
+    const lines = String(e.message || e).split('\\n')
+    const out = []
+    for (let i = 0; i < lines.length; i++) {
+      const m = /^  File "([^"]*)"/.exec(lines[i])
+      if (m && !m[1].endsWith('/main.py')) { while (i + 1 < lines.length && /^    /.test(lines[i + 1])) i++; continue }
+      out.push(lines[i])
+    }
+    self.postMessage({ fd: 2, data: new TextEncoder().encode(out.join('\\n').replace(/\\n*$/, '\\n')) })
+  }
+  try { py.runPython('import sys; sys.stdout.flush(); sys.stderr.flush()') } catch {}
+  self.postMessage({ exit: status })
+}
+`
+let pyWorker = null, pyReady = false
+function runPython(code, onOutput, onLoaded) {
+  if (!pyWorker) {
+    const url = URL.createObjectURL(new Blob([PY_SRC], { type: 'text/javascript' }))
+    pyWorker = new Worker(url, { type: 'module' })
+  }
+  const w = pyWorker
+  return new Promise((resolve) => {
+    let timer = null
+    const finish = (r) => { clearTimeout(timer); w.onmessage = null; resolve(r) }
+    w.onmessage = ({ data }) => {
+      if (data.loaded) { pyReady = true; onLoaded(); timer = setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
+      if ('fd' in data) { onOutput(data.fd, data.data); return }
+      if (data.loadError) { w.terminate(); pyWorker = null; finish(data); return }
+      finish(data)
+    }
+    w.onerror = (e) => { e.preventDefault(); w.terminate(); pyWorker = null; pyReady = false; finish({ loadError: e.message || 'Python stopped unexpectedly' }) }
+    w.postMessage({ code })
+  })
+}
+// One Python run at a time: they share the worker.
+let pyQueue = Promise.resolve()
+const queuedPython = (...a) => { const p = pyQueue.then(() => runPython(...a)); pyQueue = p.catch(() => {}); return p }
+
+// Output arrives in pieces from two streams; keeps their order and splits it into lines.
+function pyTranscript(chunks, r) {
+  const L = [], marks = new Map()
+  L.push({ k: 'step', html: 'Run <span>python3 main.py (Python 3.12.7, Pyodide 0.27.2)</span>' })
+  const parts = []
+  const dec = { 1: new TextDecoder(), 2: new TextDecoder() }
+  for (const { fd, data } of chunks) {
+    const text = dec[fd].decode(data, { stream: true })
+    if (parts.length && parts[parts.length - 1].fd === fd) parts[parts.length - 1].text += text
+    else parts.push({ fd, text })
+  }
+  const loc = new RegExp(`^(  File "${PY_DIR}/main\\.py", line )(\\d+)`)
+  let lastLine = 0
+  for (const { fd, text } of parts) {
+    for (const t of text.replace(/\n$/, '').split('\n')) {
+      const m = fd === 2 && loc.exec(t)
+      if (m) {
+        lastLine = +m[2]
+        L.push({ k: 'err', html: `${esc(m[1])}<button type="button" class="loc" data-line="${m[2]}" aria-label="Go to line ${m[2]}">${m[2]}</button>${esc(t.slice(m[0].length))}` })
+      } else L.push({ k: fd === 2 ? 'err' : 'out', html: esc(t) })
+    }
+  }
+  if (lastLine) marks.set(lastLine, 'error')
+  if (!parts.length && !r.loadError) L.push({ k: 'label', html: 'The program printed nothing.' })
+  if (r.loadError) L.push({ k: 'bad', html: `Python couldn't be loaded (${esc(r.loadError)}). Check your connection and press Run again.` })
+  else if (r.timeout) L.push({ k: 'bad', html: `Stopped after ${RUN_SECONDS} seconds.` })
+  else L.push({ k: r.exit ? 'bad' : 'ok', html: `Exited with code ${r.exit ?? 0}.` })
+  return { lines: L, marks }
+}
+
+// ================================================================ page
+function appendLines(c, lines) {
+  for (const l of lines) {
+    const d = el('div', 'ln ln-' + l.k)
+    d.innerHTML = l.html
+    c.out.append(d)
+  }
+}
+function mountCmp(root) {
+  const cols = $$(':scope > .col', root).map((node) => {
+    const lang = node.dataset.lang
+    if (lang === 'en') return { lang, html: node.innerHTML, note: node.dataset.note }
+    const variants = $$('script[data-variant]', node).map((s) => ({ name: s.dataset.variant, code: dedent(s.textContent) + '\n' }))
+    for (const v of variants) v.text = v.code
+    return { lang, variants, cur: 0, busy: false }
+  })
+  const runnable = cols.filter((c) => c.lang !== 'en')
+  if (cols.length === 3) root.classList.add('three')
+  if (!root.style.getPropertyValue('--cols')) root.style.setProperty('--cols', cols.map((c) => c.lang === 'en' ? 'minmax(0,.8fr)' : 'minmax(0,1fr)').join(' '))
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary', runnable.length === 2 ? 'Run both' : 'Run')
+  const reset = el('button', 'btn', 'Reset code')
+  const where = runnable.length === 2 ? 'Python runs in your browser; Lean is checked on godbolt.org.' : 'Checked by Lean on godbolt.org.'
+  actions.append(runAll, reset, el('span', 'note', where))
+  root.before(actions)
+  root.innerHTML = ''
+  for (const c of cols) {
+    const info = COLS[c.lang]
+    const col = el('div', 'col'); col.style.setProperty('--c', `var(--${info.color})`)
+    const head = el('div', 'col-head'); head.append(el('span', 'name', esc(info.label)))
+    col.append(head)
+    if (c.lang === 'en') {
+      head.append(el('span', 'tag', 'read only'))
+      const bar = el('div', 'bar'); bar.append(el('span', 'say', esc(c.note || 'Words only: nothing checks them.')))
+      const words = el('div', 'words', c.html)
+      words.setAttribute('role', 'note'); words.setAttribute('aria-label', 'In plain English')
+      col.append(bar, words)
+      root.append(col)
+      continue
+    }
+    head.append(el('span', 'file', info.file))
+    c.run = el('button', 'run', 'Run'); c.run.setAttribute('aria-label', c.lang === 'lean' ? 'Check the Lean code' : 'Run the Python code')
+    head.append(c.run)
+    const bar = el('div', 'bar')
+    if (c.variants.length > 1) {
+      const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `${info.label} versions`)
+      c.segBtns = c.variants.map((v, i) => {
+        const b = el('button', '', esc(v.name)); b.type = 'button'
+        b.setAttribute('aria-pressed', String(i === 0))
+        b.onclick = () => choose(c, i)
+        seg.append(b); return b
+      })
+      bar.append(seg)
+    }
+    bar.append(el('div', 'build', info.build))
+    col.append(bar)
+    c.editor = makeEditor(c.variants[0].text, c.lang === 'lean' ? LEAN_RULES : PY_RULES, () => runCol(c), `${info.label} code`)
+    col.append(c.editor.wrap)
+    c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite')
+    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${info.label} output`)
+    c.out.addEventListener('click', (e) => { const b = e.target.closest('.loc'); if (b) c.editor.goto(+b.dataset.line) })
+    // Once the code is edited, the line numbers in the output no longer point at the right lines.
+    c.editor.wrap.addEventListener('input', () => { for (const b of c.out.querySelectorAll('.loc')) b.replaceWith(b.textContent) })
+    col.append(c.out)
+    c.run.onclick = () => runCol(c)
+    root.append(col)
+  }
+  function choose(c, i) {
+    if (c.busy || i === c.cur) return
+    c.variants[c.cur].text = c.editor.value
+    c.cur = i
+    c.editor.set(c.variants[i].text)
+    c.segBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)))
+    c.out.innerHTML = ''
+  }
+  function setBusy(c, v) {
+    c.busy = v
+    c.run.textContent = v ? 'Running…' : 'Run'
+    c.run.setAttribute('aria-disabled', String(v))
+    for (const b of c.segBtns || []) b.setAttribute('aria-disabled', String(v))
+    const any = runnable.some((x) => x.busy)
+    runAll.setAttribute('aria-disabled', String(any)); reset.setAttribute('aria-disabled', String(any))
+  }
+  async function runCol(c) {
+    if (c.busy) return
+    const source = c.editor.value
+    setBusy(c, true)
+    c.out.innerHTML = ''
+    c.editor.mark(new Map())
+    try {
+      let t
+      if (c.lang === 'lean') {
+        appendLines(c, [{ k: 'wait', html: `Sending the code to Compiler Explorer to check with ${esc(LEAN.name)}…` }])
+        t = leanTranscript(await checkLean(source))
+      } else {
+        appendLines(c, [{ k: 'wait', html: pyReady ? 'Running…' : 'Loading Python (Pyodide) the first time…' }])
+        const chunks = []
+        const r = await queuedPython(source, (fd, data) => chunks.push({ fd, data }), () => { c.out.innerHTML = ''; appendLines(c, [{ k: 'wait', html: 'Running…' }]) })
+        t = pyTranscript(chunks, r)
+      }
+      c.out.innerHTML = ''
+      if (c.editor.value !== source) {
+        // Line numbers refer to the code as it was sent; don't pin them on edited code.
+        t.lines.forEach((x) => { x.html = x.html.replace(/<button type="button" class="loc"[^>]*>(.*?)<\/button>/g, '$1') })
+        t.lines.push({ k: 'note', html: 'You edited the code while it ran, so line numbers refer to the code as it was sent. Run it again to mark the lines.' })
+      } else c.editor.mark(t.marks)
+      appendLines(c, t.lines)
+    } catch (e) {
+      c.out.innerHTML = ''
+      appendLines(c, [{ k: 'bad', html: esc(e instanceof RunError ? e.message : `Something went wrong on this page (${e.message}), so there's no result to show.`) }])
+      if (!(e instanceof RunError)) console.warn(e)
+    } finally { setBusy(c, false) }
+  }
+  runAll.onclick = () => { if (!runnable.some((c) => c.busy)) runnable.forEach(runCol) }
+  reset.onclick = () => {
+    if (runnable.some((c) => c.busy)) return
+    for (const c of runnable) {
+      for (const v of c.variants) v.text = v.code
+      c.cur = 0; c.editor.set(c.variants[0].text)
+      c.segBtns?.forEach((b, j) => b.setAttribute('aria-pressed', String(j === 0)))
+      c.out.innerHTML = ''
+    }
+  }
+}
+$$('.cmp').forEach(mountCmp)
+</script>
+</body>
+</html>
