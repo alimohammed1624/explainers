@@ -1159,9 +1159,12 @@ function pyWorkerMain() {
     const g = py.globals.get('dict')()
     try {
       await py.runPythonAsync(PY_CLOUD, { globals: g })
+      g.set('__name__', '__main__')
       post({ t: 'busy' })
-      try { await py.runPythonAsync(m.code, { globals: g }); post({ t: 'done' }) }
-      catch (e) { post({ t: 'fail', ...pyFailure(e, m.code, m.file) }) }
+      // Push out a last line printed without a newline, so it stays in this run's transcript.
+      const flush = () => { try { py.runPython('import sys\nfor _n in ("stdout", "__stdout__", "stderr", "__stderr__"):\n    try: getattr(sys, _n).flush()\n    except BaseException: pass', { globals: py.globals.get('dict')() }) } catch {} }
+      try { await py.runPythonAsync(m.code, { globals: g }); flush(); post({ t: 'done' }) }
+      catch (e) { flush(); post({ t: 'fail', ...pyFailure(e, m.code, m.file) }) }
     } catch (e) { post({ t: 'fail', lines: [String(e?.message ?? e)] }) }
     finally { g.destroy() }
   }
