@@ -40,6 +40,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans)
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
+kbd{font:500 .8em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:.05em .35em;background:var(--code)}
 p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
 .wrap{max-width:1440px;margin:0 auto;padding:0 32px}
 .prose{max-width:68ch}
@@ -99,11 +100,11 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper);flex-wrap:wrap}
 .col-head .name{font-weight:600}
 .col-head .cmd{font:12.5px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
 .col-head .run:hover{border-color:var(--faint)}
-.col-head .status{flex-basis:100%;font:13px/1.4 var(--sans);color:var(--muted)}
-.col-head .status:empty{display:none}
-.col-head .status.failed{color:var(--bad)}
+.status{border-top:1px solid var(--rule);padding:6px 16px;font:italic 13.5px/1.5 var(--sans);color:var(--muted)}
+.status:empty{border-top:0;padding:0}
+.status .failed{color:var(--bad);font-style:normal}
 .srcs{border-top:1px solid var(--rule);background:var(--code)}
 .fname{font:12.5px var(--mono);color:var(--muted);padding:8px 16px 0}
 .fname + .editor{border-top:0}
@@ -194,7 +195,7 @@ main:focus{outline:none}
 <header class="top"><div class="wrap">
   <p class="back"><a href="./">All explainers</a></p>
   <h1>tRPC and gRPC, side by side with REST</h1>
-  <p class="lede">REST, tRPC and gRPC are three ways for one program to call another over the network. Below, the same small user service is written in all three, next to each other. You can edit and run every column, and see exactly what each call sends over the network. The tRPC and protobuf parts are the real libraries, running in your browser.</p>
+  <p class="lede">REST, tRPC and gRPC are three ways for one program to call another over the network. Below, the same small user service is written in all three, next to each other. You can edit and run every column, and see a simulated view of what each call sends over the network. The tRPC and protobuf parts are the real libraries, running in your browser.</p>
 
   <figure class="sig" aria-label="The same call three ways: REST sends GET /users/1; tRPC calls trpc.user.byId.query(1); gRPC declares rpc GetUser (GetUserRequest) returns (User) in a .proto file">
     <div class="sig-row"><span class="sig-tag">REST</span><div class="sig-line after"><span class="p r"><b>GET /users/1</b><span>a verb and a URL</span></span></div></div>
@@ -206,7 +207,7 @@ main:focus{outline:none}
 
   <nav class="toc" aria-label="Contents">
     <h2>Lessons</h2>
-    <ol start="0">
+    <ol>
       <li><a href="#g0">One endpoint, one call</a></li>
       <li><a href="#g1">Rename a field</a></li>
       <li><a href="#g2">Bad input and errors</a></li>
@@ -229,7 +230,9 @@ main:focus{outline:none}
       <li>The <span class="lang l-grpc">gRPC</span> column is a <code>.proto</code> file plus JavaScript, run with <code>node app.js</code>.</li>
     </ul>
     <p>Every column needs a connection the first time it runs, including the simulated parts: the page reads each program with the acorn parser, loaded from esm.sh, before it runs it.</p>
-    <p>Under each output, "On the wire" shows every request and response the program sent over the network, byte for byte. The TypeScript columns are small projects with these two files:</p>
+    <p>Under each output, "On the wire (simulated)" shows every request and response the program sent over the page's simulated network. It's a reconstruction, not a packet capture. The page writes the HTTP headers and the HTTP/2 frames itself, to match what Node, Express and grpc-js send; only the headers tRPC sets come from tRPC. The bodies come from the code that really makes them: tRPC's JSON from tRPC itself, and each gRPC message's bytes from protobufjs, the real protobuf encoder. The 5 bytes in front of each gRPC message are framing the page adds.</p>
+    <p>Press Run in a column, or <em>Run all three</em>; while a run is going, its button turns into Stop. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. Each program gets 10 s to run, not counting downloads. Loading messages and the page's own notes appear in the status line under the code, not in the output.</p>
+    <p>The TypeScript columns are small projects with these two files:</p>
   </div>
   <div class="files">
     <figure><figcaption><code>tsconfig.json</code></figcaption><pre id="cfg-tsconfig">{
@@ -246,7 +249,7 @@ main:focus{outline:none}
   </div>
 
   <section class="lesson" id="g0">
-    <h3>0. One endpoint, one call</h3>
+    <h3>1. One endpoint, one call</h3>
     <div class="prose"><p>The server has two users and returns one by id. In REST you pick a URL and an HTTP verb and send JSON back. In tRPC you write a <em>procedure</em>: a server function with a checked input, which the client calls like a function. In gRPC you first declare the method and its messages in a <code>.proto</code> file, then implement it on the server, and the client gets a method of the same name. Run all three, then try asking for user 2.</p></div>
     <div class="cmp">
       <div class="col" data-col="rest" data-types="user"><script type="text/plain" data-file="app.ts">
@@ -349,12 +352,12 @@ main:focus{outline:none}
     <ul class="takeaways">
       <li><span class="lang l-rest">REST</span>: the route is a string, and the response is whatever <code>res.json</code> sends. On the client, <code>tsc</code> gives <code>user</code> the type <code>unknown</code>: it has no way to know what the server sends.</li>
       <li><span class="lang l-trpc">tRPC</span>: the client imports only the router's <em>type</em>, <code>AppRouter</code>, so <code>tsc</code> knows the result type from the server's code. Look at the "tsc infers" row. Underneath, it's still an HTTP GET that returns JSON.</li>
-      <li><span class="lang l-grpc">gRPC</span>: <code>user.proto</code> is the contract. <code>protoLoader.loadSync</code> reads it when the program starts, and grpc-js builds the service and the client class (the <em>stub</em>) from it. In other languages, a code generator such as <code>protoc</code> writes this code from the same file. Ask for user 3 and the server crashes the call: lesson 2 is about errors.</li>
+      <li><span class="lang l-grpc">gRPC</span>: <code>user.proto</code> is the contract. <code>protoLoader.loadSync</code> reads it when the program starts, and grpc-js builds the service and the client class (the <em>stub</em>) from it. In other languages, a code generator such as <code>protoc</code> writes this code from the same file. Ask for user 3 and the server crashes the call: lesson 3 is about errors.</li>
     </ul>
   </section>
 
   <section class="lesson" id="g1">
-    <h3>1. Rename a field</h3>
+    <h3>2. Rename a field</h3>
     <div class="prose"><p>The server team renames <code>name</code> to <code>fullName</code> (<code>full_name</code> in the <code>.proto</code>, protobuf's naming style). The client code hasn't changed. Run each column to see when the mistake is caught, then fix each client. In the gRPC column the server and the client are built from different versions of the <code>.proto</code> file, as they would be if the client hadn't been rebuilt.</p></div>
     <div class="cmp">
       <div class="col" data-col="rest" data-types="user"><script type="text/plain" data-file="app.ts">
@@ -478,7 +481,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="g2">
-    <h3>2. Bad input and errors</h3>
+    <h3>3. Bad input and errors</h3>
     <div class="prose"><p>Ask for a user that doesn't exist, then send an id that isn't valid. In REST you check the input yourself and choose a status code. In tRPC, zod checks the input before your function runs, and you throw a <code>TRPCError</code> with a code. In gRPC the request's type is fixed by the <code>.proto</code>, so the id is always a whole number; you check its value and answer with a gRPC status code.</p></div>
     <div class="cmp">
       <div class="col" data-col="rest"><script type="text/plain" data-file="app.ts">
@@ -619,8 +622,8 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="g3">
-    <h3>3. On the wire</h3>
-    <div class="prose"><p>Fetch users 1 and 2 at the same time, then read "On the wire" under each column. REST sends two requests. tRPC's <code>httpBatchLink</code> collects the calls made at the same moment and sends them as one request. gRPC sends each call as a <em>stream</em> inside one HTTP/2 connection, and its messages are protobuf: binary, with field numbers instead of names. To turn batching off, replace <code>httpBatchLink</code> with <code>httpLink</code> in the tRPC column. In the gRPC column, change a name and watch the length bytes change.</p></div>
+    <h3>4. On the wire</h3>
+    <div class="prose"><p>Fetch users 1 and 2 at the same time, then read "On the wire (simulated)" under each column. REST sends two requests. tRPC's <code>httpBatchLink</code> collects the calls made at the same moment and sends them as one request. gRPC sends each call as a <em>stream</em> inside one HTTP/2 connection, and its messages are protobuf: binary, with field numbers instead of names. To turn batching off, replace <code>httpBatchLink</code> with <code>httpLink</code> in the tRPC column. In the gRPC column, change a name and watch the length bytes change.</p></div>
     <div class="cmp">
       <div class="col" data-col="rest" data-types="a b"><script type="text/plain" data-file="app.ts">
         import express from "express"
@@ -734,7 +737,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="g4">
-    <h3>4. Streaming updates</h3>
+    <h3>5. Streaming updates</h3>
     <div class="prose"><p>The server sends three status updates, half a second apart. REST has no streaming of its own; Server-Sent Events (SSE) are a common choice: one long response, to which the server keeps adding <code>data:</code> lines. tRPC v11 subscriptions use SSE too: the procedure is an <em>async generator</em> that hands over each update with <code>yield</code>, and <code>httpSubscriptionLink</code> reads them. In gRPC, streams are part of the protocol: <code>returns (stream Status)</code> declares a server stream, and the client gets a <code>data</code> event for each message.</p></div>
     <div class="cmp">
       <div class="col" data-col="rest"><script type="text/plain" data-file="app.ts">
@@ -863,7 +866,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="g5">
-    <h3>5. Calling without the client library</h3>
+    <h3>6. Calling without the client library</h3>
     <div class="prose"><p>A browser page, a script in another language or <code>curl</code> doesn't have your client code. Here each client calls its server with plain <code>fetch</code> instead, the way any HTTP client would.</p></div>
     <div class="cmp">
       <div class="col" data-col="rest"><script type="text/plain" data-file="app.ts">
@@ -999,7 +1002,7 @@ main:focus{outline:none}
 <section class="part" id="summary"><div class="wrap">
   <h2>Summary</h2>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: REST, tRPC and gRPC compared"><table class="sum">
-    <tr><th></th><th><span class="lang l-rest">REST</span></th><th><span class="lang l-trpc">tRPC</span></th><th><span class="lang l-grpc">gRPC</span></th></tr>
+    <tr><td></td><th><span class="lang l-rest">REST</span></th><th><span class="lang l-trpc">tRPC</span></th><th><span class="lang l-grpc">gRPC</span></th></tr>
     <tr><td>The contract</td><td>Docs or OpenAPI, if any</td><td>The server's TypeScript</td><td>A <code>.proto</code> file</td></tr>
     <tr><td>Client types</td><td class="meh">Written by hand, or generated from OpenAPI</td><td class="good">Inferred, no codegen</td><td class="good">Generated from the <code>.proto</code></td></tr>
     <tr><td>A renamed field</td><td class="meh">Wrong data at run time</td><td class="good">A type error</td><td class="good">Old clients keep working</td></tr>
@@ -1029,17 +1032,17 @@ main:focus{outline:none}
 
 <footer><div class="wrap prose">
   <p>Real libraries, running in your browser: @trpc/server and @trpc/client 11.36.1 with zod 4.6.7, the <code>eventsource</code> package 5.1.7, and @grpc/proto-loader 0.8.1 with protobufjs 7.6.6, which read the <code>.proto</code> files and encode and decode every message. The type checker is TypeScript 6.0.3's own <code>tsc</code>, with @types/node 24.19.4, @types/express 5.0.6 and the libraries' own type declarations, loaded from jsDelivr; what it prints is what <code>tsc --noEmit</code> prints in a terminal with the <code>tsconfig.json</code> above. Values are printed with Node's own <code>util.inspect</code> code.</p>
-  <p>Simulated in JavaScript, in a Web Worker: Express 5.3.0, @grpc/grpc-js 1.14.7 (its server, client, status codes and HTTP/2 framing), Node 24.22.3's <code>fetch</code> and HTTP server, and tRPC's standalone adapter, which here hands each request to tRPC's real fetch adapter. The network is inside the page: each column's servers and clients only reach each other. All of this was checked against the real packages running under Node 24.22.3 and tsx 4.23.15, with the traffic captured between client and server. On the wire, HTTP/1.1 bodies sent in chunks are shown with the chunk sizes removed, HTTP/2 headers are shown decoded (they travel compressed, with HPACK), and the HTTP/2 frames that manage the connection rather than a call (SETTINGS, WINDOW_UPDATE, GOAWAY) aren't shown. Dates are your clock's. Stack traces aren't simulated: where tRPC puts one in an error response, the page says so in its place, and an uncaught exception shows only its first line. Anything else the page doesn't simulate stops the program with a note instead of guessing. The simulation isn't self-contained: it reads each program with acorn 8.15.0 and prints values with node-inspect-extracted 3.3.6, both loaded from esm.sh, so it needs a connection like the real libraries do. A program that keeps running for 5 seconds without giving control back, such as <code>while (true) {}</code>, is stopped, and output stops at 2,000 lines. Lines in italics are the page's own remarks, not output.</p>
+  <p>Simulated in JavaScript, in a Web Worker: Express 5.3.0, @grpc/grpc-js 1.14.7 (its server, client, status codes and HTTP/2 framing), Node 24.22.3's <code>fetch</code> and HTTP server, and tRPC's standalone adapter, which here hands each request to tRPC's real fetch adapter. The network is inside the page: each column's servers and clients only reach each other. All of this was checked against the real packages running under Node 24.22.3 and tsx 4.23.15, with the traffic captured between client and server. "On the wire (simulated)" is the page's reconstruction of that traffic: the headers and the HTTP/2 framing (including the 5-byte prefix on each gRPC message) are written by the page, while the JSON bodies and the protobuf message bytes come from the real libraries. In that view, HTTP/1.1 bodies sent in chunks are shown with the chunk sizes removed, HTTP/2 headers are shown decoded (they travel compressed, with HPACK), and the HTTP/2 frames that manage the connection rather than a call (SETTINGS, WINDOW_UPDATE, GOAWAY) aren't shown. Dates are your clock's. Stack traces aren't simulated: where tRPC puts one in an error response, the page says so in its place, and an uncaught exception shows only its first line. Anything else the page doesn't simulate stops the program with a note instead of guessing. The simulation isn't self-contained: it reads each program with acorn 8.15.0 and prints values with node-inspect-extracted 3.3.6, both loaded from esm.sh, so it needs a connection like the real libraries do. Each program may run for 10 seconds of wall-clock time, not counting downloads; a program still running then, such as <code>while (true) {}</code> or one that waits forever, is stopped. Output stops at 2,000 lines. The page's own remarks go in the status line under the code, not in the output.</p>
 </div></footer>
 
 <script type="text/plain" id="runner">
 // The reader's programs run here, in a Web Worker, so a program that never stops can't freeze the
-// page. The worker sends the page a tick four times a second; when the ticks stop for 5 seconds,
-// the page stops the worker. Everything a program prints, and what it sends over the page's
-// network, is posted to the page as it happens.
+// page. A run gets RUN_LIMIT_MS of wall-clock time. The worker stops a program that is still waiting
+// then; a program that keeps the worker busy (while (true) {}) stops its ticks, so the page stops
+// the worker instead. Everything a program prints, and what it sends over the page's network, is
+// posted to the page as it happens.
 const post = (m) => self.postMessage(m)
 post({ t: 'ready' })
-setInterval(() => post({ t: 'tick' }), 250)
 
 // ================================================================ helpers
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -1066,23 +1069,32 @@ function modelled(target, label, run) {
 }
 // Values that can't be printed the way node prints them (browser objects, simulated objects).
 const unprintable = new WeakSet()
-// The column's status line, above its output: what is loading. The page clears it when the run ends.
-const showStatus = (text) => post({ t: 'status', text })
+// The column's status line, under its code: what is loading, one line per download. A download
+// that has taken SLOW_MS says so. The page clears the line when the run ends.
+const SLOW_MS = 15000
+const statusLines = new Map()
+const postStatus = () => post({ t: 'status', text: [...statusLines.values()].join('\n') })
+function setStatus(key, text) {
+  if (text == null) statusLines.delete(key)
+  else if (!(text.startsWith('Loading') && statusLines.get(key)?.startsWith('Still'))) statusLines.set(key, text)
+  postStatus()
+}
 
 // ================================================================ versions and loading
 const CDN = 'https://cdn.jsdelivr.net/npm/'
 const V = { trpc: '11.36.1', zod: '4.6.7', es: '5.1.7', esParser: '4.1.3', protoLoader: '0.8.1', protobuf: '7.6.6', acorn: '8.15.0', inspect: '3.3.6' }
 const NODE_VERSION = 'v24.22.3'
-const LIB_TIMEOUT_MS = 30000
+const LIB_TIMEOUT_MS = 60000
 // A failed or slow download stops the run with a LoadError, which the page shows in the column's
 // status line, not in the program's output.
 const loadFailure = (thing, url, reason) => new LoadError(`Couldn’t load ${thing} from ${new URL(url).host}: ${reason}. Check your connection, then press Run again.`)
 function within(p, ms, thing, url) {
   let timer
+  const slow = setTimeout(() => setStatus(thing, `Still loading ${thing} from ${new URL(url).host}…`), SLOW_MS)
   return Promise.race([
     p.catch((e) => { throw e instanceof LoadError ? e : loadFailure(thing, url, 'the request failed') }),
     new Promise((_, reject) => { timer = setTimeout(() => reject(loadFailure(thing, url, `no response after ${ms / 1000} s`)), ms) }),
-  ]).finally(() => clearTimeout(timer))
+  ]).finally(() => { clearTimeout(timer); clearTimeout(slow); if (statusLines.has(thing)) setStatus(thing, null) })
 }
 const ACORN_URL = `https://esm.sh/acorn@${V.acorn}`
 const INSPECT_URL = `https://esm.sh/node-inspect-extracted@${V.inspect}`
@@ -1153,6 +1165,7 @@ const loadProto = once(async () => {
 })
 
 // ================================================================ output, posted to the page
+// Notes are the page's own remarks; the page shows them in the status line, not in the output.
 class Con {
   line(cls, text) { post({ t: 'line', cls, text }) }
   cmd(t) { this.line('ln-cmd', t) }
@@ -1254,7 +1267,8 @@ function renderWireItem(it) {
 }
 
 // ================================================================ a running program
-const IDLE_LIMIT_MS = 10000, RUN_LIMIT_MS = 40000, MAX_LINES = 2000
+const RUN_LIMIT_MS = 10000, MAX_LINES = 2000
+const LIMIT_NOTE = `Stopped after ${RUN_LIMIT_MS / 1000} s: the program was still running. The page stopped it.`
 let runSeq = 0
 const liveRuns = new Set()
 class Run {
@@ -1539,15 +1553,36 @@ function makeExpress(run) {
   return { default: mod }
 }
 const ERROR_PAGE = (msg) => `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>${msg}</pre>\n</body>\n</html>\n`
-function handleExpress(run, stack, reqInfo, sink) {
-  const [pathname, search = ''] = reqInfo.target.split('?')
-  const headersObj = Object.fromEntries(reqInfo.headers.map(([k, v]) => [k.toLowerCase(), v]))
-  // Express 5's "simple" query parser is node's querystring: an object without a prototype.
+// node's querystring.unescape: "+" is a space, each valid %XX is a byte, anything else stays as
+// written, and the bytes are read as UTF-8 (a broken sequence becomes U+FFFD).
+function qsUnescape(x) {
+  x = x.replace(/\+/g, ' ')
+  try { return decodeURIComponent(x) } catch {}
+  const bytes = []
+  for (let i = 0; i < x.length; i++) {
+    if (x[i] === '%' && /^[0-9a-f]{2}$/i.test(x.slice(i + 1, i + 3))) { bytes.push(parseInt(x.slice(i + 1, i + 3), 16)); i += 2 }
+    else bytes.push(...utf8.encode(x[i]))
+  }
+  return utf8d.decode(Uint8Array.from(bytes))
+}
+// Express 5's "simple" query parser is node's querystring.parse, and it returns an object without
+// a prototype. The URL splits at its first "?", pairs split at "&", and each pair at its first "=",
+// so ?token=a=b?c gives { token: 'a=b?c' }. A key that comes back more than once gives an array.
+function parseQuery(search) {
   const query = Object.create(null)
-  for (const part of search.split('&').filter(Boolean)) {
-    const [k, v = ''] = part.split('=').map((x) => { try { return decodeURIComponent(x.replace(/\+/g, ' ')) } catch { return x } })
+  for (const part of search.split('&')) {
+    if (!part) continue
+    const eq = part.indexOf('=')
+    const k = qsUnescape(eq < 0 ? part : part.slice(0, eq)), v = eq < 0 ? '' : qsUnescape(part.slice(eq + 1))
     query[k] = k in query ? [].concat(query[k], v) : v
   }
+  return query
+}
+function handleExpress(run, stack, reqInfo, sink) {
+  const q = reqInfo.target.indexOf('?')
+  const pathname = q < 0 ? reqInfo.target : reqInfo.target.slice(0, q), search = q < 0 ? '' : reqInfo.target.slice(q + 1)
+  const headersObj = Object.fromEntries(reqInfo.headers.map(([k, v]) => [k.toLowerCase(), v]))
+  const query = parseQuery(search)
   const closeFns = []
   reqInfo.onClose(() => closeFns.forEach((f) => run.guard(f)()))
   const req = modelled({
@@ -1864,7 +1899,8 @@ function annotate(bytes, desc) {
   return parts.length ? parts.join('; ') : 'no fields: every field has its default value, and proto3 doesn’t send those'
 }
 const framed = (msg) => { const b = [...msg]; return [0, b.length >>> 24 & 255, b.length >>> 16 & 255, b.length >>> 8 & 255, b.length & 255, ...b] }
-const prefixNote = (msg, desc) => `5-byte prefix: not compressed, ${msg.length} byte${msg.length === 1 ? '' : 's'} follow. Message: ${annotate([...msg], desc) ?? 'not annotated'}.`
+// The prefix is the page's framing; the message bytes after it are protobufjs's own encoding.
+const prefixNote = (msg, desc) => `5-byte prefix, written by the page: not compressed, ${msg.length} byte${msg.length === 1 ? '' : 's'} follow. Message bytes, encoded by protobufjs: ${annotate([...msg], desc) ?? 'not annotated'}.`
 
 function makeProtoLoader(run, col, P) {
   const fileText = (name) => {
@@ -2229,9 +2265,10 @@ const BROWSER_ONLY = ['window', 'document', 'location', 'history', 'alert', 'pro
 const AsyncFunction = (async function () {}).constructor
 let acornLoaded = false
 async function prepareModule(code, file) {
-  if (!acornLoaded) showStatus(`Loading acorn ${V.acorn}, the parser this page reads programs with…`)
+  if (!acornLoaded) setStatus(`acorn ${V.acorn}`, `Loading acorn ${V.acorn}, the parser this page reads programs with…`)
   const A = await loadAcorn()
   acornLoaded = true
+  setStatus(`acorn ${V.acorn}`, null)
   let ast
   try { ast = A.parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) }
   catch (e) { throw new Note(`node would refuse to run ${file}: it isn’t valid JavaScript (${String(e.message).replace(/ \(\d+:\d+\)$/, '')}, line ${e.loc?.line}).`) }
@@ -2288,10 +2325,11 @@ async function loadLibs(specs) {
   if (specs.includes('@trpc/server') || specs.includes('@trpc/client')) want.add('trpc')
   const libs = {}
   const jobs = []
-  if (want.has('trpc')) { if (!loadedOnce.trpc) showStatus(`Loading @trpc/server and @trpc/client ${V.trpc}…`); jobs.push(loadTrpc().then((m) => { libs.trpc = m; loadedOnce.trpc = true })) }
+  const TRPC = `@trpc/server and @trpc/client ${V.trpc}`, PROTO = `@grpc/proto-loader ${V.protoLoader} and protobufjs ${V.protobuf}`
+  if (want.has('trpc')) { if (!loadedOnce.trpc) setStatus(TRPC, `Loading ${TRPC}…`); jobs.push(loadTrpc().then((m) => { libs.trpc = m; loadedOnce.trpc = true; setStatus(TRPC, null) })) }
   if (want.has('zod')) jobs.push(loadZod().then((m) => { libs.zod = m }))
   if (want.has('es')) jobs.push(loadEventSource().then((m) => { libs.es = m }))
-  if (want.has('proto')) { if (!loadedOnce.proto) showStatus(`Loading @grpc/proto-loader ${V.protoLoader} and protobufjs ${V.protobuf}…`); jobs.push(loadProto().then((m) => { libs.proto = m; loadedOnce.proto = true })) }
+  if (want.has('proto')) { if (!loadedOnce.proto) setStatus(PROTO, `Loading ${PROTO}…`); jobs.push(loadProto().then((m) => { libs.proto = m; loadedOnce.proto = true; setStatus(PROTO, null) })) }
   jobs.push(loadInspect().then((m) => { nodeUtil = m }))
   // Each loader has its own time limit, and fails with a LoadError that names what it was loading.
   await Promise.all(jobs)
@@ -2367,9 +2405,11 @@ async function runProgram(col, code, file) {
   const con = col.con
   const prep = await prepareModule(code, file)
   const libs = await loadLibs(prep.specs)
-  showStatus('')
+  statusLines.clear(); postStatus()
   const run = new Run(col)
   col.run = run
+  // The page's own clock for this run starts here; it stops a worker that is still busy after RUN_LIMIT_MS.
+  post({ t: 'started', id: col.id })
   run.fetch = makeFetch(run)
   const T = makeTimers(run)
   const importer = makeModules(run, col, libs)
@@ -2414,14 +2454,9 @@ async function runProgram(col, code, file) {
       } else if (!busy && !topDone) {
         idleSince ??= now
         if (run.ports.size === 0 && now - idleSince > 400) { run.stop('The top-level code is waiting for something that can never happen: nothing else is pending. Node exits with code 13 and the warning "Detected unsettled top-level await".'); break }
-        if (run.ports.size > 0 && now - run.last > IDLE_LIMIT_MS) { run.stop(`Nothing happened for ${IDLE_LIMIT_MS / 1000} seconds: the top-level code is still waiting, and node would keep running because a server is listening. This page stopped it.`); break }
       } else idleSince = null
-      if (busy && now - run.last > IDLE_LIMIT_MS) {
-        const what = [...run.holds].map((h) => h.what)[0] ?? 'a timer'
-        run.stop(`Nothing happened for ${IDLE_LIMIT_MS / 1000} seconds: the program is still waiting for ${what}. Node would keep waiting; this page stopped it.`)
-        break
-      }
-      if (now - run.t0 > RUN_LIMIT_MS) { run.stop(`The program was still running after ${RUN_LIMIT_MS / 1000} seconds. This page stopped it.`); break }
+      // One limit for everything else, including a program that waits forever.
+      if (now - run.t0 > RUN_LIMIT_MS) { run.finish({ limit: true }); break }
     }
   } finally { setTimeout(() => liveRuns.delete(run), 15000) }
   const result = await run.done
@@ -2431,10 +2466,11 @@ async function runProgram(col, code, file) {
     if (e instanceof Note) { if (e.message !== 'process.exit') con.note(`Playground: ${e.message}`) }
     else {
       if (e instanceof ReferenceError) { const m = /^Cannot access '([^']+)' before initialization$/.exec(e.message); if (m && prep.shadow.has(m[1])) e.message = `${m[1]} is not defined` }
-      con.note('The program stopped with an uncaught exception. Node prints it with a stack trace, which this page doesn’t simulate. The error was:')
       con.err(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${nodeUtil ? nodeUtil.inspect(e) : String(e)}`)
+      con.note('The program stopped with an uncaught exception, shown in the output. Node also prints a stack trace, which this page doesn’t simulate.')
     }
   } else if (result.note) con.note(`Playground: ${result.note}`)
+  else if (result.limit) con.note(LIMIT_NOTE)
 }
 
 // ================================================================ on the wire, posted to the page
@@ -2459,14 +2495,16 @@ self.onmessage = async ({ data: m }) => {
   if (m.t !== 'run') return
   const con = new Con()
   con.line = (cls, text) => post({ t: 'line', id: m.id, cls, text })
-  const col = { con, wire: new Wire(m.id), sources: m.sources.map((s) => ({ file: s.file, editor: { value: s.text } })) }
+  const col = { id: m.id, con, wire: new Wire(m.id), sources: m.sources.map((s) => ({ file: s.file, editor: { value: s.text } })) }
+  // A download started earlier (when the reader reached the lesson) may already be slow.
+  postStatus()
   let loadError = null
   try { await runProgram(col, m.code, m.file) }
   catch (e) {
     col.run?.finish({ note: 'stopped' })
     if (e instanceof Note) con.note(`Playground: ${e.message}`)
     else if (e instanceof LoadError) loadError = e.message
-    else { con.note('The page failed while running this column, which is a bug in the page:'); con.err(String(e?.stack ?? e)) }
+    else con.note(`The page failed while running this column, which is a bug in the page: ${String(e?.message ?? e)}`)
   }
   col.wire.flush()
   post({ t: 'done', id: m.id, loadError })
@@ -2492,7 +2530,10 @@ const once = (fn) => { let p = null; return () => (p ||= fn().catch((e) => { p =
 // ================================================================ versions and loading
 const CDN = 'https://cdn.jsdelivr.net/npm/'
 const V = { trpc: '11.36.1', zod: '4.6.7', es: '5.1.7', ts: '6.0.3', typesNode: '24.19.4', undici: '7.24.6' }
-const TS_TIMEOUT_MS = 90000
+const TS_TIMEOUT_MS = 60000, SLOW_MS = 15000
+// One limit per run, as on every page of the site: 10 s of wall-clock time once the program starts.
+const RUN_LIMIT_MS = 10000
+const LIMIT_NOTE = `Stopped after ${RUN_LIMIT_MS / 1000} s: the program was still running. The page stopped it.`
 
 // ================================================================ syntax highlighting
 const KW = {
@@ -2559,13 +2600,20 @@ function makeEditor(code, lang, onRun, label) {
 }
 
 // ================================================================ output pane
-// The program's transcript. What the page is doing (loading a library, or why it couldn't) goes in
-// the column's status line instead, which is cleared when the run ends unless something failed.
+// The program's transcript. What the page says (loading, stopped, failed, its own remarks) goes in
+// the column's status line under the code instead, one message per line. Loading messages go away
+// when the download ends; notes stay until the next run.
 const MAX_SHOWN = 2100
 class Con {
-  constructor(box, statusBox) { this.box = box; this.statusBox = statusBox; this.count = 0 }
-  reset() { this.box.innerHTML = ''; this.count = 0; this.status('') }
-  status(text, failed = false) { this.statusBox.textContent = text; this.statusBox.classList.toggle('failed', failed) }
+  constructor(box, statusBox) { this.box = box; this.statusBox = statusBox; this.count = 0; this.notes = []; this.loading = '' }
+  reset() { this.box.innerHTML = ''; this.count = 0; this.notes = []; this.loading = ''; this.renderStatus() }
+  status(text) { this.loading = text; this.renderStatus() }
+  fail(text) { this.notes.push({ text, failed: true }); this.renderStatus() }
+  note(text) { this.notes.push({ text }); this.renderStatus() }
+  renderStatus() {
+    this.statusBox.replaceChildren(...[...this.notes, ...(this.loading ? this.loading.split('\n').map((text) => ({ text })) : [])]
+      .map((n) => { const d = el('div', n.failed ? 'failed' : null); d.textContent = n.text; return d }))
+  }
   line(cls, text) {
     if (++this.count > MAX_SHOWN) return
     const row = el('div', 'ln ' + cls); row.textContent = text; this.box.append(row); this.box.scrollTop = this.box.scrollHeight
@@ -2574,7 +2622,6 @@ class Con {
   log(t) { this.line('ln-log', t) }
   err(t) { this.line('ln-err', t) }
   info(t) { this.line('ln-info', t) }
-  note(t) { this.line('ln-note', t) }
   ansi(text) { const row = el('div', 'ln ln-tsc'); row.innerHTML = ansiToHtml(text); this.box.append(row) }
 }
 
@@ -2591,7 +2638,18 @@ const TYPE_PACKAGES = [
   ['@types/send', '1.2.1', /\.d\.ts$/], ['@types/connect', '3.4.38', /\.d\.ts$/], ['@types/http-errors', '2.0.5', /\.d\.ts$/],
   ['@trpc/server', V.trpc, /\.d\.mts$/], ['@trpc/client', V.trpc, /\.d\.mts$/], ['zod', V.zod, /\.d\.cts$/], ['eventsource', V.es, /\.d\.ts$/],
 ]
-async function fetchText(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return r.text() }
+// Which host a request went to, so a failure names the host that actually failed.
+const pendingHosts = new Map()
+async function fetchText(url) {
+  const host = new URL(url).host
+  pendingHosts.set(host, (pendingHosts.get(host) ?? 0) + 1)
+  try {
+    const r = await fetch(url)
+    if (!r.ok) throw Object.assign(new Error(`${url}: HTTP ${r.status}`), { host })
+    return await r.text()
+  } catch (e) { e.host ??= host; throw e }
+  finally { pendingHosts.set(host, pendingHosts.get(host) - 1) }
+}
 async function loadTscFiles(tsReady) {
   const files = new Map()
   const list = async (pkg) => JSON.parse(await fetchText(`https://data.jsdelivr.com/v1/packages/npm/${pkg}?structure=flat`)).files.map((f) => f.name)
@@ -2617,17 +2675,22 @@ async function loadTscFiles(tsReady) {
   }
   return files
 }
-let tsLoaded = false
+let tsLoaded = false, tsLoadStart = 0
+const TS_THING = `TypeScript ${V.ts} and its type declarations`
 const loadTypeScript = once(async () => {
+  tsLoadStart = performance.now()
   try {
     const tsReady = import(`${CDN}typescript@${V.ts}/+esm`).then((m) => m.default ?? m)
+      .catch((e) => { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { host: 'cdn.jsdelivr.net' }) })
     let timer
     const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new LoadError(`no response after ${TS_TIMEOUT_MS / 1000} s`)), TS_TIMEOUT_MS) })
     const [ts, files] = await Promise.race([Promise.all([tsReady, loadTscFiles(tsReady)]), late]).finally(() => clearTimeout(timer))
     tsLoaded = true
     return { ts, files }
   } catch (e) {
-    throw new LoadError(`Couldn’t load TypeScript ${V.ts} and its type declarations from cdn.jsdelivr.net: ${e instanceof LoadError ? e.message : 'the request failed'}. Check your connection, then press Run again.`)
+    // A timeout names a host still being waited on; a failed request names its own host.
+    const host = e instanceof LoadError ? ([...pendingHosts].find(([, n]) => n > 0)?.[0] ?? 'cdn.jsdelivr.net') : (e?.host ?? 'cdn.jsdelivr.net')
+    throw new LoadError(`Couldn’t load ${TS_THING} from ${host}: ${e instanceof LoadError ? e.message : 'the request failed'}. Check your connection, then press Run again.`)
   }
 })
 function runTsc(ts, base, project) {
@@ -2701,73 +2764,79 @@ const COLS = {
   trpc: { label: 'tRPC', lang: 'ts', command: 'tsc --noEmit && tsx app.ts', entry: 'app.ts' },
   grpc: { label: 'gRPC', lang: 'js', command: 'node app.js', entry: 'app.js' },
 }
-const setBusy = (btn, busy, label) => {
-  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
-  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
-  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+// While a run is going, its button turns into Stop, in the same place, so focus stays on it.
+const setRunning = (btn, running) => {
+  if (running) {
+    if (btn.dataset.idle === undefined) { btn.dataset.idle = btn.textContent; btn.dataset.idleLabel = btn.getAttribute('aria-label') ?? '' }
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop')
+  } else if (btn.dataset.idle !== undefined) {
+    btn.textContent = btn.dataset.idle
+    if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
+    delete btn.dataset.idle; delete btn.dataset.idleLabel
+  }
 }
 const COLUMN_LIMIT_MS = 150000
 
 // ================================================================ the program runner
-// Each column runs its programs in its own Web Worker, built from the script in #runner. A program
-// that keeps the worker busy (an endless loop) stops its ticks; after STALL_MS without one the page
-// stops the worker, and the next run starts a new one.
+// Each column runs its programs in its own Web Worker, built from the script in #runner. The worker
+// stops a program that is still waiting after RUN_LIMIT_MS. A program that keeps the worker busy
+// (an endless loop) can't be stopped from inside, so the page stops the worker GRACE_MS later, and
+// the next run starts a new one.
 const RUNNER_URL = URL.createObjectURL(new Blob([document.getElementById('runner').textContent], { type: 'text/javascript' }))
-const STALL_MS = 5000
+const GRACE_MS = 500
 let runIds = 0
 class Wire {
   constructor(box) { this.box = box; this.reset() }
   reset() { this.show('') }
-  show(html) { this.box.innerHTML = '<span class="wire-label">On the wire</span>' + (html || '<div class="wire-empty">Requests and responses appear here.</div>') }
+  show(html) { this.box.innerHTML = '<span class="wire-label">On the wire (simulated)</span>' + (html || '<div class="wire-empty">Requests and responses appear here.</div>') }
 }
 class Runner {
-  constructor() { this.worker = null; this.handle = null; this.lastTick = 0 }
+  constructor() { this.worker = null; this.handle = null }
   ensure() {
     if (this.worker) return this.worker
     const w = this.worker = new Worker(RUNNER_URL, { type: 'module', name: 'program runner' })
-    this.lastTick = performance.now()
-    w.onmessage = ({ data }) => { this.lastTick = performance.now(); this.handle?.(data) }
+    w.onmessage = ({ data }) => { this.handle?.(data) }
     w.onerror = (ev) => { ev.preventDefault(); this.kill(); this.handle?.({ t: 'crash', text: ev.message || 'The program runner stopped.' }) }
     return w
   }
   kill() { this.worker?.terminate(); this.worker = null }
   warm(kind) { this.ensure().postMessage({ t: 'warm', kind }) }
-  // Runs one program and resolves with how it ended: { loadError }, { stalled } or { crash }.
+  // Runs one program and resolves with how it ended: { loadError }, { limit }, { crash } or { cancelled }.
   run(c, code, file) {
     const id = ++runIds
     const w = this.ensure()
     return new Promise((resolve) => {
-      let lastCheck = performance.now()
-      this.lastTick = lastCheck
+      let lastCheck = performance.now(), deadline = Infinity
       const finish = (r) => { clearInterval(timer); this.handle = null; this.cancel = null; resolve(r) }
       this.cancel = () => { this.kill(); finish({ cancelled: true }) }
       this.handle = (m) => {
         if (m.t === 'crash') return finish({ crash: m.text })
         if (m.id !== undefined && m.id !== id) return
-        if (m.t === 'line') c.con.line(m.cls, m.text)
+        if (m.t === 'started') deadline = performance.now() + RUN_LIMIT_MS + GRACE_MS
+        else if (m.t === 'line') m.cls === 'ln-note' ? c.con.note(m.text) : c.con.line(m.cls, m.text)
         else if (m.t === 'wire') c.wire.show(m.html)
         else if (m.t === 'status') c.con.status(m.text)
         else if (m.t === 'done') finish({ loadError: m.loadError })
       }
       const timer = setInterval(() => {
         const now = performance.now()
-        // The page itself was busy (tsc checking another column) or throttled: its messages may
-        // still be queued, so the worker gets a fresh 5 seconds.
-        if (now - lastCheck > 1500) this.lastTick = now
+        // The page itself was busy (tsc checking another column) or throttled: the worker's
+        // messages may still be queued, so they get a moment to arrive.
+        if (now - lastCheck > 1500) deadline = Math.max(deadline, now + GRACE_MS)
         lastCheck = now
-        if (now - this.lastTick > STALL_MS) { this.kill(); finish({ stalled: true }) }
-      }, 250)
+        if (now > deadline) { this.kill(); finish({ limit: true }) }
+      }, 100)
       w.postMessage({ t: 'run', id, code, file, sources: c.sources.map((s) => ({ file: s.file, text: s.editor.value })) })
     })
   }
 }
-function mountCmp(root, lessonId) {
+function mountCmp(root, lessonTitle) {
   const cols = $$(':scope > .col', root).map((node) => {
     const kind = node.dataset.col
     return { kind, ...COLS[kind], node, types: node.dataset.types?.split(' ').filter(Boolean),
       sources: $$('script', node).map((s) => ({ file: s.dataset.file, original: dedent(s.textContent) })) }
   })
-  root.style.setProperty('--rows', 5)
+  root.style.setProperty('--rows', 6)
   root.style.setProperty('--cols', cols.length)
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run all three')
@@ -2781,28 +2850,28 @@ function mountCmp(root, lessonId) {
     const head = el('div', 'col-head')
     head.append(el('span', 'name', esc(c.label)), el('span', 'cmd', esc(`$ ${c.command}`)))
     c.runBtn = el('button', 'run', 'Run')
-    c.runBtn.setAttribute('aria-label', `Run ${c.label}, lesson ${lessonId}`)
-    c.runBtn.onclick = () => runCol(c)
+    c.runBtn.setAttribute('aria-label', `Run ${c.label}, lesson: ${lessonTitle}`)
+    c.runBtn.onclick = () => (c.busy ? stopCol(c, 'stop') : runCol(c))
     head.append(c.runBtn)
-    c.statusBox = el('div', 'status'); c.statusBox.setAttribute('role', 'status')
-    head.append(c.statusBox)
     col.append(head)
     c.runner = new Runner()
     const srcs = el('div', 'srcs')
     for (const s of c.sources) {
       const lang = s.file.endsWith('.proto') ? 'proto' : s.file.endsWith('.ts') ? 'ts' : 'js'
       if (c.sources.length > 1) srcs.append(el('div', 'fname', esc(s.file)))
-      s.editor = makeEditor(s.original, lang, () => runCol(c), `${c.label} code, ${s.file}, lesson ${lessonId}`)
+      s.editor = makeEditor(s.original, lang, () => runCol(c), `${c.label} code, ${s.file}, lesson: ${lessonTitle}`)
       srcs.append(s.editor.wrap)
     }
     col.append(srcs)
+    c.statusBox = el('div', 'status'); c.statusBox.setAttribute('role', 'status'); c.statusBox.setAttribute('aria-label', `${c.label} status, lesson: ${lessonTitle}`)
+    col.append(c.statusBox)
     c.typeRow = el('div', 'typerow')
     col.append(c.typeRow)
     showTypes(c, null)
-    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output, lesson ${lessonId}`); out.tabIndex = 0
+    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output, lesson: ${lessonTitle}`); out.tabIndex = 0
     col.append(out)
     c.con = new Con(out, c.statusBox)
-    const wire = el('div', 'wire'); wire.setAttribute('role', 'region'); wire.setAttribute('aria-label', `${c.label}, on the wire, lesson ${lessonId}`); wire.tabIndex = 0
+    const wire = el('div', 'wire'); wire.setAttribute('role', 'region'); wire.setAttribute('aria-label', `${c.label} on the wire (simulated), lesson: ${lessonTitle}`); wire.tabIndex = 0
     col.append(wire)
     c.wire = new Wire(wire)
     root.append(col)
@@ -2814,50 +2883,80 @@ function mountCmp(root, lessonId) {
     if (!types) { row.innerHTML = '<small>tsc infers</small><span class="none">Appears when tsc has checked the code. Press Run.</span>'; return }
     row.innerHTML = '<small>tsc infers</small>' + types.map((t) => t.text ? hl(t.text, 'ts') : `<span class="none">No top-level declaration named <code>${esc(t.name)}</code> any more.</span>`).join('\n')
   }
-  async function execute(c) {
+  // tok.cancelled is set when the reader presses Stop or Reset code: nothing from that run is shown after it.
+  async function execute(c, tok) {
     const con = c.con
     con.cmd(`$ ${c.command}`)
     const entry = c.sources.find((s) => s.file === c.entry)
     let code = entry.editor.value
     if (c.lang === 'ts') {
-      if (!tsLoaded) con.status(`Loading TypeScript ${V.ts} and the type declarations it checks against…`)
-      const { ts, files } = await loadTypeScript()
+      let slow
+      if (!tsLoaded) {
+        con.status(`Loading ${TS_THING}…`)
+        const ready = loadTypeScript()
+        slow = setTimeout(() => { if (!tok.cancelled && !tsLoaded) con.status(`Still loading ${TS_THING} from ${[...pendingHosts].find(([, n]) => n > 0)?.[0] ?? 'cdn.jsdelivr.net'}…`) }, Math.max(0, SLOW_MS - (performance.now() - tsLoadStart)))
+        ready.catch(() => {})
+      }
+      let loaded
+      try { loaded = await loadTypeScript() } finally { clearTimeout(slow) }
+      if (tok.cancelled) return
+      const { ts, files } = loaded
       con.status('')
       await sleep(0)
+      if (tok.cancelled) return
       const r = runTsc(ts, files, { files: { 'tsconfig.json': TSCONFIG, 'package.json': PACKAGE_JSON, [entry.file]: entry.editor.value }, args: ['--noEmit'], typeFile: entry.file, types: c.types })
       if (c.types) showTypes(c, r.types ?? [])
       if (r.output) con.ansi(r.output)
       if (r.exitCode !== 0) { con.note(`tsc exited with code ${r.exitCode}, so tsx didn’t run.`); return }
-      con.note('tsc found no errors, so tsx runs next.')
       code = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: false }, reportDiagnostics: false }).outputText
     }
     const r = await c.runner.run(c, code, entry.file)
+    if (tok.cancelled || r.cancelled) return
     if (r.loadError) throw new LoadError(r.loadError)
-    if (r.stalled) con.note(`Stopped after ${STALL_MS / 1000} s: the program was still running. The page stopped it.`)
+    if (r.limit) con.note(LIMIT_NOTE)
     if (r.crash) throw new Error(r.crash)
   }
   async function runCol(c) {
     if (c.busy) return
-    c.busy = true; setBusy(c.runBtn, true, 'Running')
+    const tok = { cancelled: false }
+    const cancelled = new Promise((resolve) => { tok.cancel = resolve })
+    c.tok = tok; c.busy = true; setRunning(c.runBtn, true)
     c.con.reset(); c.wire.reset()
     let guard
     try {
-      await Promise.race([execute(c), new Promise((_, rej) => { guard = setTimeout(() => rej(new Note(`The run didn’t finish within ${COLUMN_LIMIT_MS / 1000} seconds, so this page stopped it.`)), COLUMN_LIMIT_MS) })])
-      c.con.status('')
+      await Promise.race([execute(c, tok), cancelled, new Promise((_, rej) => { guard = setTimeout(() => rej(new Note(`The run didn’t finish within ${COLUMN_LIMIT_MS / 1000} seconds, so this page stopped it.`)), COLUMN_LIMIT_MS) })])
+      if (!tok.cancelled) c.con.status('')
     } catch (e) {
-      c.runner.cancel?.()
-      if (e instanceof Note) { c.con.status(''); c.con.note(`Playground: ${e.message}`) }
-      else if (e instanceof LoadError) c.con.status(e.message, true)
-      else { c.con.status(''); c.con.note('The page failed while running this column, which is a bug in the page:'); c.con.err(String(e?.stack ?? e)) }
-    } finally { clearTimeout(guard); c.busy = false; setBusy(c.runBtn, false) }
+      if (!tok.cancelled) {
+        c.runner.cancel?.()
+        c.con.status('')
+        if (e instanceof Note) c.con.note(`Playground: ${e.message}`)
+        else if (e instanceof LoadError) c.con.fail(e.message)
+        else c.con.note(`The page failed while running this column, which is a bug in the page: ${String(e?.message ?? e)}`)
+      }
+    } finally {
+      clearTimeout(guard)
+      if (c.tok === tok) { c.tok = null; c.busy = false; setRunning(c.runBtn, false) }
+    }
+  }
+  // Stop: end the run now and ignore anything it sends later. Reset code also clears what it showed.
+  function stopCol(c, why) {
+    const tok = c.tok
+    if (!tok) return
+    tok.cancelled = true
+    c.runner.cancel?.()
+    c.tok = null; c.busy = false; setRunning(c.runBtn, false)
+    if (why === 'reset') { c.con.reset(); c.wire.reset() }
+    else { c.con.status(''); c.con.note('Stopped.') }
+    tok.cancel()
   }
   let allBusy = false
   runAll.onclick = async () => {
-    if (allBusy) return
-    allBusy = true; setBusy(runAll, true, 'Running all three')
-    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+    if (allBusy) { cols.forEach((c) => stopCol(c, 'stop')); return }
+    allBusy = true; setRunning(runAll, true)
+    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setRunning(runAll, false) }
   }
-  resetCode.onclick = () => cols.forEach((c) => { c.sources.forEach((s) => s.editor.set(s.original)); if (!c.busy) { c.con.reset(); c.wire.reset() }; showTypes(c, null) })
+  resetCode.onclick = () => cols.forEach((c) => { stopCol(c, 'reset'); c.sources.forEach((s) => s.editor.set(s.original)); showTypes(c, null) })
   // Start the downloads when the reader reaches a lesson, so Run is quick.
   const warmUp = () => {
     loadTypeScript().catch(() => {})
@@ -2866,7 +2965,7 @@ function mountCmp(root, lessonId) {
   root.parentElement.addEventListener('focusin', warmUp, { once: true })
   root.parentElement.addEventListener('pointerover', warmUp, { once: true })
 }
-$$('.cmp').forEach((root) => mountCmp(root, root.closest('.lesson').id.slice(1)))
+$$('.cmp').forEach((root) => mountCmp(root, root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')))
 </script>
 </body>
 </html>

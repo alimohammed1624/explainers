@@ -89,13 +89,16 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 .btn:disabled{opacity:.55;cursor:progress}
-.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 5;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
 .col:first-child{border-left:0}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c)}
 .col-head .name{font-weight:600}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
+.status{border-top:1px solid var(--rule);padding:6px 16px;font:italic 13.5px/1.5 var(--sans);color:var(--muted)}
+.status:empty{border-top:0;padding:0}
+kbd{font:500 .8em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:.05em .35em;background:var(--code)}
 .col-head .run:hover{border-color:var(--faint)}
 .editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
 .ed-inner{display:grid;min-width:100%;width:max-content}
@@ -189,7 +192,7 @@ main:focus{outline:none}
     <figcaption>Git knows a commit only by its hash, which changes whenever you amend or rebase it. jj gives every change a second name, the change ID, which stays the same through rewrites. That's what lets jj rewrite history for you and still know which change is which. (If one change ever ends up with two visible versions, for example after rewriting it in two places, jj marks its change ID as divergent and you pick a version by its commit ID.)</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents"><ol start="0">
+  <nav class="toc" aria-label="Contents"><ol>
     <li><a href="#l0">Saving your work</a></li>
     <li><a href="#l1">Fixing an older commit</a></li>
     <li><a href="#l2">Undoing a mistake</a></li>
@@ -202,11 +205,11 @@ main:focus{outline:none}
 <main id="main" tabindex="-1">
 <section class="part"><div class="wrap">
   <div class="prose">
-    <p>Each lesson gives both tools the same starting repository. Press <em>Run both</em> to run the scripts, or edit them first. Every run starts again from that starting repository, and the bottom row shows the history afterwards. Lines starting with <code>#</code> are comments. Output is shown as it ends up in a terminal. Some lines git writes and then wipes or overwrites in place, like its <em>Rebasing (1/2)</em> counter and its <em>Waiting for your editor</em> hint; those are kept too, dimmed, struck through and marked <em>erased</em>, so you see everything git printed and what stayed on screen. If a line uses something the playground can't simulate, it says so and stops there.</p>
+    <p>Each lesson gives both tools the same starting repository. Press <em>Run both</em> to run the scripts, or edit them first. Every run starts again from that starting repository, and the bottom row shows the history afterwards. Lines starting with <code>#</code> are comments. Output is shown as it ends up in a terminal. Some lines git writes and then wipes or overwrites in place, like its <em>Rebasing (1/2)</em> counter and its <em>Waiting for your editor</em> hint; those are kept too, dimmed, struck through and marked <em>erased</em>, so you see everything git printed and what stayed on screen. If a line uses something the playground can't simulate, it says so in the status line under the commands and stops there. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in.</p>
   </div>
 
   <section class="lesson" id="l0">
-    <h2>0. Saving your work</h2>
+    <h2>1. Saving your work</h2>
     <div class="prose"><p>Both repositories have one commit, <em>add readme</em>, which created <code>README.md</code>. In jj, you're also always inside a working-copy commit, written <code>@</code>. Here it's empty and sits on top of <em>add readme</em>.</p></div>
     <div class="cmp">
       <div class="col" data-tool="git" data-label="Git">
@@ -248,7 +251,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l1">
-    <h2>1. Fixing an older commit</h2>
+    <h2>2. Fixing an older commit</h2>
     <div class="prose"><p>Both repositories have three commits: <em>add a</em>, <em>add b</em> and <em>add c</em>. The first one wrote <code>helo</code> into <code>a.txt</code>, and you want the fix to land in <em>add a</em> itself, not in a new commit on top.</p></div>
     <div class="cmp">
       <div class="col" data-tool="git" data-label="Git">
@@ -301,7 +304,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l2">
-    <h2>2. Undoing a mistake</h2>
+    <h2>3. Undoing a mistake</h2>
     <div class="prose"><p>Both repositories have two commits, <em>add a</em> and <em>add b</em>. You throw away <em>add b</em> by accident, then get it back.</p></div>
     <div class="cmp">
       <div class="col" data-tool="git" data-label="Git">
@@ -341,13 +344,13 @@ main:focus{outline:none}
       </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-git">Git</span>: the reflog remembers where <code>HEAD</code> pointed, so you look up the right entry and reset to it. It only tracks commits, though. Uncommitted edits lost to <code>reset --hard</code> are gone.</li>
+      <li><span class="lang l-git">Git</span>: the reflog remembers where <code>HEAD</code> pointed, so you look up the right entry and reset to it. It tracks commits, not files. <code>git restore</code> brings back a file from the staging area or a commit, but edits you never staged and lose to <code>reset --hard</code> are gone. (Staged ones survive only as loose objects that <code>git fsck --lost-found</code> can dig out.)</li>
       <li><span class="lang l-jj">jj</span>: every command that changes something, including the automatic save of your edited files, is recorded in the operation log. Commands that only look, like <code>jj log</code>, aren't. <code>jj undo</code> reverses the last one, and <code>jj op restore</code> jumps back to any point.</li>
     </ul>
   </section>
 
   <section class="lesson" id="l3">
-    <h2>3. Conflicts</h2>
+    <h2>4. Conflicts</h2>
     <div class="prose"><p>Both repositories start with <em>add greeting</em>, which writes <code>hello</code> to <code>greet.txt</code>. Then history splits. The <code>main</code> branch has <em>say there</em> (<code>hello there</code>). The <code>feature</code> branch has <em>say world</em> (<code>hello world</code>) and <em>add notes</em>. You move <code>feature</code> on top of <code>main</code>, which conflicts.</p></div>
     <div class="cmp">
       <div class="col" data-tool="git" data-label="Git">
@@ -423,12 +426,12 @@ main:focus{outline:none}
 <section class="part" id="summary"><div class="wrap">
   <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: Git compared with jj"><table>
-    <tr><th></th><th><span class="lang l-git">Git</span></th><th><span class="lang l-jj">jj</span></th></tr>
+    <tr><td></td><th><span class="lang l-git">Git</span></th><th><span class="lang l-jj">jj</span></th></tr>
     <tr><td>Unfinished work</td><td>Files plus a staging area, outside history</td><td>Always saved in the <code>@</code> commit</td></tr>
     <tr><td>Commit only part of a change</td><td><code>git add -p</code></td><td><code>jj split</code></td></tr>
     <tr><td>Fix an older commit</td><td>Fixup commit, then interactive rebase</td><td><code>jj squash --into</code>, <code>jj describe -r</code>, <code>jj edit</code></td></tr>
     <tr><td>Commits after a rewrite</td><td>Rebased by the rebase you run</td><td>Rebased automatically</td></tr>
-    <tr><td>Undo</td><td>Reflog plus reset, commits only</td><td><code>jj undo</code> and <code>jj op restore</code>, whole repository</td></tr>
+    <tr><td>Undo</td><td>Commits and branches: the reflog plus <code>git reset</code>. Files: <code>git restore</code>, from the staging area or a commit. No one log covers both</td><td><code>jj undo</code> and <code>jj op restore</code>: one operation log for the whole repository, including snapshots of your working-copy files</td></tr>
     <tr><td>Conflicts</td><td>Stop the rebase or merge until resolved</td><td>Stored in commits, resolved whenever you like</td></tr>
     <tr><td>Branches</td><td>The current branch moves with each commit</td><td>Bookmarks follow their commit when it's rewritten, but don't advance onto new commits by themselves</td></tr>
     <tr><td>Ecosystem</td><td>Everything supports it</td><td>Works with Git remotes and hosts; fewer tools know it directly</td></tr>
@@ -4131,7 +4134,7 @@ function execLine(sys, tool, line) {
     } else {
       o.err(`bash: ${cmd}: command not found`)
     }
-  } catch (e) { if (!(e instanceof Stop)) { o.err(`Playground error: ${e.message}`); console.error(e) } }
+  } catch (e) { if (!(e instanceof Stop)) { o.note(`Playground error: ${e.message}`); console.error(e) } }
   if (stdout) {
     if (targets.length) { const t = targets[targets.length - 1]; sys.files[t.p] += stdout }
     else for (const l of toLines(stdout)) o.out(l)
@@ -4212,6 +4215,7 @@ function makeEditor(code, onRun, label) {
   return { wrap, get value() { return ta.value }, set(v) { ta.value = v; render() } }
 }
 function mountCmp(root, lessonIndex) {
+  const lessonTitle = root.closest('.lesson').querySelector('h2').textContent.replace(/^\d+\.\s*/, '')
   const cols = $$(':scope > .col', root).map((node) => ({
     tool: node.dataset.tool, label: node.dataset.label,
     seed: dedent(node.querySelector('script[data-seed]').textContent),
@@ -4226,13 +4230,16 @@ function mountCmp(root, lessonIndex) {
   for (const c of cols) {
     const col = el('div', 'col'); col.style.setProperty('--c', `var(--${c.tool})`)
     const head = el('div', 'col-head'); head.append(el('span', 'name', esc(c.label)))
-    const run = el('button', 'run', 'Run'); run.setAttribute('aria-label', `Run the ${c.label} script`); head.append(run)
+    const run = el('button', 'run', 'Run'); run.setAttribute('aria-label', `Run the ${c.label} script, lesson: ${lessonTitle}`); head.append(run)
     col.append(head)
-    c.editor = makeEditor(c.code, () => runCol(c), `${c.label} commands`)
+    c.editor = makeEditor(c.code, () => runCol(c), `${c.label} commands, lesson: ${lessonTitle}`)
     col.append(c.editor.wrap)
+    // the playground's own notes go here, under the commands, not in the transcript
+    c.status = el('div', 'status'); c.status.setAttribute('role', 'status'); c.status.setAttribute('aria-label', `${c.label} status, lesson: ${lessonTitle}`)
+    col.append(c.status)
     c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite')
     // scrollable areas take keyboard focus so they can be scrolled without a mouse in every browser
-    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.label} output`)
+    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.label} output, lesson: ${lessonTitle}`)
     col.append(c.out)
     c.graph = el('div', 'graph'); col.append(c.graph)
     run.onclick = () => runCol(c)
@@ -4243,14 +4250,18 @@ function mountCmp(root, lessonIndex) {
   function showGraph(c, title, lines, label) {
     c.graph.innerHTML = `<small>${label}: <code>$ ${esc(title)}</code></small>`
     const pre = el('pre'); pre.textContent = lines.join('\n')
-    pre.tabIndex = 0; pre.setAttribute('role', 'region'); pre.setAttribute('aria-label', `${c.label} history, ${label.toLowerCase()}`)
+    pre.tabIndex = 0; pre.setAttribute('role', 'region'); pre.setAttribute('aria-label', `${c.label} history, ${label.toLowerCase()}, lesson: ${lessonTitle}`)
     c.graph.append(pre)
   }
   function runCol(c) {
     const r = runScript(c.tool, c.seed, c.editor.value, 1000 + lessonIndex * 10 + (c.tool === 'git' ? 1 : 2))
-    c.out.innerHTML = ''
-    // the playground's own notes use typographic apostrophes (isn’t); tool output stays as the tool prints it
-    for (const l of r.transcript) { const d = el('div', 'ln ln-' + l.k); d.textContent = l.k === 'note' ? l.t.replace(/([A-Za-z])'([a-z])/g, '$1’$2') : l.t; c.out.append(d) }
+    c.out.innerHTML = ''; c.status.innerHTML = ''
+    // the playground's own notes use typographic apostrophes (isn’t) and go in the status line;
+    // tool output stays as the tool prints it
+    for (const l of r.transcript) {
+      if (l.k === 'note') { const d = el('div'); d.textContent = l.t.replace(/([A-Za-z])'([a-z])/g, '$1’$2'); c.status.append(d); continue }
+      const d = el('div', 'ln ln-' + l.k); d.textContent = l.t; c.out.append(d)
+    }
     showGraph(c, r.sys.graphTitle(), r.after, 'After the run')
   }
   runAll.onclick = () => cols.forEach(runCol)

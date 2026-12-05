@@ -94,7 +94,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c)}
 .col-head .name{font-weight:600}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
 .col-head .run:hover{border-color:var(--faint)}
 .slot{border-top:1px solid var(--rule);display:flex;flex-direction:column;min-width:0}
 .slot-label{font:13px/1.4 var(--sans);color:var(--muted);padding:8px 16px 0}
@@ -124,6 +124,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)}
 .ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
 .ln-event{color:var(--ink);font:500 13.5px/1.6 var(--sans);margin-top:10px;border-top:1px dashed var(--rule);padding-top:8px}
+.ln-time{color:var(--muted);font:500 13.5px/1.6 var(--sans)}
+.status{border-top:1px solid var(--rule);padding:6px 16px;font:italic 13.5px/1.5 var(--sans);color:var(--muted)}
+.status:empty{border-top:0;padding:0}
+kbd{font:500 .8em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:.05em .35em;background:var(--code)}
 .panel{border-top:1px solid var(--rule);padding:10px 16px 14px;background:var(--panel);font-size:14px}
 .panel h3{font:600 13px/1.4 var(--sans);color:var(--muted);margin:0 0 6px}
 .panel p{margin:4px 0;color:var(--muted)}
@@ -206,7 +210,7 @@ main:focus{outline:none}
     <figcaption>Docker and Compose start containers when you ask them to. Kubernetes stores what you asked for as the desired state. Its controllers keep comparing that with what is actually running and fix any difference, for as long as the cluster runs.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents"><ol start="0">
+  <nav class="toc" aria-label="Contents"><ol>
     <li><a href="#l0">Run one web server</a></li>
     <li><a href="#l1">Keep it running</a></li>
     <li><a href="#l2">Run several copies</a></li>
@@ -221,11 +225,11 @@ main:focus{outline:none}
 <section class="part"><div class="wrap">
   <div class="prose">
     <p>Each column is its own simulated machine. The Docker and Compose columns are a computer with Docker and Docker Compose. The Kubernetes column is a practice cluster with one node, like one made with <code>kind</code>. The <code>nginx:1.30</code> and <code>nginx:1.31</code> images are already downloaded everywhere.</p>
-    <p>Press <em>Run all three</em>, or edit the files and commands first. Every run starts from an empty machine, and lines starting with <code>#</code> are comments. Each line takes about a second of simulated time, and <code>sleep 5</code> waits five more. The bottom row shows what is running when the script ends. If a line uses something the playground can't simulate, it says so and stops there.</p>
+    <p>Press <em>Run all three</em>, or edit the files and commands first. Every run starts from an empty machine, and lines starting with <code>#</code> are comments. Each line takes about a second of simulated time, and <code>sleep 5</code> waits five more. The bottom row shows what is running when the script ends. If a line uses something the playground can't simulate, it says so in the status line under the commands and stops there. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in.</p>
   </div>
 
   <section class="lesson" id="l0">
-    <h2>0. Run one web server</h2>
+    <h2>1. Run one web server</h2>
     <div class="prose"><p>Start the nginx web server, version 1.30, and check that it's running. Docker runs it as a container. Kubernetes runs containers inside a <em>Pod</em>, its smallest unit.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -271,12 +275,12 @@ main:focus{outline:none}
     <ul class="takeaways">
       <li><span class="lang l-docker">Docker</span>: one command starts one container. <code>-p 8080:80</code> makes it reachable on port 8080 of the machine.</li>
       <li><span class="lang l-compose">Compose</span>: the same settings live in <code>compose.yaml</code>, and <code>docker compose up -d</code> makes the machine match the file.</li>
-      <li><span class="lang l-k8s">Kubernetes</span>: <code>kubectl apply</code> sends the Pod's description to the cluster. The cluster stores it, picks a node (a machine) for it, and that node starts the container, which is why the Pod shows <em>ContainerCreating</em> for a moment. The Pod gets its own IP address inside the cluster. To reach it from outside you'd add a Service (lesson 2) or use <code>kubectl port-forward</code>.</li>
+      <li><span class="lang l-k8s">Kubernetes</span>: <code>kubectl apply</code> sends the Pod's description to the cluster. The cluster stores it, picks a node (a machine) for it, and that node starts the container, which is why the Pod shows <em>ContainerCreating</em> for a moment. The Pod gets its own IP address inside the cluster. To reach it from outside you'd add a Service (lesson 3) or use <code>kubectl port-forward</code>.</li>
     </ul>
   </section>
 
   <section class="lesson" id="l1" data-actions>
-    <h2>1. Keep it running</h2>
+    <h2>2. Keep it running</h2>
     <div class="prose"><p>Here the app should stay up. Run all three, then use the buttons above the columns to make the app crash, or to delete its container or Pod, and see what each tool does about it. The buttons act on all three columns at once.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -336,7 +340,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l2">
-    <h2>2. Run several copies</h2>
+    <h2>3. Run several copies</h2>
     <div class="prose"><p>Run three copies of the web server and spread requests across them.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -415,7 +419,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l3" data-strip>
-    <h2>3. Ship a new version</h2>
+    <h2>4. Ship a new version</h2>
     <div class="prose"><p>Replace nginx 1.30 with 1.31, then try a version that doesn't exist. The strip under each column has one square per simulated second, showing whether something was there to answer requests.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -501,7 +505,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l4">
-    <h2>4. Settings and secrets</h2>
+    <h2>5. Settings and secrets</h2>
     <div class="prose"><p>Give the app a setting and a password without building them into the image.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -607,7 +611,7 @@ main:focus{outline:none}
 <section class="part" id="summary"><div class="wrap">
   <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: Docker, Compose and Kubernetes compared"><table class="sum">
-    <tr><th></th><th><span class="lang l-docker">Docker</span></th><th><span class="lang l-compose">Compose</span></th><th><span class="lang l-k8s">Kubernetes</span></th></tr>
+    <tr><td></td><th><span class="lang l-docker">Docker</span></th><th><span class="lang l-compose">Compose</span></th><th><span class="lang l-k8s">Kubernetes</span></th></tr>
     <tr><td>What you write</td><td>Commands with flags</td><td><code>compose.yaml</code></td><td>YAML objects: Deployments, Services, ConfigMaps…</td></tr>
     <tr><td>Machines</td><td>One</td><td>One</td><td>A cluster of nodes</td></tr>
     <tr><td>A crashed process</td><td>Restart policy</td><td>Restart policy</td><td>Restarted by the node, waiting longer each time</td></tr>
@@ -2481,7 +2485,8 @@ function jsonpath(expr, root, o) {
   for (const p of parts) {
     const next = []
     for (const v of vals) {
-      if (p.key !== undefined) { if (v && typeof v === 'object' && p.key in v && v[p.key] !== undefined) next.push(v[p.key]); else throw new Note(`The field ${expr} isn't present on this object, and kubectl's error for that is long and isn't simulated.`) }
+      // kubectl's default --allow-missing-template-keys=true: a missing field prints nothing
+      if (p.key !== undefined) { if (v && typeof v === 'object' && p.key in v && v[p.key] !== undefined) next.push(v[p.key]) }
       else if (p.all) { if (!Array.isArray(v)) throw new Note(`[*] only works on lists (${expr}).`); next.push(...v) }
       else { if (!Array.isArray(v) || p.idx >= v.length) throw new Note(`That index isn't present (${expr}).`); next.push(v[p.idx]) }
     }
@@ -2704,7 +2709,12 @@ function kApply(c, p, o, w) {
     if (how !== 'unchanged') for (const wn of it.warns) o.warn(`Warning: ${wn}`)
     o.out(`${kindRef(it.kind)}/${it.name} ${how}`)
   }
-  if (errors.length > 1) throw new Note(`kubectl would report ${errors.length} errors here, one per failing object, and the playground doesn't model how it lists several errors together. The objects shown above were applied.`)
+  if (errors.length > 1) {
+    const applied = plan.length - errors.length
+    const what = applied === 0 ? "Nothing from this file was applied."
+      : `The ${applied === 1 ? 'object' : `${applied} objects`} listed above ${applied === 1 ? 'was' : 'were'} applied; the ${errors.length} failing ones weren't.`
+    throw new Note(`kubectl would report ${errors.length} errors here, one per failing object, and the playground doesn't model how it lists several errors together. ${what}`)
+  }
   if (errors.length) {
     o.err(errors[0].err)
     if (errors[0].note) o.note('Playground: ' + errors[0].note)
@@ -2968,7 +2978,7 @@ function kRolloutStatus(c, p, o, w) {
     }
     if (timeout && c.t - start >= timeout - 1e-9) kErr(o, 'error: timed out waiting for the condition')
     if (c.t - start >= 600) {
-      o.note('(The playground skipped ahead ten simulated minutes here, to the Deployment\'s progress deadline.)')
+      o.lines.push({ k: 'time', t: '(The playground skipped ahead ten simulated minutes here, to the Deployment\'s progress deadline.)' })
       kErr(o, `error: deployment "${d.name}" exceeded its progress deadline`)
     }
     w.advance(0.1)
@@ -3259,7 +3269,7 @@ function buildPanel(c) {
       const state = (x) => x.state === 'running' ? { t: 'Running', cls: 'st-ok' } : x.state === 'restarting' ? { t: 'Restarting', cls: 'st-wait' } : x.state === 'exited' ? { t: `Stopped, exit code ${x.exitCode}`, cls: 'st-bad' } : { t: 'Created, not started', cls: 'st-wait' }
       const ports = (x) => (x.state === 'running' || x.state === 'restarting') && x.ports.some((q) => q.host != null) ? x.ports.filter((q) => q.host != null).map((q) => `${q.host} → ${q.cont}`).join(', ') : '–'
       const rows = [...list].sort((a, b) => (a.name < b.name ? -1 : 1)).map((x) => [x.name, state(x), x.image, ports(x), String(x.restartCount)])
-      p.append(region(`${c.info.label} containers`, tableEl(['Container', 'State', 'Image', 'Host port', 'Restarts'], rows)))
+      p.append(region(`${c.info.label} containers, lesson: ${c.lessonTitle}`, tableEl(['Container', 'State', 'Image', 'Host port', 'Restarts'], rows)))
     }
     if (others) p.append(el('p', '', `Plus ${plural(others, 'container')} started with plain docker run.`))
     return
@@ -3275,7 +3285,7 @@ function buildPanel(c) {
   }
   if (pods.length) {
     const st = (x) => { const t = k.podStatus(x); return { t, cls: t === 'Running' ? 'st-ok' : t === 'Terminating' ? 'st-gone' : /Error|BackOff|ErrImage/.test(t) ? 'st-bad' : 'st-wait' } }
-    p.append(region('Kubernetes Pods', tableEl(['Pod', 'Status', 'Image', 'Restarts'], pods.map((x) => [x.name, st(x), x.ct.image, String(x.ct.restarts)]))))
+    p.append(region(`Kubernetes Pods, lesson: ${c.lessonTitle}`, tableEl(['Pod', 'Status', 'Image', 'Restarts'], pods.map((x) => [x.name, st(x), x.ct.image, String(x.ct.restarts)]))))
   } else p.append(el('p', '', 'No Pods.'))
   for (const s of svcs) p.append(el('p', 'facts-line', `Service <b>${esc(s.name)}</b> (${esc(s.clusterIP)}) sends traffic to ${plural(k.endpoints(s).length, 'ready Pod')}.`))
   const cfg = [...k.objs.ConfigMap.keys()].map((n) => `ConfigMap ${n}`).concat([...k.objs.Secret.keys()].map((n) => `Secret ${n}`))
@@ -3314,35 +3324,43 @@ function renderStrip(c) {
   box.append(lg)
 }
 // ---------- output
+// The playground's own notes go in the column's status line under the commands, one per line;
+// the transcript holds only what the tools print, plus events and simulated time passing.
+const typographic = (t) => t.replace(/(\w)'(\w)/g, '$1’$2')
+function addNote(c, t) { const d = el('div'); d.textContent = typographic(t); c.status.append(d) }
 function appendTranscript(c, lines) {
-  let inline = null
+  let inline = c.inline ?? null
   for (const l of lines) {
+    if (l.k === 'note') { addNote(c, l.t); continue }
     if (inline && l.k === 'cmd') { inline.append(el('span', 'inl', esc(l.t))); inline = null; continue }
     const d = el('div', 'ln ln-' + l.k)
     // the playground's own words get typographic apostrophes; real tool output is left as printed
-    d.textContent = l.k === 'note' || l.k === 'event' ? l.t.replace(/(\w)'(\w)/g, '$1’$2') : l.t
+    d.textContent = l.k === 'event' || l.k === 'time' ? typographic(l.t) : l.t
     c.out.append(d)
     inline = l.nonl ? d : null
   }
+  c.inline = inline
   c.out.scrollTop = c.out.scrollHeight
 }
+function clearOutput(c) { c.out.innerHTML = ''; c.status.innerHTML = ''; c.inline = null }
 // ---------- mounting a lesson
 let seedCounter = 1
 function mountCmp(root, lessonIndex) {
   const lesson = root.closest('.lesson')
+  const lessonTitle = lesson.querySelector('h2').textContent.replace(/^\d+\.\s*/, '')
   const hasStrip = lesson.hasAttribute('data-strip')
   const hasActions = lesson.hasAttribute('data-actions')
   const cols = $$(':scope > .col', root).map((node) => {
     const key = node.dataset.col
     const fileScript = node.querySelector('script[data-file]')
     return {
-      key, info: COL_INFO[key],
+      key, info: COL_INFO[key], lessonTitle,
       fileName: fileScript?.dataset.file || null,
       fileCode: fileScript ? dedent(fileScript.textContent) + '\n' : null,
       cmds: dedent(node.querySelector('script[data-cmds]').textContent),
     }
   })
-  const rows = 5 + (hasStrip ? 1 : 0)
+  const rows = 6 + (hasStrip ? 1 : 0)
   root.style.setProperty('--rows', rows)
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run all three')
@@ -3360,22 +3378,24 @@ function mountCmp(root, lessonIndex) {
   for (const c of cols) {
     const col = el('div', 'col'); col.style.setProperty('--c', `var(--${c.key})`)
     const head = el('div', 'col-head'); head.append(el('span', 'name', esc(c.info.label)))
-    const run = el('button', 'run', 'Run'); run.setAttribute('aria-label', `Run the ${c.info.label} script`); head.append(run)
+    const run = el('button', 'run', 'Run'); run.setAttribute('aria-label', `Run the ${c.info.label} script, lesson: ${lessonTitle}`); head.append(run)
     col.append(head)
     const files = el('div', 'slot files')
     if (c.fileName) {
       files.append(el('div', 'slot-label', `File <code>${esc(c.fileName)}</code>`))
-      c.fileEditor = makeEditor(c.fileCode, 'yaml', () => runCol(c), `${c.info.label}: ${c.fileName}`)
+      c.fileEditor = makeEditor(c.fileCode, 'yaml', () => runCol(c), `${c.info.label}: ${c.fileName}, lesson: ${lessonTitle}`)
       files.append(c.fileEditor.wrap)
     } else files.append(el('div', 'nofile', 'No file: plain Docker takes its settings as flags on each command.'))
     col.append(files)
     const cm = el('div', 'slot cmds')
     cm.append(el('div', 'slot-label', 'Commands'))
-    c.editor = makeEditor(c.cmds, 'sh', () => runCol(c), `${c.info.label} commands`)
+    c.editor = makeEditor(c.cmds, 'sh', () => runCol(c), `${c.info.label} commands, lesson: ${lessonTitle}`)
     cm.append(c.editor.wrap)
     col.append(cm)
+    c.status = el('div', 'status'); c.status.setAttribute('role', 'status'); c.status.setAttribute('aria-label', `${c.info.label} status, lesson: ${lessonTitle}`)
+    col.append(c.status)
     c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite')
-    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.info.label} output`)
+    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.info.label} output, lesson: ${lessonTitle}`)
     col.append(c.out)
     c.panel = el('div', 'panel'); c.panel.tabIndex = -1; col.append(c.panel)
     if (hasStrip) { c.strip = el('div', 'stripbox'); col.append(c.strip) }
@@ -3397,7 +3417,7 @@ function mountCmp(root, lessonIndex) {
     const files = c.fileName ? { [c.fileName]: c.fileEditor.value } : {}
     c.world = new World(c.info.kind, 1000 + lessonIndex * 97 + (seedCounter++) * 13, files)
     const r = runScript(c.world, c.editor.value, c.key)
-    c.out.innerHTML = ''
+    clearOutput(c)
     appendTranscript(c, r.transcript)
     if (c.world.edited) appendTranscript(c, [{ k: 'note', t: `${c.fileName} was changed by sed during this run. The editor still shows the version the run started from.` }])
     renderPanel(c); renderStrip(c)
@@ -3405,9 +3425,9 @@ function mountCmp(root, lessonIndex) {
   runAll.onclick = () => cols.forEach(runCol)
   reset.onclick = guard(() => cols.forEach((c) => {
     c.editor.set(c.cmds); if (c.fileEditor) c.fileEditor.set(c.fileCode)
-    c.world = null; c.out.innerHTML = ''; renderPanel(c); renderStrip(c)
+    c.world = null; clearOutput(c); renderPanel(c); renderStrip(c)
   }))
-  // ---------- lesson 1: things that happen to a running app
+  // ---------- "Keep it running": things that happen to a running app
   let busy = false
   const setBusy = (v) => { busy = v; for (const b of [...actionBtns, runAll, reset]) b.setAttribute('aria-disabled', String(v)) }
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -3463,7 +3483,7 @@ function mountCmp(root, lessonIndex) {
     animate(act === 'wait' ? 10 : 3, () => {
       for (const c of cols) {
         if (!c.world) continue
-        appendTranscript(c, [{ k: 'note', t: act === 'wait' ? 'Ten simulated seconds later:' : 'Three simulated seconds later:' }])
+        appendTranscript(c, [{ k: 'time', t: act === 'wait' ? 'Ten simulated seconds later:' : 'Three simulated seconds later:' }])
         appendTranscript(c, runScript(c.world, c.info.observe, c.key).transcript)
         renderPanel(c); renderStrip(c)
       }

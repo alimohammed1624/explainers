@@ -83,11 +83,10 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 /* ---------- comparison grid ---------- */
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
-.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn{min-height:32px;border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
-.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 
 .cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
@@ -96,7 +95,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
 .col-head .name{font-weight:600}
 .col-head .file{font:13px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
 .col-head .run:hover{border-color:var(--faint)}
 .editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
 .ed-inner{display:grid;min-width:100%;width:max-content}
@@ -113,12 +112,11 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .out:focus-visible{outline-offset:-2px}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre;width:max-content;min-width:100%}
 .ln-cmd{color:var(--faint)} .ln-info{color:var(--muted);font-family:var(--sans);font-size:13.5px;white-space:normal;width:auto}
-.ln-note{color:var(--bad);white-space:pre-wrap;width:auto;overflow-wrap:anywhere}
 .s2{color:var(--bad)}
 /* the page's own status, kept apart from the program's output */
-.col-status{margin:0;padding:0 16px;font-size:13.5px;color:var(--muted)}
+.col-status{padding:0 16px;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
 .col-status:not(:empty){padding:8px 16px;border-top:1px solid var(--rule)}
-.col-status.bad{color:var(--bad)}
+.col-status .bad{color:var(--bad)}
 
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}
@@ -181,7 +179,7 @@ main:focus{outline:none}
     <figcaption>In C, "this can fail" lives in a comment and a return code that the caller is free to ignore. In Haskell it is part of the type, and the compiler won't let the caller use the <code>User</code> without first handling the case where there isn't one.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents"><ol start="0">
+  <nav class="toc" aria-label="Contents"><ol>
     <li><a href="#l0">Functions and types</a></li>
     <li><a href="#l1">Loops become recursion and list functions</a></li>
     <li><a href="#l2">Structs, unions and enums become data types</a></li>
@@ -200,11 +198,11 @@ main:focus{outline:none}
 <section class="part"><div class="wrap">
   <div class="prose">
     <p>The C column is compiled with <code>clang -Wall main.c -o main</code> and then run. The Haskell column is run with <code>runghc -Wall Main.hs</code>, which compiles the file and runs it straight away. Both compilers report warnings because of <code>-Wall</code>, and several lessons rely on those warnings.</p>
-    <p>Press <em>Run both</em>, or edit the code first. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. The first run downloads the compilers: about 23&nbsp;MB for clang from cdn.jsdelivr.net, and 50&nbsp;MB for GHC from haskell-wasm.github.io, the GHC WebAssembly team’s site. After that, runs take well under a second. A program that is still running after 10 seconds is stopped.</p>
+    <p>Press <em>Run both</em>, or edit the code first. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. The first run downloads the compilers: about 23&nbsp;MB for clang from cdn.jsdelivr.net, and 50&nbsp;MB for GHC from haskell-wasm.github.io, the GHC WebAssembly team’s site. After that, runs take well under a second. A program that is still running after 10&nbsp;s is stopped, and a compiler download that makes no progress for 60&nbsp;s is given up. While something runs, its <em>Run</em> button becomes <em>Stop</em>.</p>
   </div>
 
   <section class="lesson" id="l0">
-    <h2>0. Functions and types</h2>
+    <h2>1. Functions and types</h2>
     <div class="prose"><p>Both languages check types when the program is compiled. In C you write every type, and the compiler quietly converts between numeric types for you. Haskell works out types you leave out, but never converts a value to another type unless you ask. A function is called by writing its arguments after it, without parentheses or commas: <code>average 3 4</code>.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -247,7 +245,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l1">
-    <h2>1. Loops become recursion and list functions</h2>
+    <h2>2. Loops become recursion and list functions</h2>
     <div class="prose"><p>Haskell has no <code>for</code> or <code>while</code>, and a name, once defined, never changes value. So there is no loop counter and no running total. Instead you describe the result: take the numbers 1 to 10, keep the even ones, square them, add them up. When you need a loop of your own, you write a function that calls itself.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -286,12 +284,12 @@ main:focus{outline:none}
     <p class="try"><b>Try it:</b> in Haskell, add a line <code>total = 0</code> and then <code>total = total + 1</code> below it. GHC rejects the second definition: <code>=</code> defines a name once, it doesn't assign.</p>
     <ul class="takeaways">
       <li><span class="lang l-c">C</span>: the loop says how to compute the answer step by step, by changing <code>i</code> and <code>total</code>.</li>
-      <li><span class="lang l-hs">Haskell</span>: <code>filter</code>, <code>map</code> and <code>sum</code> say what the answer is. <code>\x -&gt; x * x</code> is a function without a name. In the recursive version, <code>(x : rest)</code> takes a list apart into its first element and the rest, and the lines starting with <code>|</code> pick a case. GHC turns this kind of recursion into a loop in the compiled code.</li>
+      <li><span class="lang l-hs">Haskell</span>: <code>filter</code>, <code>map</code> and <code>sum</code> say what the answer is. <code>\x -&gt; x * x</code> is a function without a name. In the recursive version, <code>(x : rest)</code> takes a list apart into its first element and the rest, and the lines starting with <code>|</code> pick a case. This version isn't a loop in disguise: each call waits for <code>sumEvenSquares' rest</code> before it adds <code>x * x</code>, so the stack grows with the list. Only a call whose result is returned as it is, a <em>tail call</em>, becomes a jump. Carry the running total in an extra argument and make it strict, with <code>seq</code> or a bang pattern, and the recursion runs in constant stack space, like the C loop.</li>
     </ul>
   </section>
 
   <section class="lesson" id="l2">
-    <h2>2. Structs, unions and enums become data types</h2>
+    <h2>3. Structs, unions and enums become data types</h2>
     <div class="prose"><p>A value that can be one of several shapes is written in C as an enum tag, a union and a <code>switch</code>. Keeping the tag and the union in agreement is up to you. A Haskell <code>data</code> type lists the alternatives and what each one holds. The only way to get at the fields is to match on the alternative, so you can't read a rectangle's width out of a circle.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -357,7 +355,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l3">
-    <h2>3. NULL and error codes become Maybe and Either</h2>
+    <h2>4. NULL and error codes become Maybe and Either</h2>
     <div class="prose"><p>C functions report "nothing found" with <code>NULL</code> and failure with a special return value. The compiler doesn't make the caller check either one. In Haskell, a result that might be missing has type <code>Maybe a</code>: either <code>Nothing</code> or <code>Just</code> a value. A result that might fail with a reason has type <code>Either e a</code>: <code>Left</code> an error or <code>Right</code> a value. You can't use the value inside without handling the other case.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -446,7 +444,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l4">
-    <h2>4. Function pointers become ordinary values</h2>
+    <h2>5. Function pointers become ordinary values</h2>
     <div class="prose"><p>C passes behaviour around with function pointers, like the comparison function given to <code>qsort</code>. A C function can't capture local variables, so any extra data travels separately through a <code>void *</code>. In Haskell, functions are values like any other. They can be passed, returned, and built on the spot, and they capture the variables they use.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -498,7 +496,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l5">
-    <h2>5. Tables of function pointers become type classes</h2>
+    <h2>6. Tables of function pointers become type classes</h2>
     <div class="prose"><p>To give different structs a shared interface in C, you build a table of function pointers (a vtable, in C++ terms) and pass the data as <code>void *</code>. A Haskell <em>type class</em> declares the interface, and an <em>instance</em> implements it for one type. The compiler picks the right implementation from the type of the value, and reports an error when a type has none.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -570,7 +568,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l6">
-    <h2>6. Lazy evaluation</h2>
+    <h2>7. Lazy evaluation</h2>
     <div class="prose"><p>C evaluates every argument before a function is called. Haskell evaluates an expression only when its value is needed. So a list can be infinite, as long as only part of it is used, and an argument a function never looks at is never computed.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -637,7 +635,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l7">
-    <h2>7. Side effects live in IO</h2>
+    <h2>8. Side effects live in IO</h2>
     <div class="prose"><p>Any C function can print, change a global or write a file. Nothing in its signature says so. A Haskell function whose type doesn't mention <code>IO</code> can't do any of that: the same arguments always give the same result. Code that does have effects returns an <code>IO</code> action, and only <code>main</code>, or other <code>IO</code> code, can run it. Mutable state is explicit too: an <code>IORef</code> is a mutable box, and reading or writing it is an <code>IO</code> action.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -690,7 +688,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l8">
-    <h2>8. malloc and free become garbage collection</h2>
+    <h2>9. malloc and free become garbage collection</h2>
     <div class="prose"><p>In C you allocate each list node, decide who owns it, and free it exactly once. If two lists share nodes, changing one changes the other. Haskell values can't be changed, so lists can share their tails safely: "changing" a list builds a new one that reuses the parts that stayed the same. A garbage collector frees whatever is no longer reachable.</p></div>
     <div class="cmp">
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
@@ -767,7 +765,7 @@ main:focus{outline:none}
 <section class="part" id="summary"><div class="wrap">
   <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: C compared with Haskell"><table>
-    <tr><th></th><th><span class="lang l-c">C</span></th><th><span class="lang l-hs">Haskell</span></th></tr>
+    <tr><td></td><th><span class="lang l-c">C</span></th><th><span class="lang l-hs">Haskell</span></th></tr>
     <tr><td>Types</td><td>Written out; numbers convert silently</td><td class="good">Inferred; nothing converts unless you ask</td></tr>
     <tr><td>Missing values</td><td class="meh"><code>NULL</code>, which any pointer can be</td><td class="good"><code>Maybe</code>, which you must handle</td></tr>
     <tr><td>Errors</td><td class="meh">Return codes that can be ignored</td><td class="good"><code>Either</code> in the type; exceptions for the unexpected</td></tr>
@@ -787,9 +785,9 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  <p>Both compilers run for real in your browser, the first time you press Run. C is compiled by clang 22.1.6 built for WebAssembly by the <a href="https://yowasp.org/">YoWASP</a> project, loaded from jsDelivr. It compiles for the <code>wasm32-wasi</code> target with wasi-libc instead of Linux and glibc. Programs run in a Web Worker using <a href="https://github.com/bjorn3/browser_wasi_shim">browser_wasi_shim</a>. Because of the target, <code>long</code> and pointers are 32 bits, and reading through a <code>NULL</code> pointer returns 0 instead of crashing. A program that crashes stops with a <em>Playground</em> note instead of the shell's "Segmentation fault".</p>
+  <p>Both compilers run for real in your browser, the first time you press Run. C is compiled by clang 22.1.6 built for WebAssembly by the <a href="https://yowasp.org/">YoWASP</a> project, loaded from jsDelivr. It compiles for the <code>wasm32-wasi</code> target with wasi-libc instead of Linux and glibc. Programs run in a Web Worker using <a href="https://github.com/bjorn3/browser_wasi_shim">browser_wasi_shim</a>. Because of the target, <code>long</code> and pointers are 32 bits, and reading through a <code>NULL</code> pointer returns 0 instead of crashing. A program that crashes stops with a note under the editor instead of the shell's "Segmentation fault".</p>
   <p>Haskell is compiled by GHC 9.14.0.20251031, a pre-release of GHC 9.14.1. It is built for WebAssembly by the GHC WebAssembly team and loaded from <a href="https://haskell-wasm.github.io/ghc-in-browser/">haskell-wasm.github.io/ghc-in-browser</a>, with its WASI layer from esm.sh. That site always serves its latest build and offers no versioned copies, so the page can’t pin one; if the build changes in a way the page can’t load, Run says so. Like <code>runghc</code>, it compiles to bytecode and interprets it. The output was compared with what <code>runghc -Wall Main.hs</code> prints with GHC 9.14.1. An uncaught exception is reported by this GHC build as an internal error, so the page shows the message <code>runghc</code> prints for it instead, which has the same text.</p>
-  <p>Programs get no keyboard input: reading standard input sees end of input. A program is stopped after 10 seconds or 100,000 characters of output.</p>
+  <p>Programs get no keyboard input: reading standard input sees end of input. A program is stopped after 10&nbsp;s or 100,000 characters of output. A download that makes no progress for 60&nbsp;s is given up.</p>
 </div></footer>
 
 <script type="text/plain" id="c-compile-worker">
@@ -887,8 +885,13 @@ async function fetchBytes(url, onProgress) {
   for (const c of chunks) { out.set(c, at); at += c.length }
   return out
 }
+// What is being downloaded right now, and from where, so a failure names the right host.
+let stage = { thing: 'GHC', host: 'haskell-wasm.github.io' }
+const setStage = (thing, host) => { stage = { thing, host }; postMessage({ t: 'stage', thing, host }) }
 async function boot() {
+  setStage('the WASI layer for GHC', 'esm.sh')
   const shim = await import(SHIM)
+  setStage('GHC', 'haskell-wasm.github.io')
   let src = await (await fetch(BASE + 'dyld.mjs')).text()
   src = patch(src, 'from "./prelude.mjs"', `from "${BASE}prelude.mjs"`)
   src = patch(src, 'from "./post-link.mjs"', `from "${BASE}post-link.mjs"`)
@@ -969,7 +972,7 @@ onmessage = async ({ data }) => {
     if (!ghcP) ghcP = boot().catch((e) => { ghcP = null; throw e })
     ghc = await ghcP
   } catch (e) {
-    postMessage({ t: 'fail', msg: String((e && e.message) || e) }); return
+    postMessage({ t: 'fail', msg: String((e && e.message) || e), ...stage }); return
   }
   postMessage({ t: 'ready' })
   active = false
@@ -1002,12 +1005,35 @@ function dedent(s) {
 }
 const workerURL = (id) => URL.createObjectURL(new Blob([document.getElementById(id).textContent], { type: 'text/javascript' }))
 const pct = (done, total) => `${Math.min(100, Math.floor(done / total * 100))}%`
+// One run limit for every program, and one load limit for every download.
 const LIMIT_MS = 10000, LIMIT_CHARS = 100000
-// A compiler download that makes no progress for this long is given up, so Run works again.
-const LOAD_IDLE_S = 45
-const loadFailed = (thing, host, why) => new LoadError(`Couldn’t load ${thing} from ${host}: ${why}. Check your connection, then press Run again.`)
+const LIMIT_NOTE = 'Stopped after 10 s: the program was still running. The page stopped it.'
+const CHARS_NOTE = 'Stopped after 100,000 characters of output: the program was still running. The page stopped it.'
+const LOAD_S = 60, SLOW_S = 15
 class LoadError extends Error {}
-const noResponse = `no response after ${LOAD_IDLE_S} s`
+const loadFailed = (thing, host, why) => new LoadError(`Couldn’t load ${thing} from ${host}: ${why}. Check your connection, then press Run again.`)
+const NO_RESPONSE = `no data for ${LOAD_S} s`
+// Calls onSlow after SLOW_S seconds and onTimeout after LOAD_S seconds without progress.
+// Returns a function that cancels both; its .kick() restarts the LOAD_S clock when bytes arrive,
+// so a large download on a slow connection is not cut off while it is still moving.
+function loadWatch(onSlow, onTimeout) {
+  const a = setTimeout(onSlow, SLOW_S * 1000)
+  let b = setTimeout(onTimeout, LOAD_S * 1000)
+  const stop = () => { clearTimeout(a); clearTimeout(b) }
+  stop.kick = () => { clearTimeout(b); b = setTimeout(onTimeout, LOAD_S * 1000) }
+  return stop
+}
+// One press of Run. Stop calls run.cancel (which frees the worker in use) and makes every
+// run.race(...) reject with Stopped at once, so nothing that arrives later is shown.
+class Stopped extends Error {}
+class Run {
+  constructor() {
+    this.stopped = false; this.cancel = null
+    this.done = new Promise((_, reject) => { this.reject = reject }); this.done.catch(() => {})
+  }
+  stop() { if (this.stopped) return; this.stopped = true; const f = this.cancel; this.cancel = null; f?.(); this.reject(new Stopped()) }
+  race(p) { return Promise.race([p, this.done]) }
+}
 
 // ================================================================ syntax highlighting
 const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
@@ -1078,7 +1104,7 @@ function makeEditor(code, lang, onRun) {
 // Error text is shown in red.
 class Term {
   constructor(box) { this.box = box; this.reset() }
-  reset() { this.box.innerHTML = ''; this.open = null; this.statusRow = null; this.chars = 0; this.queue = []; cancelAnimationFrame(this.frame); this.frame = 0 }
+  reset() { this.box.innerHTML = ''; this.open = null; this.chars = 0; this.queue = []; cancelAnimationFrame(this.frame); this.frame = 0 }
   row(cls) { const r = el('div', 'ln' + (cls ? ' ' + cls : '')); this.box.append(r); return r }
   line(text, cls) { this.drain(); this.open = null; this.row(cls).textContent = text; this.scrolled() }
   // Program output can arrive in thousands of small pieces; it is drawn once per frame.
@@ -1105,13 +1131,6 @@ class Term {
     })
     this.scrolled()
   }
-  note(text) { this.line(`Playground: ${text}`, 'ln-note') }
-  status(text) {
-    this.drain()
-    if (text == null) { this.statusRow?.remove(); this.statusRow = null; return }
-    if (!this.statusRow) { this.open = null; this.statusRow = this.row('ln-info') }
-    this.statusRow.textContent = text; this.scrolled()
-  }
   scrolled() {
     this.box.scrollTop = this.box.scrollHeight
     // Scroll regions with nothing focusable inside get a tab stop once they actually scroll,
@@ -1122,139 +1141,171 @@ class Term {
 
 // ================================================================ C: clang in a worker, each program in its own worker
 const C = { worker: null, queue: Promise.resolve(), loaded: false }
-function compileC(code, term) {
+function compileC(code, ui, run) {
   const job = C.queue.then(() => new Promise((resolve, reject) => {
+    if (run.stopped) { reject(new Stopped()); return }
     if (!C.worker) C.worker = new Worker(workerURL('c-compile-worker'), { type: 'module' })
-    if (!C.loaded) term.status('Downloading clang 22 (about 23 MB). This happens once.')
     const w = C.worker
-    let idle = 0
-    const giveUp = (why) => {
-      clearTimeout(idle); term.status(null); w.terminate(); if (C.worker === w) C.worker = null
-      reject(loadFailed('clang', 'cdn.jsdelivr.net', why))
-    }
     // Only the first compile downloads anything; later compiles have no deadline.
-    const watch = () => { clearTimeout(idle); if (!C.loaded) idle = setTimeout(() => giveUp(noResponse), LOAD_IDLE_S * 1000) }
-    watch()
+    const loading = !C.loaded
+    let done = '', slow = false, settled = false, unwatch = () => {}
+    const show = () => ui.progress(slow ? `Still loading clang from cdn.jsdelivr.net…${done ? ` (${done})` : ''}`
+      : done ? `Downloading clang 22: ${done}` : 'Downloading clang 22 (about 23 MB). This happens once.')
+    const end = () => { settled = true; unwatch(); if (run.cancel === cancel) run.cancel = null; if (loading) ui.progress(null) }
+    const drop = (err) => { end(); w.terminate(); if (C.worker === w) C.worker = null; reject(err) }
+    // Stopping while clang downloads throws the download away. Once clang is loaded, a compile
+    // takes about a second: it is left to finish and its result is ignored, so clang stays loaded.
+    const cancel = () => { if (loading) drop(new Stopped()) }
+    run.cancel = cancel
+    if (loading) { show(); unwatch = loadWatch(() => { slow = true; show() }, () => drop(loadFailed('clang', 'cdn.jsdelivr.net', NO_RESPONSE))) }
     w.onmessage = ({ data }) => {
+      if (settled) return
       if (data.t === 'progress') {
-        watch()
-        if (!C.loaded && data.total) term.status(`Downloading clang 22: ${pct(data.done, data.total)}`)
+        if (loading && data.total) { done = pct(data.done, data.total); unwatch.kick?.(); show() }
         return
       }
-      clearTimeout(idle); term.status(null)
-      if (data.t === 'fail') { console.warn('clang load failed:', data.msg); giveUp('the request failed'); return }
-      C.loaded = true
+      if (data.t === 'fail') { console.warn('clang load failed:', data.msg); drop(loadFailed('clang', 'cdn.jsdelivr.net', 'the request failed')); return }
+      end(); C.loaded = true
       resolve(data)
     }
-    w.onerror = (e) => { e.preventDefault(); console.warn('clang worker error:', e.message); giveUp('the request failed') }
-    C.worker.postMessage({ code })
+    w.onerror = (e) => { e.preventDefault(); console.warn('clang worker error:', e.message); if (!settled) drop(loadFailed('clang', 'cdn.jsdelivr.net', 'the request failed')) }
+    w.postMessage({ code })
   }))
   C.queue = job.catch(() => {})
-  return job
+  return run.race(job)
 }
 const decodeAll = (chunks) => { const d = new TextDecoder(); return chunks.map((b) => d.decode(b, { stream: true })).join('') + d.decode() }
-async function runC(code, term) {
+async function runC(code, ui, run) {
+  const { term } = ui
   term.line('$ clang -Wall main.c -o main && ./main', 'ln-cmd')
-  const res = await compileC(code, term)
+  const res = await compileC(code, ui, run)
   const diag = decodeAll(res.diag)
   if (diag) term.push(2, diag)
   if (!res.ok) return
-  await new Promise((resolve, reject) => {
+  await run.race(new Promise((resolve, reject) => {
     const w = new Worker(workerURL('c-run-worker'), { type: 'module' })
     let timer = 0, over = false
-    const stop = (note) => { over = true; clearTimeout(timer); w.terminate(); term.drain(); if (note) term.note(note); resolve() }
     // The worker imports its WASI layer from jsDelivr before it can start the program.
-    const loadFail = (why) => { over = true; clearTimeout(timer); w.terminate(); term.drain(); reject(loadFailed('the WASI layer', 'cdn.jsdelivr.net', why)) }
-    timer = setTimeout(() => loadFail(noResponse), LOAD_IDLE_S * 1000)
+    let unwatch = loadWatch(() => ui.progress('Still loading the WASI layer from cdn.jsdelivr.net…'), () => loadFail(NO_RESPONSE))
+    const end = () => { over = true; clearTimeout(timer); unwatch(); ui.progress(null); w.terminate(); if (run.cancel === end) run.cancel = null; term.drain() }
+    const stop = (note) => { end(); if (note) ui.note(note, true); resolve() }
+    const loadFail = (why) => { end(); reject(loadFailed('the WASI layer', 'cdn.jsdelivr.net', why)) }
+    run.cancel = end
     w.onmessage = ({ data }) => {
       if (over) return
-      if (data.t === 'started') { clearTimeout(timer); timer = setTimeout(() => stop('stopped after 10 seconds. The program was still running.'), LIMIT_MS); return }
+      if (data.t === 'started') { unwatch(); ui.progress(null); timer = setTimeout(() => stop(LIMIT_NOTE), LIMIT_MS); return }
       if (data.t === 'out') {
         term.push(data.fd, data.text)
-        if (term.chars > LIMIT_CHARS) stop('stopped after 100,000 characters of output. The program was still running.')
+        if (term.chars > LIMIT_CHARS) stop(CHARS_NOTE)
         return
       }
-      if (data.t === 'exit') { if (data.code !== 0) term.line(`[exit status ${data.code}]`, 'ln-info'); stop(); return }
+      if (data.t === 'exit') { term.drain(); if (data.code !== 0) term.line(`[exit status ${data.code}]`, 'ln-info'); stop(); return }
       if (data.t === 'trap') {
         const why = /unreachable/.test(data.msg) ? 'it called abort() or reached a trap'
           : /out of bounds/.test(data.msg) ? 'it read or wrote memory outside the program. On Linux this is usually a segmentation fault'
           : /call stack|stack/i.test(data.msg) ? 'it ran out of stack space. On Linux this is usually a segmentation fault'
           : 'of a WebAssembly error'
-        stop(`the program crashed because ${why} (WebAssembly error: ${data.msg}).`)
+        stop(`The program crashed because ${why} (WebAssembly error: ${data.msg}).`)
         return
       }
-      stop(`couldn’t start the compiled program (${data.msg}).`)
+      stop(`Couldn’t start the compiled program (${data.msg}).`)
     }
     // A module worker that fails before it starts the program failed to import its WASI layer.
     w.onerror = (e) => { e.preventDefault(); console.warn('C run worker error:', e.message); if (!over) loadFail('the request failed') }
     w.postMessage({ wasm: res.wasm }, [res.wasm.buffer])
-  })
+  }))
 }
 
 // ================================================================ Haskell: one GHC session in a worker
 const HS = { worker: null, queue: Promise.resolve(), booted: false }
-function runHaskellJob(code, term) {
+const RESTART_NOTE = 'GHC restarts on the next run, which takes a few seconds.'
+function runHaskellJob(code, ui, run) {
   return new Promise((resolve, reject) => {
+    if (run.stopped) { reject(new Stopped()); return }
+    const { term } = ui
     if (!HS.worker) { HS.worker = new Worker(workerURL('hs-worker'), { type: 'module' }); HS.booted = false }
     const w = HS.worker
-    if (!HS.booted) term.status('Starting GHC 9.14 in your browser. The first start downloads about 50 MB and takes 10 to 20 seconds.')
-    let timer = 0, ready = false, over = false
-    const kill = () => { over = true; clearTimeout(timer); w.terminate(); if (HS.worker === w) HS.worker = null; HS.booted = false }
-    // Until GHC is ready, give up after LOAD_IDLE_S seconds without any sign of progress.
-    // The worker is thrown away, so the next Run downloads and starts GHC from scratch.
-    const watch = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => { term.status(null); kill(); reject(loadFailed('GHC', 'haskell-wasm.github.io', noResponse)) }, LOAD_IDLE_S * 1000)
+    let timer = 0, ready = false, over = false, unwatch = () => {}
+    // Where GHC is coming from right now; the worker says when that changes.
+    let stage = { thing: 'GHC', host: 'haskell-wasm.github.io' }, done = '', starting = false, slow = false
+    const show = () => ui.progress(slow ? `Still loading ${stage.thing} from ${stage.host}…${done ? ` (${done})` : ''}`
+      : starting ? 'Starting GHC 9.14…'
+      : done ? `Downloading GHC 9.14: ${done}`
+      : 'Starting GHC 9.14 in your browser. The first start downloads about 50 MB and takes 10 to 20 seconds.')
+    const settle = () => { over = true; clearTimeout(timer); unwatch(); ui.progress(null); if (run.cancel === cancel) run.cancel = null }
+    // The worker is thrown away, so the next run downloads and starts GHC from scratch.
+    const kill = () => { settle(); w.terminate(); if (HS.worker === w) HS.worker = null; HS.booted = false }
+    const cancel = () => { const was = HS.booted; kill(); if (was) ui.note(RESTART_NOTE); reject(new Stopped()) }
+    run.cancel = cancel
+    if (!HS.booted) {
+      show()
+      unwatch = loadWatch(() => { slow = true; show() }, () => { kill(); reject(loadFailed(stage.thing, stage.host, NO_RESPONSE)) })
     }
-    if (!HS.booted) watch()
     w.onmessage = ({ data }) => {
       if (over) return
-      if (data.t === 'progress') { watch(); if (data.total) term.status(`Downloading GHC 9.14: ${pct(data.done, data.total)}`); return }
-      if (data.t === 'starting') { watch(); term.status('Starting GHC 9.14…'); return }
+      if (data.t === 'stage') { stage = { thing: data.thing, host: data.host }; show(); return }
+      if (data.t === 'progress') { if (data.total) { done = pct(data.done, data.total); unwatch.kick?.(); show() } return }
+      if (data.t === 'starting') { starting = true; show(); return }
       if (data.t === 'ready') {
-        clearTimeout(timer); term.status(null); HS.booted = true; ready = true
-        timer = setTimeout(() => { kill(); term.note('stopped after 10 seconds. The program was still running. GHC restarts on the next run, which takes a few seconds.'); resolve() }, LIMIT_MS)
+        unwatch(); ui.progress(null); HS.booted = true; ready = true
+        timer = setTimeout(() => { kill(); term.drain(); ui.note(LIMIT_NOTE, true); ui.note(RESTART_NOTE); resolve() }, LIMIT_MS)
         return
       }
       if (data.t === 'out') {
         term.push(data.fd, data.text)
-        if (term.chars > LIMIT_CHARS) { kill(); term.note('stopped after 100,000 characters of output. The program was still running. GHC restarts on the next run.'); resolve() }
+        if (term.chars > LIMIT_CHARS) { kill(); term.drain(); ui.note(CHARS_NOTE, true); ui.note(RESTART_NOTE); resolve() }
         return
       }
-      clearTimeout(timer)
       if (data.t === 'exit') {
-        term.drain()
+        settle(); term.drain()
         if (data.code !== 0) term.line(`[exit status ${data.code}]`, 'ln-info')
         resolve(); return
       }
-      term.status(null)
       kill()
       if (/upstream-changed/.test(data.msg)) reject(new LoadError('Couldn’t load GHC from haskell-wasm.github.io: the build there has changed, and this page can no longer load it.'))
-      else if (!ready) { console.warn('GHC load failed:', data.msg); reject(loadFailed('GHC', 'haskell-wasm.github.io', 'the request failed')) }
-      else reject(new Error(`GHC stopped unexpectedly (${data.msg}). It restarts on the next run.`))
+      else if (!ready) { console.warn('GHC load failed:', data.msg); reject(loadFailed(data.thing || stage.thing, data.host || stage.host, 'the request failed')) }
+      else reject(new Error(`GHC stopped unexpectedly (${data.msg}). ${RESTART_NOTE}`))
     }
     w.onerror = (e) => {
-      e.preventDefault(); term.status(null); kill(); console.warn('GHC worker error:', e.message)
-      reject(ready ? new Error('GHC stopped unexpectedly. It restarts on the next run.') : loadFailed('GHC', 'haskell-wasm.github.io', 'the request failed'))
+      e.preventDefault(); console.warn('GHC worker error:', e.message)
+      if (over) return
+      kill()
+      reject(ready ? new Error(`GHC stopped unexpectedly. ${RESTART_NOTE}`) : loadFailed(stage.thing, stage.host, 'the request failed'))
     }
     w.postMessage({ code })
   })
 }
-function runHaskell(code, term) {
-  term.line('$ runghc -Wall Main.hs', 'ln-cmd')
-  const job = HS.queue.then(() => runHaskellJob(code, term))
+function runHaskell(code, ui, run) {
+  ui.term.line('$ runghc -Wall Main.hs', 'ln-cmd')
+  const job = HS.queue.then(() => runHaskellJob(code, ui, run))
   HS.queue = job.catch(() => {})
-  return job
+  return run.race(job)
 }
 
 // ================================================================ lesson grids
 const RUN = { c: runC, hs: runHaskell }
-const setBusy = (btn, busy, label) => {
-  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
-  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
-  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+// The status line under the editor: the page's own messages, one per line, kept apart from
+// the program's output. One line shows progress and is replaced; the others are notes.
+class StatusLine {
+  constructor(box) { this.box = box; this.prog = null }
+  clear() { this.box.replaceChildren(); this.prog = null }
+  progress(text) {
+    if (text == null) { this.prog?.remove(); this.prog = null; return }
+    if (!this.prog) { this.prog = el('div'); this.box.append(this.prog) }
+    this.prog.textContent = text
+  }
+  note(text, bad) { const d = el('div', bad ? 'bad' : null); d.textContent = text; this.box.append(d) }
+}
+// A button that reads "Stop" while its run is on.
+const setStop = (btn, on) => {
+  if (on) { btn.dataset.idle = btn.textContent; btn.dataset.label = btn.getAttribute('aria-label') || ''; btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop') }
+  else {
+    btn.textContent = btn.dataset.idle || btn.textContent
+    if (btn.dataset.label) btn.setAttribute('aria-label', btn.dataset.label); else btn.removeAttribute('aria-label')
+  }
 }
 function mountCmp(root) {
+  const lesson = root.closest('.lesson')?.querySelector('h2')?.textContent.replace(/^\d+\.\s*/, '') || ''
   const cols = $$(':scope > .col', root).map((node) => ({
     label: node.dataset.label, lang: node.dataset.lang, file: node.dataset.file,
     original: dedent(node.querySelector('script').textContent),
@@ -1273,40 +1324,55 @@ function mountCmp(root) {
     head.append(el('span', 'name', esc(c.label)), el('span', 'file', esc(c.file)))
     c.runBtn = el('button', 'run', 'Run')
     c.runBtn.setAttribute('aria-label', `Run ${c.label}`)
-    c.runBtn.onclick = () => runCol(c)
+    c.runBtn.onclick = () => { if (c.run) stopCol(c); else runCol(c) }
     head.append(c.runBtn)
     col.append(head)
-    c.editor = makeEditor(c.original, c.lang, () => runCol(c))
+    // Ctrl+Enter only starts a run; it never stops one.
+    c.editor = makeEditor(c.original, c.lang, () => { if (!c.run) runCol(c) })
     c.editor.label(`${c.label} code, ${c.file}`)
     col.append(c.editor.wrap)
-    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output`)
+    const status = el('div', 'col-status'); status.setAttribute('role', 'status')
+    col.append(status)
+    const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region')
+    out.setAttribute('aria-label', `${c.label} output${lesson ? `, lesson: ${lesson}` : ''}`)
     col.append(out)
     c.term = new Term(out)
-    c.status = el('p', 'col-status'); c.status.setAttribute('role', 'status')
-    col.append(c.status)
+    c.ui = { term: c.term, status: new StatusLine(status) }
+    c.ui.progress = (t) => c.ui.status.progress(t)
+    c.ui.note = (t, bad) => c.ui.status.note(t, bad)
     root.append(col)
   }
 
   async function runCol(c) {
-    if (c.busy) return
-    c.busy = true; setBusy(c.runBtn, true, 'Running')
-    c.term.reset(); c.status.textContent = ''; c.status.classList.remove('bad')
-    try { await RUN[c.lang](c.editor.value, c.term) }
+    if (c.run) return
+    const run = c.run = new Run()
+    setStop(c.runBtn, true)
+    c.term.reset(); c.ui.status.clear()
+    try { await RUN[c.lang](c.editor.value, c.ui, run) }
     catch (e) {
-      c.term.status(null)
-      // Download failures are the page's problem, not the program's: they go in the status line.
-      if (e instanceof LoadError) { c.status.textContent = e.message; c.status.classList.add('bad') }
-      else c.term.note(e.message)
+      // A stopped run says so itself; anything it sends afterwards is ignored.
+      if (!run.stopped) { c.ui.progress(null); c.ui.note(e.message, true); if (!(e instanceof LoadError)) console.warn(e) }
     }
-    finally { c.busy = false; setBusy(c.runBtn, false) }
+    finally { if (c.run === run) { c.run = null; setStop(c.runBtn, false) } }
   }
-  let allBusy = false
+  function stopCol(c, quiet) {
+    const run = c.run
+    if (!run) return
+    c.run = null; setStop(c.runBtn, false)
+    if (!quiet) { c.term.drain(); c.ui.progress(null); c.ui.note('Stopped.') }
+    run.stop()
+  }
+  let allOn = false
   runAll.onclick = async () => {
-    if (allBusy) return
-    allBusy = true; setBusy(runAll, true, 'Running both')
-    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+    if (allOn) { cols.forEach((c) => stopCol(c)); return }
+    allOn = true; setStop(runAll, true)
+    try { await Promise.allSettled(cols.filter((c) => !c.run).map(runCol)) } finally { allOn = false; setStop(runAll, false) }
   }
-  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) { c.term.reset(); c.status.textContent = '' } })
+  // Reset also stops any run in progress, and throws away what it would still print.
+  resetCode.onclick = () => cols.forEach((c) => {
+    stopCol(c, true)
+    c.editor.set(c.original); c.term.reset(); c.ui.status.clear()
+  })
 }
 $$('.cmp').forEach(mountCmp)
 </script>

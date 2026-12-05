@@ -24,11 +24,15 @@ Developer tools explained by putting the familiar way and the new way side by si
 
 There is no build step and no server code of our own. Each page's "runs:" tag on the index uses the same terms as this list.
 
-- **In your browser:** real tools loaded from a CDN the first time you press Run. Effect, Python (Pyodide), the TypeScript type checker, tRPC, zod and protobufjs, GHC compiled to WebAssembly for Haskell, and Clang (YoWASP) for C and C++.
+- **In your browser:** real tools loaded from a CDN. Most pages download them when you first press Run; the Effect and TypeScript pages start downloading when you point at or focus a lesson, so Run is quicker. Effect, Python (Pyodide), the TypeScript type checker, tRPC, zod and protobufjs, GHC compiled to WebAssembly for Haskell, and Clang (YoWASP) for C and C++.
 - **On Compiler Explorer:** the Rust page sends its C and Rust code to the [Compiler Explorer](https://godbolt.org) API, which compiles and runs it. The Lean page checks its Lean code (definitions, proofs and `#eval`) with Lean on Compiler Explorer the same way; its Python runs in your browser.
 - **Simulated:** Terraform, Alchemy, the Cloudflare API, Docker, Compose, kubectl, Git, jj, DeltaDB, Express, Node's HTTP server and `fetch`, and the gRPC transport are simulated in JavaScript. They were checked against the real tools. When you type a command or option a simulator doesn't model, it says so instead of guessing.
 - **TLC, simulated:** the TLA+ page runs a small model checker written in JavaScript for a subset of TLA+, in place of TLC. During development it was compared with real TLC 2.19 in 4,394 runs: the page's specs, its "Try it" edits and other edits, reviewers' cases, small specs written to probe it, and random operator combinations. In those runs, none that finished gave a different verdict, error runs showed the same trace states, and 2,713 printed exactly what TLC prints after removing its banner, timestamp and progress lines. That comparison corpus and the scripts that ran it aren't included in this repository, so the result can't be replayed from here. Specs outside the subset stop with a note instead of a guessed result.
-- **System call traces, simulated:** the system calls page shows `strace` output from a JavaScript model of what Linux, glibc and CPython do for its kind of program, checked against real `strace` runs. Code it doesn't model stops with a note instead of a made-up trace.
+- **System call traces, simulated:** the system calls page shows `strace` output from a JavaScript model of what Linux, glibc and CPython do for its kind of program, checked against real `strace` runs. Code it doesn't model stops with a note instead of a made-up trace. If the program doesn't build, or the simulated output differs from what the program really printed, no trace is shown.
+
+### Limits
+
+The same limits apply on every page that runs code. While a program runs, its **Run** button becomes **Stop**. A program still running after 10 s is stopped. A download that makes no progress (or, where no progress is reported, no response) for 60 s is given up, with a note naming the host; after 15 s the page says it is still loading. Rust and Lean use Compiler Explorer's own time limit, and the TLA+ checker stops after 20 s. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the editor you are typing in.
 
 ### Third-party hosts
 

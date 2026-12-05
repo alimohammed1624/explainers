@@ -82,11 +82,10 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 /* ---------- comparison grid ---------- */
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
-.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn{min-height:32px;border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
-.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 
 .cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
@@ -95,7 +94,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
 .col-head .name{font-weight:600}
 .col-head .file{font:12.5px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
 .col-head .run:hover{border-color:var(--faint)}
 .editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
 .ed-inner{display:grid;min-width:100%;width:max-content}
@@ -111,10 +110,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .out:empty:before{content:"Output appears here.";display:block;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 .o-cmd,.o-info{color:var(--muted)} .o-cmd{color:var(--faint)} .o-err{color:var(--bad)} .o-warn{color:var(--warn)}
 .o-info{font-family:var(--sans);font-size:13.5px}
-/* the page's own status (compile time, download problems), kept out of the transcript */
-.col-status{margin:0;padding:0 16px;font-size:13.5px;color:var(--muted)}
+/* the page's own status (loading, compile time, stops and failures), one message per line, kept out of the transcript */
+.col-status{padding:0 16px;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
 .col-status:not(:empty){padding:8px 16px;border-top:1px solid var(--rule)}
-.col-status.bad{color:var(--bad)}
+.col-status .bad{color:var(--bad)}
 /* links between the columns of one lesson, for narrow screens where they stack */
 .col:focus{outline:none} .col{scroll-margin-top:12px}
 .jump{display:none;flex-wrap:wrap;gap:4px 18px;margin:0;padding:6px 14px;font-size:14px;border-top:1px solid var(--rule)}
@@ -127,9 +126,11 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-weight:600}
+/* row labels in the summary tables are headers for their row, but look like the other cells */
+th[scope="row"]{font-weight:inherit}
 .good{color:var(--ok)} .meh{color:var(--bad)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
-.two h4{margin:18px 0 6px;font-size:17px}
+.two h3{margin:18px 0 6px;font-size:17px}
 .two ul{margin:0;padding-left:20px}
 
 footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
@@ -181,7 +182,7 @@ main:focus{outline:none}
 
   <nav class="toc" aria-label="Contents">
     <h2>Lessons</h2>
-    <ol start="0">
+    <ol>
       <li><a href="#l0">A list that grows</a></li>
       <li><a href="#l1">Text</a></li>
       <li><a href="#l2">Sort and search</a></li>
@@ -205,12 +206,12 @@ main:focus{outline:none}
       <li><span class="lang l-cpp">C++</span>: C++ language features, but the data structure is written by hand. It only uses the C library, through its C++ headers such as <code>&lt;cstdio&gt;</code>.</li>
       <li><span class="lang l-stl">C++ with STL</span>: C++23 with the standard library's containers, strings, algorithms and smart pointers, and <code>std::println</code> for output.</li>
     </ul>
-    <p>Press <em>Run all three</em>, or edit the code first. The first run downloads Clang, about 23&nbsp;MB, and later runs reuse it. Each column shows the command it ran. C compiles in a fraction of a second; the STL headers are large, so the C++ with STL column takes a few seconds.</p>
-    <p>The programs are compiled for WebAssembly (<code>wasm32-wasip1</code>), not for your computer, which makes a few differences. Pointers and <code>long</code> are 32 bits. Reading or writing past the end of an array doesn't crash the way it may on Linux. This build of the C++ library has no exception support, so the C++ columns compile with <code>-fno-exceptions</code>, and code that would throw prints a message and stops instead. Programs read no input and are stopped after 10 seconds.</p>
+    <p>Press <em>Run all three</em>, or edit the code first. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its <em>Run</em> button becomes <em>Stop</em>. The first run downloads Clang, about 23&nbsp;MB from cdn.jsdelivr.net, and later runs reuse it; a download that hasn’t finished after 60&nbsp;s is given up. Each column shows the command it ran. C compiles in a fraction of a second; the STL headers are large, so the C++ with STL column takes a few seconds.</p>
+    <p>The programs are compiled for WebAssembly (<code>wasm32-wasip1</code>), not for your computer, which makes a few differences. Pointers and <code>long</code> are 32 bits. Reading or writing past the end of an array doesn't crash the way it may on Linux. This build of the C++ library has no exception support, so the C++ columns compile with <code>-fno-exceptions</code>, and code that would throw prints a message and stops instead. Programs read no input, and a program still running after 10 s is stopped.</p>
   </div>
 
   <section class="lesson" id="l0">
-    <h3>0. A list that grows</h3>
+    <h3>1. A list that grows</h3>
     <div class="prose"><p>Put the squares of 1 to 10 in a list that grows as you add to it, then add them up. Each version prints a line whenever it has to make room.</p></div>
     <div class="cmp">
       <div class="col" data-lang="c"><script type="text/plain">
@@ -321,7 +322,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l1">
-    <h3>1. Text</h3>
+    <h3>2. Text</h3>
     <div class="prose"><p>Build a greeting from a first and last name, turn it into capitals, and search it.</p></div>
     <div class="cmp">
       <div class="col" data-lang="c"><script type="text/plain">
@@ -434,7 +435,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l2">
-    <h3>2. Sort and search</h3>
+    <h3>3. Sort and search</h3>
     <div class="prose"><p>Sort people by age, find the first one over 40, and work out the average age.</p></div>
     <div class="cmp">
       <div class="col" data-lang="c"><script type="text/plain">
@@ -543,7 +544,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l3">
-    <h3>3. Look things up by key</h3>
+    <h3>4. Look things up by key</h3>
     <div class="prose"><p>Count how many times each word appears in a sentence.</p></div>
     <div class="cmp">
       <div class="col" data-lang="c"><script type="text/plain">
@@ -659,7 +660,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l4">
-    <h3>4. Who frees it?</h3>
+    <h3>5. Who frees it?</h3>
     <div class="prose"><p>A function allocates two buffers and can fail after either one. Each version calls it three times: failing after the first buffer, failing after the second, and not failing. The last line counts buffers that were never freed.</p></div>
     <div class="cmp">
       <div class="col" data-lang="c"><script type="text/plain">
@@ -802,7 +803,7 @@ main:focus{outline:none}
   </section>
 
   <section class="lesson" id="l5">
-    <h3>5. Going past the end</h3>
+    <h3>6. Going past the end</h3>
     <div class="prose"><p>A loop with a classic mistake, <code>&lt;=</code> instead of <code>&lt;</code>, reads one element more than the array has.</p></div>
     <div class="cmp">
       <div class="col" data-lang="c"><script type="text/plain">
@@ -874,7 +875,7 @@ main:focus{outline:none}
 <section class="part" id="how"><div class="wrap">
   <h2>How the STL is built</h2>
   <div class="prose">
-    <p>The STL has three main parts. <strong>Containers</strong> own and store elements: <code>vector</code>, <code>map</code> and the others below. <strong>Algorithms</strong>, such as <code>sort</code>, <code>find_if</code> and <code>count</code>, are functions that don't know which container they work on. <strong>Iterators</strong> connect the two. An iterator is a position in a container that can move to the next element and be read, just like the pointers <code>first</code> and <code>last</code> in the hand-written sort in lesson 2. Every container gives out iterators from <code>begin()</code> and <code>end()</code>, where <code>end()</code> is one past the last element, so any algorithm works on any container whose iterators support the moves it needs.</p>
+    <p>The STL has three main parts. <strong>Containers</strong> own and store elements: <code>vector</code>, <code>map</code> and the others below. <strong>Algorithms</strong>, such as <code>sort</code>, <code>find_if</code> and <code>count</code>, are functions that don't know which container they work on. <strong>Iterators</strong> connect the two. An iterator is a position in a container that can move to the next element and be read, just like the pointers <code>first</code> and <code>last</code> in the hand-written sort in lesson 3. Every container gives out iterators from <code>begin()</code> and <code>end()</code>, where <code>end()</code> is one past the last element, so any algorithm works on any container whose iterators support the moves it needs.</p>
     <p>C++20 added <strong>ranges</strong>: algorithms that take the whole container, as in <code>std::ranges::sort(people)</code>, and <em>views</em> such as <code>views::filter</code> and <code>views::transform</code>, which compute elements only when they are read and can be chained with <code>|</code>.</p>
     <p>All of it is templates, so the compiler generates code for each element type you use. That is why <code>std::sort</code> with a lambda is usually faster than <code>qsort</code>: the comparison is inlined instead of called through a pointer. The costs are compile time, larger programs, and long error messages when a type doesn't fit a template.</p>
   </div>
@@ -893,27 +894,27 @@ main:focus{outline:none}
 
   <h3 class="sub">What to watch out for</h3>
   <div class="prose">
-    <p><strong>Iterators can go stale.</strong> When a vector grows, it moves its elements to new memory (each "grew to" line in lesson 0). Any pointer, reference or iterator into the old memory now points at freed memory, and using it is undefined behaviour, just like using memory after <code>free</code> in C. The classic case is calling <code>push_back</code> while looping over the same vector.</p>
+    <p><strong>Iterators can go stale.</strong> When a vector grows, it moves its elements to new memory (each "grew to" line in lesson 1). Any pointer, reference or iterator into the old memory now points at freed memory, and using it is undefined behaviour, just like using memory after <code>free</code> in C. The classic case is calling <code>push_back</code> while looping over the same vector.</p>
     <p><strong>Containers copy by value.</strong> <code>auto b = a;</code> copies every element, and so does passing a vector to a function that takes <code>std::vector&lt;int&gt;</code>. Take <code>const std::vector&lt;int&gt;&amp;</code> to read without copying, and use <code>std::move</code> to hand a container over without copying.</p>
-    <p><strong>Most operations don't check.</strong> <code>[]</code>, <code>front()</code> on an empty vector and dereferencing <code>end()</code> are all undefined behaviour, as in lesson 5. Hardening modes and sanitizers catch these while you develop.</p>
+    <p><strong>Most operations don't check.</strong> <code>[]</code>, <code>front()</code> on an empty vector and dereferencing <code>end()</code> are all undefined behaviour, as in lesson 6. Hardening modes and sanitizers catch these while you develop.</p>
   </div>
 </div></section>
 
 <section class="part" id="summary"><div class="wrap">
   <h2>Summary</h2>
   <div class="tablewrap" role="region" aria-label="Summary table" tabindex="0"><table>
-    <tr><th></th><th><span class="lang l-c">C</span></th><th><span class="lang l-cpp">C++ by hand</span></th><th><span class="lang l-stl">C++ with STL</span></th></tr>
-    <tr><td>Freeing memory</td><td class="meh">By hand, on every path</td><td class="good">Destructors, once you write the class</td><td class="good">Containers and smart pointers</td></tr>
-    <tr><td>Text</td><td>Buffers you size yourself</td><td>Your own string class</td><td class="good"><code>std::string</code>, <code>std::string_view</code></td></tr>
-    <tr><td>Code for any type</td><td class="meh"><code>void *</code> and macros, not type checked</td><td class="good">Templates, type checked</td><td class="good">Templates, already written</td></tr>
-    <tr><td>Maps and hash tables</td><td>Write one or add a library</td><td>Write one</td><td class="good"><code>map</code>, <code>unordered_map</code></td></tr>
-    <tr><td>Past the end</td><td class="meh">Undefined behaviour</td><td>Whatever you write</td><td><code>at()</code> checks, <code>[]</code> doesn't unless hardened</td></tr>
-    <tr><td>Compile time</td><td class="good">Fast</td><td class="good">Fast</td><td class="meh">Slower: large headers</td></tr>
-    <tr><td>Learning cost</td><td class="good">Small language</td><td class="meh">Large language</td><td class="meh">Large language and library, but less code to write</td></tr>
+    <tr><td></td><th><span class="lang l-c">C</span></th><th><span class="lang l-cpp">C++ by hand</span></th><th><span class="lang l-stl">C++ with STL</span></th></tr>
+    <tr><th scope="row">Freeing memory</th><td class="meh">By hand, on every path</td><td class="good">Destructors, once you write the class</td><td class="good">Containers and smart pointers</td></tr>
+    <tr><th scope="row">Text</th><td>Buffers you size yourself</td><td>Your own string class</td><td class="good"><code>std::string</code>, <code>std::string_view</code></td></tr>
+    <tr><th scope="row">Code for any type</th><td class="meh"><code>void *</code> and macros, not type checked</td><td class="good">Templates, type checked</td><td class="good">Templates, already written</td></tr>
+    <tr><th scope="row">Maps and hash tables</th><td>Write one or add a library</td><td>Write one</td><td class="good"><code>map</code>, <code>unordered_map</code></td></tr>
+    <tr><th scope="row">Past the end</th><td class="meh">Undefined behaviour</td><td>Whatever you write</td><td><code>at()</code> checks, <code>[]</code> doesn't unless hardened</td></tr>
+    <tr><th scope="row">Compile time</th><td class="good">Fast</td><td class="good">Fast</td><td class="meh">Slower: large headers</td></tr>
+    <tr><th scope="row">Learning cost</th><td class="good">Small language</td><td class="meh">Large language</td><td class="meh">Large language and library, but less code to write</td></tr>
   </table></div>
   <div class="two">
-    <div><h4>C is enough when</h4><ul><li>The program is small, or runs where there is no heap, as on many microcontrollers</li><li>You're writing a library that many languages will call; C's ABI is the common one</li><li>The project is C already, like the Linux kernel</li></ul></div>
-    <div><h4>The STL is worth it when</h4><ul><li>You write C++ at all: it's the default for containers, text and algorithms</li><li>You'd otherwise write your own vector, string or hash table, and their bugs</li><li>You want memory freed correctly on every path without thinking about it</li></ul></div>
+    <div><h3>C is enough when</h3><ul><li>The program is small, or runs where there is no heap, as on many microcontrollers</li><li>You're writing a library that many languages will call; C's ABI is the common one</li><li>The project is C already, like the Linux kernel</li></ul></div>
+    <div><h3>The STL is worth it when</h3><ul><li>You write C++ at all: it's the default for containers, text and algorithms</li><li>You'd otherwise write your own vector, string or hash table, and their bugs</li><li>You want memory freed correctly on every path without thinking about it</li></ul></div>
   </div>
   <p class="prose">Writing containers by hand in C++, as in the middle column, is mostly for learning and special needs, such as fixed memory budgets in games and embedded systems. Even there, <code>std::array</code> and the algorithms work without the heap, containers accept your own allocator (for example from <code>std::pmr</code>), and <code>std::unique_ptr</code> accepts your own deleter.</p>
 </div></section>
@@ -1004,14 +1005,12 @@ class Term {
   constructor(node) { this.node = node; this.reset() }
   reset() {
     this.node.textContent = ''
-    this.status = null
     this.atLineStart = true
     this.pend = null
     this.dec = { 1: new TextDecoder(), 2: new TextDecoder() }
   }
   write(text, cls = '') {
     if (!text) return
-    this.clearStatus()
     // Adding a text node is cheap; rewriting a span's whole text for every write is not.
     const last = this.node.lastChild
     if (last && last.className === cls) last.append(text)
@@ -1039,11 +1038,6 @@ class Term {
   diagnostics(text) {
     for (const ln of text.split(/(?<=\n)/)) this.write(ln, /\berror:/.test(ln) ? 'o-err' : /\bwarning:/.test(ln) ? 'o-warn' : '')
   }
-  setStatus(text) {
-    if (!this.status) { this.newline(); this.status = el('span', 'o-info status'); this.node.append(this.status) }
-    this.status.textContent = text
-  }
-  clearStatus() { if (this.status) { this.status.remove(); this.status = null } }
 }
 
 // ================================================================ compiler: Clang in a Web Worker
@@ -1087,8 +1081,10 @@ self.onmessage = async ({ data: { id, args, files } }) => {
 `
 let compilerWorker = null, clangReady = false, jobSeq = 0, queue = Promise.resolve()
 const jobs = new Map()
-// A Clang download that makes no progress for this long is given up, so Run works again.
-const LOAD_IDLE_S = 45
+const CLANG_HOST = new URL(CLANG).host
+// A Clang download that hasn't finished after LOAD_SECONDS is given up, so Run works again.
+// After SLOW_SECONDS the status line says it's still loading.
+const LOAD_SECONDS = 60, SLOW_SECONDS = 15
 // The worker is thrown away, so the next Run starts the download from scratch.
 // Compiles that were already waiting when a download failed report the same failure instead
 // of starting another download each; the next press of Run tries again.
@@ -1118,28 +1114,33 @@ function getCompiler() {
   return compilerWorker
 }
 // One compile at a time; the others wait their turn.
-function compile(lang, source, onStart, onProgress) {
+// A stopped compile that hasn't started is skipped; one that has started finishes, but nobody waits for it.
+function compile(lang, source, signal, { onStart, onProgress, onSlow }) {
   const { file, args } = TOOL[lang]
   const epoch = failEpoch
   const job = queue.then(() => new Promise((resolve) => {
+    if (signal.aborted) { resolve({ aborted: true }); return }
     if (epoch !== failEpoch) { resolve({ loadError: lastLoadError }); return }
     onStart()
     const id = ++jobSeq
-    let idle = 0
-    const watch = () => {
-      clearTimeout(idle)
-      if (!clangReady) idle = setTimeout(() => compilerFailed({ loadError: `no response after ${LOAD_IDLE_S} s` }), LOAD_IDLE_S * 1000)
+    let slow = 0, limit = 0
+    const stopTimers = () => { clearTimeout(slow); clearTimeout(limit) }
+    if (!clangReady) {
+      slow = setTimeout(onSlow, SLOW_SECONDS * 1000)
+      limit = setTimeout(() => compilerFailed({ loadError: `no response after ${LOAD_SECONDS} s` }), LOAD_SECONDS * 1000)
     }
     jobs.set(id, {
-      resolve: (r) => { clearTimeout(idle); resolve(r) },
-      onProgress: (p) => { watch(); onProgress(p) },
-      onLoaded: () => clearTimeout(idle),
+      resolve: (r) => { stopTimers(); resolve(r) },
+      onProgress,
+      onLoaded: stopTimers,
     })
-    watch()
     getCompiler().postMessage({ id, args: [...args, file, '-o', 'main'], files: { [file]: source } })
   }))
   queue = job.catch(() => {})
-  return job
+  return new Promise((resolve) => {
+    signal.addEventListener('abort', () => resolve({ aborted: true }), { once: true })
+    job.then(resolve)
+  })
 }
 
 // ================================================================ running the program: a small WASI layer
@@ -1244,11 +1245,14 @@ self.onmessage = ({ data: { wasm } }) => {
 `
 let runnerUrl = null
 const RUN_SECONDS = 10
-function runProgram(wasm, onOutput) {
+// Stopping (signal) terminates the program's worker at once.
+function runProgram(wasm, onOutput, signal) {
   runnerUrl ||= URL.createObjectURL(new Blob([RUNNER_SRC], { type: 'text/javascript' }))
   return new Promise((resolve) => {
     const w = new Worker(runnerUrl)
-    const finish = (r) => { clearTimeout(timer); w.terminate(); resolve(r) }
+    const onAbort = () => finish({ aborted: true })
+    const finish = (r) => { clearTimeout(timer); signal.removeEventListener('abort', onAbort); w.terminate(); resolve(r) }
+    signal.addEventListener('abort', onAbort, { once: true })
     const timer = setTimeout(() => finish({ timeout: true }), RUN_SECONDS * 1000)
     w.onmessage = ({ data }) => { if ('fd' in data) onOutput(data.fd, data.data); else finish(data) }
     w.onerror = (e) => { e.preventDefault(); finish({ note: e.message || 'the program stopped unexpectedly.' }) }
@@ -1256,19 +1260,27 @@ function runProgram(wasm, onOutput) {
   })
 }
 function trapText(r) {
-  if (r.stack || /call stack/i.test(r.trap)) return 'Playground: the program ran out of stack space. On Linux this is usually a segmentation fault.'
-  if (/unreachable/.test(r.trap)) return 'Playground: the program aborted. Here, abort() and failed library checks stop the program with a WebAssembly "unreachable" trap.'
-  if (/out of bounds/.test(r.trap)) return `Playground: the program used an address outside its memory (${r.trap}). On Linux this is usually a segmentation fault.`
-  return `Playground: the program was stopped by a WebAssembly trap: ${r.trap}.`
+  if (r.stack || /call stack/i.test(r.trap)) return 'The program ran out of stack space. On Linux this is usually a segmentation fault.'
+  if (/unreachable/.test(r.trap)) return 'The program aborted. Here, abort() and failed library checks stop the program with a WebAssembly "unreachable" trap.'
+  if (/out of bounds/.test(r.trap)) return `The program used an address outside its memory (${r.trap}). On Linux this is usually a segmentation fault.`
+  return `The program was stopped by a WebAssembly trap: ${r.trap}.`
 }
 
 // ================================================================ lesson grids
-const setBusy = (btn, busy, label) => {
-  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
-  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
-  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+// While a run is in progress its button reads "Stop"; pressing it again stops the run.
+const setRunning = (btn, running) => {
+  if (running) {
+    btn.dataset.idleText = btn.textContent
+    btn.dataset.idleLabel = btn.getAttribute('aria-label') || ''
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop')
+  } else if ('idleText' in btn.dataset) {
+    btn.textContent = btn.dataset.idleText
+    if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
+    delete btn.dataset.idleText; delete btn.dataset.idleLabel
+  }
 }
 const LOADING = 'Loading Clang, about 23 MB the first time'
+const TIMEOUT_NOTE = `Stopped after ${RUN_SECONDS} s: the program was still running. The page stopped it.`
 function mountCmp(root) {
   const cols = $$(':scope > .col', root).map((node) => ({
     lang: node.dataset.lang, original: dedent(node.querySelector('script').textContent),
@@ -1280,7 +1292,9 @@ function mountCmp(root) {
   root.before(actions)
 
   root.innerHTML = ''
-  const lessonId = root.closest('.lesson')?.id || `cmp${$$('.cmp').indexOf(root)}`
+  const lesson = root.closest('.lesson')
+  const lessonId = lesson?.id || `cmp${$$('.cmp').indexOf(root)}`
+  const title = lesson?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '') || ''
   for (const c of cols) {
     const label = LABEL[c.lang], col = el('div', 'col')
     col.id = `${lessonId}-${c.lang}`; col.tabIndex = -1
@@ -1289,16 +1303,18 @@ function mountCmp(root) {
     head.append(el('span', 'name', esc(label)), el('span', 'file', esc(TOOL[c.lang].file)))
     c.runBtn = el('button', 'run', 'Run')
     c.runBtn.setAttribute('aria-label', `Run ${label}`)
-    c.runBtn.onclick = () => runCol(c)
+    c.runBtn.onclick = () => { if (c.ctl) stopCol(c, true); else runCol(c) }
     head.append(c.runBtn)
     c.editor = makeEditor(c.original, () => runCol(c))
     c.editor.label(`${label} code`)
     const out = el('pre', 'out')
-    out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${label} output`)
+    out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region')
+    out.setAttribute('aria-label', title ? `${label} output, lesson: ${title}` : `${label} output`)
     c.term = new Term(out)
-    c.status = el('p', 'col-status'); c.status.setAttribute('role', 'status')
+    // The page's own messages, one per line: loading, compile time, stops and failures.
+    c.status = el('div', 'col-status'); c.status.setAttribute('role', 'status')
     // Shown only on narrow screens, where the columns stack: links to the same lesson's other columns.
-    const jump = el('nav', 'jump'); jump.setAttribute('aria-label', `Other versions of this lesson`)
+    const jump = el('nav', 'jump'); jump.setAttribute('aria-label', `Versions other than ${label}${title ? `, lesson: ${title}` : ''}`)
     const at = cols.indexOf(c)
     cols.forEach((o, i) => {
       if (o === c) return
@@ -1310,44 +1326,78 @@ function mountCmp(root) {
     root.append(col)
   }
 
-  async function runCol(c) {
-    if (c.busy) return
-    c.busy = true; setBusy(c.runBtn, true, 'Running')
+  // Status line: a line that changes while work goes on (progress), and lines that stay (notes).
+  const note = (c, text, bad) => { const d = el('div', bad ? 'bad' : ''); d.textContent = text; c.status.append(d); return d }
+  const progress = (c, text) => {
+    if (text == null) { c.prog?.remove(); c.prog = null; return }
+    c.prog ||= note(c, '')
+    c.prog.textContent = text
+  }
+  const clearStatus = (c) => { c.status.textContent = ''; c.prog = null }
+
+  // Stops a column's run: its late output and messages are dropped. Stop says so; Reset code clears everything.
+  function stopCol(c, say) {
+    if (!c.ctl) return
+    c.ctl.abort(); c.ctl = null
+    setRunning(c.runBtn, false)
+    progress(c, null)
+    c.term.endStreams()
+    if (say) note(c, 'Stopped.')
+  }
+  function runCol(c) {
+    if (c.ctl) return c.done
+    return (c.done = doRun(c))
+  }
+  async function doRun(c) {
+    const ctl = c.ctl = new AbortController(), live = () => !ctl.signal.aborted
+    setRunning(c.runBtn, true)
     const t = c.term, { file, args } = TOOL[c.lang]
-    t.reset(); c.status.textContent = ''; c.status.classList.toggle('bad', false)
+    t.reset(); clearStatus(c)
+    const prog = (text) => { if (live()) progress(c, text) }
+    const say = (text, bad) => { if (live()) { progress(c, null); note(c, text, bad) } }
     try {
       t.line(`$ ${args.join(' ')} ${file} -o main && ./main`, 'o-cmd')
-      t.setStatus('Waiting for the compiler…')
-      const res = await compile(c.lang, c.editor.value,
-        () => t.setStatus(clangReady ? 'Compiling…' : `${LOADING}…`),
-        (p) => t.setStatus(p < 100 ? `${LOADING}: ${p}%` : 'Compiling…'))
-      t.clearStatus()
-      if (res.loadError) {
-        c.status.textContent = `Couldn’t load Clang from cdn.jsdelivr.net: ${res.loadError}. Check your connection, then press Run again.`
-        c.status.classList.add('bad'); return
-      }
+      prog('Waiting for the compiler…')
+      const res = await compile(c.lang, c.editor.value, ctl.signal, {
+        onStart: () => prog(clangReady ? 'Compiling…' : `${LOADING}…`),
+        onProgress: (p) => prog(p < 100 ? `${LOADING}: ${p}%` : 'Compiling…'),
+        onSlow: () => prog(`Still loading Clang from ${CLANG_HOST}…`),
+      })
+      if (!live()) return
+      if (res.loadError) { say(`Couldn’t load Clang from ${CLANG_HOST}: ${res.loadError}. Check your connection, then press Run again.`, true); return }
       if (res.diag) t.diagnostics(res.diag)
       if (!res.ok) {
-        t.line(res.status != null ? `Playground: ${args[0]} exited with status ${res.status}, so ./main didn’t run.` : `Playground: ${res.error}`, 'o-info')
+        say(res.status != null ? `${args[0]} exited with status ${res.status}, so ./main didn’t run.` : `The compiler failed: ${res.error}`)
         return
       }
-      c.status.textContent = `Compiled in ${res.ms < 1000 ? `${Math.round(res.ms)} ms` : `${(res.ms / 1000).toFixed(1)} s`}.`
-      t.setStatus('Running…')
-      const r = await runProgram(res.wasm, (fd, data) => t.stream(fd, data))
-      t.clearStatus(); t.endStreams()
-      if (r.timeout) t.line(`Playground: stopped after ${RUN_SECONDS} seconds.`, 'o-info')
-      else if (r.trap) t.line(trapText(r), 'o-err')
-      else if (r.note) t.line(`Playground: ${r.note}`, 'o-err')
-      else if (r.exit) t.line(`Playground: exit status ${r.exit}`, 'o-info')
-    } finally { t.clearStatus(); c.busy = false; setBusy(c.runBtn, false) }
+      say(`Compiled in ${res.ms < 1000 ? `${Math.round(res.ms)} ms` : `${(res.ms / 1000).toFixed(1)} s`}.`)
+      prog('Running…')
+      const r = await runProgram(res.wasm, (fd, data) => { if (live()) t.stream(fd, data) }, ctl.signal)
+      if (!live()) return
+      t.endStreams()
+      if (r.timeout) say(TIMEOUT_NOTE)
+      else if (r.trap) say(trapText(r), true)
+      else if (r.note) say(r.note.charAt(0).toUpperCase() + r.note.slice(1), true)
+      else if (r.exit) say(`Exit status ${r.exit}.`)
+    } catch (e) {
+      say(`Something went wrong on this page: ${e.message}`, true)
+    } finally {
+      if (c.ctl === ctl) { c.ctl = null; setRunning(c.runBtn, false); progress(c, null) }
+    }
   }
-  let allBusy = false
+  let allRun = null
+  const endAll = () => { allRun = null; setRunning(runAll, false) }
   runAll.onclick = async () => {
-    if (allBusy) return
-    allBusy = true; setBusy(runAll, true, 'Running all three')
-    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+    if (allRun) { endAll(); cols.forEach((c) => stopCol(c, true)); return }
+    const me = allRun = {}
+    setRunning(runAll, true)
+    try { await Promise.allSettled(cols.map(runCol)) } finally { if (allRun === me) endAll() }
   }
-  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) { c.term.reset(); c.status.textContent = '' } })
+  // Reset code also stops any run in progress and throws away what it would still print.
+  resetCode.onclick = () => {
+    if (allRun) endAll()
+    for (const c of cols) { stopCol(c, false); c.editor.set(c.original); c.term.reset(); clearStatus(c) }
+  }
 }
 $$('.cmp').forEach(mountCmp)
 </script>

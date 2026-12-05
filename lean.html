@@ -98,14 +98,14 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head .name{font-weight:600}
 .col-head .file{font:12.5px var(--mono);color:var(--muted)}
 .col-head .tag{margin-left:auto;font-size:13px;color:var(--muted)}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
 .col-head .run:hover{border-color:var(--faint)}
 .bar{border-top:1px solid var(--rule);background:var(--code);padding:8px 16px 2px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .build{font:12.5px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere}
 .build b{font-weight:500;color:var(--ink)}
 .bar .say{font-size:13.5px;color:var(--muted);padding-bottom:6px}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--paper)}
-.seg button{border:0;background:var(--paper);padding:3px 10px;font-size:13px;border-left:1px solid var(--rule)}
+.seg button{border:0;background:var(--paper);padding:3px 10px;font-size:13px;border-left:1px solid var(--rule);min-height:26px}
 .seg button:first-child{border-left:0}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
 .editor{background:var(--code);overflow-x:auto}
@@ -124,7 +124,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:560px;overflow:auto}
 .out:empty:before{content:attr(data-empty);display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 /* run status (sending, loading, network trouble): kept apart from the program's output */
-.status{border-top:1px solid var(--rule);padding:6px 16px;font:13.5px/1.5 var(--sans);color:var(--muted)}
+.status{border-top:1px solid var(--rule);padding:6px 16px;font:13.5px/1.5 var(--sans);color:var(--muted);white-space:pre-line}
 .status:empty{border-top:0;padding:0}
 .status.bad{color:var(--bad)}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -244,7 +244,7 @@ main:focus{outline:none}
 <section class="part"><div class="wrap">
   <div class="prose">
     <p>The <span class="lang l-py">Python</span> columns run Python 3.12 in your browser with Pyodide, which is downloaded the first time you press Run. The <span class="lang l-lean">Lean</span> columns are sent to <a href="https://godbolt.org">Compiler Explorer</a> (godbolt.org), a free public service, which runs <code>lean</code> 4.29.1 on the file. Lean checks every definition and proof in it and runs each <code>#eval</code> as it goes, so what comes back is the <code>#eval</code> results and Lean's messages, in the order of the file. Messages start with <code>Main.lean:</code>line<code>:</code>column; click one to jump to that line. The <span class="lang l-en">Plain English</span> columns are only words: nothing checks them, which is part of the point.</p>
-    <p>Nothing is sent until you press <em>Run</em>. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the editor you're typing in. Where a column has two versions, such as <em>Rejected</em> and <em>Fixed</em>, the buttons above the editor switch between them.</p>
+    <p>Nothing is sent until you press <em>Run</em>. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. Where a column has two versions, such as <em>Rejected</em> and <em>Fixed</em>, the buttons above the editor switch between them.</p>
   </div>
 
   <section class="lesson" id="l1">
@@ -933,7 +933,7 @@ main:focus{outline:none}
 
 <footer><div class="wrap prose">
   <p>Lean code is sent to <a href="https://godbolt.org">Compiler Explorer</a> when you press Run, and nothing else is sent. It's checked by Lean 4.29.1 (compiler ID <code>lean_4_29_1</code>), which runs <code>lean</code> on the file. Compiler Explorer can't run Lean programs, so <code>main</code> only runs through <code>#eval main</code>. Only Lean's own library is there, not Mathlib. Results of <code>#eval</code>, <code>#check</code> and <code>trace_state</code> are plain lines, and errors and warnings start with a position. Lean prints them in file order with nothing between them, so the lines after an error are part of it until the next <code>#eval</code> result; a gap in the file isn't shown. Compiler Explorer names the file <code>&lt;source&gt;</code>; this page shows it as <code>Main.lean</code>. Line numbers match the editor; columns count from 0, as Lean prints them. Compiler Explorer may return a saved result if the same code ran recently. If the service can't be reached, is busy or is rate-limiting, the page says so and shows no output.</p>
-  <p>Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; if it hasn't arrived after 90 seconds, the page stops waiting and says so. It runs in a Web Worker and is stopped after 10 seconds. The Python output was checked against CPython; the mypy message in section 2 is from mypy, which doesn't run on this page.</p>
+  <p>Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; if it hasn't arrived after 60 seconds, the page stops waiting and says so. It runs in a Web Worker and is stopped after 10 seconds. The Python output was checked against CPython; the mypy message in section 2 is from mypy, which doesn't run on this page.</p>
 </div></footer>
 
 <script type="module">
@@ -942,7 +942,9 @@ const LEAN = { id: 'lean_4_29_1', name: 'Lean 4.29.1' }
 const API = 'https://godbolt.org/api/compiler/'
 const TIMEOUT_MS = 60000
 const RUN_SECONDS = 10
-const LOAD_SECONDS = 90
+const LOAD_SECONDS = 60
+// After this long with no result, the status line says the page is still waiting.
+const SLOW_SECONDS = 15
 const FOLD_MAX = 40
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
 const PY_DIR = '/home/pyodide'
@@ -1060,7 +1062,12 @@ function makeEditor(code, rules, onRun, label) {
 class RunError extends Error {}
 // Sends the source exactly as it is in the editor. Returns the parsed JSON response, or
 // throws a RunError with a message that says what went wrong (never a made-up result).
-async function checkLean(source) {
+const CE_FAIL = 'Couldn’t reach Compiler Explorer (godbolt.org): '
+const AGAIN = 'Check your connection, then press Run again.'
+// `stop` is an AbortSignal: when the reader presses Stop, the request is dropped and this
+// throws a Stopped error.
+class Stopped extends Error {}
+async function checkLean(source, stop) {
   const body = {
     source,
     options: {
@@ -1071,7 +1078,11 @@ async function checkLean(source) {
     },
   }
   const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+  let late = false
+  const timer = setTimeout(() => { late = true; ctrl.abort() }, TIMEOUT_MS)
+  const onStop = () => ctrl.abort()
+  stop.addEventListener('abort', onStop)
+  const failed = (why) => stop.aborted ? new Stopped() : new RunError(CE_FAIL + why)
   try {
     let res
     try {
@@ -1082,24 +1093,22 @@ async function checkLean(source) {
         signal: ctrl.signal,
       })
     } catch (e) {
-      if (ctrl.signal.aborted) throw new RunError(`Couldn’t load Lean’s result from godbolt.org: no response after ${TIMEOUT_MS / 1000} s. Check your connection, then press Run again.`)
-      throw new RunError('Couldn’t load Lean’s result from godbolt.org: the request failed. Check your connection, then press Run again.')
+      throw failed(late ? `no response after ${TIMEOUT_MS / 1000} s. ${AGAIN}` : `the request failed. ${AGAIN}`)
     }
     if (res.status === 429) {
       const after = res.headers.get('Retry-After')
-      throw new RunError(`Couldn’t load Lean’s result from godbolt.org: Compiler Explorer is limiting how often it accepts code right now (HTTP 429, too many requests), so nothing was checked. ${after && /^\d+$/.test(after) ? `It asks to wait ${after} s` : 'Wait a minute'}, then press Run again.`)
+      throw failed(`it is limiting how often it accepts code right now (HTTP 429, too many requests), so nothing was checked. ${after && /^\d+$/.test(after) ? `It asks to wait ${after} s` : 'Wait a minute'}, then press Run again.`)
     }
     if (!res.ok) {
       let detail = ''
       try { detail = (await res.text()).trim().slice(0, 300) } catch {}
-      throw new RunError(`Couldn’t load Lean’s result from godbolt.org: Compiler Explorer answered with HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}, not a result${detail ? ` (${detail})` : ''}. Try again later, then press Run again.`)
+      throw failed(`it answered with HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}, not a result${detail ? ` (${detail})` : ''}. Try again later, then press Run again.`)
     }
     try { return await res.json() }
     catch (e) {
-      if (ctrl.signal.aborted) throw new RunError(`Couldn’t load Lean’s result from godbolt.org: no response after ${TIMEOUT_MS / 1000} s. Check your connection, then press Run again.`)
-      throw new RunError('Couldn’t load Lean’s result from godbolt.org: the answer was cut off or wasn’t JSON. Check your connection, then press Run again.')
+      throw failed(late ? `no response after ${TIMEOUT_MS / 1000} s. ${AGAIN}` : `the answer was cut off or wasn’t JSON. ${AGAIN}`)
     }
-  } finally { clearTimeout(timer) }
+  } finally { clearTimeout(timer); stop.removeEventListener('abort', onStop) }
 }
 
 // "<source>:7:37: error: unsolved goals", "<source>:6:19: error(lean.synthInstanceFailed): ..."
@@ -1109,6 +1118,13 @@ const CE_SEVERITY = { 3: 'error', 2: 'warning', 1: 'info' }
 // The code with comments and strings blanked out, so a "sorry" inside them doesn't count.
 const leanCodeOnly = (src) => src.replace(/--[^\n]*|\/-[\s\S]*?(?:-\/|$(?![\s\S]))|"(?:\\.|[^"\\])*"?/g, ' ')
 const SORRY_WORD = /(?<![\w'.])(sorry|admit)(?![\w'!?])/
+// `axiom name : type` declares something Lean takes as true without proof.
+const AXIOM_DECL = /(?<![\w'.])axiom\s+([^\s:({\[⦃]+)/g
+// native_decide (or decide +native) makes Lean add an axiom of its own, named like
+// thm._native.native_decide.ax_1_1, saying the compiled check came out true.
+const NATIVE = /(?<![\w'.])(native_decide|decide\s*\+native)(?![\w'!?])/
+// Lean's three standard axioms.
+const STD_AXIOMS = new Set(['propext', 'Classical.choice', 'Quot.sound'])
 // Turns the response into output lines, and the editor lines to mark.
 // The verdict comes from Lean's exit status: Lean exits with 1 when it reports an error,
 // and with 0 otherwise. Text that only looks like an error (a program can print
@@ -1117,12 +1133,20 @@ function leanTranscript(r, source) {
   const L = [], marks = new Map()
   const accepted = r.code === 0 && !r.timedOut
   let errors = 0, warnings = 0, sorries = 0, panics = 0, lookalikes = 0, sorryAx = false
+  const printed = new Set()
   L.push({ k: 'step', html: `Check <span>lean Main.lean (${esc(LEAN.name)})</span>` })
   const items = [...(r.stdout || []), ...(r.stderr || [])]
   const lines = items.map((x) => (x.text ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f]|\x1b\[[0-9;]*[A-Za-z]/g, ''))
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i]
     if (/\bsorryAx\b/.test(t)) sorryAx = true
+    // #print axioms: "'u' depends on axioms: [propext, sorryAx]", wrapped onto more lines when long
+    const ax = /depends on axioms: \[(.*)$/.exec(t)
+    if (ax) {
+      let list = ax[1]
+      for (let j = i + 1; !list.includes(']') && j < lines.length && j < i + 50; j++) list += ' ' + lines[j]
+      for (const n of list.split(']')[0].split(',').map((x) => x.trim()).filter(Boolean)) printed.add(n)
+    }
     const m = LEAN_MSG.exec(t)
     const sev = m && (CE_SEVERITY[items[i].tag?.severity] || m[3])
     // Lean exited with 0, so it reported no error: an "error" line is the program's own output.
@@ -1132,7 +1156,7 @@ function leanTranscript(r, source) {
       if (sev === 'error') errors++
       if (sev === 'warning') { warnings++; if (/uses [`']sorry[`']/.test(m[5])) sorries++ }
       if (sev !== 'info' && marks.get(line) !== 'error') marks.set(line, sev)
-      L.push({ k: 'msg', html: `<button type="button" class="loc" data-line="${line}" aria-label="Go to line ${line}">Main.lean:${line}:${esc(m[2])}</button>: <span class="sev-${sev}">${sev}${esc(m[4] || '')}:</span>${esc(m[5])}` })
+      L.push({ k: 'msg', html: `<button type="button" class="loc" data-line="${line}" aria-label="Main.lean:${line}:${esc(m[2])}, go to line ${line}">Main.lean:${line}:${esc(m[2])}</button>: <span class="sev-${sev}">${sev}${esc(m[4] || '')}:</span>${esc(m[5])}` })
       continue
     }
     // A panic inside #eval (a[i]! out of range, say) prints a long native backtrace, and
@@ -1168,8 +1192,19 @@ function leanTranscript(r, source) {
       if (word) why.push(`the code uses <code>${word[1]}</code>`)
     }
     if (sorryAx) why.push('the output lists <code>sorryAx</code>, so something here depends on an unfinished proof')
-    if (why.length) L.push({ k: 'warn', html: `Lean accepted the file${w}, but the proof isn’t complete: ${why.join(', and ')}. A proof that uses <code>sorry</code> is unfinished, and so is anything that relies on it.` })
-    else L.push({ k: 'ok', html: `Lean accepted the file${w}: every definition and proof in it was checked.` })
+    // Axioms: the ones the file declares, and any others #print axioms lists beyond the standard three.
+    const declared = [...new Set([...leanCodeOnly(source || '').matchAll(AXIOM_DECL)].map((x) => x[1]))]
+    const native = NATIVE.exec(leanCodeOnly(source || ''))
+    const extra = [...printed].filter((n) => n !== 'sorryAx' && !STD_AXIOMS.has(n) && !declared.some((d) => n === d || n.endsWith('.' + d)) && !(native && n.includes('._native.')))
+    const names = (xs) => xs.map((x) => `<code>${esc(x)}</code>`).join(', ')
+    const ax = []
+    if (declared.length) ax.push(`the file declares ${declared.length === 1 ? 'the axiom' : `${declared.length} axioms:`} ${names(declared)}`)
+    if (native) ax.push(`the code uses <code>${esc(native[1])}</code>, for which Lean adds an axiom saying the compiled check came out true`)
+    if (extra.length) ax.push(`<code>#print axioms</code> lists ${names(extra)}, beyond Lean’s standard three (<code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>)`)
+    const axNote = ax.length ? ` It also rests on axioms, which Lean takes as true without proof: ${ax.join(', and ')}. A false axiom, such as <code>axiom magic : False</code>, lets you prove anything.` : ''
+    if (why.length) L.push({ k: 'warn', html: `Lean accepted the file${w}, but the proof isn’t complete: ${why.join(', and ')}. A proof that uses <code>sorry</code> is unfinished, and so is anything that relies on it.${axNote}` })
+    else if (ax.length) L.push({ k: 'warn', html: `Lean accepted the file${w}: everything in it type-checked, but only under axioms it takes as true without proof. ${ax.join(', and ').replace(/^./, (c) => c.toUpperCase())}. A false axiom, such as <code>axiom magic : False</code>, lets you prove anything, even <code>0 = 1</code>.` })
+    else L.push({ k: 'ok', html: `Lean accepted the file${w}: every definition and proof in it type-checked, and it declares no axioms of its own.` })
     if (lookalikes) L.push({ k: 'note', html: `${lookalikes === 1 ? 'A line above looks' : `${lookalikes} lines above look`} like a Lean error, but Lean exited with code 0, so it reported no errors: the program printed ${lookalikes === 1 ? 'it' : 'them'}.` })
     if (panics) L.push({ k: 'note', html: `${panics === 1 ? 'An <code>#eval</code>' : `${panics} <code>#eval</code>s`} panicked while running (backtrace above). Lean put a default value in place of the failed step and carried on, so the value printed for that <code>#eval</code> is made up.` })
   }
@@ -1179,6 +1214,18 @@ function leanTranscript(r, source) {
 // ================================================================ Python: Pyodide in a Web Worker
 const PY_SRC = `
 let py = null
+// The exit status CPython uses for an uncaught SystemExit (Py_HandleSystemExit).
+const EXIT_STATUS = [
+  'def _exit_status():',
+  '    import sys',
+  '    c = sys.last_value.code',
+  '    if c is None: return 0',
+  '    if isinstance(c, int): return (c if -2**63 <= c < 2**63 else -1) & 0xff',
+  '    try: sys.stderr.write(str(c) + "\\\\n")',
+  '    except Exception: pass',
+  '    return 1',
+  '_exit_status()',
+].join('\\n')
 self.onmessage = async ({ data: { code } }) => {
   try {
     if (!py) {
@@ -1199,38 +1246,58 @@ self.onmessage = async ({ data: { code } }) => {
     py.runPython(code, { globals: ns, filename: dir + '/main.py' })
   } catch (e) {
     status = 1
-    // Python prints the traceback; Pyodide's own frames are left out.
-    const lines = String(e.message || e).split('\\n')
-    const out = []
-    for (let i = 0; i < lines.length; i++) {
-      const m = /^  File "([^"]*)"/.exec(lines[i])
-      if (m && !m[1].endsWith('/main.py')) { while (i + 1 < lines.length && /^    /.test(lines[i + 1])) i++; continue }
-      out.push(lines[i])
+    let exited = false
+    // sys.exit() and raise SystemExit end the program the way CPython does: no traceback,
+    // the exit status comes from the code (None is 0, an int is taken modulo 256), and any
+    // other value is printed to standard error, with exit status 1.
+    if (e && e.type === 'SystemExit') {
+      try { status = py.runPython(EXIT_STATUS); exited = true } catch {}
     }
-    self.postMessage({ fd: 2, data: new TextEncoder().encode(out.join('\\n').replace(/\\n*$/, '\\n')) })
+    if (!exited) {
+      // Python prints the traceback; Pyodide's own frames are left out.
+      const lines = String(e.message || e).split('\\n')
+      const out = []
+      for (let i = 0; i < lines.length; i++) {
+        const m = /^  File "([^"]*)"/.exec(lines[i])
+        if (m && !m[1].endsWith('/main.py')) { while (i + 1 < lines.length && /^    /.test(lines[i + 1])) i++; continue }
+        out.push(lines[i])
+      }
+      self.postMessage({ fd: 2, data: new TextEncoder().encode(out.join('\\n').replace(/\\n*$/, '\\n')) })
+    }
   }
   try { py.runPython('import sys; sys.stdout.flush(); sys.stderr.flush()') } catch {}
   self.postMessage({ exit: status })
 }
 `
 let pyWorker = null, pyReady = false
-function runPython(code, onOutput, onLoaded) {
+// Resolves with { exit }, { timeout }, { crashed }, { stopped }, { loadTimeout } or { loadError }.
+// `stop` is an AbortSignal: Stop throws the worker away, so Pyodide loads again next time.
+function runPython(code, stop, onOutput, onLoaded) {
+  if (stop.aborted) return Promise.resolve({ stopped: true })
   if (!pyWorker) {
     const url = URL.createObjectURL(new Blob([PY_SRC], { type: 'text/javascript' }))
     pyWorker = new Worker(url, { type: 'module' })
   }
   const w = pyWorker
   return new Promise((resolve) => {
-    const finish = (r) => { clearTimeout(timer); w.onmessage = null; resolve(r) }
+    let done = false, timer = null
+    const finish = (r, drop) => {
+      if (done) return
+      done = true; clearTimeout(timer); stop.removeEventListener('abort', onStop); w.onmessage = w.onerror = null
+      if (drop) { w.terminate(); if (pyWorker === w) { pyWorker = null; pyReady = false } }
+      resolve(r)
+    }
+    const onStop = () => finish({ stopped: true }, true)
+    stop.addEventListener('abort', onStop)
     // Pyodide is downloaded the first time: give up if it hasn't arrived after LOAD_SECONDS.
-    let timer = pyReady ? null : setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ loadTimeout: true }) }, LOAD_SECONDS * 1000)
+    if (!pyReady) timer = setTimeout(() => finish({ loadTimeout: true }, true), LOAD_SECONDS * 1000)
     w.onmessage = ({ data }) => {
-      if (data.loaded) { clearTimeout(timer); pyReady = true; onLoaded(); timer = setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
+      if (data.loaded) { clearTimeout(timer); pyReady = true; onLoaded(); timer = setTimeout(() => finish({ timeout: true }, true), RUN_SECONDS * 1000); return }
       if ('fd' in data) { onOutput(data.fd, data.data); return }
-      if (data.loadError) { console.warn('Pyodide:', data.loadError); w.terminate(); pyWorker = null; finish(data); return }
+      if (data.loadError) { console.warn('Pyodide:', data.loadError); finish(data, true); return }
       finish(data)
     }
-    w.onerror = (e) => { e.preventDefault(); console.warn('Python worker:', e.message); w.terminate(); pyWorker = null; const loading = !pyReady; pyReady = false; finish(loading ? { loadError: e.message || 'the worker stopped' } : { crashed: true }) }
+    w.onerror = (e) => { e.preventDefault(); console.warn('Python worker:', e.message); finish(pyReady ? { crashed: true } : { loadError: e.message || 'the worker stopped' }, true) }
     w.postMessage({ code })
   })
 }
@@ -1256,16 +1323,18 @@ function pyTranscript(chunks, r) {
       const m = fd === 2 && loc.exec(t)
       if (m) {
         lastLine = +m[2]
-        L.push({ k: 'err', html: `${esc(m[1])}<button type="button" class="loc" data-line="${m[2]}" aria-label="Go to line ${m[2]}">${m[2]}</button>${esc(t.slice(m[0].length))}` })
+        L.push({ k: 'err', html: `${esc(m[1])}<button type="button" class="loc" data-line="${m[2]}" aria-label="${m[2]}, go to line ${m[2]}">${m[2]}</button>${esc(t.slice(m[0].length))}` })
       } else L.push({ k: fd === 2 ? 'err' : 'out', html: esc(t) })
     }
   }
   if (lastLine) marks.set(lastLine, 'error')
   if (!parts.length) L.push({ k: 'label', html: 'The program printed nothing.' })
-  if (r.crashed) L.push({ k: 'bad', html: 'Python stopped unexpectedly, before the program finished.' })
-  else if (r.timeout) L.push({ k: 'bad', html: `Stopped after ${RUN_SECONDS} seconds.` })
+  // Why a run didn't finish is a note for the status line, not part of the program's output.
+  let note = null
+  if (r.crashed) note = 'Python stopped unexpectedly, before the program finished.'
+  else if (r.timeout) note = `Stopped after ${RUN_SECONDS} s: the program was still running. The page stopped it.`
   else L.push({ k: r.exit ? 'bad' : 'ok', html: `Exited with code ${r.exit ?? 0}.` })
-  return { lines: L, marks }
+  return { lines: L, marks, note }
 }
 
 // ================================================================ page
@@ -1293,10 +1362,13 @@ function mountCmp(root) {
     return { lang, variants, cur: 0, busy: false }
   })
   const runnable = cols.filter((c) => c.lang !== 'en')
+  // "1. Functions and #eval" becomes "Functions and #eval", for the output regions' names.
+  const lesson = (root.closest('.lesson')?.querySelector('h2')?.textContent || '').replace(/^\d+\.\s*/, '').trim()
   if (cols.length === 3) root.classList.add('three')
   if (!root.style.getPropertyValue('--cols')) root.style.setProperty('--cols', cols.map((c) => c.lang === 'en' ? 'minmax(0,.8fr)' : 'minmax(0,1fr)').join(' '))
   const actions = el('div', 'actions')
-  const runAll = el('button', 'btn primary', runnable.length === 2 ? 'Run both' : 'Run')
+  const runAllText = runnable.length === 2 ? 'Run both' : 'Run'
+  const runAll = el('button', 'btn primary', runAllText)
   const reset = el('button', 'btn', 'Reset code')
   const where = runnable.length === 2 ? 'Python runs in your browser; Lean is checked on godbolt.org.' : 'Checked by Lean on godbolt.org.'
   actions.append(runAll, reset, el('span', 'note', where))
@@ -1338,7 +1410,7 @@ function mountCmp(root) {
     c.status = el('div', 'status'); c.status.setAttribute('role', 'status')
     col.append(c.status)
     c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite'); c.out.dataset.empty = PLACEHOLDER
-    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${info.label} output`)
+    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${info.label} output${lesson ? `, lesson: ${lesson}` : ''}`)
     c.out.addEventListener('click', (e) => { const b = e.target.closest('.loc'); if (b) c.editor.goto(+b.dataset.line) })
     // Once the code is edited, the line numbers in the output no longer point at the right lines.
     c.editor.wrap.addEventListener('input', () => { for (const b of c.out.querySelectorAll('.loc')) b.replaceWith(b.textContent) })
@@ -1356,51 +1428,80 @@ function mountCmp(root) {
   }
   function setBusy(c, v) {
     c.busy = v
-    c.run.textContent = v ? 'Running…' : 'Run'
-    // The accessible name starts with the visible text.
-    if (v) c.run.removeAttribute('aria-label'); else c.run.setAttribute('aria-label', c.label)
-    c.run.setAttribute('aria-disabled', String(v))
+    // While it runs, the Run button is a Stop button. The accessible name starts with the visible text.
+    c.run.textContent = v ? 'Stop' : 'Run'
+    c.run.setAttribute('aria-label', v ? 'Stop' : c.label)
     for (const b of c.segBtns || []) b.setAttribute('aria-disabled', String(v))
     const any = runnable.some((x) => x.busy)
-    runAll.setAttribute('aria-disabled', String(any)); reset.setAttribute('aria-disabled', String(any))
+    runAll.textContent = any ? 'Stop' : runAllText
+    if (any) runAll.setAttribute('aria-label', 'Stop'); else runAll.removeAttribute('aria-label')
+  }
+  // Stops the run in progress: the request is dropped, or the Python worker thrown away.
+  // A result that arrives later is ignored. `note` goes in the status line ('' for none).
+  function stopCol(c, note) {
+    if (!c.busy) return
+    c.ctl.abort(); c.ctl = null
+    c.out.innerHTML = ''; c.out.dataset.empty = note ? 'No output: the run was stopped.' : PLACEHOLDER
+    setStatus(c, note)
+    setBusy(c, false)
   }
   async function runCol(c) {
-    if (c.busy) return
+    if (c.busy) { stopCol(c, 'Stopped.'); return }
     const source = c.editor.value
+    const ctl = c.ctl = new AbortController()
+    const current = () => c.ctl === ctl
     setBusy(c, true)
     c.out.innerHTML = ''; c.out.dataset.empty = 'Waiting for the result…'
     c.editor.mark(new Map())
+    // After SLOW_SECONDS with no result, the status line says the page is still waiting.
+    let slow = null
+    const waiting = (text, still) => {
+      setStatus(c, text); clearTimeout(slow)
+      if (still) slow = setTimeout(() => { if (current()) setStatus(c, `${text}\n${still}`) }, SLOW_SECONDS * 1000)
+    }
     try {
       let t
       if (c.lang === 'lean') {
-        setStatus(c, `Sending the code to Compiler Explorer to check with ${LEAN.name}…`)
-        t = leanTranscript(await checkLean(source), source)
+        waiting(`Sending the code to Compiler Explorer to check with ${LEAN.name}…`, 'Still loading Lean’s result from Compiler Explorer (godbolt.org)…')
+        t = leanTranscript(await checkLean(source, ctl.signal), source)
       } else {
-        setStatus(c, pyReady ? 'Running…' : 'Loading Python (Pyodide) the first time…')
+        if (pyReady) waiting('Running…')
+        else waiting('Loading Python (Pyodide) the first time…', 'Still loading Python (Pyodide) from cdn.jsdelivr.net…')
         const chunks = []
-        const r = await queuedPython(source, (fd, data) => chunks.push({ fd, data }), () => setStatus(c, 'Running…'))
-        if (r.loadTimeout) throw new RunError(`Couldn’t load Python (Pyodide) from cdn.jsdelivr.net: no response after ${LOAD_SECONDS} s. Check your connection, then press Run again.`)
-        if (r.loadError) throw new RunError('Couldn’t load Python (Pyodide) from cdn.jsdelivr.net: the request failed. Check your connection, then press Run again.')
+        const r = await queuedPython(source, ctl.signal, (fd, data) => chunks.push({ fd, data }), () => { if (current()) waiting('Running…') })
+        if (r.stopped) throw new Stopped()
+        if (r.loadTimeout) throw new RunError(`Couldn’t load Python (Pyodide) from cdn.jsdelivr.net: no response after ${LOAD_SECONDS} s. ${AGAIN}`)
+        if (r.loadError) throw new RunError(`Couldn’t load Python (Pyodide) from cdn.jsdelivr.net: the request failed. ${AGAIN}`)
         t = pyTranscript(chunks, r)
       }
-      setStatus(c, '')
+      if (!current()) return
+      const notes = t.note ? [t.note] : []
       c.out.innerHTML = ''; c.out.dataset.empty = PLACEHOLDER
       if (c.editor.value !== source) {
         // Line numbers refer to the code as it was sent; don't pin them on edited code.
         t.lines.forEach((x) => { x.html = x.html.replace(/<button type="button" class="loc"[^>]*>(.*?)<\/button>/g, '$1') })
-        t.lines.push({ k: 'note', html: 'You edited the code while it ran, so line numbers refer to the code as it was sent. Run it again to mark the lines.' })
+        notes.push('You edited the code while it ran, so line numbers refer to the code as it was sent. Run it again to mark the lines.')
       } else c.editor.mark(t.marks)
+      setStatus(c, notes.join('\n'))
       appendLines(c, t.lines)
     } catch (e) {
+      if (e instanceof Stopped || !current()) return
       c.out.innerHTML = ''; c.out.dataset.empty = 'No output: nothing ran.'
       setStatus(c, e instanceof RunError ? e.message : `Something went wrong on this page (${e.message}), so there’s no result to show.`, true)
       if (!(e instanceof RunError)) console.warn(e)
-    } finally { setBusy(c, false) }
+    } finally {
+      clearTimeout(slow)
+      if (current()) { c.ctl = null; setBusy(c, false) }
+    }
   }
-  runAll.onclick = () => { if (!runnable.some((c) => c.busy)) runnable.forEach(runCol) }
+  // While anything runs, "Run both" is a Stop button for every column.
+  runAll.onclick = () => {
+    if (runnable.some((c) => c.busy)) runnable.forEach((c) => stopCol(c, 'Stopped.'))
+    else runnable.forEach(runCol)
+  }
   reset.onclick = () => {
-    if (runnable.some((c) => c.busy)) return
     for (const c of runnable) {
+      stopCol(c, '')
       for (const v of c.variants) v.text = v.code
       c.cur = 0; c.editor.set(c.variants[0].text)
       c.segBtns?.forEach((b, j) => b.setAttribute('aria-pressed', String(j === 0)))
