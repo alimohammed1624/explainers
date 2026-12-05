@@ -181,6 +181,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .col:first-child{border-top:0}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
@@ -1195,25 +1196,32 @@ function formatArgs(args) {
 // ================================================================ the network inside the page
 const STATUS_TEXT = { 100: 'Continue', 101: 'Switching Protocols', 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 206: 'Partial Content', 301: 'Moved Permanently', 302: 'Found', 303: 'See Other', 304: 'Not Modified', 307: 'Temporary Redirect', 308: 'Permanent Redirect', 400: 'Bad Request', 401: 'Unauthorized', 402: 'Payment Required', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 406: 'Not Acceptable', 408: 'Request Timeout', 409: 'Conflict', 410: 'Gone', 411: 'Length Required', 412: 'Precondition Failed', 413: 'Payload Too Large', 414: 'URI Too Long', 415: 'Unsupported Media Type', 418: "I'm a Teapot", 422: 'Unprocessable Entity', 428: 'Precondition Required', 429: 'Too Many Requests', 499: 'Client Closed Request', 500: 'Internal Server Error', 501: 'Not Implemented', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' }
 // The headers node's fetch (undici) sends, in the order it sends them.
-function undiciHeaders(host, userHeaders, { body, cache }) {
-  const list = [['host', host], ['connection', 'keep-alive'], ...userHeaders]
+const CONDITIONAL_HEADERS = ['if-modified-since', 'if-none-match', 'if-unmodified-since', 'if-match', 'if-range']
+function undiciHeaders(host, userHeaders, { method, body, cache }) {
+  // Node's fetch doesn't reuse the connection after a HEAD request.
+  const list = [['host', host], ['connection', method === 'HEAD' ? 'close' : 'keep-alive'], ...userHeaders]
   const has = (n) => list.some(([k]) => k.toLowerCase() === n)
   if (body != null && !has('content-type')) list.push(['content-type', 'text/plain;charset=UTF-8'])
   if (!has('accept')) list.push(['accept', '*/*'])
   if (!has('accept-language')) list.push(['accept-language', '*'])
   list.push(['sec-fetch-mode', 'cors'])
   if (!has('user-agent')) list.push(['user-agent', 'node'])
-  if (cache === 'no-store') { if (!has('pragma')) list.push(['pragma', 'no-cache']); if (!has('cache-control')) list.push(['cache-control', 'no-cache']) }
+  // A request that carries its own validator (If-None-Match and the like) is sent as no-store,
+  // so node adds no-cache to it. Express answers such a request in full, never with 304.
+  let mode = cache === undefined ? 'default' : String(cache)
+  if (mode === 'default' && CONDITIONAL_HEADERS.some(has)) mode = 'no-store'
+  if (mode === 'no-cache' && !has('cache-control')) list.push(['cache-control', 'max-age=0'])
+  if (mode === 'no-store' || mode === 'reload') { if (!has('pragma')) list.push(['pragma', 'no-cache']); if (!has('cache-control')) list.push(['cache-control', 'no-cache']) }
   if (!has('accept-encoding')) list.push(['accept-encoding', 'gzip, deflate'])
   if (body != null) list.push(['content-length', String(byteLength(body))])
   return list
 }
 // The head node's HTTP server writes: the headers the program set, then the ones node adds.
-function nodeResponseHead(status, headers, { chunked, length }) {
+function nodeResponseHead(status, headers, { chunked, length, close }) {
   const list = headers.slice()
   const has = (n) => list.some(([k]) => k.toLowerCase() === n)
   list.push(['Date', new Date().toUTCString()])
-  if (!has('connection')) list.push(['Connection', 'keep-alive'], ['Keep-Alive', 'timeout=5'])
+  if (!has('connection')) list.push(...(close ? [['Connection', 'close']] : [['Connection', 'keep-alive'], ['Keep-Alive', 'timeout=5']]))
   const noBody = status === 204 || status === 304 || status < 200
   if (!noBody && !has('content-length') && !has('transfer-encoding')) list.push(chunked ? ['Transfer-Encoding', 'chunked'] : ['Content-Length', String(length ?? 0)])
   return list
@@ -1368,6 +1376,12 @@ async function fetchOnPage(run, input, init) {
   for (const k of Object.keys(init)) if (!FETCH_INIT_KEYS.has(k)) throw new Note(`The fetch option "${k}" isn’t simulated on this page.`)
   const redirect = init.redirect === undefined ? 'follow' : String(init.redirect)
   if (!['follow', 'manual', 'error'].includes(redirect)) throw new TypeError(`undefined: ${redirect} is not an accepted type. Expected one of follow, manual, error.`)
+  // Node's fetch refuses these before it sends anything.
+  if (init.method !== undefined) {
+    const given = String(init.method)
+    if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(given)) throw new TypeError(`'${given}' is not a valid HTTP method.`)
+    if (['CONNECT', 'TRACE', 'TRACK'].includes(given.toUpperCase())) throw new TypeError(`'${given}' HTTP method is unsupported.`)
+  }
   let method = String(init.method ?? 'GET').toUpperCase(), body = init.body ?? null
   if (body != null && typeof body !== 'string') throw new Note('Only string request bodies are simulated on this page. Use JSON.stringify.')
   if (body != null && (method === 'GET' || method === 'HEAD')) throw new TypeError('Request with GET/HEAD method cannot have body.')
@@ -1409,7 +1423,7 @@ function fetchHop(run, url, { method, body, headers: userHeaders, cache, signal 
   const target = run.ports.get(port)
   if (!target) throw new Note(`Nothing in this program is listening on port ${port}. Node’s fetch would fail with ECONNREFUSED, which this page doesn’t simulate.`)
   const host = url.host
-  const headers = undiciHeaders(host, userHeaders, { body, cache })
+  const headers = undiciHeaders(host, userHeaders, { method, body, cache })
   const req = { method, target: url.pathname + url.search, headers, body }
   const item = run.wire.add({ type: 'h1', req, res: null })
   if (target.server.kind === 'grpc') return grpcFromHttp1(run, item)
@@ -1633,6 +1647,8 @@ function handleExpress(run, stack, reqInfo, sink) {
     headers: headersObj,
     get(name) { return headersObj[String(name).toLowerCase()] },
     header(name) { return headersObj[String(name).toLowerCase()] },
+    get fresh() { return expressFresh(req, res) },
+    get stale() { return !expressFresh(req, res) },
     on(ev, f) { if (ev !== 'close') throw new Note(`req.on("${ev}") isn’t simulated on this page.`); closeFns.push(f); return req },
     once(ev, f) { return req.on(ev, f) },
   }, 'req', run)
@@ -1717,10 +1733,29 @@ function handleExpress(run, stack, reqInfo, sink) {
   }
   next()
 }
+// Express's req.fresh: true when the copy the client already holds is still good. Only GET and
+// HEAD count, and only for a 2xx or 304 answer. A request that says no-cache is never fresh.
+function expressFresh(req, res) {
+  const status = res.statusCode
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false
+  if (!((status >= 200 && status < 300) || status === 304)) return false
+  const modifiedSince = req.headers['if-modified-since'], noneMatch = req.headers['if-none-match']
+  if (!modifiedSince && !noneMatch) return false
+  const cacheControl = req.headers['cache-control']
+  if (cacheControl && /(?:^|,)\s*?no-cache\s*?(?:,|$)/.test(cacheControl)) return false
+  if (noneMatch) {
+    if (noneMatch === '*') return true
+    const etag = res.get('ETag')
+    if (!etag) return false
+    return noneMatch.split(',').map((t) => t.replace(/^ +| +$/g, '')).some((t) => t === etag || t === 'W/' + etag || 'W/' + t === etag)
+  }
+  const lastModified = res.get('Last-Modified')
+  return !!lastModified && Date.parse(lastModified) <= Date.parse(modifiedSince)
+}
 function makeExpressRes(run, req, sink, closeFns) {
   const headers = new Map()
   let status = 200, started = false, finished = false, chunked = false
-  const startHead = (opts) => { started = true; sink.head(status, nodeResponseHead(status, [...headers.values()], opts), !!opts.chunked) }
+  const startHead = (opts) => { started = true; sink.head(status, nodeResponseHead(status, [...headers.values()], { ...opts, close: req.headers.connection === 'close' }), !!opts.chunked) }
   const ensureOpen = (what) => { if (finished) throw new Note(`${what} after the response ended: node raises ERR_STREAM_WRITE_AFTER_END, which this page doesn’t simulate.`) }
   const res = {
     get statusCode() { return status }, set statusCode(v) { status = v },
@@ -1766,8 +1801,10 @@ function makeExpressRes(run, req, sink, closeFns) {
         res.setHeader('Content-Length', byteLength(chunk))
         if (!res.get('ETag')) res.setHeader('ETag', weakEtag(chunk))
       }
+      // The client's copy is still good: answer 304 Not Modified, with no body.
+      if (expressFresh(req, res)) status = 304
       if (status === 204 || status === 304) { res.removeHeader('Content-Type'); res.removeHeader('Content-Length'); res.removeHeader('Transfer-Encoding'); chunk = '' }
-      return res.end(chunk)
+      return req.method === 'HEAD' ? res.end() : res.end(chunk)
     },
     sendStatus(code) {
       const text = STATUS_TEXT[code] ?? String(code)

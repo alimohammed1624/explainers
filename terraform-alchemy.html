@@ -172,6 +172,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
 .prose code,.takeaways code,.takeaways li code{overflow-wrap:anywhere}
+.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
@@ -1158,9 +1159,12 @@ function pyWorkerMain() {
     const g = py.globals.get('dict')()
     try {
       await py.runPythonAsync(PY_CLOUD, { globals: g })
+      g.set('__name__', '__main__')
       post({ t: 'busy' })
-      try { await py.runPythonAsync(m.code, { globals: g }); post({ t: 'done' }) }
-      catch (e) { post({ t: 'fail', ...pyFailure(e, m.code, m.file) }) }
+      // Push out a last line printed without a newline, so it stays in this run's transcript.
+      const flush = () => { try { py.runPython('import sys\nfor _n in ("stdout", "__stdout__", "stderr", "__stderr__"):\n    try: getattr(sys, _n).flush()\n    except BaseException: pass', { globals: py.globals.get('dict')() }) } catch {} }
+      try { await py.runPythonAsync(m.code, { globals: g }); flush(); post({ t: 'done' }) }
+      catch (e) { flush(); post({ t: 'fail', ...pyFailure(e, m.code, m.file) }) }
     } catch (e) { post({ t: 'fail', lines: [String(e?.message ?? e)] }) }
     finally { g.destroy() }
   }
@@ -1483,9 +1487,9 @@ function typeOfValue(v) {
   if (Array.isArray(v)) return { k: 'tuple', es: v.map(typeOfValue) }
   return { k: 'object', attrs: Object.fromEntries(Object.entries(v).map(([a, x]) => [a, typeOfValue(x)])) }
 }
-function friendly(t) {
-  if (typeof t === 'string') return t === 'dynamic' ? 'any type' : t
-  if (t.k === 'list' || t.k === 'set' || t.k === 'map') return `${t.k} of ${friendly(t.e)}`
+function friendly(t, dynamicName = 'any type') {
+  if (typeof t === 'string') return t === 'dynamic' ? dynamicName : t
+  if (t.k === 'list' || t.k === 'set' || t.k === 'map') return `${t.k} of ${friendly(t.e, dynamicName)}`
   return t.k
 }
 function canConvert(g, w) {
@@ -2368,7 +2372,10 @@ function tfLoadFiles(src) {
     for (const [k, ex] of Object.entries(b.attrs)) {
       if (!schema[k]) { providerDiags.push(new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...Object.keys(schema), 'alias'].filter((c) => !(c in b.attrs)))}`, ex.line, b.ctx)); continue }
       if (k === 'base_url') { note('a custom base_url isn’t simulated; this page always talks to its own simulated API.'); continue }
-      try { vals[k] = convert(evalExpr(ex, resolver(cfg, {})), 'string') }
+      try {
+        walkExpr(ex, (ref) => checkVariableIndex(ref, cfg, b.ctx), b.ctx)
+        vals[k] = convert(evalExpr(ex, resolver(cfg, {})), 'string')
+      }
       catch (e) {
         if (e instanceof ConvError) providerDiags.push(new TfDiag('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${e.message}.`, ex.line, b.ctx, { span: [ex.line, ex.endLine ?? ex.line] }))
         else if (e instanceof TfDiag) providerDiags.push(e)
@@ -2393,7 +2400,7 @@ function tfLoadFiles(src) {
         const s = nameSuggestion(a, Object.keys(declared.variable))
         throw new TfDiag('Reference to undeclared input variable', `An input variable with the name "${a}" has not been declared. ${s ? `Did you mean "${s}"?` : `This variable can be declared with a variable "${a}" {} block.`}`, ref.line, ctx)
       }
-      return
+      return checkVariableIndex(ref, cfg, ctx)
     }
     if (root === 'path' && (a === 'module' || a === 'root') && b === undefined) return
     if (root === 'path' && a === undefined) throw new PlaygroundNote('referring to "path" on its own isn’t simulated. Use path.module or path.root.')
@@ -2512,6 +2519,22 @@ function evalExpr(ex, resolve) {
       return out
     }
     case 'call': return callFileFunc(ex.name, ex.args.map((a) => evalExpr(a, resolve)), ex.line, resolve.files ?? loadingFiles)
+  }
+}
+// Validate against the declared type before evaluating a traversal. Sets and lists
+// both use arrays to store their elements, but only lists support numeric indexes.
+function checkVariableIndex(ref, cfg, ctx) {
+  if (ref.parts[0] !== 'var') return
+  let type = cfg.varTypes?.[ref.parts[1]]
+  let path = `var.${ref.parts[1]}`
+  for (const step of ref.parts.slice(2)) {
+    if (!type) return
+    if (isNum(step) && type.k === 'set') {
+      throw new TfDiag('Invalid index', "Elements of a set are identified only by their value and don't have any separate index or key to select with, so it's only possible to perform operations across all elements of the set.", ref.line, ctx, { values: [`${path} is a ${friendly(type, 'dynamic')}`] })
+    }
+    path += isNum(step) ? `[${step}]` : `.${step}`
+    if (isNum(step)) type = type.k === 'list' ? type.e : type.es?.[step]
+    else type = type.k === 'map' ? type.e : type.attrs?.[step]
   }
 }
 const resolver = (cfg, values) => Object.assign((ref) => {

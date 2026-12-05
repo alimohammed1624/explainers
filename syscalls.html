@@ -171,6 +171,7 @@ footer p{margin:0 0 12px}
   .col:first-child{border-top:0}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
@@ -2514,9 +2515,11 @@ function runPy(sim, src) {
       case 'index': {
         const o = evalE(e.e), ix = evalE(e.ix)
         if ((typeof o === 'string' || Array.isArray(o)) && typeof ix === 'number') {
-          const i = ix < 0 ? o.length + ix : ix
-          if (i < 0 || i >= o.length) throw new PyErr('IndexError', `${typeof o === 'string' ? 'string' : 'list'} index out of range`)
-          return typeof o === 'string' ? [...o][i] : o[i]
+          // A Python string is indexed by code point, not by UTF-16 unit: "😀a"[-1] is "a".
+          const seq = typeof o === 'string' ? Array.from(o) : o
+          const i = ix < 0 ? seq.length + ix : ix
+          if (i < 0 || i >= seq.length) throw new PyErr('IndexError', `${typeof o === 'string' ? 'string' : 'list'} index out of range`)
+          return seq[i]
         }
         nm('this kind of indexing isn\'t modelled.')
       }
@@ -3008,8 +3011,11 @@ function getCompiler() {
   return compilerWorker
 }
 const STILL = 15
-function compile(source, { onStart, onProgress, onLoaded, onStill }) {
+// Stop (run) skips a compile that is still waiting. Stop during the download throws the worker
+// away with its half-done download, so the next Run starts a fresh one at once.
+function compile(source, run, { onStart, onProgress, onLoaded, onStill }) {
   const job = queue.then(() => new Promise((res) => {
+    if (run.stopped) { res({ stopped: true }); return }
     onStart()
     const id = ++jobSeq
     const still = clangReady ? null : setTimeout(onStill, STILL * 1000)
@@ -3019,6 +3025,12 @@ function compile(source, { onStart, onProgress, onLoaded, onStill }) {
     j.arm = () => { clearTimeout(j.stall); if (!clangReady) j.stall = setTimeout(() => compilerFailed({ loadError: true, timedOut: true }), LOAD_STALL * 1000) }
     jobs.set(id, j)
     j.arm()
+    run.onStop(() => {
+      if (clangReady || jobs.get(id) !== j) return
+      clearTimeout(j.stall); jobs.delete(id)
+      compilerWorker?.terminate(); compilerWorker = null
+      resolve({ stopped: true })
+    })
     getCompiler().postMessage({ id, args: [...C_ARGS, 'main.c', '-o', 'main'], files: { 'main.c': source } })
   }))
   queue = job.catch(() => {})
@@ -3444,7 +3456,7 @@ function mountCmp(root) {
       const LOADING = 'Loading Clang, about 23 MB the first time'
       let still = false, pct = null
       const loadStatus = () => t.setStatus(still ? `Still loading Clang from ${new URL(CLANG).host}…${pct != null ? ` ${pct}%` : ''}` : pct != null ? `${LOADING}: ${pct}%` : `${LOADING}…`)
-      const res = await untilStopped(compile(code, {
+      const res = await untilStopped(compile(code, run, {
         onStart: live(() => (clangReady ? t.setStatus('Compiling…') : loadStatus())),
         onProgress: live((p) => { pct = p; if (p < 100) loadStatus(); else t.setStatus('Starting Clang…') }),
         onLoaded: live(() => t.setStatus('Compiling…')),
