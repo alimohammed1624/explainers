@@ -548,13 +548,13 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide on cdn.jsdelivr.net. Nothing is fetched from esm.sh until you point at or focus a lesson’s code; then Effect and the page’s JavaScript helpers start loading in the background. Pyodide is fetched the first time you run Python. TypeScript types are removed with sucrase before code runs, so they aren’t checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. Each program gets 10 seconds from when it starts; after that the page stops it, where real node, tsx and python would keep going. Stop ends a run sooner. JavaScript and Effect programs run in a background worker. Python runs on the page itself, so while a Python loop is busy the page can’t respond until the loop ends or reaches the limit. When the top-level code awaits something that nothing is left to finish, node exits with code 13 and prints a warning, and so does this page. Each pane shows the first 2,000 lines a program prints. Errors from inside Effect show its own frames through esm.sh’s source maps, as tsx does with Effect’s; frames from Node’s internals may differ.
+  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide on cdn.jsdelivr.net. Nothing is fetched from esm.sh until you point at or focus a lesson’s code; then Effect and the page’s JavaScript helpers start loading in the background. Pyodide is fetched the first time you run Python. TypeScript types are removed with sucrase before code runs, so they aren’t checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. Each program gets 10 seconds from when it starts; after that the page stops it, where real node, tsx and python would keep going. Stop ends a run sooner. JavaScript, Effect and Python programs run in background workers, so a program that never ends can’t freeze the page. After Stop or the time limit, the next Python run starts Python again, which takes a few seconds. When the top-level code awaits something that nothing is left to finish, node exits with code 13 and prints a warning, and so does this page. Each pane shows the first 2,000 lines a program prints. Errors from inside Effect show its own frames through esm.sh’s source maps, as tsx does with Effect’s; frames from Node’s internals may differ.
 </div></footer>
 
 <script type="module" id="runtime">
-// This one script runs twice: on the page, where it builds the lessons and runs Python, and in
-// background workers (made from this script's own text), where JavaScript and Effect programs
-// run. A program that never stops can then be ended without freezing the page.
+// This one script runs on the page, where it builds the lessons, and in background workers (made
+// from this script's own text), where JavaScript, Effect and Python programs run. A program that
+// never stops can then be ended without freezing the page.
 const IN_PAGE = typeof document !== 'undefined'
 // ================================================================ helpers
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
@@ -1953,31 +1953,13 @@ async function runEffect(code, con, fetch, extra, tag) {
 // ================================================================ Python (Pyodide)
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
 const PY_DIR = '/home/pyodide'   // Pyodide's home folder, where the script is said to live
-const pyCtx = { fetch: null, stopReason: () => null }
-let pyP = null, pyQ = Promise.resolve()
-function loadPy() {
-  return pyP ||= loading((async () => {
-    const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs')
-    const py = await loadPyodide({ indexURL: PYODIDE })
-    py.registerJsModule('_playground', {
-      stop_reason: () => pyCtx.stopReason(),
-      server_fetch: (url, signal) => pyCtx.fetch(url, { signal }).catch((e) => {
-        // The Python helper aborts only after asyncio has cancelled the await,
-        // so nobody is waiting for this rejection.
-        if (signal?.aborted) return new Promise(() => {})
-        throw e
-      }),
-    })
-    return py
-  })(), 'Python (Pyodide)', 'cdn.jsdelivr.net').catch((e) => { pyP = null; throw e })
-}
 // The page's helpers live in their own namespace. Only `fetch` is handed to the script, so a
 // script that forgets `import asyncio` fails with NameError just like it would with python3.
 const PY_SERVER = `
 import asyncio, json as _json, ast as _ast, linecache as _linecache, traceback as _traceback, inspect as _inspect, builtins as _builtins, copy as _copy, sys as _sys
 import pyodide.ffi as _ffi
 from js import AbortController as _AbortController
-from _playground import server_fetch as _server_fetch, stop_reason as _stop_reason
+from _playground import server_fetch as _server_fetch
 
 class _Response:
     def __init__(self, status, text):
@@ -2139,41 +2121,6 @@ def _user_only(te, filename, seen):
     for sub in getattr(te, "exceptions", None) or ():
         _user_only(sub, filename, seen)
 
-# Stopping a script: Python runs on the page's own thread, so a loop that never ends would freeze
-# the tab. sys.monitoring reports every jump back to the top of a loop in the script; every 200 of
-# them the page is asked whether the run should stop (Stop was pressed, or the time limit has
-# passed). A script that is waiting instead (on asyncio.sleep, a request…) is cancelled by the page
-# through _cancel_run. (Nothing is added to the script's own frames or tracebacks.)
-class _Stopped(BaseException):
-    pass
-_ticks = [0]
-_task = [None]
-def _cancel_run():
-    t = _task[0]
-    if t is not None and not t.done():
-        t.cancel()
-_MON = _sys.monitoring
-_TOOL = 5
-def _on_jump(code, offset, dest):
-    if code.co_filename != _script[0]:
-        return _MON.DISABLE
-    _ticks[0] += 1
-    if _ticks[0] >= 200:
-        _ticks[0] = 0
-        if _stop_reason():
-            raise _Stopped()
-def _guard_on():
-    _ticks[0] = 0
-    try:
-        _MON.use_tool_id(_TOOL, "playground")
-    except ValueError:
-        pass
-    _MON.register_callback(_TOOL, _MON.events.JUMP, _on_jump)
-    _MON.set_events(_TOOL, _MON.events.JUMP)
-def _guard_off():
-    _MON.set_events(_TOOL, 0)
-    _MON.register_callback(_TOOL, _MON.events.JUMP, None)
-
 # python3's standard library lives in a different folder than this Python's; tracebacks show the
 # usual Linux location. Pyodide's own helpers (its event loop, this page) are not shown.
 def _std_path(fn):
@@ -2200,8 +2147,6 @@ async def _run_script(src, filename, g):
         tree = _ast.parse(src, filename, "exec")
         tree = _ast.fix_missing_locations(_AwaitRun(*_run_names(tree)).visit(tree))
         code = compile(tree, filename, "exec", flags=_ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True)
-        _task[0] = asyncio.current_task()
-        _guard_on()
         below, f = 0, _sys._getframe()
         while f is not None:
             below += 1
@@ -2213,18 +2158,11 @@ async def _run_script(src, filename, g):
             if _inspect.iscoroutine(result):
                 await result
         finally:
-            _guard_off()
             _sys.setrecursionlimit(limit)
-    except _Stopped:
-        _flush_unawaited()
-        return ("stopped", _stop_reason())
     except SystemExit as e:
         _sys.stderr.write(_flush_unawaited())
         return ("exit", e.code)
     except BaseException as e:
-        if _stop_reason():
-            _flush_unawaited()
-            return ("stopped", _stop_reason())
         text = str(e)
         if _NOTE in text:
             _flush_unawaited()
@@ -2257,56 +2195,148 @@ function pythonError(e) {
   let last = i < 0 ? lines.at(-1) : type === 'ModuleNotFoundError' ? lines[i] : lines.slice(i).join('\n')
   return Object.assign(new Error(last), { pyLast: last })
 }
+// Python runs in a worker of its own, made from this script, so a script that never stops can't
+// freeze the page. The worker loads Pyodide once and is reused after a run that ends by itself.
+// Stop, Reset code or the time limit end the worker instead; the next run starts a fresh one,
+// which loads Pyodide again (usually from the browser's cache).
+const PY_THING = 'Python (Pyodide)', PY_HOST = 'cdn.jsdelivr.net'
+let pyW = null, pyQ = Promise.resolve()
+function pyWorker() {
+  if (pyW) return pyW
+  workerURL ||= URL.createObjectURL(new Blob([document.getElementById('runtime').textContent], { type: 'text/javascript' }))
+  const w = new Worker(workerURL, { type: 'module', name: 'python' })
+  const h = { w, loaded: false, slow: null, onSlow: null }
+  h.ready = new Promise((resolve, reject) => {
+    w.onmessage = ({ data: m }) => {
+      if (m.t === 'slow') { h.slow = m.text; h.onSlow?.() }
+      else if (m.t === 'loaded') resolve()
+      else if (m.t === 'loadfail') reject(new LoadError(m.thing, m.host, m.why))
+    }
+    w.onerror = (ev) => { ev.preventDefault(); reject(new LoadError(PY_THING, PY_HOST, 'the request failed')) }
+  })
+  h.ready.then(() => { h.loaded = true; h.slow = null }, () => { w.terminate(); if (pyW === h) pyW = null })
+  return (pyW = h)
+}
 // `run` is the column's run (see runCol): once run.stopped is set, nothing more is printed, and
-// run.abort() cancels the script. The time limit counts from setup(), when the script starts.
+// run.abort() ends the script. setup() is called when the script starts and returns the column's
+// recorder, whose fetch answers the script's requests. The time limit counts from then.
 function runPython(code, file, con, setup, status, run) {
-  const job = pyQ.then(async () => {
-    if (run.stopped) return
-    const st = makeStatus((t) => { if (!run.stopped) status(t) })
-    onSlowLoads = st.refresh
-    if (!pyP) st.set('Starting Python in your browser. The first run takes a few seconds.')
-    let py
-    try { py = await loadPy() } finally { st.set(null); onSlowLoads = null }
-    if (run.stopped) return
-    const live = (f) => (s) => { if (!run.stopped) f(s) }
-    py.setStdout({ batched: live((s) => con.log(s)) })
-    py.setStderr({ batched: live((s) => con.err(s)) })
+  const job = pyQ.then(() => new Promise((resolve, reject) => {
+    if (run.stopped) return resolve()
+    const h = pyWorker()
+    let over = false, posted = false, rec = null, limit = null
+    const live = new Map()   // the script's requests still waiting: id -> AbortController
+    const starting = h.loaded ? null : 'Starting Python in your browser. The first run takes a few seconds.'
+    const loadStatus = (on) => { if (!run.stopped) status(on ? h.slow ?? starting : null) }
+    // A run stopped once its script was sent takes the worker with it. Its requests end as they
+    // would if python3 were interrupted: asyncio cancels them.
+    const end = (then, kill) => {
+      if (over) return
+      over = true; clearTimeout(limit); run.abort = null; h.onSlow = null
+      if (kill) {
+        h.w.terminate(); if (pyW === h) pyW = null
+        for (const c of live.values()) c.abort()
+        live.clear()
+      }
+      if (rec) rec.finish()
+      then()
+    }
+    run.abort = () => end(resolve, posted)
+    h.onSlow = () => loadStatus(true)
+    if (!h.loaded) loadStatus(true)
+    h.ready.then(() => {
+      loadStatus(false)
+      if (over) return
+      h.w.onmessage = ({ data: m }) => {
+        if (over) return
+        if (m.t === 'start') {
+          rec = setup()
+          limit = setTimeout(() => run.stop('limit'), RUN_LIMIT_MS)
+        } else if (m.t === 'out') { if (!run.stopped) con[m.kind](m.text) }
+        else if (m.t === 'fetch') {
+          const ctrl = new AbortController()
+          live.set(m.id, ctrl)
+          rec.fetch(m.url, { signal: ctrl.signal })
+            .then(async (res) => ({ status: res.status, text: await res.text() }))
+            .then((r) => { live.delete(m.id); h.w.postMessage({ t: 'fetched', id: m.id, ...r }) }, (e) => {
+              live.delete(m.id)
+              // Python aborts a request only after asyncio has cancelled the await, so nobody is
+              // waiting for this rejection.
+              if (!ctrl.signal.aborted) h.w.postMessage({ t: 'fetchfail', id: m.id, name: String(e?.name ?? 'Error'), message: String(e?.message ?? e) })
+            })
+        } else if (m.t === 'abort') live.get(m.id)?.abort()
+        else if (m.t === 'pyerror') end(() => reject(pythonError(m)), false)
+        else if (m.t === 'result') end(() => {
+          if (run.stopped) return resolve()
+          // What python3 prints: the traceback for an uncaught exception; for sys.exit, nothing for
+          // an integer code or None, else the message.
+          if (m.kind === 'error') return reject(Object.assign(new Error(m.value), { pyText: m.value }))
+          if (m.kind === 'note') return reject(new PlaygroundNote(m.value))
+          if (m.kind === 'exit' && m.value != null) con.err(m.value)
+          resolve()
+        }, false)
+      }
+      // Errors the worker reports while a script runs are Python's own business; a worker that
+      // stops answering is ended by the time limit.
+      h.w.onerror = (ev) => { ev.preventDefault() }
+      h.w.postMessage({ t: 'run', code, file })
+      posted = true
+    }, (e) => end(() => reject(e), false))
+  }))
+  pyQ = job.catch(() => {})
+  return job
+}
+// Inside the Python worker. The script's fetch goes to the page, which answers from the column's
+// fake server and draws its timeline; Python's fetch is async, so the script simply awaits it.
+function pyWorkerMain() {
+  const post = (m) => self.postMessage(m)
+  const calls = new Map()
+  let lastCall = 0
+  onSlowLoads = () => post({ t: 'slow', text: slowText() })
+  const ready = loading((async () => {
+    const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs')
+    const py = await loadPyodide({ indexURL: PYODIDE })
+    py.registerJsModule('_playground', {
+      server_fetch: (url, signal) => new Promise((resolve, reject) => {
+        const id = ++lastCall
+        calls.set(id, { resolve, reject })
+        signal.addEventListener('abort', () => { calls.delete(id); post({ t: 'abort', id }) }, { once: true })
+        post({ t: 'fetch', id, url: String(url) })
+      }),
+    })
+    return py
+  })(), PY_THING, PY_HOST)
+  ready.then(() => post({ t: 'loaded' }), (e) => post({ t: 'loadfail', thing: e.thing, host: e.host, why: e.why }))
+  self.onmessage = async ({ data: m }) => {
+    if (m.t === 'fetched' || m.t === 'fetchfail') {
+      const c = calls.get(m.id)
+      calls.delete(m.id)
+      if (m.t === 'fetched') c?.resolve({ status: m.status, text: () => Promise.resolve(m.text) })
+      else c?.reject(Object.assign(new Error(m.message), { name: m.name }))
+      return
+    }
+    if (m.t !== 'run') return
+    const py = await ready
+    py.setStdout({ batched: (text) => post({ t: 'out', kind: 'log', text }) })
+    py.setStderr({ batched: (text) => post({ t: 'out', kind: 'err', text }) })
     const helpers = py.globals.get('dict')()
     const g = py.globals.get('dict')()
-    const filename = `${PY_DIR}/${file}`
-    const cleanup = setup?.()
-    const t0 = performance.now()
-    pyCtx.stopReason = () => run.stopped ?? (performance.now() - t0 > RUN_LIMIT_MS ? 'limit' : null)
-    const limit = setTimeout(() => run.stop('limit'), RUN_LIMIT_MS)
-    let cancel = null
+    const filename = `${PY_DIR}/${m.file}`
+    post({ t: 'start' })
     try {
       await py.runPythonAsync(PY_SERVER, { globals: helpers, filename: '<playground>' })
       g.set('__name__', '__main__'); g.set('__file__', filename)
       g.set('__builtins__', helpers.get('_builtins')); g.set('fetch', helpers.get('fetch'))
-      helpers.set('_src', code); helpers.set('_file', filename); helpers.set('_g', g)
-      cancel = helpers.get('_cancel_run')
-      run.abort = () => { try { cancel?.() } catch {} }
-      if (run.stopped) return
-      let result
-      try {
-        await py.runPythonAsync('_result = await _run_script(_src, _file, _g)', { globals: helpers })
-        const r = helpers.get('_result'); result = r.toJs(); r.destroy?.()
-      } catch (e) { throw pythonError(e) }
-      const [kind, value] = result
-      if (kind === 'stopped') throw new RunStopped(value ?? 'limit')
-      if (run.stopped) return
-      // What python3 prints: the traceback for an uncaught exception; for sys.exit, nothing for
-      // an integer code or None, else the message.
-      if (kind === 'error') throw Object.assign(new Error(value), { pyText: value })
-      if (kind === 'note') throw new PlaygroundNote(value)
-      if (kind === 'exit' && value != null && typeof value !== 'number' && typeof value !== 'boolean') con.err(String(value))
-    } finally {
-      clearTimeout(limit); run.abort = null; pyCtx.stopReason = () => null
-      cleanup?.(); cancel?.destroy(); g.destroy(); helpers.destroy()
-    }
-  })
-  pyQ = job.catch(() => {})
-  return job
+      helpers.set('_src', m.code); helpers.set('_file', filename); helpers.set('_g', g)
+      await py.runPythonAsync('_result = await _run_script(_src, _file, _g)', { globals: helpers })
+      const r = helpers.get('_result'), [kind, value] = r.toJs()
+      const text = kind === 'exit' ? (value != null && typeof value !== 'number' && typeof value !== 'boolean' ? String(value) : null) : value ?? null
+      r.destroy?.()
+      post({ t: 'result', kind, value: text })
+    } catch (e) {
+      post({ t: 'pyerror', type: e?.type, message: String(e?.message ?? e) })
+    } finally { g.destroy(); helpers.destroy() }
+  }
 }
 
 // ================================================================ running a program
@@ -2428,8 +2458,8 @@ function runInWorker(job, on, run) {
     const timer = setInterval(() => {
       const now = performance.now(), late = now - tick > 1000
       tick = now
-      // If the page itself was busy (running Python, say), messages the worker sent meanwhile are
-      // read before anything is decided.
+      // If the page itself was busy, messages the worker sent meanwhile are read before anything
+      // is decided.
       if (late) return
       // Before the program starts, the worker is loading. One that stops answering for longer than
       // any download may take is stuck.
@@ -2612,11 +2642,7 @@ function mountCmp(root) {
         renderTimelines()
         return c.rec
       }
-      const entry = { api: realConsole }
-      activeRuns.add(entry)
-      try { await runPython(code, c.file, con, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() }, (t) => c.notes.status(t), run) }
-      finally { activeRuns.delete(entry) }
-      return
+      return runPython(code, c.file, con, startRec, (t) => c.notes.status(t), run)
     }
     draws(100)   // the worker gets the first 100 draws, which the other columns use too
     const on = {
@@ -2675,7 +2701,8 @@ function mountCmp(root) {
 
 if (IN_PAGE) {
   $$('.cmp').forEach(mountCmp)
-} else {
+} else if (self.name === 'python') pyWorkerMain()
+else {
   // ---------------------------------------------------------------- inside a worker
   let mode = 'fast'
   self.onmessage = async ({ data: m }) => {
