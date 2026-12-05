@@ -1483,9 +1483,9 @@ function typeOfValue(v) {
   if (Array.isArray(v)) return { k: 'tuple', es: v.map(typeOfValue) }
   return { k: 'object', attrs: Object.fromEntries(Object.entries(v).map(([a, x]) => [a, typeOfValue(x)])) }
 }
-function friendly(t) {
-  if (typeof t === 'string') return t === 'dynamic' ? 'any type' : t
-  if (t.k === 'list' || t.k === 'set' || t.k === 'map') return `${t.k} of ${friendly(t.e)}`
+function friendly(t, dynamicName = 'any type') {
+  if (typeof t === 'string') return t === 'dynamic' ? dynamicName : t
+  if (t.k === 'list' || t.k === 'set' || t.k === 'map') return `${t.k} of ${friendly(t.e, dynamicName)}`
   return t.k
 }
 function canConvert(g, w) {
@@ -2368,7 +2368,10 @@ function tfLoadFiles(src) {
     for (const [k, ex] of Object.entries(b.attrs)) {
       if (!schema[k]) { providerDiags.push(new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...Object.keys(schema), 'alias'].filter((c) => !(c in b.attrs)))}`, ex.line, b.ctx)); continue }
       if (k === 'base_url') { note('a custom base_url isn’t simulated; this page always talks to its own simulated API.'); continue }
-      try { vals[k] = convert(evalExpr(ex, resolver(cfg, {})), 'string') }
+      try {
+        walkExpr(ex, (ref) => checkVariableIndex(ref, cfg, b.ctx), b.ctx)
+        vals[k] = convert(evalExpr(ex, resolver(cfg, {})), 'string')
+      }
       catch (e) {
         if (e instanceof ConvError) providerDiags.push(new TfDiag('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${e.message}.`, ex.line, b.ctx, { span: [ex.line, ex.endLine ?? ex.line] }))
         else if (e instanceof TfDiag) providerDiags.push(e)
@@ -2393,7 +2396,7 @@ function tfLoadFiles(src) {
         const s = nameSuggestion(a, Object.keys(declared.variable))
         throw new TfDiag('Reference to undeclared input variable', `An input variable with the name "${a}" has not been declared. ${s ? `Did you mean "${s}"?` : `This variable can be declared with a variable "${a}" {} block.`}`, ref.line, ctx)
       }
-      return
+      return checkVariableIndex(ref, cfg, ctx)
     }
     if (root === 'path' && (a === 'module' || a === 'root') && b === undefined) return
     if (root === 'path' && a === undefined) throw new PlaygroundNote('referring to "path" on its own isn’t simulated. Use path.module or path.root.')
@@ -2512,6 +2515,22 @@ function evalExpr(ex, resolve) {
       return out
     }
     case 'call': return callFileFunc(ex.name, ex.args.map((a) => evalExpr(a, resolve)), ex.line, resolve.files ?? loadingFiles)
+  }
+}
+// Validate against the declared type before evaluating a traversal. Sets and lists
+// both use arrays to store their elements, but only lists support numeric indexes.
+function checkVariableIndex(ref, cfg, ctx) {
+  if (ref.parts[0] !== 'var') return
+  let type = cfg.varTypes?.[ref.parts[1]]
+  let path = `var.${ref.parts[1]}`
+  for (const step of ref.parts.slice(2)) {
+    if (!type) return
+    if (isNum(step) && type.k === 'set') {
+      throw new TfDiag('Invalid index', "Elements of a set are identified only by their value and don't have any separate index or key to select with, so it's only possible to perform operations across all elements of the set.", ref.line, ctx, { values: [`${path} is a ${friendly(type, 'dynamic')}`] })
+    }
+    path += isNum(step) ? `[${step}]` : `.${step}`
+    if (isNum(step)) type = type.k === 'list' ? type.e : type.es?.[step]
+    else type = type.k === 'map' ? type.e : type.attrs?.[step]
   }
 }
 const resolver = (cfg, values) => Object.assign((ref) => {

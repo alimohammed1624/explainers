@@ -2001,8 +2001,10 @@ class Git {
     const worktree = (keys) => Object.fromEntries(keys.map((p) => [p, this.files[p]]).filter(([, v]) => v !== undefined))
     let from, to
     if (ids.length === 2) { from = this.tree(ids[0]); to = this.tree(ids[1]) }
-    else if (ids.length === 1) { from = this.tree(ids[0]); to = a.staged ? this.index : worktree([...new Set([...Object.keys(this.index), ...Object.keys(from)])]) }
-    else { from = a.staged ? this.tree(this.headId) : this.index; to = a.staged ? this.index : worktree(Object.keys(this.index)) }
+    else {
+      from = ids.length ? this.tree(ids[0]) : a.staged ? this.tree(this.headId) : this.index
+      to = a.staged ? this.index : worktree(Object.keys(this.index))
+    }
     const plain = !ids.length && !a.staged
     const paths2 = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().filter((p) => from[p] !== to[p] && pick(p) && !(plain && this.unmerged.has(p)))
     if (plain && this.unmerged.size) for (const p of [...this.unmerged].filter(pick)) o.note(`Playground: ${p} has a conflict. Real git shows a combined diff here; cat the file to see the markers.`)
@@ -2056,7 +2058,6 @@ class Git {
     if (a.hard) {
       const untracked = Object.fromEntries(Object.entries(this.files).filter(([p]) => !(p in oldIndex) && !(p in T) && !this.unmerged.has(p)))
       this.index = { ...T }; this.files = { ...T, ...untracked }; this.unmerged.clear()
-      if (this.rebase) this.rebase = null
       o.out(`HEAD is now at ${this.short(t)} ${this.c(t).subj}`)
     } else if (!a.soft) {
       this.index = { ...T }; this.unmerged.clear()

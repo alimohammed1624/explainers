@@ -1647,15 +1647,15 @@ class Cluster {
     if (pods.length < rs.replicas) {
       for (let k = pods.length; k < rs.replicas; k++) {
         let name; do name = `${rs.name}-${this.rand5()}`; while (this.objs.Pod.has(name))
-        this.createPod(name, rs.template.spec, { ...rs.template.metadata?.labels, 'pod-template-hash': rs.hash }, rs.name)
+        this.createPod(name, rs.template.spec, { ...rs.template.metadata?.labels, 'pod-template-hash': rs.hash }, rs.name, rs.template.metadata?.annotations)
       }
     } else if (pods.length > rs.replicas) {
       const order = pods.sort((a, b) => (this.podReady(a) - this.podReady(b)) || (b.created - a.created))
       for (const p of order.slice(0, pods.length - rs.replicas)) this.deletePod(p)
     }
   }
-  createPod(name, spec, labels, owner) {
-    const p = { kind: 'Pod', name, spec: clone(spec), labels: labels || {}, owner, ...this.newIdentity(), ip: null, deleting: null,
+  createPod(name, spec, labels, owner, annotations) {
+    const p = { kind: 'Pod', name, spec: clone(spec), labels: labels || {}, annotations: clone(annotations) || {}, owner, ...this.newIdentity(), ip: null, deleting: null,
       pullPolicies: spec.containers.map((x) => x.imagePullPolicy || defaultPullPolicy(x.image)),
       ct: { state: 'creating', reason: 'ContainerCreating', restarts: 0, started: null, lastFinished: null, crashes: 0, image: spec.containers[0].image } }
     this.objs.Pod.set(name, p)
@@ -2504,6 +2504,7 @@ function objectJson(c, kind, obj) {
     name: obj.name, namespace: 'default', uid: obj.uid, resourceVersion: obj.resourceVersion,
     creationTimestamp: kubeTimestamp(obj.created),
     ...(obj.labels && Object.keys(obj.labels).length ? { labels: obj.labels } : {}),
+    ...(obj.annotations && Object.keys(obj.annotations).length ? { annotations: obj.annotations } : {}),
   }
   if (kind === 'Pod') return { apiVersion: 'v1', kind, metadata: meta, spec: obj.spec, status: { phase: c.podStatus(obj) === 'Running' ? 'Running' : 'Pending', podIP: obj.ip ?? undefined } }
   if (kind === 'Deployment') { const s = c.depStatus(obj); return { apiVersion: 'apps/v1', kind, metadata: meta, spec: { ...obj.spec, replicas: obj.spec.replicas ?? 1 }, status: { replicas: s.replicas, updatedReplicas: s.updated, readyReplicas: s.ready || undefined, availableReplicas: s.available || undefined } } }
@@ -2785,13 +2786,12 @@ function specOf(kind, doc) {
   return { spec: clone(doc.spec) }
 }
 function createObject(c, kind, name, doc) {
-  const annotations = clone(doc.metadata?.annotations) || {}
   if (kind === 'Pod') {
-    const p = c.createPod(name, doc.spec, doc.metadata?.labels || {}, null)
-    p.applied = doc; p.annotations = annotations
+    const p = c.createPod(name, doc.spec, doc.metadata?.labels, null, doc.metadata?.annotations)
+    p.applied = doc
     return
   }
-  const base = { kind, name, labels: clone(doc.metadata?.labels) || {}, annotations, ...c.newIdentity(), applied: doc }
+  const base = { kind, name, labels: clone(doc.metadata?.labels) || {}, annotations: clone(doc.metadata?.annotations) || {}, ...c.newIdentity(), applied: doc }
   if (kind === 'Deployment') { const d = { ...base, spec: clone(doc.spec) }; d.spec.replicas ??= 1; d.spec.template.metadata ??= {}; c.objs.Deployment.set(name, d); c.syncDeployment(d); return }
   if (kind === 'Service') {
     const s = { ...base, spec: clone(doc.spec), clusterIP: `10.96.${Math.floor(c.w.rand() * 254) + 1}.${Math.floor(c.w.rand() * 254) + 1}`, sliceName: `${name}-${c.rand5()}` }

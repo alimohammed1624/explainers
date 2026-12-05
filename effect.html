@@ -2329,6 +2329,13 @@ function pyWorkerMain() {
     const helpers = py.globals.get('dict')()
     const g = py.globals.get('dict')()
     const filename = `${PY_DIR}/${m.file}`
+    // Text printed without a newline is still waiting: in Python's own buffer, then in the
+    // stream's. python3 writes it out when the script ends, stdout first, so the run does too.
+    // Otherwise it would turn up at the start of the next run's output.
+    const flushOutput = () => {
+      try { py.runPython('import sys\nfor _n in ("stdout", "__stdout__", "stderr", "__stderr__"):\n    try: getattr(sys, _n).flush()\n    except BaseException: pass\ndel _n', { globals: py.globals.get('dict')() }) } catch {}
+      for (const fd of [1, 2]) { try { const s = py.FS.getStream(fd); s?.stream_ops?.fsync?.(s) } catch {} }
+    }
     post({ t: 'start' })
     try {
       await py.runPythonAsync(PY_SERVER, { globals: helpers, filename: '<playground>' })
@@ -2339,8 +2346,10 @@ function pyWorkerMain() {
       const r = helpers.get('_result'), [kind, value] = r.toJs()
       const text = kind === 'exit' ? (value != null && typeof value !== 'number' && typeof value !== 'boolean' ? String(value) : null) : value ?? null
       r.destroy?.()
+      flushOutput()
       post({ t: 'result', kind, value: text })
     } catch (e) {
+      flushOutput()
       post({ t: 'pyerror', type: e?.type, message: String(e?.message ?? e) })
     } finally { g.destroy(); helpers.destroy() }
   }

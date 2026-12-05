@@ -1116,6 +1116,8 @@ function getCompiler() {
 }
 // One compile at a time; the others wait their turn.
 // A stopped compile that hasn't started is skipped; one that has started finishes, but nobody waits for it.
+// Stop during the download throws the worker away with its half-done download, so the next Run
+// starts a fresh one at once.
 function compile(lang, source, signal, { onStart, onProgress, onSlow }) {
   const { file, args } = TOOL[lang]
   const epoch = failEpoch
@@ -1130,11 +1132,18 @@ function compile(lang, source, signal, { onStart, onProgress, onSlow }) {
       slow = setTimeout(onSlow, SLOW_SECONDS * 1000)
       limit = setTimeout(() => compilerFailed({ loadError: `no response after ${LOAD_SECONDS} s` }), LOAD_SECONDS * 1000)
     }
-    jobs.set(id, {
+    const j = {
       resolve: (r) => { stopTimers(); resolve(r) },
       onProgress,
       onLoaded: stopTimers,
-    })
+    }
+    jobs.set(id, j)
+    signal.addEventListener('abort', () => {
+      if (clangReady || jobs.get(id) !== j) return
+      jobs.delete(id)
+      compilerWorker?.terminate(); compilerWorker = null
+      j.resolve({ aborted: true })
+    }, { once: true })
     getCompiler().postMessage({ id, args: [...args, file, '-o', 'main'], files: { [file]: source } })
   }))
   queue = job.catch(() => {})
@@ -1272,11 +1281,12 @@ function trapText(r) {
 
 // ================================================================ lesson grids
 // While a run is in progress its button reads "Stop"; pressing it again stops the run.
+// Its accessible name says which run it stops, so no two Stop buttons share a name.
 const setRunning = (btn, running) => {
   if (running) {
     btn.dataset.idleText = btn.textContent
     btn.dataset.idleLabel = btn.getAttribute('aria-label') || ''
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop')
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || 'Stop')
   } else if ('idleText' in btn.dataset) {
     btn.textContent = btn.dataset.idleText
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -1299,6 +1309,8 @@ function mountCmp(root) {
   const lesson = root.closest('.lesson')
   const lessonId = lesson?.id || `cmp${$$('.cmp').indexOf(root)}`
   const title = lesson?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '') || ''
+  const inLesson = title ? `, lesson: ${title}` : ''
+  runAll.dataset.stopLabel = `Stop all${inLesson}`
   for (const c of cols) {
     const label = LABEL[c.lang], col = el('div', 'col')
     col.id = `${lessonId}-${c.lang}`; col.tabIndex = -1
@@ -1307,6 +1319,7 @@ function mountCmp(root) {
     head.append(el('span', 'name', esc(label)), el('span', 'file', esc(TOOL[c.lang].file)))
     c.runBtn = el('button', 'run', 'Run')
     c.runBtn.setAttribute('aria-label', `Run ${label}`)
+    c.runBtn.dataset.stopLabel = `Stop ${label}${inLesson}`
     c.runBtn.onclick = () => { if (c.ctl) stopCol(c, true); else runCol(c) }
     head.append(c.runBtn)
     c.editor = makeEditor(c.original, () => runCol(c))
