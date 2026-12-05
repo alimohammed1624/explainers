@@ -13,12 +13,12 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#687180; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --py:#3572a5; --lean:#0f7b6c; --en:#8a6d3b;
   --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328;
   --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
-  --hl-com:#6e7781; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
+  --hl-com:#636c76; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -90,8 +90,8 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
-.cmp{display:grid;grid-template-columns:var(--cols,repeat(2,minmax(0,1fr)));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.cmp{display:grid;grid-template-columns:var(--cols,repeat(2,minmax(0,1fr)));grid-template-rows:repeat(5,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 5;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
 .col:first-child{border-left:0}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c)}
@@ -122,7 +122,11 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-key)} .t-num,.t-lit{color:var(--hl-num)}
 .t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)} .t-pre{color:var(--hl-pre)}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:560px;overflow:auto}
-.out:empty:before{content:"Output appears here. Nothing runs until you press Run.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.out:empty:before{content:attr(data-empty);display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+/* run status (sending, loading, network trouble): kept apart from the program's output */
+.status{border-top:1px solid var(--rule);padding:6px 16px;font:13.5px/1.5 var(--sans);color:var(--muted)}
+.status:empty{border-top:0;padding:0}
+.status.bad{color:var(--bad)}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
 /* messages keep their columns: they scroll sideways */
 .ln-out,.ln-err,.ln-msg{white-space:pre;overflow-wrap:normal;width:max-content;min-width:100%}
@@ -143,7 +147,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-fold div{white-space:pre;color:var(--muted)}
 
 /* plain-English panels: read only */
-.words{grid-row:span 2;padding:12px 18px 16px;font-size:15.5px;line-height:1.6;background:var(--paper);border-top:1px solid var(--rule)}
+.words{grid-row:span 3;padding:12px 18px 16px;font-size:15.5px;line-height:1.6;background:var(--paper);border-top:1px solid var(--rule)}
 .words p{margin:0 0 10px}
 .words p:last-child{margin-bottom:0}
 .words .claim{font-style:italic}
@@ -198,6 +202,10 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+@media (forced-colors:active){
+  :focus-visible,.editor:focus-within{outline:2px solid Highlight;outline-offset:2px}
+  .editor:focus-within{outline-offset:-2px}
+}
 </style>
 </head>
 <body>
@@ -925,7 +933,7 @@ main:focus{outline:none}
 
 <footer><div class="wrap prose">
   <p>Lean code is sent to <a href="https://godbolt.org">Compiler Explorer</a> when you press Run, and nothing else is sent. It's checked by Lean 4.29.1 (compiler ID <code>lean_4_29_1</code>), which runs <code>lean</code> on the file. Compiler Explorer can't run Lean programs, so <code>main</code> only runs through <code>#eval main</code>. Only Lean's own library is there, not Mathlib. Results of <code>#eval</code>, <code>#check</code> and <code>trace_state</code> are plain lines, and errors and warnings start with a position. Lean prints them in file order with nothing between them, so the lines after an error are part of it until the next <code>#eval</code> result; a gap in the file isn't shown. Compiler Explorer names the file <code>&lt;source&gt;</code>; this page shows it as <code>Main.lean</code>. Line numbers match the editor; columns count from 0, as Lean prints them. Compiler Explorer may return a saved result if the same code ran recently. If the service can't be reached, is busy or is rate-limiting, the page says so and shows no output.</p>
-  <p>Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run. It runs in a Web Worker and is stopped after 10 seconds. The Python output was checked against CPython; the mypy message in section 2 is from mypy, which doesn't run on this page.</p>
+  <p>Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; if it hasn't arrived after 90 seconds, the page stops waiting and says so. It runs in a Web Worker and is stopped after 10 seconds. The Python output was checked against CPython; the mypy message in section 2 is from mypy, which doesn't run on this page.</p>
 </div></footer>
 
 <script type="module">
@@ -934,6 +942,7 @@ const LEAN = { id: 'lean_4_29_1', name: 'Lean 4.29.1' }
 const API = 'https://godbolt.org/api/compiler/'
 const TIMEOUT_MS = 60000
 const RUN_SECONDS = 10
+const LOAD_SECONDS = 90
 const FOLD_MAX = 40
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
 const PY_DIR = '/home/pyodide'
@@ -1073,41 +1082,55 @@ async function checkLean(source) {
         signal: ctrl.signal,
       })
     } catch (e) {
-      if (ctrl.signal.aborted) throw new RunError(`No answer from Compiler Explorer after ${TIMEOUT_MS / 1000} seconds, so the request was cancelled. There's no result to show. Try again in a little while.`)
-      throw new RunError('Couldn\'t reach godbolt.org: you may be offline, or something is blocking the request. Nothing was checked, so there\'s no output to show.')
+      if (ctrl.signal.aborted) throw new RunError(`Couldn’t load Lean’s result from godbolt.org: no response after ${TIMEOUT_MS / 1000} s. Check your connection, then press Run again.`)
+      throw new RunError('Couldn’t load Lean’s result from godbolt.org: the request failed. Check your connection, then press Run again.')
     }
     if (res.status === 429) {
       const after = res.headers.get('Retry-After')
-      throw new RunError(`Compiler Explorer is limiting how often it accepts code right now (HTTP 429, too many requests). Nothing was checked. ${after && /^\d+$/.test(after) ? `It asks to wait ${after} seconds` : 'Wait a minute'} and press Run again.`)
+      throw new RunError(`Couldn’t load Lean’s result from godbolt.org: Compiler Explorer is limiting how often it accepts code right now (HTTP 429, too many requests), so nothing was checked. ${after && /^\d+$/.test(after) ? `It asks to wait ${after} s` : 'Wait a minute'}, then press Run again.`)
     }
     if (!res.ok) {
       let detail = ''
       try { detail = (await res.text()).trim().slice(0, 300) } catch {}
-      throw new RunError(`Compiler Explorer answered with HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}, not a result${detail ? `: ${detail}` : ''}. Try again later.`)
+      throw new RunError(`Couldn’t load Lean’s result from godbolt.org: Compiler Explorer answered with HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}, not a result${detail ? ` (${detail})` : ''}. Try again later, then press Run again.`)
     }
     try { return await res.json() }
     catch (e) {
-      if (ctrl.signal.aborted) throw new RunError(`Compiler Explorer took longer than ${TIMEOUT_MS / 1000} seconds to send its answer, so the request was cancelled. Try again in a little while.`)
-      throw new RunError('Compiler Explorer sent an answer this page couldn\'t read, so there\'s nothing to show.')
+      if (ctrl.signal.aborted) throw new RunError(`Couldn’t load Lean’s result from godbolt.org: no response after ${TIMEOUT_MS / 1000} s. Check your connection, then press Run again.`)
+      throw new RunError('Couldn’t load Lean’s result from godbolt.org: the answer was cut off or wasn’t JSON. Check your connection, then press Run again.')
     }
   } finally { clearTimeout(timer) }
 }
 
 // "<source>:7:37: error: unsolved goals", "<source>:6:19: error(lean.synthInstanceFailed): ..."
 const LEAN_MSG = /^<source>:(\d+):(\d+): (error|warning|info)(\([^)]*\))?:(.*)$/
+// Compiler Explorer tags each message it recognises with a severity: 3 error, 2 warning, 1 info.
+const CE_SEVERITY = { 3: 'error', 2: 'warning', 1: 'info' }
+// The code with comments and strings blanked out, so a "sorry" inside them doesn't count.
+const leanCodeOnly = (src) => src.replace(/--[^\n]*|\/-[\s\S]*?(?:-\/|$(?![\s\S]))|"(?:\\.|[^"\\])*"?/g, ' ')
+const SORRY_WORD = /(?<![\w'.])(sorry|admit)(?![\w'!?])/
 // Turns the response into output lines, and the editor lines to mark.
-function leanTranscript(r) {
+// The verdict comes from Lean's exit status: Lean exits with 1 when it reports an error,
+// and with 0 otherwise. Text that only looks like an error (a program can print
+// "<source>:1:0: error: ..." with IO.eprintln) doesn't change it.
+function leanTranscript(r, source) {
   const L = [], marks = new Map()
-  let errors = 0, warnings = 0, sorries = 0, panics = 0
+  const accepted = r.code === 0 && !r.timedOut
+  let errors = 0, warnings = 0, sorries = 0, panics = 0, lookalikes = 0, sorryAx = false
   L.push({ k: 'step', html: `Check <span>lean Main.lean (${esc(LEAN.name)})</span>` })
-  const lines = [...(r.stdout || []), ...(r.stderr || [])].map((x) => (x.text ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f]|\x1b\[[0-9;]*[A-Za-z]/g, ''))
+  const items = [...(r.stdout || []), ...(r.stderr || [])]
+  const lines = items.map((x) => (x.text ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f]|\x1b\[[0-9;]*[A-Za-z]/g, ''))
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i]
+    if (/\bsorryAx\b/.test(t)) sorryAx = true
     const m = LEAN_MSG.exec(t)
-    if (m) {
-      const line = +m[1], sev = m[3]
+    const sev = m && (CE_SEVERITY[items[i].tag?.severity] || m[3])
+    // Lean exited with 0, so it reported no error: an "error" line is the program's own output.
+    if (m && sev === 'error' && accepted) lookalikes++
+    else if (m) {
+      const line = +m[1]
       if (sev === 'error') errors++
-      if (sev === 'warning') { warnings++; if (/uses `sorry`/.test(m[5])) sorries++ }
+      if (sev === 'warning') { warnings++; if (/uses [`']sorry[`']/.test(m[5])) sorries++ }
       if (sev !== 'info' && marks.get(line) !== 'error') marks.set(line, sev)
       L.push({ k: 'msg', html: `<button type="button" class="loc" data-line="${line}" aria-label="Go to line ${line}">Main.lean:${line}:${esc(m[2])}</button>: <span class="sev-${sev}">${sev}${esc(m[4] || '')}:</span>${esc(m[5])}` })
       continue
@@ -1121,7 +1144,7 @@ function leanTranscript(r) {
       let j = i + 1
       while (j < lines.length && fold(lines[j])) j++
       const n = j - i - 1, shown = lines.slice(i + 1, Math.min(j, i + 1 + FOLD_MAX))
-      if (n) L.push({ k: 'fold', html: `<details><summary>${plural(n, 'line')} from inside Lean, hidden</summary>${shown.map((x) => `<div>${esc(x)}</div>`).join('')}${n > FOLD_MAX ? `<div>… and ${n - FOLD_MAX} more</div>` : ''}</details>` })
+      if (n) L.push({ k: 'fold', html: `<details><summary>${plural(n, 'line')} from inside Lean, hidden</summary>${shown.map((x) => `<div>${esc(x) || '<br>'}</div>`).join('')}${n > FOLD_MAX ? `<div>… and ${n - FOLD_MAX} more</div>` : ''}</details>` })
       i = j - 1
       continue
     }
@@ -1130,12 +1153,24 @@ function leanTranscript(r) {
   if (!lines.length) L.push({ k: 'label', html: 'Lean printed nothing.' })
   if (r.truncated) L.push({ k: 'note', html: 'Compiler Explorer cut the output short.' })
   if (r.timedOut) L.push({ k: 'bad', html: 'Compiler Explorer stopped Lean because it took too long.' })
-  else if (errors) L.push({ k: 'bad', html: `Lean rejected the file: ${plural(errors, 'error')}${warnings ? ` and ${plural(warnings, 'warning')}` : ''}.` })
-  else if (r.code !== 0) L.push({ k: 'bad', html: `Lean stopped${typeof r.code === 'number' ? ` with exit code ${r.code}` : ''}.` })
-  else {
+  else if (r.code !== 0) {
+    const code = typeof r.code === 'number' ? ` with exit code ${r.code}` : ''
+    if (errors) L.push({ k: 'bad', html: `Lean rejected the file${code}: ${plural(errors, 'error')}${warnings ? ` and ${plural(warnings, 'warning')}` : ''}.` })
+    else L.push({ k: 'bad', html: `Lean stopped${code}.` })
+  } else {
     const w = warnings ? `, with ${plural(warnings, 'warning')}` : ''
-    if (sorries) L.push({ k: 'warn', html: `Lean accepted the file${w}, but ${plural(sorries, 'declaration')} ${sorries === 1 ? 'uses' : 'use'} <code>sorry</code>. ${sorries === 1 ? 'It is' : 'They are'} unfinished, and so is anything that relies on ${sorries === 1 ? 'it' : 'them'}.` })
+    // Accepted is not the same as proved: sorry (or admit) fills a gap without a proof,
+    // and its warning can be switched off with set_option warn.sorry false.
+    const why = []
+    if (sorries) why.push(`${plural(sorries, 'declaration')} ${sorries === 1 ? 'uses' : 'use'} <code>sorry</code>`)
+    else {
+      const word = SORRY_WORD.exec(leanCodeOnly(source || ''))
+      if (word) why.push(`the code uses <code>${word[1]}</code>`)
+    }
+    if (sorryAx) why.push('the output lists <code>sorryAx</code>, so something here depends on an unfinished proof')
+    if (why.length) L.push({ k: 'warn', html: `Lean accepted the file${w}, but the proof isn’t complete: ${why.join(', and ')}. A proof that uses <code>sorry</code> is unfinished, and so is anything that relies on it.` })
     else L.push({ k: 'ok', html: `Lean accepted the file${w}: every definition and proof in it was checked.` })
+    if (lookalikes) L.push({ k: 'note', html: `${lookalikes === 1 ? 'A line above looks' : `${lookalikes} lines above look`} like a Lean error, but Lean exited with code 0, so it reported no errors: the program printed ${lookalikes === 1 ? 'it' : 'them'}.` })
     if (panics) L.push({ k: 'note', html: `${panics === 1 ? 'An <code>#eval</code>' : `${panics} <code>#eval</code>s`} panicked while running (backtrace above). Lean put a default value in place of the failed step and carried on, so the value printed for that <code>#eval</code> is made up.` })
   }
   return { lines: L, marks }
@@ -1186,15 +1221,16 @@ function runPython(code, onOutput, onLoaded) {
   }
   const w = pyWorker
   return new Promise((resolve) => {
-    let timer = null
     const finish = (r) => { clearTimeout(timer); w.onmessage = null; resolve(r) }
+    // Pyodide is downloaded the first time: give up if it hasn't arrived after LOAD_SECONDS.
+    let timer = pyReady ? null : setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ loadTimeout: true }) }, LOAD_SECONDS * 1000)
     w.onmessage = ({ data }) => {
-      if (data.loaded) { pyReady = true; onLoaded(); timer = setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
+      if (data.loaded) { clearTimeout(timer); pyReady = true; onLoaded(); timer = setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
       if ('fd' in data) { onOutput(data.fd, data.data); return }
-      if (data.loadError) { w.terminate(); pyWorker = null; finish(data); return }
+      if (data.loadError) { console.warn('Pyodide:', data.loadError); w.terminate(); pyWorker = null; finish(data); return }
       finish(data)
     }
-    w.onerror = (e) => { e.preventDefault(); w.terminate(); pyWorker = null; pyReady = false; finish({ loadError: e.message || 'Python stopped unexpectedly' }) }
+    w.onerror = (e) => { e.preventDefault(); console.warn('Python worker:', e.message); w.terminate(); pyWorker = null; const loading = !pyReady; pyReady = false; finish(loading ? { loadError: e.message || 'the worker stopped' } : { crashed: true }) }
     w.postMessage({ code })
   })
 }
@@ -1225,20 +1261,28 @@ function pyTranscript(chunks, r) {
     }
   }
   if (lastLine) marks.set(lastLine, 'error')
-  if (!parts.length && !r.loadError) L.push({ k: 'label', html: 'The program printed nothing.' })
-  if (r.loadError) L.push({ k: 'bad', html: `Python couldn't be loaded (${esc(r.loadError)}). Check your connection and press Run again.` })
+  if (!parts.length) L.push({ k: 'label', html: 'The program printed nothing.' })
+  if (r.crashed) L.push({ k: 'bad', html: 'Python stopped unexpectedly, before the program finished.' })
   else if (r.timeout) L.push({ k: 'bad', html: `Stopped after ${RUN_SECONDS} seconds.` })
   else L.push({ k: r.exit ? 'bad' : 'ok', html: `Exited with code ${r.exit ?? 0}.` })
   return { lines: L, marks }
 }
 
 // ================================================================ page
+const PLACEHOLDER = 'Output appears here. Nothing runs until you press Run.'
 function appendLines(c, lines) {
   for (const l of lines) {
     const d = el('div', 'ln ln-' + l.k)
-    d.innerHTML = l.html
+    // A blank line gets a <br>, so it's kept when the output is copied or read aloud.
+    d.innerHTML = l.html || '<br>'
     c.out.append(d)
   }
+}
+// The status line under the editor: progress while a run is on, and why there's no result
+// when the service couldn't be reached. It's empty once a run has a result.
+function setStatus(c, text, bad) {
+  c.status.textContent = text || ''
+  c.status.classList.toggle('bad', !!bad)
 }
 function mountCmp(root) {
   const cols = $$(':scope > .col', root).map((node) => {
@@ -1273,7 +1317,8 @@ function mountCmp(root) {
       continue
     }
     head.append(el('span', 'file', info.file))
-    c.run = el('button', 'run', 'Run'); c.run.setAttribute('aria-label', c.lang === 'lean' ? 'Check the Lean code' : 'Run the Python code')
+    c.label = c.lang === 'lean' ? 'Run: check the Lean code' : 'Run the Python code'
+    c.run = el('button', 'run', 'Run'); c.run.setAttribute('aria-label', c.label)
     head.append(c.run)
     const bar = el('div', 'bar')
     if (c.variants.length > 1) {
@@ -1290,7 +1335,9 @@ function mountCmp(root) {
     col.append(bar)
     c.editor = makeEditor(c.variants[0].text, c.lang === 'lean' ? LEAN_RULES : PY_RULES, () => runCol(c), `${info.label} code`)
     col.append(c.editor.wrap)
-    c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite')
+    c.status = el('div', 'status'); c.status.setAttribute('role', 'status')
+    col.append(c.status)
+    c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite'); c.out.dataset.empty = PLACEHOLDER
     c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${info.label} output`)
     c.out.addEventListener('click', (e) => { const b = e.target.closest('.loc'); if (b) c.editor.goto(+b.dataset.line) })
     // Once the code is edited, the line numbers in the output no longer point at the right lines.
@@ -1305,11 +1352,13 @@ function mountCmp(root) {
     c.cur = i
     c.editor.set(c.variants[i].text)
     c.segBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)))
-    c.out.innerHTML = ''
+    c.out.innerHTML = ''; c.out.dataset.empty = PLACEHOLDER; setStatus(c, '')
   }
   function setBusy(c, v) {
     c.busy = v
     c.run.textContent = v ? 'Running…' : 'Run'
+    // The accessible name starts with the visible text.
+    if (v) c.run.removeAttribute('aria-label'); else c.run.setAttribute('aria-label', c.label)
     c.run.setAttribute('aria-disabled', String(v))
     for (const b of c.segBtns || []) b.setAttribute('aria-disabled', String(v))
     const any = runnable.some((x) => x.busy)
@@ -1319,20 +1368,23 @@ function mountCmp(root) {
     if (c.busy) return
     const source = c.editor.value
     setBusy(c, true)
-    c.out.innerHTML = ''
+    c.out.innerHTML = ''; c.out.dataset.empty = 'Waiting for the result…'
     c.editor.mark(new Map())
     try {
       let t
       if (c.lang === 'lean') {
-        appendLines(c, [{ k: 'wait', html: `Sending the code to Compiler Explorer to check with ${esc(LEAN.name)}…` }])
-        t = leanTranscript(await checkLean(source))
+        setStatus(c, `Sending the code to Compiler Explorer to check with ${LEAN.name}…`)
+        t = leanTranscript(await checkLean(source), source)
       } else {
-        appendLines(c, [{ k: 'wait', html: pyReady ? 'Running…' : 'Loading Python (Pyodide) the first time…' }])
+        setStatus(c, pyReady ? 'Running…' : 'Loading Python (Pyodide) the first time…')
         const chunks = []
-        const r = await queuedPython(source, (fd, data) => chunks.push({ fd, data }), () => { c.out.innerHTML = ''; appendLines(c, [{ k: 'wait', html: 'Running…' }]) })
+        const r = await queuedPython(source, (fd, data) => chunks.push({ fd, data }), () => setStatus(c, 'Running…'))
+        if (r.loadTimeout) throw new RunError(`Couldn’t load Python (Pyodide) from cdn.jsdelivr.net: no response after ${LOAD_SECONDS} s. Check your connection, then press Run again.`)
+        if (r.loadError) throw new RunError('Couldn’t load Python (Pyodide) from cdn.jsdelivr.net: the request failed. Check your connection, then press Run again.')
         t = pyTranscript(chunks, r)
       }
-      c.out.innerHTML = ''
+      setStatus(c, '')
+      c.out.innerHTML = ''; c.out.dataset.empty = PLACEHOLDER
       if (c.editor.value !== source) {
         // Line numbers refer to the code as it was sent; don't pin them on edited code.
         t.lines.forEach((x) => { x.html = x.html.replace(/<button type="button" class="loc"[^>]*>(.*?)<\/button>/g, '$1') })
@@ -1340,8 +1392,8 @@ function mountCmp(root) {
       } else c.editor.mark(t.marks)
       appendLines(c, t.lines)
     } catch (e) {
-      c.out.innerHTML = ''
-      appendLines(c, [{ k: 'bad', html: esc(e instanceof RunError ? e.message : `Something went wrong on this page (${e.message}), so there's no result to show.`) }])
+      c.out.innerHTML = ''; c.out.dataset.empty = 'No output: nothing ran.'
+      setStatus(c, e instanceof RunError ? e.message : `Something went wrong on this page (${e.message}), so there’s no result to show.`, true)
       if (!(e instanceof RunError)) console.warn(e)
     } finally { setBusy(c, false) }
   }
@@ -1352,7 +1404,7 @@ function mountCmp(root) {
       for (const v of c.variants) v.text = v.code
       c.cur = 0; c.editor.set(c.variants[0].text)
       c.segBtns?.forEach((b, j) => b.setAttribute('aria-pressed', String(j === 0)))
-      c.out.innerHTML = ''
+      c.out.innerHTML = ''; c.out.dataset.empty = PLACEHOLDER; setStatus(c, '')
     }
   }
 }

@@ -13,12 +13,12 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#687180; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --c:#3b5998; --clang:#3b5998; --rust:#b7410e;
   --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328;
   --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
-  --hl-com:#6e7781; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
+  --hl-com:#636c76; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
   --a-red:#c0262d; --a-green:#1a7f37; --a-yellow:#9a6700; --a-blue:#0b5cad; --a-magenta:#8250df; --a-cyan:#1b7c83;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -89,8 +89,8 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
-.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 5;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
 .col:first-child{border-left:0}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c)}
@@ -115,7 +115,11 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-key)} .t-num,.t-lit{color:var(--hl-num)}
 .t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)} .t-pre{color:var(--hl-pre)}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:560px;overflow:auto}
-.out:empty:before{content:"Output appears here. Nothing runs until you press Run.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.out:empty:before{content:attr(data-empty);display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+/* run status (sending, loading, network trouble): kept apart from the program's output */
+.status{border-top:1px solid var(--rule);padding:6px 16px;font:13.5px/1.5 var(--sans);color:var(--muted)}
+.status:empty{border-top:0;padding:0}
+.status.bad{color:var(--bad)}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
 /* compiler messages keep their columns (the ^^^ markers line up): they scroll sideways */
 .ln-out{white-space:pre;overflow-wrap:normal;width:max-content;min-width:100%}
@@ -165,6 +169,10 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+@media (forced-colors:active){
+  :focus-visible,.editor:focus-within{outline:2px solid Highlight;outline-offset:2px}
+  .editor:focus-within{outline-offset:-2px}
+}
 </style>
 </head>
 <body>
@@ -650,7 +658,7 @@ main:focus{outline:none}
 
   <section class="lesson" id="l8">
     <h2>8. Cleanup: goto and Drop</h2>
-    <div class="prose"><p>A function that opens a file and allocates a buffer, and may fail halfway. In C, every exit has to release what was acquired so far, usually with a ladder of <code>goto</code> labels. In Rust, each value is dropped when it goes out of scope, on every path out of the function, in reverse order of creation. This is RAII, as in C++.</p></div>
+    <div class="prose"><p>A function that opens a file and allocates a buffer, and may fail halfway. In C, every exit has to release what was acquired so far, usually with a ladder of <code>goto</code> labels. In Rust, each value is dropped when it goes out of scope, in reverse order of creation: at the end of the block, on an early <code>return</code> or <code>?</code>, and while a panic unwinds. This is RAII, as in C++. A few things skip it: <code>std::mem::forget</code>, values kept alive by a cycle of <code>Rc</code> pointers, <code>std::process::exit</code>, and a panic in a program built to abort on panic.</p></div>
     <div class="cmp">
       <div class="col" data-lang="c"><script type="text/plain" data-variant="C">
         #include <stdio.h>
@@ -879,7 +887,7 @@ main:focus{outline:none}
     <tr><td><code>NULL</code></td><td><code>Option&lt;T&gt;</code></td><td>Must be handled before use</td></tr>
     <tr><td>Return code and <code>errno</code></td><td><code>Result&lt;T, E&gt;</code> and <code>?</code></td><td>Ignoring one gets a warning</td></tr>
     <tr><td>Tag plus <code>union</code>, <code>switch</code></td><td><code>enum</code> and <code>match</code></td><td>Every case must be handled</td></tr>
-    <tr><td><code>goto cleanup</code></td><td><code>Drop</code> (RAII)</td><td>Runs on every path out</td></tr>
+    <tr><td><code>goto cleanup</code></td><td><code>Drop</code> (RAII)</td><td>Runs on ordinary scope exit, including early return, <code>?</code> and an unwinding panic (not after <code>mem::forget</code>, <code>process::exit</code> or an abort)</td></tr>
     <tr><td><code>pthread_mutex_t</code> beside the data</td><td><code>Mutex&lt;T&gt;</code>, <code>Arc&lt;T&gt;</code></td><td>Unsynchronized sharing is a compile error</td></tr>
     <tr><td>Sanitizers, at run time</td><td>The compiler, at build time</td><td>Most of these bugs never reach a run</td></tr>
     <tr><td>Anything goes, anywhere</td><td><code>unsafe { … }</code></td><td>The unchecked parts are marked</td></tr>
@@ -900,7 +908,7 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  The code on this page is compiled and run by <a href="https://godbolt.org">Compiler Explorer</a> when you press Run, and nothing else is sent. C uses x86-64 gcc 16.2 (compiler ID <code>cg162</code>) and Rust uses rustc 1.100.0 (<code>r11000</code>), with the flags shown above each editor; rustc builds without optimization, so integer overflow checks are on. What you see is what the service returns: compiler messages, then the program's standard output and standard error, which arrive separately, so they're shown as two blocks rather than interleaved. Standard output there is a pipe, not a terminal, so C's <code>printf</code> keeps it in a buffer until the program ends. A sanitizer stops the program without emptying that buffer, which is why the C examples that use one call <code>setvbuf</code> first: without it, the lines printed before the error would be lost. Compiler Explorer may return a saved result if the same code and flags ran recently. If the service can't be reached, is busy or is rate-limiting, the page says so and shows no output. Running a program has limits on time and output, set by Compiler Explorer.
+  The code on this page is compiled and run by <a href="https://godbolt.org">Compiler Explorer</a> when you press Run, and nothing else is sent. C uses x86-64 gcc 16.2 (compiler ID <code>cg162</code>) and Rust uses rustc 1.100.0 (<code>r11000</code>), with the flags shown above each editor; rustc builds without optimization, so integer overflow checks are on. What you see is what the service returns: compiler messages, then the program's standard output and standard error, which arrive separately, so they're shown as two blocks rather than interleaved. Standard output there is a pipe, not a terminal, so C's <code>printf</code> keeps it in a buffer until the program ends. A sanitizer stops the program without emptying that buffer, which is why the C examples that use one call <code>setvbuf</code> first: without it, the lines printed before the error would be lost. Compiler Explorer may return a saved result if the same code and flags ran recently. If the service can't be reached, is busy or is rate-limiting, the page says so and shows no output. Running a program has limits on time and output, set by Compiler Explorer. When it stops a program, it adds its own lines to standard error, such as <code>Program terminated with signal SIGSEGV (11)</code>.
 </div></footer>
 
 <script type="module">
@@ -1027,24 +1035,54 @@ async function compileAndRun(compiler, source, flags) {
         signal: ctrl.signal,
       })
     } catch (e) {
-      if (ctrl.signal.aborted) throw new RunError(`No answer from Compiler Explorer after ${TIMEOUT_MS / 1000} seconds, so the request was cancelled. There's no result to show. Try again in a little while.`)
-      throw new RunError('Couldn\'t reach godbolt.org: you may be offline, or something is blocking the request. Nothing was compiled, so there\'s no output to show.')
+      if (ctrl.signal.aborted) throw new RunError(`Couldn’t load the compile result from godbolt.org: no response after ${TIMEOUT_MS / 1000} s. Check your connection, then press Run again.`)
+      throw new RunError('Couldn’t load the compile result from godbolt.org: the request failed. Check your connection, then press Run again.')
     }
     if (res.status === 429) {
       const after = res.headers.get('Retry-After')
-      throw new RunError(`Compiler Explorer is limiting how often it accepts code right now (HTTP 429, too many requests). Nothing was compiled. ${after && /^\d+$/.test(after) ? `It asks to wait ${after} seconds` : 'Wait a minute'} and press Run again.`)
+      throw new RunError(`Couldn’t load the compile result from godbolt.org: Compiler Explorer is limiting how often it accepts code right now (HTTP 429, too many requests), so nothing was compiled. ${after && /^\d+$/.test(after) ? `It asks to wait ${after} s` : 'Wait a minute'}, then press Run again.`)
     }
     if (!res.ok) {
       let detail = ''
       try { detail = (await res.text()).trim().slice(0, 300) } catch {}
-      throw new RunError(`Compiler Explorer answered with HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}, not a result${detail ? `: ${detail}` : ''}. Try again later.`)
+      throw new RunError(`Couldn’t load the compile result from godbolt.org: Compiler Explorer answered with HTTP ${res.status}${res.statusText ? ' ' + res.statusText : ''}, not a result${detail ? ` (${detail})` : ''}. Try again later, then press Run again.`)
     }
     try { return await res.json() }
     catch (e) {
-      if (ctrl.signal.aborted) throw new RunError(`Compiler Explorer took longer than ${TIMEOUT_MS / 1000} seconds to send its answer, so the request was cancelled. Try again in a little while.`)
-      throw new RunError('Compiler Explorer sent an answer this page couldn\'t read, so there\'s nothing to show.')
+      if (ctrl.signal.aborted) throw new RunError(`Couldn’t load the compile result from godbolt.org: no response after ${TIMEOUT_MS / 1000} s. Check your connection, then press Run again.`)
+      throw new RunError('Couldn’t load the compile result from godbolt.org: the answer was cut off or wasn’t JSON. Check your connection, then press Run again.')
     }
   } finally { clearTimeout(timer) }
+}
+
+// Signal numbers on Linux x86-64. A shell reports a program ended by signal n as exit code 128 + n.
+const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGILL: 4, SIGTRAP: 5, SIGABRT: 6, SIGBUS: 7, SIGFPE: 8, SIGKILL: 9, SIGUSR1: 10, SIGSEGV: 11, SIGUSR2: 12, SIGPIPE: 13, SIGALRM: 14, SIGTERM: 15 }
+const SIGNAL_NAME = Object.fromEntries(Object.entries(SIGNALS).map(([k, v]) => [v, k]))
+// How the program ended. Compiler Explorer adds its own lines to standard error when it stops
+// a program: "Program terminated with signal SIGSEGV (11)" for a crash, and for a program that
+// runs too long, "Killed - processing time exceeded" and "Program terminated with signal: SIGKILL".
+function endOfRun(r, err) {
+  const L = [], code = r.code
+  const m = err.map((x) => /^Program terminated with signal:? (SIG\w+)(?: \((\d+)\))?/.exec(x.text || '')).find(Boolean)
+  const name = m && m[1], num = m && (m[2] ? +m[2] : SIGNALS[name])
+  const asSignal = typeof code === 'number' && code > 128 && SIGNAL_NAME[code - 128]
+  if (r.timedOut) {
+    L.push({ k: 'bad', html: 'Compiler Explorer stopped the program because it ran past its time limit.' })
+    if (m) L.push({ k: 'note', html: 'The last lines of standard error come from Compiler Explorer, not from the program.' })
+  }
+  if (m && num && code === 128 + num) {
+    L.push({ k: 'bad', html: `Killed by signal ${esc(name)} (${num}); Compiler Explorer reports this as exit code ${code}, which is 128 + ${num}, the way a shell reports a program ended by a signal.` })
+  } else if (m && num && asSignal) {
+    // Seen when the time limit is hit: the message names SIGKILL (9), the code is 143 (SIGTERM).
+    L.push({ k: 'bad', html: `The two numbers don’t match. The message names ${esc(name)} (signal ${num}), which a shell would report as exit code ${128 + num} (128 + ${num}). The exit code Compiler Explorer returns, ${code}, is 128 + ${code - 128}, which is how a shell reports ${asSignal} (signal ${code - 128}). ${r.timedOut ? 'Both come from Compiler Explorer stopping the program; neither' : 'Neither'} is a code the program chose.` })
+  } else if (m) {
+    L.push({ k: 'bad', html: `Killed by signal ${esc(name)}${num ? ` (${num})` : ''}${typeof code === 'number' ? `; Compiler Explorer reports exit code ${code}` : ''}.` })
+  } else if (r.timedOut && asSignal) {
+    L.push({ k: 'bad', html: `Compiler Explorer returned exit code ${code}, which is 128 + ${code - 128}, how a shell reports ${asSignal} (signal ${code - 128}). The program didn’t exit by itself.` })
+  } else if (typeof code === 'number') {
+    L.push({ k: code === 0 ? 'ok' : 'bad', html: `Exited with code ${code}.` })
+  }
+  return L
 }
 
 // Turns a Compiler Explorer response into output lines: the compile step, then the run step.
@@ -1056,21 +1094,21 @@ function transcript(r, compiler, flags) {
   if (!b) {
     // no separate build result: show what came back and stop
     stream(r.stdout); stream(r.stderr)
-    L.push({ k: 'note', html: `Compiler Explorer didn't report a build step${typeof r.code === 'number' ? ` (it returned code ${r.code})` : ''}, so this page can't tell whether the program ran.` })
+    L.push({ k: 'note', html: `Compiler Explorer didn’t report a build step${typeof r.code === 'number' ? ` (it returned code ${r.code})` : ''}, so this page can’t tell whether the program ran.` })
     return L
   }
   const bOut = [...(b.stdout || []), ...(b.stderr || [])]
   stream(bOut)
   if (b.timedOut) L.push({ k: 'bad', html: 'Compiler Explorer stopped the compiler because it took too long.' })
   if (b.code !== 0) {
-    L.push({ k: 'bad', html: `Compile failed${typeof b.code === 'number' ? ` (exit code ${b.code})` : ''}, so there's nothing to run.` })
+    L.push({ k: 'bad', html: `Compile failed${typeof b.code === 'number' ? ` (exit code ${b.code})` : ''}, so there’s nothing to run.` })
     return L
   }
   L.push({ k: 'ok', html: bOut.length ? 'Compiled, with the messages above.' : 'Compiled, with no messages.' })
   L.push({ k: 'step', html: 'Run' })
   if (!r.didExecute) {
     stream(r.stderr)
-    L.push({ k: 'note', html: 'Compiler Explorer compiled the program but didn\'t run it, so there\'s no program output.' })
+    L.push({ k: 'note', html: 'Compiler Explorer compiled the program but didn’t run it, so there’s no program output.' })
     return L
   }
   const out = r.stdout || [], err = r.stderr || []
@@ -1078,20 +1116,25 @@ function transcript(r, compiler, flags) {
   if (err.length) { L.push({ k: 'label', html: 'standard error' }); stream(err) }
   if (!out.length && !err.length) L.push({ k: 'label', html: 'The program printed nothing.' })
   if (r.truncated) L.push({ k: 'note', html: 'Compiler Explorer cut the output short.' })
-  if (r.timedOut) L.push({ k: 'bad', html: 'Compiler Explorer stopped the program because it ran too long.' })
-  const sig = err.map((x) => /Program terminated with signal (SIG\w+) \((\d+)\)/.exec(x.text || '')).find(Boolean)
-  if (sig) L.push({ k: 'bad', html: `Killed by signal ${esc(sig[1])} (${esc(sig[2])}); Compiler Explorer reports this as exit code ${esc(r.code)}.` })
-  else if (typeof r.code === 'number') L.push({ k: r.code === 0 ? 'ok' : 'bad', html: `Exited with code ${r.code}.` })
+  L.push(...endOfRun(r, err))
   return L
 }
 
 // ================================================================ page
+const PLACEHOLDER = 'Output appears here. Nothing runs until you press Run.'
 function appendLines(c, lines) {
   for (const l of lines) {
     const d = el('div', 'ln ln-' + l.k)
-    d.innerHTML = l.html
+    // A blank line gets a <br>, so it's kept when the output is copied or read aloud.
+    d.innerHTML = l.html || '<br>'
     c.out.append(d)
   }
+}
+// The status line under the editor: progress while a run is on, and why there's no result
+// when the service couldn't be reached. It's empty once a run has a result.
+function setStatus(c, text, bad) {
+  c.status.textContent = text || ''
+  c.status.classList.toggle('bad', !!bad)
 }
 function mountCmp(root) {
   const cols = $$(':scope > .col', root).map((node) => {
@@ -1114,7 +1157,8 @@ function mountCmp(root) {
   for (const c of cols) {
     const col = el('div', 'col'); col.style.setProperty('--c', `var(--${c.lang === 'c' ? 'clang' : 'rust'})`)
     const head = el('div', 'col-head'); head.append(el('span', 'name', esc(c.compiler.label)))
-    c.run = el('button', 'run', 'Run'); c.run.setAttribute('aria-label', `Compile and run the ${c.compiler.label} code`)
+    c.label = `Run: compile and run the ${c.compiler.label} code`
+    c.run = el('button', 'run', 'Run'); c.run.setAttribute('aria-label', c.label)
     head.append(c.run)
     col.append(head)
     const bar = el('div', 'bar')
@@ -1133,7 +1177,9 @@ function mountCmp(root) {
     col.append(bar)
     c.editor = makeEditor(c.variants[0].text, c.lang, () => runCol(c), `${c.compiler.label} code`)
     col.append(c.editor.wrap)
-    c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite')
+    c.status = el('div', 'status'); c.status.setAttribute('role', 'status')
+    col.append(c.status)
+    c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite'); c.out.dataset.empty = PLACEHOLDER
     c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.compiler.label} output`)
     col.append(c.out)
     c.run.onclick = () => runCol(c)
@@ -1151,11 +1197,13 @@ function mountCmp(root) {
     c.editor.set(c.variants[i].text)
     c.segBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)))
     showBuild(c)
-    c.out.innerHTML = ''
+    c.out.innerHTML = ''; c.out.dataset.empty = PLACEHOLDER; setStatus(c, '')
   }
   function setBusy(c, v) {
     c.busy = v
     c.run.textContent = v ? 'Running…' : 'Run'
+    // The accessible name starts with the visible text.
+    if (v) c.run.removeAttribute('aria-label'); else c.run.setAttribute('aria-label', c.label)
     c.run.setAttribute('aria-disabled', String(v))
     for (const b of c.segBtns || []) b.setAttribute('aria-disabled', String(v))
     const any = cols.some((x) => x.busy)
@@ -1166,15 +1214,16 @@ function mountCmp(root) {
     const v = c.variants[c.cur]
     const source = c.editor.value
     setBusy(c, true)
-    c.out.innerHTML = ''
-    appendLines(c, [{ k: 'wait', html: `Sending the code to Compiler Explorer to compile with ${esc(c.compiler.name)} and run…` }])
+    c.out.innerHTML = ''; c.out.dataset.empty = 'Waiting for the result…'
+    setStatus(c, `Sending the code to Compiler Explorer to compile with ${c.compiler.name} and run…`)
     try {
       const r = await compileAndRun(c.compiler, source, v.flags)
-      c.out.innerHTML = ''
+      setStatus(c, '')
+      c.out.innerHTML = ''; c.out.dataset.empty = PLACEHOLDER
       appendLines(c, transcript(r, c.compiler, v.flags))
     } catch (e) {
-      c.out.innerHTML = ''
-      appendLines(c, [{ k: 'bad', html: esc(e instanceof RunError ? e.message : `Something went wrong on this page (${e.message}), so there's no result to show.`) }])
+      c.out.innerHTML = ''; c.out.dataset.empty = 'No output: nothing ran.'
+      setStatus(c, e instanceof RunError ? e.message : `Something went wrong on this page (${e.message}), so there’s no result to show.`, true)
       if (!(e instanceof RunError)) console.warn(e)
     } finally { setBusy(c, false) }
   }
@@ -1185,7 +1234,7 @@ function mountCmp(root) {
       for (const v of c.variants) v.text = v.code
       c.cur = 0; c.editor.set(c.variants[0].text)
       c.segBtns?.forEach((b, j) => b.setAttribute('aria-pressed', String(j === 0)))
-      showBuild(c); c.out.innerHTML = ''
+      showBuild(c); c.out.innerHTML = ''; c.out.dataset.empty = PLACEHOLDER; setStatus(c, '')
     }
   }
 }

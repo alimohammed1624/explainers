@@ -106,6 +106,14 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
 .editor textarea::selection{background:var(--sel);color:transparent}
 .editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+@media (forced-colors: active){
+  /* The highlighted copy under the textarea would double the text; show the textarea's own text instead. */
+  .editor pre{visibility:hidden}
+  .editor textarea{color:CanvasText}
+  .editor textarea::selection{color:HighlightText;background:Highlight}
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible{outline:2px solid Highlight}
+}
 .sublabel{font:12.5px/1.4 var(--mono);color:var(--muted);padding:8px 16px 0;border-top:1px dashed var(--rule)}
 .sublabel span{font-family:var(--sans)}
 .t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-num)}
@@ -1217,7 +1225,7 @@ class Stop extends Error {}             // model checking ended (output is alrea
 class TLCError extends Error {}         // an error TLC reports before or instead of checking; printed as "Error: ..."
 // TLC reports some errors (a bad .cfg file, a number too big for it) as an unexpected Java exception.
 const javaException = (cls, msg) => new TLCError(`TLC threw an unexpected exception.\nThis was probably caused by an error in the spec or model.\nSee the User Output or TLC Console for clues to what happened.\nThe exception was a ${cls}\n: ${msg}`)
-const refuse = (what, tlc) => { throw new Refusal(`This checker doesn't model ${what}. ${tlc}`) }
+const refuse = (what, tlc) => { throw new Refusal(`This checker doesn’t model ${what}. ${tlc}`) }
 
 // ================================================================ lexer
 const KEYWORDS = new Set(('MODULE EXTENDS CONSTANT CONSTANTS VARIABLE VARIABLES ASSUME ASSUMPTION AXIOM THEOREM LEMMA ' +
@@ -2103,7 +2111,7 @@ function check(tlaSrc, cfgSrc, opts = {}) {
     function asSet(v, what) {
       if (v.bad) refuse('using a set whose elements can\'t be compared with each other', 'Real TLC reports an error when it needs to sort the set.')
       if (kindOf(v) === 'set') return v
-      if (kindOf(v) === 'inf') refuse(`enumerating the infinite set ${v.name}`, `Real TLC can't enumerate it either, but it evaluates some expressions on infinite sets without enumerating them (such as 1 \\in Nat \\cup {-1}), which this checker can't.`)
+      if (kindOf(v) === 'inf') refuse(`enumerating the infinite set ${v.name}`, `Real TLC can’t enumerate it either, but it evaluates some expressions on infinite sets without enumerating them (such as 1 \\in Nat \\cup {-1}), which this checker can't.`)
       evalFail(`Attempted to ${what || 'enumerate'} a value that is not a set:\n${fmt(v)}`)
     }
     // x \in S, with TLC's errors when x can't be compared with the elements of S.
@@ -2797,9 +2805,9 @@ function check(tlaSrc, cfgSrc, opts = {}) {
           { const U = mkSet([...a.elems, ...b.elems]); if (U.bad) refuse('\\cup of sets whose elements can\'t be compared with each other', 'Real TLC reports an error when it needs to compare or store the union.'); return U }
         case '\\cap': case '\\': {
           // As in TLC, A \cap B and A \ B go through the elements of A, so {} \cap 0 is {}.
-          if (kindOf(a) !== 'set') refuse(`${op} whose first operand isn't a finite set`, 'Real TLC reports an error or evaluates it lazily, depending on the operand.')
+          if (kindOf(a) !== 'set') refuse(`${op} whose first operand isn’t a finite set`, 'Real TLC reports an error or evaluates it lazily, depending on the operand.')
           if (!a.elems.length) return a
-          if (kindOf(b) !== 'set' && kindOf(b) !== 'inf') refuse(`${op} whose second operand isn't a set`, 'Real TLC reports an error.')
+          if (kindOf(b) !== 'set' && kindOf(b) !== 'inf') refuse(`${op} whose second operand isn’t a set`, 'Real TLC reports an error.')
           return new SetV(a.elems.filter((x) => member(x, b) === (op === '\\cap')))
         }
         case '\\o': {
@@ -3265,12 +3273,12 @@ function check(tlaSrc, cfgSrc, opts = {}) {
     }
     const capCheck = () => {
       if (seen.size > maxStates) {
-        say(`Stopped: this checker stops once it has found more than ${maxStates.toLocaleString('en-US')} distinct states, so that your browser doesn't hang. Real TLC would keep going; it keeps states on disk and can check far larger models.`)
+        say(`Stopped: this checker stops once it has found more than ${maxStates.toLocaleString('en-US')} distinct states, so that your browser doesn’t hang. Real TLC would keep going; it keeps states on disk and can check far larger models.`)
         stats(queue.length - qHead)
         throw new Stop('capped')
       }
       if (opts.timeLimitMs && Date.now() - started > opts.timeLimitMs) {
-        say(`Stopped: this checker gives up after ${opts.timeLimitMs / 1000} seconds, so that your browser doesn't hang. Real TLC would keep going.`)
+        say(`Stopped: this checker gives up after ${opts.timeLimitMs / 1000} seconds, so that your browser doesn’t hang. Real TLC would keep going.`)
         stats(queue.length - qHead)
         throw new Stop('capped')
       }
@@ -3783,6 +3791,7 @@ class Term {
 
 // ================================================================ Python: Pyodide in a Web Worker
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
+const PY_LOAD_SECONDS = 60
 const PY_SRC = `
 let py = null
 self.onmessage = async ({ data: { code, file } }) => {
@@ -3842,13 +3851,16 @@ function runPython(code, file, onOutput, onLoaded) {
   return new Promise((resolve) => {
     let timer = null
     const finish = (r) => { clearTimeout(timer); w.onmessage = null; resolve(r) }
+    const drop = () => { w.terminate(); pyWorker = null; pyReady = false }
+    // Loading Pyodide from the CDN gets PY_LOAD_SECONDS; then the program gets RUN_SECONDS.
+    if (!pyReady) timer = setTimeout(() => { drop(); finish({ loadError: 'timeout' }) }, PY_LOAD_SECONDS * 1000)
     w.onmessage = ({ data }) => {
-      if (data.loaded) { pyReady = true; onLoaded(); timer = setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
+      if (data.loaded) { clearTimeout(timer); pyReady = true; onLoaded(); timer = setTimeout(() => { drop(); finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
       if ('fd' in data) { onOutput(data.fd, data.data); return }
-      if (data.loadError) { w.terminate(); pyWorker = null; finish(data); return }
+      if (data.loadError) { drop(); finish({ loadError: 'failed' }); return }
       finish(data)
     }
-    w.onerror = (e) => { e.preventDefault(); w.terminate(); pyWorker = null; pyReady = false; finish({ loadError: e.message || 'Python stopped unexpectedly' }) }
+    w.onerror = (e) => { e.preventDefault(); const loading = !pyReady; drop(); finish(loading ? { loadError: 'failed' } : { crash: e.message || 'Python stopped unexpectedly' }) }
     w.postMessage({ code, file })
   })
 }
@@ -3889,7 +3901,7 @@ const setBusy = (btn, busy, label) => {
 const tlcClass = (line, status) => {
   if (/^Error:/.test(line) || /^\*\*\*/.test(line)) return 'o-err'
   if (/^Model checking completed\. No error has been found\.$/.test(line)) return 'o-ok'
-  if (/^This checker doesn't model|^Stopped: /.test(line)) return 'o-note'
+  if (/^This checker doesn’t model|^Stopped: /.test(line)) return 'o-note'
   return ''
 }
 function mountCmp(root) {
@@ -3921,10 +3933,11 @@ function mountCmp(root) {
       c.node.replaceWith(col)
       continue
     }
-    c.runBtn = el('button', 'run', c.lang === 'tla' ? 'Run TLC' : 'Run')
+    // With one runnable column, the Run button above the grid is its only Run button.
+    c.runBtn = runnable.length > 1 ? el('button', 'run', c.lang === 'tla' ? 'Run TLC' : 'Run') : runAll
     c.runBtn.setAttribute('aria-label', c.lang === 'tla' ? `Run TLC on ${c.file}` : `Run ${c.file}`)
     c.runBtn.onclick = () => runCol(c)
-    head.append(c.runBtn)
+    if (runnable.length > 1) head.append(c.runBtn)
     const body = el('div', 'body')
     c.editor = makeEditor(c.original, c.lang === 'py' ? hlPy : hlTla, () => runCol(c))
     c.editor.label(`${LABEL[c.lang]} code, ${c.file}`)
@@ -3956,7 +3969,8 @@ function mountCmp(root) {
         t.setStatus(pyReady ? 'Running…' : 'Loading Python (Pyodide) the first time…')
         const r = await queuedPython(c.editor.value, c.file, (fd, data) => t.stream(fd, data), () => t.setStatus('Running…'))
         t.clearStatus(); t.endStreams()
-        if (r.loadError) t.line(`Python couldn’t be loaded (${r.loadError}). Check your connection and press Run again.`, 'o-err')
+        if (r.loadError) t.line(`Couldn’t load Python (Pyodide) from ${new URL(PYODIDE).host}: ${r.loadError === 'timeout' ? `no response after ${PY_LOAD_SECONDS} s` : 'the request failed'}. Check your connection, then press Run again.`, 'o-note')
+        else if (r.crash) t.line(`Python stopped unexpectedly: ${r.crash}`, 'o-err')
         else if (r.timeout) t.line(`Stopped after ${RUN_SECONDS} seconds.`, 'o-info')
         else if (r.exit) t.line(`Exit status ${r.exit}`, 'o-info')
         return
@@ -3972,7 +3986,7 @@ function mountCmp(root) {
     } finally { t.clearStatus(); c.busy = false; setBusy(c.runBtn, false) }
   }
   let allBusy = false
-  runAll.onclick = async () => {
+  if (runnable.length > 1) runAll.onclick = async () => {
     if (allBusy) return
     allBusy = true; setBusy(runAll, true, 'Running')
     try { await Promise.allSettled(runnable.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }

@@ -13,12 +13,12 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#6c7585; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --clang:#5a6372; --hs:#5e5086;
   --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328;
   --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
-  --hl-com:#6e7781; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -89,8 +89,8 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 
-.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.col{display:grid;grid-row:span 3;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
 .col:first-child{border-left:0}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
@@ -115,6 +115,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-cmd{color:var(--faint)} .ln-info{color:var(--muted);font-family:var(--sans);font-size:13.5px;white-space:normal;width:auto}
 .ln-note{color:var(--bad);white-space:pre-wrap;width:auto;overflow-wrap:anywhere}
 .s2{color:var(--bad)}
+/* the page's own status, kept apart from the program's output */
+.col-status{margin:0;padding:0 16px;font-size:13.5px;color:var(--muted)}
+.col-status:not(:empty){padding:8px 16px;border-top:1px solid var(--rule)}
+.col-status.bad{color:var(--bad)}
 
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}
@@ -156,6 +160,10 @@ footer p{margin:0 0 10px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+@media (forced-colors:active){
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible,a:focus-visible,.out:focus-visible,.tablewrap:focus-visible{outline:2px solid Highlight}
+}
 </style>
 </head>
 <body>
@@ -192,7 +200,7 @@ main:focus{outline:none}
 <section class="part"><div class="wrap">
   <div class="prose">
     <p>The C column is compiled with <code>clang -Wall main.c -o main</code> and then run. The Haskell column is run with <code>runghc -Wall Main.hs</code>, which compiles the file and runs it straight away. Both compilers report warnings because of <code>-Wall</code>, and several lessons rely on those warnings.</p>
-    <p>Press <em>Run both</em>, or edit the code first. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. The first run downloads the compilers: about 23&nbsp;MB for clang and 50&nbsp;MB for GHC. After that, runs take well under a second. A program that is still running after 10 seconds is stopped.</p>
+    <p>Press <em>Run both</em>, or edit the code first. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. The first run downloads the compilers: about 23&nbsp;MB for clang from cdn.jsdelivr.net, and 50&nbsp;MB for GHC from haskell-wasm.github.io, the GHC WebAssembly team’s site. After that, runs take well under a second. A program that is still running after 10 seconds is stopped.</p>
   </div>
 
   <section class="lesson" id="l0">
@@ -780,7 +788,7 @@ main:focus{outline:none}
 
 <footer><div class="wrap prose">
   <p>Both compilers run for real in your browser, the first time you press Run. C is compiled by clang 22.1.6 built for WebAssembly by the <a href="https://yowasp.org/">YoWASP</a> project, loaded from jsDelivr. It compiles for the <code>wasm32-wasi</code> target with wasi-libc instead of Linux and glibc. Programs run in a Web Worker using <a href="https://github.com/bjorn3/browser_wasi_shim">browser_wasi_shim</a>. Because of the target, <code>long</code> and pointers are 32 bits, and reading through a <code>NULL</code> pointer returns 0 instead of crashing. A program that crashes stops with a <em>Playground</em> note instead of the shell's "Segmentation fault".</p>
-  <p>Haskell is compiled by GHC 9.14.0.20251031, a pre-release of GHC 9.14.1. It is built for WebAssembly by the GHC WebAssembly team and loaded from <a href="https://haskell-wasm.github.io/ghc-in-browser/">haskell-wasm.github.io/ghc-in-browser</a>. Like <code>runghc</code>, it compiles to bytecode and interprets it. The output was compared with what <code>runghc -Wall Main.hs</code> prints with GHC 9.14.1. An uncaught exception is reported by this GHC build as an internal error, so the page shows the message <code>runghc</code> prints for it instead, which has the same text.</p>
+  <p>Haskell is compiled by GHC 9.14.0.20251031, a pre-release of GHC 9.14.1. It is built for WebAssembly by the GHC WebAssembly team and loaded from <a href="https://haskell-wasm.github.io/ghc-in-browser/">haskell-wasm.github.io/ghc-in-browser</a>, with its WASI layer from esm.sh. That site always serves its latest build and offers no versioned copies, so the page can’t pin one; if the build changes in a way the page can’t load, Run says so. Like <code>runghc</code>, it compiles to bytecode and interprets it. The output was compared with what <code>runghc -Wall Main.hs</code> prints with GHC 9.14.1. An uncaught exception is reported by this GHC build as an internal error, so the page shows the message <code>runghc</code> prints for it instead, which has the same text.</p>
   <p>Programs get no keyboard input: reading standard input sees end of input. A program is stopped after 10 seconds or 100,000 characters of output.</p>
 </div></footer>
 
@@ -995,6 +1003,11 @@ function dedent(s) {
 const workerURL = (id) => URL.createObjectURL(new Blob([document.getElementById(id).textContent], { type: 'text/javascript' }))
 const pct = (done, total) => `${Math.min(100, Math.floor(done / total * 100))}%`
 const LIMIT_MS = 10000, LIMIT_CHARS = 100000
+// A compiler download that makes no progress for this long is given up, so Run works again.
+const LOAD_IDLE_S = 45
+const loadFailed = (thing, host, why) => new LoadError(`Couldn’t load ${thing} from ${host}: ${why}. Check your connection, then press Run again.`)
+class LoadError extends Error {}
+const noResponse = `no response after ${LOAD_IDLE_S} s`
 
 // ================================================================ syntax highlighting
 const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
@@ -1113,24 +1126,27 @@ function compileC(code, term) {
   const job = C.queue.then(() => new Promise((resolve, reject) => {
     if (!C.worker) C.worker = new Worker(workerURL('c-compile-worker'), { type: 'module' })
     if (!C.loaded) term.status('Downloading clang 22 (about 23 MB). This happens once.')
-    C.worker.onmessage = ({ data }) => {
+    const w = C.worker
+    let idle = 0
+    const giveUp = (why) => {
+      clearTimeout(idle); term.status(null); w.terminate(); if (C.worker === w) C.worker = null
+      reject(loadFailed('clang', 'cdn.jsdelivr.net', why))
+    }
+    // Only the first compile downloads anything; later compiles have no deadline.
+    const watch = () => { clearTimeout(idle); if (!C.loaded) idle = setTimeout(() => giveUp(noResponse), LOAD_IDLE_S * 1000) }
+    watch()
+    w.onmessage = ({ data }) => {
       if (data.t === 'progress') {
+        watch()
         if (!C.loaded && data.total) term.status(`Downloading clang 22: ${pct(data.done, data.total)}`)
         return
       }
-      term.status(null)
-      if (data.t === 'fail') {
-        C.worker.terminate(); C.worker = null
-        reject(new Error(`couldn't load clang from cdn.jsdelivr.net (${data.msg}). Check your connection and run again.`))
-        return
-      }
+      clearTimeout(idle); term.status(null)
+      if (data.t === 'fail') { console.warn('clang load failed:', data.msg); giveUp('the request failed'); return }
       C.loaded = true
       resolve(data)
     }
-    C.worker.onerror = (e) => {
-      term.status(null); C.worker.terminate(); C.worker = null
-      reject(new Error(`couldn't start clang (${e.message || 'worker error'}). Run again to retry.`))
-    }
+    w.onerror = (e) => { e.preventDefault(); console.warn('clang worker error:', e.message); giveUp('the request failed') }
     C.worker.postMessage({ code })
   }))
   C.queue = job.catch(() => {})
@@ -1143,13 +1159,16 @@ async function runC(code, term) {
   const diag = decodeAll(res.diag)
   if (diag) term.push(2, diag)
   if (!res.ok) return
-  await new Promise((resolve) => {
+  await new Promise((resolve, reject) => {
     const w = new Worker(workerURL('c-run-worker'), { type: 'module' })
     let timer = 0, over = false
     const stop = (note) => { over = true; clearTimeout(timer); w.terminate(); term.drain(); if (note) term.note(note); resolve() }
+    // The worker imports its WASI layer from jsDelivr before it can start the program.
+    const loadFail = (why) => { over = true; clearTimeout(timer); w.terminate(); term.drain(); reject(loadFailed('the WASI layer', 'cdn.jsdelivr.net', why)) }
+    timer = setTimeout(() => loadFail(noResponse), LOAD_IDLE_S * 1000)
     w.onmessage = ({ data }) => {
       if (over) return
-      if (data.t === 'started') { timer = setTimeout(() => stop('stopped after 10 seconds. The program was still running.'), LIMIT_MS); return }
+      if (data.t === 'started') { clearTimeout(timer); timer = setTimeout(() => stop('stopped after 10 seconds. The program was still running.'), LIMIT_MS); return }
       if (data.t === 'out') {
         term.push(data.fd, data.text)
         if (term.chars > LIMIT_CHARS) stop('stopped after 100,000 characters of output. The program was still running.')
@@ -1164,9 +1183,10 @@ async function runC(code, term) {
         stop(`the program crashed because ${why} (WebAssembly error: ${data.msg}).`)
         return
       }
-      stop(`couldn't start the compiled program (${data.msg}).`)
+      stop(`couldn’t start the compiled program (${data.msg}).`)
     }
-    w.onerror = (e) => { e.preventDefault(); stop(`couldn't run the program (${e.message || 'worker error'}). Check your connection and run again.`) }
+    // A module worker that fails before it starts the program failed to import its WASI layer.
+    w.onerror = (e) => { e.preventDefault(); console.warn('C run worker error:', e.message); if (!over) loadFail('the request failed') }
     w.postMessage({ wasm: res.wasm }, [res.wasm.buffer])
   })
 }
@@ -1180,12 +1200,19 @@ function runHaskellJob(code, term) {
     if (!HS.booted) term.status('Starting GHC 9.14 in your browser. The first start downloads about 50 MB and takes 10 to 20 seconds.')
     let timer = 0, ready = false, over = false
     const kill = () => { over = true; clearTimeout(timer); w.terminate(); if (HS.worker === w) HS.worker = null; HS.booted = false }
+    // Until GHC is ready, give up after LOAD_IDLE_S seconds without any sign of progress.
+    // The worker is thrown away, so the next Run downloads and starts GHC from scratch.
+    const watch = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => { term.status(null); kill(); reject(loadFailed('GHC', 'haskell-wasm.github.io', noResponse)) }, LOAD_IDLE_S * 1000)
+    }
+    if (!HS.booted) watch()
     w.onmessage = ({ data }) => {
       if (over) return
-      if (data.t === 'progress') { if (data.total) term.status(`Downloading GHC 9.14: ${pct(data.done, data.total)}`); return }
-      if (data.t === 'starting') { term.status('Starting GHC 9.14…'); return }
+      if (data.t === 'progress') { watch(); if (data.total) term.status(`Downloading GHC 9.14: ${pct(data.done, data.total)}`); return }
+      if (data.t === 'starting') { watch(); term.status('Starting GHC 9.14…'); return }
       if (data.t === 'ready') {
-        term.status(null); HS.booted = true; ready = true
+        clearTimeout(timer); term.status(null); HS.booted = true; ready = true
         timer = setTimeout(() => { kill(); term.note('stopped after 10 seconds. The program was still running. GHC restarts on the next run, which takes a few seconds.'); resolve() }, LIMIT_MS)
         return
       }
@@ -1202,11 +1229,14 @@ function runHaskellJob(code, term) {
       }
       term.status(null)
       kill()
-      if (/upstream-changed/.test(data.msg)) reject(new Error('the in-browser GHC at haskell-wasm.github.io has changed, and this page can no longer load it.'))
-      else if (!ready) reject(new Error(`couldn't start GHC from haskell-wasm.github.io (${data.msg}). Check your connection and run again.`))
+      if (/upstream-changed/.test(data.msg)) reject(new LoadError('Couldn’t load GHC from haskell-wasm.github.io: the build there has changed, and this page can no longer load it.'))
+      else if (!ready) { console.warn('GHC load failed:', data.msg); reject(loadFailed('GHC', 'haskell-wasm.github.io', 'the request failed')) }
       else reject(new Error(`GHC stopped unexpectedly (${data.msg}). It restarts on the next run.`))
     }
-    w.onerror = (e) => { e.preventDefault(); term.status(null); kill(); reject(new Error(`couldn't start GHC (${e.message || 'worker error'}). Run again to retry.`)) }
+    w.onerror = (e) => {
+      e.preventDefault(); term.status(null); kill(); console.warn('GHC worker error:', e.message)
+      reject(ready ? new Error('GHC stopped unexpectedly. It restarts on the next run.') : loadFailed('GHC', 'haskell-wasm.github.io', 'the request failed'))
+    }
     w.postMessage({ code })
   })
 }
@@ -1252,15 +1282,22 @@ function mountCmp(root) {
     const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output`)
     col.append(out)
     c.term = new Term(out)
+    c.status = el('p', 'col-status'); c.status.setAttribute('role', 'status')
+    col.append(c.status)
     root.append(col)
   }
 
   async function runCol(c) {
     if (c.busy) return
     c.busy = true; setBusy(c.runBtn, true, 'Running')
-    c.term.reset()
+    c.term.reset(); c.status.textContent = ''; c.status.classList.remove('bad')
     try { await RUN[c.lang](c.editor.value, c.term) }
-    catch (e) { c.term.status(null); c.term.note(e.message) }
+    catch (e) {
+      c.term.status(null)
+      // Download failures are the page's problem, not the program's: they go in the status line.
+      if (e instanceof LoadError) { c.status.textContent = e.message; c.status.classList.add('bad') }
+      else c.term.note(e.message)
+    }
     finally { c.busy = false; setBusy(c.runBtn, false) }
   }
   let allBusy = false
@@ -1269,7 +1306,7 @@ function mountCmp(root) {
     allBusy = true; setBusy(runAll, true, 'Running both')
     try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
   }
-  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) c.term.reset() })
+  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) { c.term.reset(); c.status.textContent = '' } })
 }
 $$('.cmp').forEach(mountCmp)
 </script>

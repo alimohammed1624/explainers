@@ -1,6 +1,6 @@
 # Explainers
 
-Developer tools explained by putting the familiar way and the new way side by side. The code on each page is editable and runnable; most of it runs in your browser.
+Developer tools explained by putting the familiar way and the new way side by side, with code you can edit and run. Depending on the page, the code runs in your browser, on Compiler Explorer (godbolt.org), in a JavaScript simulation of the tool, or a mix. Each entry on the index page says which.
 
 **Live site:** https://alimohammed1624.github.io/explainers/
 
@@ -22,13 +22,29 @@ Developer tools explained by putting the familiar way and the new way side by si
 
 ## What runs where
 
-There is no build step and no server code of our own.
+There is no build step and no server code of our own. Each page's "runs:" tag on the index uses the same terms as this list.
 
-- **Real tools running in the browser, loaded from a CDN:** Effect (esm.sh), tRPC, zod and protobufjs, the TypeScript type checker, Python (Pyodide), GHC compiled to WebAssembly for Haskell, and Clang (YoWASP) for C and C++.
-- **Real compilers, remote:** the Rust page compiles through the [Compiler Explorer](https://godbolt.org) API, and the Lean page checks its Lean code (definitions, proofs and `#eval`) with Lean on Compiler Explorer the same way. Its Python runs in the browser.
-- **Simulators:** Terraform, Alchemy, Docker, Compose, kubectl, Git, jj, DeltaDB, Express and the gRPC transport are simulated in JavaScript. They were checked against the real tools. When you type a command or option a simulator doesn't model, it says so instead of guessing.
-- **TLC simulator:** the TLA+ page runs a small model checker written in JavaScript for a subset of TLA+, in place of TLC. It was compared with real TLC 2.19 in 4,394 runs (the page's specs, its "Try it" edits and other edits, reviewers' cases, small specs written to probe it, and random operator combinations): none that finished gave a different verdict, error runs showed the same trace states (and the same state TLC said it was working on), and 2,713 printed exactly what TLC prints after removing its banner, timestamp and progress lines. Specs outside the subset stop with a note instead of a guessed result.
-- **System call traces:** the system calls page shows `strace` output from a JavaScript model of what Linux, glibc and CPython do for its kind of program, checked against real `strace` runs. Code it doesn't model stops with a note instead of a made-up trace.
+- **In your browser:** real tools loaded from a CDN the first time you press Run. Effect, Python (Pyodide), the TypeScript type checker, tRPC, zod and protobufjs, GHC compiled to WebAssembly for Haskell, and Clang (YoWASP) for C and C++.
+- **On Compiler Explorer:** the Rust page sends its C and Rust code to the [Compiler Explorer](https://godbolt.org) API, which compiles and runs it. The Lean page checks its Lean code (definitions, proofs and `#eval`) with Lean on Compiler Explorer the same way; its Python runs in your browser.
+- **Simulated:** Terraform, Alchemy, the Cloudflare API, Docker, Compose, kubectl, Git, jj, DeltaDB, Express, Node's HTTP server and `fetch`, and the gRPC transport are simulated in JavaScript. They were checked against the real tools. When you type a command or option a simulator doesn't model, it says so instead of guessing.
+- **TLC, simulated:** the TLA+ page runs a small model checker written in JavaScript for a subset of TLA+, in place of TLC. During development it was compared with real TLC 2.19 in 4,394 runs: the page's specs, its "Try it" edits and other edits, reviewers' cases, small specs written to probe it, and random operator combinations. In those runs, none that finished gave a different verdict, error runs showed the same trace states, and 2,713 printed exactly what TLC prints after removing its banner, timestamp and progress lines. That comparison corpus and the scripts that ran it aren't included in this repository, so the result can't be replayed from here. Specs outside the subset stop with a note instead of a guessed result.
+- **System call traces, simulated:** the system calls page shows `strace` output from a JavaScript model of what Linux, glibc and CPython do for its kind of program, checked against real `strace` runs. Code it doesn't model stops with a note instead of a made-up trace.
+
+### Third-party hosts
+
+The pages load code from these hosts, and send code only to Compiler Explorer:
+
+| Host | What comes from it | Pages |
+| --- | --- | --- |
+| fonts.googleapis.com, fonts.gstatic.com | IBM Plex fonts | Every page except the old `effect-terraform-alchemy.html` redirect |
+| cdn.jsdelivr.net | Pyodide; Clang from YoWASP; esbuild-wasm; the TypeScript compiler and its library files; `@types` packages on the tRPC and gRPC page; tRPC, zod and eventsource; a WASI shim for C programs | Effect, Terraform and Alchemy, System calls, tRPC and gRPC, Haskell, TypeScript, The C++ STL, Lean 4, TLA+ |
+| data.jsdelivr.com | File lists of the `@types` packages the type checker loads | tRPC and gRPC |
+| registry.npmjs.org | The `@types/node` and `undici-types` packages, each as one tarball, for the type checker | TypeScript |
+| esm.sh | Effect, sucrase, acorn, node-inspect-extracted, oxc-parser, @grpc/proto-loader and protobufjs, and GHC's WASI shim. On the tRPC and gRPC page, acorn parses each column's program before it runs, including the simulated gRPC column | Effect, Terraform and Alchemy, tRPC and gRPC, Haskell, TypeScript |
+| haskell-wasm.github.io | GHC compiled to WebAssembly, and bsdtar to unpack it | Haskell |
+| godbolt.org | Compiler Explorer: compiles and runs the code you send | Rust, Lean 4 |
+
+Other `https://` addresses in the pages are ordinary links to documentation and sources, or URLs inside example code. The Terraform and Alchemy examples call `api.cloudflare.com`, but those requests go to the page's simulated Cloudflare API and never leave the browser.
 
 ## Layout
 

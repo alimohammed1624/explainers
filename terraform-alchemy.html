@@ -14,11 +14,11 @@
 <style>
 
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#666f80; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
-  --js:#d4a106; --py:#3572a5; --effect:#6e56cf; --tf:#7b42bc; --alc:#d4571e;
+  --js:#8a6800; --py:#3572a5; --effect:#6e56cf; --tf:#7b42bc; --alc:#b5480f;
   --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
-  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-prop:#116329; --rep:#8250df;
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-prop:#116329; --rep:#8250df;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -77,7 +77,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
-.btn[aria-disabled="true"],.run[aria-disabled="true"]{opacity:.55;cursor:progress}
+.btn[aria-disabled="true"],.run[aria-disabled="true"]{opacity:.7;cursor:progress}
 
 .cmp{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
@@ -112,6 +112,11 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln .ts{color:var(--faint);flex:none;width:36px;text-align:right}
 .ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)} .ln-ok{color:var(--ok)}
 .ln-add{color:var(--ok)} .ln-box{color:var(--bad)} .ln-wbox{color:var(--warn)} .ln-del{color:var(--bad)} .ln-chg{color:var(--warn)} .ln-rep{color:var(--rep)} .ln-bold{font-weight:600}
+
+/* page messages about a run (loading, stopped), kept apart from the program's own output */
+.status{margin:0;padding:0 16px;font-size:13.5px;color:var(--muted)}
+.status:not(:empty){border-top:1px solid var(--rule);padding:8px 16px}
+.status.bad{color:var(--bad)}
 
 /* state + account */
 .state{border-top:1px solid var(--rule);padding:10px 16px 12px;font-size:13.5px;color:var(--muted)}
@@ -167,6 +172,10 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+@media (forced-colors: active){
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible,.out:focus-visible,summary:focus-visible,.state pre:focus-visible{outline:2px solid Highlight}
+}
 </style>
 </head>
 <body>
@@ -181,7 +190,7 @@ main:focus{outline:none}
     <div class="sig-line before">POST /r2/buckets {"name": "uploads"}</div>
     <div class="sig-line after">resource&nbsp;<span class="p k"><b>"cloudflare_r2_bucket"</b><span>what kind of thing</span></span>&nbsp;<span class="p i"><b>"uploads"</b><span>its name in Terraform</span></span>&nbsp;{&nbsp;<span class="p d"><b>name = "uploads"</b><span>how it should look</span></span>&nbsp;}</div>
     <ul class="sig-legend"><li class="k"><b>"cloudflare_r2_bucket"</b>: what kind of thing</li><li class="i"><b>"uploads"</b>: its name in Terraform</li><li class="d"><b>name = "uploads"</b>: how it should look</li></ul>
-    <figcaption>The first line is an action. Run it twice and the second time fails, because the bucket already exists, unless you also write code that checks first. The second line is a description. Terraform compares it with what it created last time and only does what's missing.</figcaption>
+    <figcaption>The first line is an action. Run it twice and the second time fails, because the bucket already exists, unless you also write code that checks first. The second line is a description. Terraform compares it with what it created last time and only does what’s missing.</figcaption>
   </figure>
 </div></header>
 
@@ -196,7 +205,7 @@ main:focus{outline:none}
 
   <section class="lesson" id="i1">
     <h3>1. Create a storage bucket</h3>
-    <div class="prose"><p>Make an R2 bucket, Cloudflare's file storage. Run all three twice. The script fails the second time, while Terraform and Alchemy see that the bucket already exists and do nothing.</p></div>
+    <div class="prose"><p>Make an R2 bucket, Cloudflare’s file storage. Run all three twice. The script fails the second time, while Terraform and Alchemy see that the bucket already exists and do nothing.</p></div>
     <div class="cmp" data-env="cloud">
       <div class="col" data-label="Script" data-kind="script">
         <script type="text/plain" data-lang="js" data-file="create-bucket.js">
@@ -264,14 +273,14 @@ main:focus{outline:none}
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-js">Scripts</span> mean "do this now". This one doesn't check first, so a second run fails. A script can check (lesson 2 does), but you write and maintain each check yourself.</li>
+      <li><span class="lang l-js">Scripts</span> mean "do this now". This one doesn’t check first, so a second run fails. A script can check (lesson 2 does), but you write and maintain each check yourself.</li>
       <li><span class="lang l-tf">Terraform</span> and <span class="lang l-alc">Alchemy</span> mean "make sure this exists", so running twice is safe. Open their state to see what they remember.</li>
     </ul>
   </section>
 
   <section class="lesson" id="i2">
     <h3>2. Change or delete something</h3>
-    <div class="prose"><p>This account starts with the bucket from lesson 1 already created by each tool. Now rename it. Terraform and Alchemy both print their plan before making changes. In Terraform, also try deleting the whole resource block. In Alchemy, try deleting the bucket's declaration (and the line that returns it). Or keep the name and change the ID <code>"Uploads"</code> to <code>"Files"</code>: first on its own, then with <code>.pipe(Alchemy.renamedFrom("Uploads"))</code> after the declaration.</p></div>
+    <div class="prose"><p>This account starts with the bucket from lesson 1 already created by each tool. Now rename it. Terraform and Alchemy both print their plan before making changes. In Terraform, also try deleting the whole resource block. In Alchemy, try deleting the bucket’s declaration (and the line that returns it). Or keep the name and change the ID <code>"Uploads"</code> to <code>"Files"</code>: first on its own, then with <code>.pipe(Alchemy.renamedFrom("Uploads"))</code> after the declaration.</p></div>
     <div class="cmp" data-env="cloud" data-seed="renamed">
       <div class="col" data-label="Script" data-kind="script">
         <script type="text/plain" data-lang="js" data-file="rename-bucket.js">
@@ -379,7 +388,7 @@ main:focus{outline:none}
 
   <section class="lesson" id="i3">
     <h3>3. Connect two things</h3>
-    <div class="prose"><p>Deploy a Worker (server code) that can read and write the bucket. The bucket has to exist first. In this simulated project, <code>worker.js</code> and <code>src/worker.ts</code> contain <code>export default {}</code>. Try moving the script's step 2 above step 1, the worker block above the bucket block in Terraform, or the Worker's <code>yield*</code> above the bucket's in Alchemy. Then press <em>Start over</em> and run again.</p></div>
+    <div class="prose"><p>Deploy a Worker (server code) that can read and write the bucket. The bucket has to exist first. In this simulated project, <code>worker.js</code> and <code>src/worker.ts</code> contain <code>export default {}</code>. Try moving the script’s step 2 above step 1, the worker block above the bucket block in Terraform, or the Worker’s <code>yield*</code> above the bucket’s in Alchemy. Then press <em>Start over</em> and run again.</p></div>
     <div class="cmp" data-env="cloud">
       <div class="col" data-label="Script" data-kind="script">
         <script type="text/plain" data-lang="js" data-file="deploy.js">
@@ -499,8 +508,8 @@ main:focus{outline:none}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-js">Scripts</span>: you get the order right yourself and pass names between calls.</li>
-      <li><span class="lang l-tf">Terraform</span>: the reference <code>cloudflare_r2_bucket.uploads.name</code> tells it what depends on what, so the order of blocks in the file doesn't matter.</li>
-      <li><span class="lang l-alc">Alchemy</span>: the Worker's <code>env</code> refers to the bucket, so Alchemy creates the bucket first, whatever order the code mentions them in.</li>
+      <li><span class="lang l-tf">Terraform</span>: the reference <code>cloudflare_r2_bucket.uploads.name</code> tells it what depends on what, so the order of blocks in the file doesn’t matter.</li>
+      <li><span class="lang l-alc">Alchemy</span>: the Worker’s <code>env</code> refers to the bucket, so Alchemy creates the bucket first, whatever order the code mentions them in.</li>
     </ul>
   </section>
 
@@ -511,11 +520,11 @@ main:focus{outline:none}
       <li>Read your code <span>to learn what should exist.</span></li>
       <li>Read the state <span>to learn what it created last time.</span></li>
       <li>Compare the two <span>to get a list of things to create, update and delete.</span></li>
-      <li>Call the cloud's APIs <span>to make those changes.</span></li>
+      <li>Call the cloud’s APIs <span>to make those changes.</span></li>
       <li>Save the new state <span>for next time.</span></li>
     </ol>
     <div class="prose">
-      <p>The state is the key piece. It's the tool's memory. A script can do steps 2 and 3 too, by asking the API what exists before acting, but you write that check by hand for every kind of resource, and it only knows what it can find, not what it created. The tools do this for every resource, the same way, from their state.</p>
+      <p>The state is the key piece. It’s the tool’s memory. A script can do steps 2 and 3 too, by asking the API what exists before acting, but you write that check by hand for every kind of resource, and it only knows what it can find, not what it created. The tools do this for every resource, the same way, from their state.</p>
       <p><span class="lang l-tf">Terraform</span> plans everything at once and shows you the whole plan: <code>terraform plan</code> only previews, and <code>terraform apply</code> prints the plan and then makes the changes. Its state lives in <code>terraform.tfstate</code>, which teams usually store remotely, for example in S3.</p>
       <p><span class="lang l-alc">Alchemy</span> also plans everything first: <code>alchemy plan</code> prints the plan without changing anything, and <code>alchemy deploy</code> prints it and then applies it. With <code>Cloudflare.state()</code> its state is kept in your Cloudflare account; <code>State.localState()</code> from <code>alchemy/State</code> keeps it in <code>.alchemy/</code> on disk instead.</p>
     </div>
@@ -541,11 +550,11 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  <p>Python runs for real in your browser through Pyodide, and the Alchemy stacks run on the real Effect 4 library from esm.sh, the first time you use them. TypeScript types are removed with sucrase before code runs. The Cloudflare account, its API, Terraform and the Alchemy CLI are simulations that run in this page.</p>
-  <p>Terraform output follows Terraform 1.17 with the cloudflare/cloudflare 5.29 provider, as it looks in an 80-column terminal. When a Worker changes, the real plan also lists values the provider recomputes, such as <code>etag</code>; those are left out here. Alchemy output follows the plain log format of alchemy 2.0.0-beta.87, without its credential messages. Anything the playground doesn't model prints a note starting with "Playground:" and changes nothing. When a file has several syntax mistakes, real Terraform sometimes lists extra follow-on errors that this page leaves out. Alchemy keeps a separate state in each state store, so switching between <code>Cloudflare.state()</code> and <code>State.localState()</code> starts from an empty state, as it does for real. Check the real docs before copying code into a project.</p>
+  <p>Python runs for real in your browser through Pyodide 0.27.2, and the Alchemy stacks run on the real Effect 4.2.0 library from esm.sh, loaded the first time you use them. TypeScript types are removed with sucrase 3.35.1 before code runs. JavaScript and Alchemy code runs in a background worker, and the page stops it if it runs for more than 5 seconds. The Cloudflare account, its API, Terraform and the Alchemy CLI are simulations that run in this page.</p>
+  <p>Terraform output follows Terraform 1.17 with the cloudflare/cloudflare 5.29 provider, as it looks in an 80-column terminal. When a Worker changes, the real plan also lists values the provider recomputes, such as <code>etag</code>; those are left out here. Alchemy output follows the plain log format of alchemy 2.0.0-beta.87, without its credential messages. Anything the playground doesn’t model prints a note starting with "Playground:" and changes nothing. When a file has several syntax mistakes, real Terraform sometimes lists extra follow-on errors that this page leaves out. Alchemy keeps a separate state in each state store, so switching between <code>Cloudflare.state()</code> and <code>State.localState()</code> starts from an empty state, as it does for real. Check the real docs before copying code into a project.</p>
 </div></footer>
 
-<script type="module">
+<script type="module" id="app">
 // ================================================================ helpers
 const $ = (s, r = document) => r.querySelector(s)
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
@@ -565,6 +574,17 @@ function dedent(s) {
 }
 // Anything the page doesn't model says so instead of guessing.
 class PlaygroundNote extends Error { constructor(msg) { super(msg); this.name = 'Playground' } }
+// This same script also runs inside the Web Workers that run the reader's JavaScript and Alchemy code.
+const IS_PAGE = typeof document !== 'undefined'
+// A library from a CDN that didn't arrive. The page shows this in the column's status line, not in the output.
+class LoadError extends Error {}
+const LOAD_SECONDS = 20
+function bounded(promise, thing, host, seconds = LOAD_SECONDS) {
+  let timer
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new LoadError(`Couldn’t load ${thing} from ${host}: no response after ${seconds} s. Check your connection, then press Run again.`)), seconds * 1000) })
+  const failed = promise.catch((e) => { throw e instanceof LoadError ? e : new LoadError(`Couldn’t load ${thing} from ${host}: the request failed. Check your connection, then press Run again.`) })
+  return Promise.race([failed, late]).finally(() => clearTimeout(timer))
+}
 
 // ================================================================ syntax highlighting
 const KW = {
@@ -674,9 +694,10 @@ function inspect(v, depth = 0, indent = 0) {
   return `${prefix}${open}${pad}  ${entries.join(`,${pad}  `)}${pad}${close}`
 }
 // Node's real util.inspect/format, extracted for browsers. Falls back to the approximation above if it can't load.
-let NI = null, niP = null
-const loadInspect = () => niP ||= import('https://esm.sh/node-inspect-extracted@3.3.6')
-  .then((m) => (NI = m.formatWithOptions ? m : m.default)).catch(() => { niP = null; return null })
+let NI = null, niP = null, niNote = null
+const loadInspect = () => niP ||= bounded(import('https://esm.sh/node-inspect-extracted@3.3.6'), 'Node’s output formatter (node-inspect-extracted)', 'esm.sh')
+  .then((m) => { niNote = null; return (NI = m.formatWithOptions ? m : m.default) })
+  .catch((e) => { niP = null; niNote = e.message.replace('Check your connection, then press Run again.', 'This run uses a simpler formatter, so objects may print a little differently from Node.'); return null })
 const NODE_VERSION = 'v24.22.3'
 // The bits of Node's `process` a script here commonly uses. Anything else stops the run with a note
 // rather than quietly returning undefined.
@@ -689,7 +710,7 @@ function makeProcess(con, file) {
   }
   const stdout = { isTTY: true, columns: 80, rows: 24, write: writer('log', () => out, (v) => { out = v }) }
   const stderr = { isTTY: true, columns: 80, rows: 24, write: writer('err', () => err, (v) => { err = v }) }
-  const strict = (obj, name) => new Proxy(obj, { get(t, k) { if (typeof k === 'symbol' || k in t) return t[k]; throw new PlaygroundNote(`${name}.${String(k)} isn't simulated on this page.`) } })
+  const strict = (obj, name) => new Proxy(obj, { get(t, k) { if (typeof k === 'symbol' || k in t) return t[k]; throw new PlaygroundNote(`${name}.${String(k)} isn’t simulated on this page.`) } })
   const p = {
     version: NODE_VERSION, platform: 'linux', arch: 'x64', pid: 4242, ppid: 4200, title: 'node',
     execPath: '/usr/bin/node', argv0: 'node', argv: ['/usr/bin/node', `/home/you/demo/${file}`], execArgv: [],
@@ -708,9 +729,9 @@ function makeProcess(con, file) {
 }
 // Buffer exists in Node, but this page doesn't simulate it: using it stops the run with a note.
 const NODE_BUFFER = new Proxy(function Buffer() {}, {
-  get(t, k) { if (k === 'name') return 'Buffer'; if (typeof k === 'symbol') return undefined; throw new PlaygroundNote('Node\'s Buffer isn\'t simulated on this page.') },
-  apply() { throw new PlaygroundNote('Node\'s Buffer isn\'t simulated on this page.') },
-  construct() { throw new PlaygroundNote('Node\'s Buffer isn\'t simulated on this page.') },
+  get(t, k) { if (k === 'name') return 'Buffer'; if (typeof k === 'symbol') return undefined; throw new PlaygroundNote('Node’s Buffer isn’t simulated on this page.') },
+  apply() { throw new PlaygroundNote('Node’s Buffer isn’t simulated on this page.') },
+  construct() { throw new PlaygroundNote('Node’s Buffer isn’t simulated on this page.') },
 })
 const fileUrl = (file) => `file:///home/you/demo/${file}`
 // Rewrites a browser stack into the frames Node would print for the learner's own file.
@@ -750,7 +771,7 @@ function nodeUncaught(e, file, code, esm = true) {
   if (!esm) {
     // CommonJS points at the throw statement itself; only a single top-level `throw` can be located here.
     const at = code.split('\n').map((l, i) => [i, l]).filter(([, l]) => /^\s*throw\b/.test(l))
-    if (at.length !== 1) throw new PlaygroundNote(`the script threw ${shown}; the exact location Node prints for it isn't simulated.`)
+    if (at.length !== 1) throw new PlaygroundNote(`the script threw ${shown}; the exact location Node prints for it isn’t simulated.`)
     const [i, l] = at[0]
     return ['', `${where}:${i + 1}`, l, ' '.repeat(l.search(/\S/)) + '^', shown, ...(prim ? ['(Use `node --trace-uncaught ...` to show where the exception was thrown)'] : []), '', `Node.js ${NODE_VERSION}`]
   }
@@ -807,13 +828,11 @@ async function runJS(code, globals, strict = false) {
 
 // ================================================================ Effect, TypeScript stripping and modules (Alchemy needs them)
 let effectP = null
-const loadEffect = () => effectP ||= import('https://esm.sh/effect@4')
-  .catch((e) => { effectP = null; throw new Error('Could not load Effect from esm.sh. Check your connection and run again. ' + e.message) })
+const loadEffect = () => effectP ||= bounded(import('https://esm.sh/effect@4.2.0'), 'Effect 4.2.0', 'esm.sh')
+  .catch((e) => { effectP = null; throw e })
 let sucraseP = null
 async function stripTypes(code) {
-  sucraseP ||= import('https://esm.sh/sucrase@3').catch(() => { sucraseP = null; return null })
-  const S = await sucraseP
-  if (!S) throw new Error('Could not load the TypeScript type stripper (sucrase) from esm.sh. Check your connection and run again.')
+  const S = await (sucraseP ||= bounded(import('https://esm.sh/sucrase@3.35.1'), 'the TypeScript type stripper (sucrase 3.35.1)', 'esm.sh').catch((e) => { sucraseP = null; throw e }))
   try { return S.transform(code, { transforms: ['typescript'], disableESTransforms: true }).code }
   catch (e) { throw Object.assign(new SyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, '')), { name: 'SyntaxError', strip: true }) }
 }
@@ -828,12 +847,12 @@ function rewriteModules(code) {
     if (ns) parts.push(`const ${ns[1]} = __mod(${JSON.stringify(spec)});`)
     else {
       const m = /^(?:([A-Za-z_$][\w$]*)\s*,?\s*)?(?:\{([\s\S]*)\})?$/.exec(clause)
-      if (!m) throw new PlaygroundNote(`this import form isn't simulated: import ${clause} from "${spec}"`)
+      if (!m) throw new PlaygroundNote(`this import form isn’t simulated: import ${clause} from "${spec}"`)
       if (m[1]) parts.push(`const ${m[1]} = __named(${JSON.stringify(spec)}, "default");`)
       if (m[2] !== undefined) {
         const names = m[2].split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
           const r = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(x)
-          if (!r) throw new PlaygroundNote(`this import name isn't simulated: ${x}`)
+          if (!r) throw new PlaygroundNote(`this import name isn’t simulated: ${x}`)
           return `${r[2] ?? r[1]} = __named(${JSON.stringify(spec)}, ${JSON.stringify(r[1])})`
         })
         if (names.length) parts.push(`const ${names.join(', ')};`)
@@ -845,7 +864,7 @@ function rewriteModules(code) {
   code = code.replace(/^([ \t]*)export\s+default\s+/gm, '$1__exports.default = ')
   code = code.replace(/^([ \t]*)export\s+(?=(?:const|let|var|function|async\s+function|class)\b)/gm, '$1')
   code = code.replace(/^[ \t]*export\s*\{[^}]*\}\s*;?[ \t]*$/gm, '')
-  if (/^[ \t]*(?:import|export)\b/m.test(code)) throw new PlaygroundNote('this import/export form isn\'t simulated. Use import * as X from "..." and export default / export const.')
+  if (/^[ \t]*(?:import|export)\b/m.test(code)) throw new PlaygroundNote('this import/export form isn’t simulated. Use import * as X from "..." and export default / export const.')
   return code
 }
 // A module namespace (or namespace object) where only some members are simulated.
@@ -867,13 +886,13 @@ const pyCtx = { account: null }
 let pyP = null, pyQ = Promise.resolve()
 function loadPy() {
   return pyP ||= (async () => {
-    const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs')
-    const py = await loadPyodide({ indexURL: PYODIDE })
+    const { loadPyodide } = await bounded(import(PYODIDE + 'pyodide.mjs'), 'Python (Pyodide 0.27.2)', 'cdn.jsdelivr.net')
+    const py = await bounded(loadPyodide({ indexURL: PYODIDE }), 'Python (Pyodide 0.27.2)', 'cdn.jsdelivr.net', 60)
     py.registerJsModule('_playground', {
       cloud_request: (m, u, b, h) => pyCtx.account.api(m, u, b ?? null, JSON.parse(h || '{}'), 'Python script'),
     })
     return py
-  })().catch((e) => { pyP = null; throw new Error('Could not load Python (Pyodide). Check your connection and run again. ' + e.message) })
+  })().catch((e) => { pyP = null; throw e })
 }
 const PY_CLOUD = `
 import json as _json, sys as _sys, types as _types
@@ -889,14 +908,14 @@ class _Response:
     def json(self):
         return _json.loads(self.text)
     def __getattr__(self, name):
-        raise NotImplementedError(f"Playground: Response.{name} isn't simulated. This page supports status_code, ok, text and json().")
+        raise NotImplementedError(f"Playground: Response.{name} isn’t simulated. This page supports status_code, ok, text and json().")
 
 def _request(method, url, **kw):
     if not str(url).startswith("https://api.cloudflare.com/client/v4/"):
-        raise NotImplementedError(f"Playground: requests to {url} aren't simulated. This page only simulates the Cloudflare API under https://api.cloudflare.com/client/v4/.")
+        raise NotImplementedError(f"Playground: requests to {url} aren’t simulated. This page only simulates the Cloudflare API under https://api.cloudflare.com/client/v4/.")
     for k in kw:
         if k not in ("headers", "json", "timeout"):
-            raise NotImplementedError(f"Playground: the requests option {k}= isn't simulated. This page supports headers=, json= and timeout=.")
+            raise NotImplementedError(f"Playground: the requests option {k}= isn’t simulated. This page supports headers=, json= and timeout=.")
     body = kw.get("json")
     r = _cloud_request(method, str(url), None if body is None else _json.dumps(body), _json.dumps(dict(kw.get("headers") or {})))
     return _Response(r.status, r.text)
@@ -907,18 +926,19 @@ requests.post = lambda url, **kw: _request("POST", url, **kw)
 requests.put = lambda url, **kw: _request("PUT", url, **kw)
 requests.delete = lambda url, **kw: _request("DELETE", url, **kw)
 def _missing(name):
-    raise NotImplementedError(f"Playground: requests.{name} isn't simulated. This page supports requests.get, post, put and delete.")
+    raise NotImplementedError(f"Playground: requests.{name} isn’t simulated. This page supports requests.get, post, put and delete.")
 requests.__getattr__ = _missing
 _sys.modules["requests"] = requests
 import urllib.request as _ur
 def _no_urlopen(*a, **k):
-    raise NotImplementedError("Playground: urllib network requests aren't simulated. Use requests with the Cloudflare API URL.")
+    raise NotImplementedError("Playground: urllib network requests aren’t simulated. Use requests with the Cloudflare API URL.")
 _ur.urlopen = _no_urlopen
 `
-function runPython(code, con, file, setup) {
+function runPython(code, con, file, setup, status) {
   const job = pyQ.then(async () => {
-    if (!pyP) con.raw('Starting Python in your browser. The first run takes a few seconds.', 'info')
+    if (!pyP) status('Starting Python in your browser. The first run takes a few seconds.')
     const py = await loadPy()
+    status('')
     py.setStdout({ batched: (s) => con.log(s) })
     py.setStderr({ batched: (s) => con.err(s) })
     const g = py.globals.get('dict')()
@@ -987,7 +1007,7 @@ function makeAccount() {
       const bindings = Array.isArray(cfg.bindings) ? cfg.bindings : []
       for (const b of bindings)
         if (b.type === 'r2_bucket' && !A.buckets.has(b.bucket_name))
-          throw new CloudError(400, 10021, `Playground: Cloudflare rejects binding ${b.name} because bucket "${b.bucket_name}" doesn't exist; the exact error text here is simplified.`)
+          throw new CloudError(400, 10021, `Playground: Cloudflare rejects binding ${b.name} because bucket "${b.bucket_name}" doesn’t exist; the exact error text here is simplified.`)
       const now = new Date().toISOString()
       const prev = A.workers.get(name)
       const w = { name, by: prev?.by ?? by, bindings, main: cfg.main, url: `https://${name}.demo-account.workers.dev`, created: prev?.created ?? now, modified: now, etag: hexOf(name + now, 64) }
@@ -1011,7 +1031,7 @@ function makeAccount() {
     const m = /^\/accounts\/([^/?]+)(\/[^?]*)?(\?.*)?$/.exec(url.slice(API_BASE.length))
     if (!m) return bad(new CloudError(404, 7003, `Playground: only ${API_BASE}/accounts/{account}/r2/buckets and /workers/scripts/{name} are simulated.`))
     if (m[1] !== 'demo-account') return bad(new CloudError(403, 10000, 'Authentication error'))
-    if (m[3]) return bad(new CloudError(400, 7003, 'Playground: query parameters aren\'t simulated on this page.'))
+    if (m[3]) return bad(new CloudError(400, 7003, 'Playground: query parameters aren’t simulated on this page.'))
     const path = (m[2] ?? '').replace(/\/$/, '')
     let data = {}
     if (body != null && body !== '') { try { data = JSON.parse(body) } catch { return bad(new CloudError(400, 10002, 'Playground: the request body must be JSON on this page.')) } }
@@ -1020,7 +1040,7 @@ function makeAccount() {
       if (path === '/r2/buckets' && method === 'GET') return ok({ buckets: A.ops.listBuckets() })
       if (path === '/r2/buckets' && method === 'POST') {
         const extra = Object.keys(data).filter((k) => k !== 'name')
-        if (extra.length) return bad(new CloudError(400, 10002, `Playground: the bucket option "${extra[0]}" isn't simulated. This page supports "name".`))
+        if (extra.length) return bad(new CloudError(400, 10002, `Playground: the bucket option "${extra[0]}" isn’t simulated. This page supports "name".`))
         return ok(A.ops.createBucket(data.name, actor))
       }
       if ((mm = /^\/r2\/buckets\/([^/]+)$/.exec(path)) && method === 'GET') {
@@ -1031,12 +1051,12 @@ function makeAccount() {
       if ((mm = /^\/r2\/buckets\/([^/]+)$/.exec(path)) && method === 'DELETE') { A.ops.deleteBucket(decodeURIComponent(mm[1])); return ok({}) }
       if ((mm = /^\/workers\/scripts\/([^/]+)$/.exec(path)) && method === 'PUT') {
         const extra = Object.keys(data).filter((k) => !['main', 'bindings'].includes(k))
-        if (extra.length) return bad(new CloudError(400, 10002, `Playground: the Worker option "${extra[0]}" isn't simulated. This page supports "main" and "bindings".`))
-        for (const b of data.bindings ?? []) if (!['r2_bucket', 'plain_text'].includes(b?.type)) return bad(new CloudError(400, 10002, `Playground: binding type "${b?.type}" isn't simulated. This page supports r2_bucket and plain_text.`))
+        if (extra.length) return bad(new CloudError(400, 10002, `Playground: the Worker option "${extra[0]}" isn’t simulated. This page supports "main" and "bindings".`))
+        for (const b of data.bindings ?? []) if (!['r2_bucket', 'plain_text'].includes(b?.type)) return bad(new CloudError(400, 10002, `Playground: binding type "${b?.type}" isn’t simulated. This page supports r2_bucket and plain_text.`))
         return ok(A.ops.putWorker(decodeURIComponent(mm[1]), data, actor))
       }
       if ((mm = /^\/workers\/scripts\/([^/]+)$/.exec(path)) && method === 'DELETE') { A.ops.deleteWorker(decodeURIComponent(mm[1])); return ok(null) }
-      return bad(new CloudError(405, 10000, `Playground: ${method} ${path || '/'} isn't simulated on this page.`))
+      return bad(new CloudError(405, 10000, `Playground: ${method} ${path || '/'} isn’t simulated on this page.`))
     } catch (e) {
       if (e instanceof CloudError) return bad(e)
       throw e
@@ -1054,12 +1074,12 @@ const FETCH_OPTS = ['method', 'headers', 'body']
 const NODE_UTIL_SIM = ['inspect', 'format', 'formatWithOptions']
 function nodeModule(spec) {
   if (spec === 'node:util' || spec === 'util') return Object.fromEntries(NODE_UTIL_SIM.map((k) => [k, NI ? NI[k] : undefined]))
-  throw new PlaygroundNote(`importing "${spec}" isn't simulated. Scripts here can import node:util; everything else stops the run.`)
+  throw new PlaygroundNote(`importing "${spec}" isn’t simulated. Scripts here can import node:util; everything else stops the run.`)
 }
 function nodeNamed(spec, name) {
   const m = nodeModule(spec)
   if (name in m) return m[name]
-  throw new PlaygroundNote(`${spec}'s "${name}" isn't simulated. This page provides inspect, format and formatWithOptions from node:util.`)
+  throw new PlaygroundNote(`${spec}'s "${name}" isn’t simulated. This page provides inspect, format and formatWithOptions from node:util.`)
 }
 class Abandoned extends Error { constructor() { super('run abandoned') } }
 function guardAccount(A, run) {
@@ -1070,12 +1090,13 @@ function guardAccount(A, run) {
   return G
 }
 const cloudFetch = (A, actor) => async (url, opts = {}) => {
-  if (!String(url).startsWith(API_BASE + '/')) throw new PlaygroundNote(`requests to ${String(url)} aren't simulated. This page only simulates the Cloudflare API under ${API_BASE}/.`)
-  for (const k of Object.keys(opts ?? {})) if (!FETCH_OPTS.includes(k)) throw new PlaygroundNote(`the fetch option "${k}" isn't simulated. This page supports method, headers and body.`)
+  if (!String(url).startsWith(API_BASE + '/')) throw new PlaygroundNote(`requests to ${String(url)} aren’t simulated. This page only simulates the Cloudflare API under ${API_BASE}/.`)
+  for (const k of Object.keys(opts ?? {})) if (!FETCH_OPTS.includes(k)) throw new PlaygroundNote(`the fetch option "${k}" isn’t simulated. This page supports method, headers and body.`)
   let headers = opts.headers ?? {}
   if (typeof Headers !== 'undefined' && headers instanceof Headers) headers = Object.fromEntries(headers.entries())
   await sleep(80)
-  const r = A.api(opts.method || 'GET', url, opts.body === undefined ? null : String(opts.body), headers, actor)
+  // in a worker, A.api asks the page, which holds the account, and answers asynchronously
+  const r = await A.api(opts.method || 'GET', url, opts.body === undefined ? null : String(opts.body), headers, actor)
   return mkResponse(r.status, r.text)
 }
 function seedRenamed(A) {
@@ -1119,24 +1140,27 @@ const CREATE_TEMPLATE = {
   bucket: { creation_date: UNKNOWN, id: UNKNOWN, jurisdiction: 'default', location: UNKNOWN, storage_class: 'Standard' },
   worker: Object.fromEntries([...['annotations', 'bindings', 'body_part', 'compatibility_flags', 'created_on', 'etag', 'handlers', 'has_assets', 'has_modules', 'id', 'last_deployed_from', 'migration_tag', 'modified_on', 'named_handlers', 'placement', 'placement_mode', 'placement_status', 'startup_time_ms', 'tail_consumers'].map((k) => [k, UNKNOWN]), ['compatibility_date', ''], ['logpush', false], ['usage_model', 'standard']]),
 }
-// The configuration directory the Terraform column runs in: main.tf is whatever is in the editor.
-const SIM_FILES = { 'main.tf': '', 'worker.js': 'export default {}\n' }
+// The configuration directory one Terraform run reads: main.tf is whatever was in that run's editor.
+// Each run gets its own copy, so runs in different lessons never see each other's main.tf.
+const simFiles = (mainTf) => ({ 'main.tf': mainTf.endsWith('\n') ? mainTf : mainTf + '\n', 'worker.js': 'export default {}\n' })
+// The files of the configuration tfLoad is checking. tfLoad never awaits, so no other run can change this meanwhile.
+let loadingFiles = null
 const SIM_DIRS = new Set(['.'])
 const FILE_FUNCS = ['file', 'filebase64', 'fileexists']
 // Resolve a path the way Terraform's file functions do (relative to the configuration directory).
 function simPath(path) {
-  if (/^~(\/|$)/.test(path) || path.startsWith('/')) throw new PlaygroundNote(`reading "${path}" isn't simulated: only files in the configuration directory (main.tf, worker.js) exist on this page.`)
+  if (/^~(\/|$)/.test(path) || path.startsWith('/')) throw new PlaygroundNote(`reading "${path}" isn’t simulated: only files in the configuration directory (main.tf, worker.js) exist on this page.`)
   const out = []
   for (const seg of path.split('/')) {
     if (seg === '' || seg === '.') continue
-    if (seg === '..') { if (!out.length) throw new PlaygroundNote(`reading "${path}" isn't simulated: only files in the configuration directory (main.tf, worker.js) exist on this page.`); out.pop(); continue }
+    if (seg === '..') { if (!out.length) throw new PlaygroundNote(`reading "${path}" isn’t simulated: only files in the configuration directory (main.tf, worker.js) exist on this page.`); out.pop(); continue }
     out.push(seg)
   }
   const key = out.join('/') || '.'
-  if (key === '.terraform' || key === '.terraform.lock.hcl' || key === 'terraform.tfstate' || key === 'terraform.tfstate.backup' || key.startsWith('.terraform/')) throw new PlaygroundNote(`the contents of ${key} aren't simulated on this page.`)
+  if (key === '.terraform' || key === '.terraform.lock.hcl' || key === 'terraform.tfstate' || key === 'terraform.tfstate.backup' || key.startsWith('.terraform/')) throw new PlaygroundNote(`the contents of ${key} aren’t simulated on this page.`)
   return key
 }
-function callFileFunc(name, args, line) {
+function callFileFunc(name, args, line, files) {
   const values = [`while calling ${name}(path)`]
   let path = args[0]
   if (path === UNKNOWN) return UNKNOWN
@@ -1146,11 +1170,11 @@ function callFileFunc(name, args, line) {
   const key = simPath(path)
   if (name === 'fileexists') {
     if (SIM_DIRS.has(key)) throw new TfDiag('Error in function call', `Call to function "fileexists" failed: "${path}" is a directory, not a file.`, line, undefined, { values })
-    return key in SIM_FILES
+    return key in files
   }
   if (SIM_DIRS.has(key)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: failed to read file: read ${path}: is a directory.`, line, undefined, { values })
-  if (!(key in SIM_FILES)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: no file exists at "${path}"; this function works only with files that are distributed as part of the configuration source code, so if this file will be created by a resource in this configuration you must instead obtain this result from an attribute of that resource.`, line, undefined, { values })
-  const text = SIM_FILES[key]
+  if (!(key in files)) throw new TfDiag('Invalid function argument', `Invalid value for "path" parameter: no file exists at "${path}"; this function works only with files that are distributed as part of the configuration source code, so if this file will be created by a resource in this configuration you must instead obtain this result from an attribute of that resource.`, line, undefined, { values })
+  const text = files[key]
   if (name === 'filebase64') { const bytes = new TextEncoder().encode(text); let bin = ''; for (const b of bytes) bin += String.fromCharCode(b); return btoa(bin) }
   return text
 }
@@ -1262,7 +1286,7 @@ function canonNum(str) {
   const m = /^(\d*)(?:\.(\d*))?(?:[eE]([-+]?\d+))?$/.exec(s)
   if (!m) return null
   const exp = parseInt(m[3] || '0', 10)
-  if (Math.abs(exp) > 400) throw new PlaygroundNote('numbers with exponents beyond ±400 aren\'t simulated on this page.')
+  if (Math.abs(exp) > 400) throw new PlaygroundNote('numbers with exponents beyond ±400 aren’t simulated on this page.')
   const frac = m[2] || '', digits = ((m[1] || '') + frac).replace(/^0+/, '')
   if (!digits) return '0'
   const scale = frac.length - exp
@@ -1376,7 +1400,7 @@ function parseTypeExpr(ex, ctx, inObject = false) {
       for (const f of ex.args[0].fields) {
         const fe = f.value
         if (fe.k === 'call' && fe.name === 'optional') {
-          if (fe.args.length === 2) throw new PlaygroundNote('optional() attribute defaults aren\'t simulated.')
+          if (fe.args.length === 2) throw new PlaygroundNote('optional() attribute defaults aren’t simulated.')
           if (fe.args.length !== 1) throw bad('Optional attribute modifier requires the attribute type as its argument.')
           attrs[f.key] = parseTypeExpr(fe.args[0], ctx); opt.add(f.key)
         } else attrs[f.key] = parseTypeExpr(fe, ctx, true)
@@ -1405,7 +1429,7 @@ function hclLex(src, from = 0, to = src.length, line0 = 1, col0 = 1) {
     }
     const at = { line, col }
     if (c === '"') { toks.push({ t: 'str', parts: lexTemplate(), ...at, endCol: col }); continue }
-    if (c === '<' && src[i + 1] === '<') throw new PlaygroundNote('heredoc strings (<<EOT) aren\'t simulated. Use a quoted string.')
+    if (c === '<' && src[i + 1] === '<') throw new PlaygroundNote('heredoc strings (<<EOT) aren’t simulated. Use a quoted string.')
     let m
     if ((m = /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(src.slice(i, to)))) { toks.push({ t: 'num', v: numLit(m[0]), ...at }); adv(m[0].length); continue }
     if ((m = /^[\p{ID_Start}_][\p{ID_Continue}-]*/u.exec(src.slice(i, to)))) { toks.push({ t: 'id', v: m[0], ...at, endCol: col + m[0].length }); adv(m[0].length); continue }
@@ -1444,7 +1468,7 @@ function hclLex(src, from = 0, to = src.length, line0 = 1, col0 = 1) {
       }
       if (ch === '$' && src[i + 1] === '$' && src[i + 2] === '{') { buf += '${'; adv(3); continue }
       if (ch === '%' && src[i + 1] === '%' && src[i + 2] === '{') { buf += '%{'; adv(3); continue }
-      if (ch === '%' && src[i + 1] === '{') throw new PlaygroundNote('template directives (%{ if }, %{ for }) aren\'t simulated. Use a plain value.')
+      if (ch === '%' && src[i + 1] === '{') throw new PlaygroundNote('template directives (%{ if }, %{ for }) aren’t simulated. Use a plain value.')
       if (ch === '$' && src[i + 1] === '{') {
         if (buf) parts.push(buf); buf = ''
         let j = i + 2, depth = 0
@@ -1474,21 +1498,21 @@ function hclLex(src, from = 0, to = src.length, line0 = 1, col0 = 1) {
 function makeParser(toks) {
   let p = 0
   const peek = () => toks[p], next = () => toks[p++]
-  const opNote = (t) => new PlaygroundNote(`operators and conditional expressions (here "${t.v}") aren't simulated. Use a plain value instead.`)
+  const opNote = (t) => new PlaygroundNote(`operators and conditional expressions (here "${t.v}") aren’t simulated. Use a plain value instead.`)
   function expr() {
     let e = primary()
     for (;;) {
       const t = peek()
       if (t.t === '.') {
         next(); const n = next()
-        if (n.t === 'op' && n.v === '*') throw new PlaygroundNote('splat expressions (.*) aren\'t simulated.')
+        if (n.t === 'op' && n.v === '*') throw new PlaygroundNote('splat expressions (.*) aren’t simulated.')
         if (n.t !== 'id' && n.t !== 'num') throw new TfDiag('Invalid attribute name', 'An attribute name is required after a dot.', n.line)
-        if (e.k !== 'ref') throw new PlaygroundNote('attribute access on this kind of value isn\'t simulated.')
+        if (e.k !== 'ref') throw new PlaygroundNote('attribute access on this kind of value isn’t simulated.')
         e.parts.push(String(n.v)); continue
       }
       if (t.t === '[' && e.k === 'ref') {
         next()
-        if (peek().t === 'op' && peek().v === '*') throw new PlaygroundNote('splat expressions ([*]) aren\'t simulated.')
+        if (peek().t === 'op' && peek().v === '*') throw new PlaygroundNote('splat expressions ([*]) aren’t simulated.')
         const ix = next()
         if (ix.t !== 'num' || next().t !== ']') throw new PlaygroundNote('only numeric indexes like [0] are simulated.')
         e.parts.push(ix.v); continue
@@ -1506,7 +1530,7 @@ function makeParser(toks) {
     if (t.t === 'op') throw opNote(t)
     if (t.t === '(') { const e = expr(); if (next().t !== ')') throw new TfDiag('Missing close parenthesis', 'Expected a closing parenthesis to terminate the expression.', t.line); return e }
     if (t.t === '[') {
-      if (peek().t === 'id' && peek().v === 'for') throw new PlaygroundNote('for expressions aren\'t simulated.')
+      if (peek().t === 'id' && peek().v === 'for') throw new PlaygroundNote('for expressions aren’t simulated.')
       const items = []
       while (peek().t !== ']') {
         if (peek().t === 'eof') throw new TfDiag('Missing item separator', 'Expected a comma to mark the beginning of the next item.', t.line)
@@ -1518,7 +1542,7 @@ function makeParser(toks) {
       next(); return { k: 'list', items, line: t.line }
     }
     if (t.t === '{') {
-      if (peek().t === 'id' && peek().v === 'for') throw new PlaygroundNote('for expressions aren\'t simulated.')
+      if (peek().t === 'id' && peek().v === 'for') throw new PlaygroundNote('for expressions aren’t simulated.')
       const fields = []; let lastLine = t.line
       while (peek().t !== '}') {
         const kt = next()
@@ -1526,12 +1550,12 @@ function makeParser(toks) {
         let key
         if (kt.t === 'id') key = kt.v
         else if (kt.t === 'str' && kt.parts.every((x) => typeof x === 'string')) key = kt.parts.join('')
-        else throw new PlaygroundNote('computed object keys aren\'t simulated.')
+        else throw new PlaygroundNote('computed object keys aren’t simulated.')
         if (kt.t === 'id' && peek().t === '(') {
           // HCL reads an object key as an expression, so "key (" starts a function call
           next()
           if (peek().t === '=' || peek().t === 'op' || peek().t === ',') throw new TfDiag('Invalid expression', 'Expected the start of an expression, but found an invalid expression token.', peek().line)
-          throw new PlaygroundNote('computed object keys aren\'t simulated.')
+          throw new PlaygroundNote('computed object keys aren’t simulated.')
         }
         const sep = next()
         if (sep.t !== '=' && sep.t !== ':') throw new TfDiag('Missing key/value separator', `Expected an equals sign ("=") to mark the beginning of the attribute value.${sep.t === 'id' ? ' If you intended to given an attribute name containing periods or spaces, write the name in quotes to create a string literal.' : ''}`, sep.line, undefined, { span: [t.line, kt.line], exact: true })
@@ -1714,12 +1738,96 @@ function ctxAtLine(src, line) {
 }
 
 // ---------- versions
-const verParts = (v) => v.split('.').map((x) => parseInt(x, 10) || 0)
-function verCmp(a, b) { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0) } return 0 }
+// hashicorp/go-version, which Terraform uses for required_version: parsing, ordering (prereleases
+// included) and constraint checks, ported from its version.go and constraint.go.
+const GOV = String.raw`v?([0-9]+(\.[0-9]+)*?)(-([0-9]+[0-9A-Za-z\-~]*(\.[0-9A-Za-z\-~]+)*)|(-?([A-Za-z\-~]+[0-9A-Za-z\-~]*(\.[0-9A-Za-z\-~]+)*)))?(\+([0-9A-Za-z\-~]+(\.[0-9A-Za-z\-~]+)*))??`
+const GOV_VERSION = new RegExp(`^${GOV}$`)
+const GOV_CONSTRAINT = new RegExp(String.raw`^[\t\n\f\r ]*(<=|>=|!=|~>|<|>|=|)[\t\n\f\r ]*(${GOV})[\t\n\f\r ]*$`)
+function goVersion(s) {
+  const m = GOV_VERSION.exec(s)
+  if (!m) return null
+  const segs = m[1].split('.').map((x) => BigInt(x))
+  if (segs.some((x) => x > 9223372036854775807n)) return null   // Go parses each part as an int64
+  const si = segs.length
+  while (segs.length < 3) segs.push(0n)
+  return { segs, si, pre: m[7] || m[4] || '', meta: m[10] || '' }
+}
+const goString = (v) => v.segs.join('.') + (v.pre ? '-' + v.pre : '') + (v.meta ? '+' + v.meta : '')
+const goSameSegs = (a, b) => a.segs.length === b.segs.length && a.segs.every((x, i) => x === b.segs[i])
+function goPrePart(a, b) {
+  if (a === b) return 0
+  if (a === '') return -1
+  if (b === '') return 1
+  const an = /^[0-9]+$/.test(a), bn = /^[0-9]+$/.test(b)
+  if (an && !bn) return -1
+  if (!an && bn) return 1
+  if (an && bn) return a.length !== b.length ? (a.length > b.length ? 1 : -1) : a > b ? 1 : -1
+  return a > b ? 1 : -1
+}
+function goComparePre(a, b) {
+  if (a === b) return 0
+  const x = a.split('.'), y = b.split('.')
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const c = goPrePart(x[i] ?? '', y[i] ?? ''); if (c) return c }
+  return 0
+}
+function goCompare(v, o) {
+  if (goString(v) === goString(o)) return 0
+  if (goSameSegs(v, o)) {
+    if (!v.pre && !o.pre) return 0
+    if (!v.pre) return 1
+    if (!o.pre) return -1
+    return goComparePre(v.pre, o.pre)
+  }
+  const a = v.segs, b = o.segs
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (i > a.length - 1) return b.slice(i).every((x) => x === 0n) ? 0 : -1
+    if (i > b.length - 1) return a.slice(i).every((x) => x === 0n) ? 0 : 1
+    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1
+  }
+  return 0
+}
+// A constraint with a prerelease only matches a prerelease with the same numbers; one without only matches releases.
+function goPrereleaseOk(v, c) {
+  if (c.pre && v.pre) return goSameSegs(v, c)
+  if (!c.pre && v.pre) return false
+  return true
+}
+const GO_OPS = {
+  '=': (v, c) => goCompare(v, c) === 0,
+  '!=': (v, c) => goCompare(v, c) !== 0,
+  '>': (v, c) => goPrereleaseOk(v, c) && goCompare(v, c) === 1,
+  '<': (v, c) => goPrereleaseOk(v, c) && goCompare(v, c) === -1,
+  '>=': (v, c) => goPrereleaseOk(v, c) && goCompare(v, c) >= 0,
+  '<=': (v, c) => goPrereleaseOk(v, c) && goCompare(v, c) <= 0,
+  '~>': (v, c) => {
+    if (!goPrereleaseOk(v, c) || (c.pre && !v.pre)) return false
+    if (goCompare(v, c) < 0) return false
+    const cs = c.segs.length
+    if (cs > v.segs.length) return false
+    for (let i = 0; i < c.si - 1; i++) if (v.segs[i] !== c.segs[i]) return false
+    return !(c.segs[cs - 1] > v.segs[cs - 1])
+  },
+}
+// version.NewConstraint: null when the string doesn't parse.
+function goConstraints(str) {
+  const out = []
+  for (const original of str.split(',')) {
+    const m = GOV_CONSTRAINT.exec(original)
+    const check = m && goVersion(m[2])
+    if (!check) return null
+    out.push({ op: m[1] || '=', check, original })
+  }
+  return out
+}
+const coreSatisfies = (version, cs) => { const v = goVersion(version); return cs.every((c) => GO_OPS[c.op](v, c.check)) }
+
+// Provider version constraints follow Terraform's provider rules instead ("~> 5" means at least 5.0.0 and below 6.0.0).
+const verOf = (s) => goVersion(s.replace(/^v/, ''))
+const verCmp = (a, b) => goCompare(verOf(a), verOf(b))
 function satisfies(version, constraint) {
   return constraint.split(',').map((c) => c.trim()).filter(Boolean).every((c) => {
-    const m = /^(=|!=|>=|<=|>|<|~>)?\s*v?(\d+(?:\.\d+){0,2})(-[\w.]+)?$/.exec(c)
-    if (!m) throw new PlaygroundNote(`this version constraint isn't understood here: "${c}".`)
+    const m = /^(=|!=|>=|<=|>|<|~>)?\s*(v?\d+(?:\.\d+){0,2}(?:-[\w.]+)?)$/.exec(c)
+    if (!m) throw new PlaygroundNote(`this version constraint isn’t understood here: "${c}".`)
     const [, op = '=', v] = m, cmp = verCmp(version, v)
     switch (op) {
       case '=': return cmp === 0
@@ -1730,7 +1838,7 @@ function satisfies(version, constraint) {
       case '<=': return cmp <= 0
       case '~>': {
         if (cmp < 0) return false
-        const parts = verParts(v), n = v.split('.').length
+        const parts = verOf(v).segs.map(Number), n = verOf(v).si
         const upper = n === 1 ? [parts[0] + 1, 0, 0] : n === 2 ? [parts[0] + 1, 0, 0] : [parts[0], parts[1] + 1, 0]
         return verCmp(version, upper.join('.')) < 0
       }
@@ -1740,7 +1848,11 @@ function satisfies(version, constraint) {
 
 // ---------- configuration loading and validation (nothing changes until all of this passes)
 // Like `terraform validate`, this collects every independent error before reporting them.
-function tfLoad(src) {
+function tfLoad(src, files) {
+  loadingFiles = files
+  try { return { ...tfLoadFiles(src), files } } finally { loadingFiles = null }
+}
+function tfLoadFiles(src) {
   const ast = parseHCL(src)
   const diags = [...ast.perrs], notes = []
   // Terraform loads the configuration (phase 1) before it checks it against provider schemas (phase 2);
@@ -1757,7 +1869,7 @@ function tfLoad(src) {
   const unsupportedArg = (k, ex, ctx, candidates = [], phase = 1) => (phase === 1 ? err1 : err)('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, candidates)}`, ex.line, ctx)
   const unsupportedBlock = (nb, ctx, candidates = [], phase = 1) => (phase === 1 ? err1 : err)('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.${didYouMean(nb.type, candidates)}`, nb.line, ctx)
   const declared = { variable: {}, output: {}, resource: {}, provider: null }
-  const cfNote = (t) => `only the cloudflare provider is simulated on this page, so "${t}" can't be checked or created here.`
+  const cfNote = (t) => `only the cloudflare provider is simulated on this page, so "${t}" can’t be checked or created here.`
   const guard = (fn, phase) => {
     try { return fn() } catch (e) {
       if (e instanceof TfDiag) { if (phase) e.phase = phase; diags.push(e) }
@@ -1788,8 +1900,15 @@ function tfLoad(src) {
         if (k === 'required_version') {
           guard(() => {
             const v = constraintText(ex, b.ctx)
-            if (!validConstraint(v)) throw new TfDiag('Invalid version constraint', 'This string does not use correct version constraint syntax.', ex.line, b.ctx)
-            if (!satisfies(TF_VERSION, v)) throw new TfDiag('Unsupported Terraform Core version', `This configuration does not support Terraform version ${TF_VERSION}. To proceed, either choose another supported Terraform version or update this version constraint. Version constraints are normally set for good reason, so updating the constraint may lead to other errors or unexpected behavior.`, ex.line, b.ctx)
+            const cs = goConstraints(v)
+            if (!cs) throw new TfDiag('Invalid version constraint', 'This string does not use correct version constraint syntax.', ex.line, b.ctx)
+            // Terraform refuses prerelease constraints outright, one error for each, before checking any
+            const pre = cs.filter((c) => c.check.pre)
+            if (pre.length) {
+              pre.forEach((c) => err1('Invalid required_version constraint', `Prerelease version constraints are not supported: ${c.original}. Remove the prerelease information from the constraint. Prerelease versions of terraform will match constraints using their version core only.`, ex.line, b.ctx))
+              return
+            }
+            if (!coreSatisfies(TF_VERSION, cs)) throw new TfDiag('Unsupported Terraform Core version', `This configuration does not support Terraform version ${TF_VERSION}. To proceed, either choose another supported Terraform version or update this version constraint. Version constraints are normally set for good reason, so updating the constraint may lead to other errors or unexpected behavior.`, ex.line, b.ctx)
           }, 1)
         } else if (k === 'experiments') err1('Module uses experimental features', 'Experimental features are intended only for gathering early feedback on new language designs, and so are available only in alpha releases of Terraform.', ex.line, b.ctx)
         else if (k === 'language') {
@@ -1805,13 +1924,13 @@ function tfLoad(src) {
             // each entry is an object { source, version } (or, in the old style, a version string)
             if ((ex.k === 'tmpl' && ex.parts.every((x) => typeof x === 'string')) || (ex.k === 'lit' && typeof ex.v === 'number')) {
               if (!validConstraint(ex.k === 'lit' ? String(ex.v) : ex.parts.join(''))) err1('Invalid version constraint', 'This string does not use correct version constraint syntax.', ex.line, b.ctx)
-              else note(`the old string form of required_providers isn't simulated. Write ${name} = { source = "cloudflare/cloudflare", version = "~> 5" }.`)
+              else note(`the old string form of required_providers isn’t simulated. Write ${name} = { source = "cloudflare/cloudflare", version = "~> 5" }.`)
               continue
             }
             if (ex.k !== 'obj') { err1('Invalid required_providers object', 'required_providers entries must be strings or objects.', ex.line, b.ctx); continue }
             const f = Object.fromEntries(ex.fields.map((x) => [x.key, x.value]))
             const extra = Object.keys(f).find((key) => !['source', 'version'].includes(key))
-            if (extra) { note(`"${extra}" in required_providers isn't simulated.`); continue }
+            if (extra) { note(`"${extra}" in required_providers isn’t simulated.`); continue }
             if (name !== 'cloudflare') { note(`only the cloudflare provider is simulated on this page, not "${name}".`); continue }
             guard(() => {
               const fieldText = (fx, refMsg) => {
@@ -1828,19 +1947,19 @@ function tfLoad(src) {
               }
               const ptype = source.split('/').at(-1)
               if (!/^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/.test(ptype)) throw new TfDiag('Invalid provider type', `Invalid provider type "${ptype}" in source "${source}": must contain only letters, digits, and dashes, and may not use leading or trailing dashes"`, f.source.line, b.ctx)
-              if (source.replace(/^registry\.terraform\.io\//, '') !== 'cloudflare/cloudflare') { note(`the provider source "${source}" isn't simulated. Cloudflare's provider is "cloudflare/cloudflare".`); return }
-              if (version !== null && !satisfies(CF_VERSION, version)) { note(`this page simulates cloudflare/cloudflare ${CF_VERSION}, which doesn't match "${version}". A real terraform init would install a matching version instead.`); return }
+              if (source.replace(/^registry\.terraform\.io\//, '') !== 'cloudflare/cloudflare') { note(`the provider source "${source}" isn’t simulated. Cloudflare’s provider is "cloudflare/cloudflare".`); return }
+              if (version !== null && !satisfies(CF_VERSION, version)) { note(`this page simulates cloudflare/cloudflare ${CF_VERSION}, which doesn’t match "${version}". A real terraform init would install a matching version instead.`); return }
               cfg.hasRequiredProviders = true
             }, 1)
           }
           for (const bb of nb.blocks) err1(`Unexpected "${bb.type}" block`, 'Blocks are not allowed here.', bb.line, b.ctx)
-        } else if (['backend', 'cloud', 'provider_meta'].includes(nb.type)) note(`a "${nb.type}" block isn't simulated; state stays in this page.`)
+        } else if (['backend', 'cloud', 'provider_meta'].includes(nb.type)) note(`a "${nb.type}" block isn’t simulated; state stays in this page.`)
         else unsupportedBlock(nb, b.ctx, ['required_providers', 'backend', 'cloud', 'provider_meta'])
       }
     } else if (b.type === 'provider') {
       if (b.labels.length !== 1) { err1('Missing name for provider', 'All provider blocks must have 1 labels (name).', b.line, null); continue }
       if (b.labels[0] !== 'cloudflare') { note(`only the cloudflare provider is simulated on this page, not "${b.labels[0]}".`); continue }
-      if ('alias' in b.attrs) { note('provider aliases aren\'t simulated.'); continue }
+      if ('alias' in b.attrs) { note('provider aliases aren’t simulated.'); continue }
       if (declared.provider) { err1('Duplicate provider configuration', `A default (non-aliased) provider configuration for "cloudflare" was already given at ${declared.provider}. If multiple configurations are required, set the "alias" argument for alternative configurations.`, b.line, null); continue }
       declared.provider = b.range
       providerBlocks.push(b)
@@ -1855,7 +1974,7 @@ function tfLoad(src) {
       let bad = false
       for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, unset(known, b.attrs)); bad = true }
       for (const nb of b.blocks) {
-        if (nb.type === 'validation') { note('variable validation blocks aren\'t simulated.'); continue }
+        if (nb.type === 'validation') { note('variable validation blocks aren’t simulated.'); continue }
         unsupportedBlock(nb, b.ctx, ['validation']); bad = true
       }
       if (bad) continue
@@ -1873,9 +1992,9 @@ function tfLoad(src) {
         try { cfg.vars[name] = convert(value, want) }
         catch (e) { if (!(e instanceof ConvError)) throw e; throw new TfDiag('Invalid default value for variable', `This default value is not compatible with the variable's type constraint: ${e.message}.`, def.line, b.ctx) }
       }, 1)
-      if (meta.sensitive) note('sensitive variables aren\'t simulated on this page.')
-      if (meta.ephemeral) note('ephemeral variables aren\'t simulated on this page.')
-      for (const k of ['const', 'deprecated']) if (k in b.attrs) note(`the variable argument "${k}" isn't simulated on this page.`)
+      if (meta.sensitive) note('sensitive variables aren’t simulated on this page.')
+      if (meta.ephemeral) note('ephemeral variables aren’t simulated on this page.')
+      for (const k of ['const', 'deprecated']) if (k in b.attrs) note(`the variable argument "${k}" isn’t simulated on this page.`)
     } else if (b.type === 'resource') {
       if (b.labels.length !== 2) { err1('Missing name for resource', 'All resource blocks must have 2 labels (type, name).', b.line, null); continue }
       const [type, name] = b.labels
@@ -1901,14 +2020,14 @@ function tfLoad(src) {
           for (const [k, ex] of Object.entries(nb.attrs)) if (!LC.includes(k)) { rerr('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, LC.filter((c) => !(c in nb.attrs)))}`, ex.line, b.ctx); lbad = true }
           for (const bb of nb.blocks) if (!['precondition', 'postcondition', 'action_trigger'].includes(bb.type)) { rerr('Unsupported block type', `Blocks of type "${bb.type}" are not expected here.${didYouMean(bb.type, ['precondition', 'postcondition', 'action_trigger'])}`, bb.line, b.ctx); lbad = true }
           // an empty lifecycle block changes nothing, so it runs normally
-          if (!lbad && (Object.keys(nb.attrs).length || nb.blocks.length)) r.notes.push(`"lifecycle" settings aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`)
+          if (!lbad && (Object.keys(nb.attrs).length || nb.blocks.length)) r.notes.push(`"lifecycle" settings aren’t simulated, so nothing was planned. Remove the block to run this demo (${addr}).`)
           continue
         }
-        if (['provisioner', 'connection', 'dynamic'].includes(nb.type)) { r.notes.push(`"${nb.type}" blocks aren't simulated, so nothing was planned. Remove the block to run this demo (${addr}).`); continue }
+        if (['provisioner', 'connection', 'dynamic'].includes(nb.type)) { r.notes.push(`"${nb.type}" blocks aren’t simulated, so nothing was planned. Remove the block to run this demo (${addr}).`); continue }
         rerr('Unsupported block type', `Blocks of type "${nb.type}" are not expected here.`, nb.line, b.ctx)
       }
       for (const [k, ex] of Object.entries(b.attrs)) {
-        if (META_ARGS.includes(k)) { r.notes.push(`the "${k}" meta-argument isn't simulated, so nothing was planned. Remove it to run this demo (${addr}).`); continue }
+        if (META_ARGS.includes(k)) { r.notes.push(`the "${k}" meta-argument isn’t simulated, so nothing was planned. Remove it to run this demo (${addr}).`); continue }
         if (!schema[k]) { rerr('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, Object.keys(schema).filter((c) => !(c in b.attrs)))}`, ex.line, b.ctx); continue }
         const fl = schema[k][1]
         if (!fl.includes('r') && !fl.includes('o')) {
@@ -1938,7 +2057,7 @@ function tfLoad(src) {
       let bad = false
       for (const [k, ex] of Object.entries(b.attrs)) if (!known.includes(k)) { unsupportedArg(k, ex, b.ctx, unset(known, b.attrs)); bad = true }
       for (const nb of b.blocks) {
-        if (nb.type === 'precondition') { note('output preconditions aren\'t simulated.'); continue }
+        if (nb.type === 'precondition') { note('output preconditions aren’t simulated.'); continue }
         unsupportedBlock(nb, b.ctx, ['precondition']); bad = true
       }
       if (!b.attrs.value) { err1('Missing required argument', 'The argument "value" is required, but no definition was found.', b.line, b.ctx); bad = true }
@@ -1967,9 +2086,9 @@ function tfLoad(src) {
       if (eph) { err('Ephemeral output not allowed', 'Ephemeral outputs are not allowed in context of a root module', b.line, null); continue }
       if (b.attrs.depends_on) {
         if (b.attrs.depends_on.k !== 'list') { err1('Invalid expression', 'A static list expression is required.', b.attrs.depends_on.line, b.ctx); continue }
-        note('depends_on on outputs isn\'t simulated.')
+        note('depends_on on outputs isn’t simulated.')
       }
-      if (sensitive) note('sensitive outputs aren\'t simulated.')
+      if (sensitive) note('sensitive outputs aren’t simulated.')
       cfg.outputs[name] = { expr: b.attrs.value, line: b.line, ctx: b.ctx, type: otype }
     } else if (b.type === 'data') {
       const type = b.labels[0] ?? ''
@@ -1977,11 +2096,11 @@ function tfLoad(src) {
       if (!VALID_NAME.test(b.labels[1])) { err1('Invalid data source name', NAME_RULE, b.line, b.ctx); continue }
       if (!type.startsWith('cloudflare_')) { note(cfNote(type)); continue }
       if (!CF_DATA_TYPES.has(type)) { err('Invalid data source', `The provider cloudflare/cloudflare does not support data source "${type}".${didYouMean(type, CF_DATA_TYPES)}`, b.line, b.ctx); continue }
-      note(`${type} is a real data source in cloudflare/cloudflare ${CF_VERSION}, but "data" blocks aren't simulated on this page, so nothing was planned.`)
+      note(`${type} is a real data source in cloudflare/cloudflare ${CF_VERSION}, but "data" blocks aren’t simulated on this page, so nothing was planned.`)
     } else if (b.type === 'required_providers') {
       err1('Invalid required_providers block', 'A "required_providers" block must be nested inside a "terraform" block.', b.line, null)
     } else if (['module', 'locals', 'moved', 'import', 'removed', 'check', 'ephemeral'].includes(b.type)) {
-      note(`"${b.type}" blocks aren't simulated on this page, so nothing was planned.`)
+      note(`"${b.type}" blocks aren’t simulated on this page, so nothing was planned.`)
     } else unsupportedBlock(b, null, TOP_BLOCKS)
   }
   // provider configuration: types first, then the provider's own validators (variables are known by now)
@@ -1989,7 +2108,7 @@ function tfLoad(src) {
     const schema = schemaAttrs('provider'), vals = {}
     for (const [k, ex] of Object.entries(b.attrs)) {
       if (!schema[k]) { providerDiags.push(new TfDiag('Unsupported argument', `An argument named "${k}" is not expected here.${didYouMean(k, [...Object.keys(schema), 'alias'].filter((c) => !(c in b.attrs)))}`, ex.line, b.ctx)); continue }
-      if (k === 'base_url') { note('a custom base_url isn\'t simulated; this page always talks to its own simulated API.'); continue }
+      if (k === 'base_url') { note('a custom base_url isn’t simulated; this page always talks to its own simulated API.'); continue }
       try { vals[k] = convert(evalExpr(ex, resolver(cfg, {})), 'string') }
       catch (e) {
         if (e instanceof ConvError) providerDiags.push(new TfDiag('Incorrect attribute value type', `Inappropriate value for attribute "${k}": ${e.message}.`, ex.line, b.ctx, { span: [ex.line, ex.endLine ?? ex.line] }))
@@ -2005,7 +2124,7 @@ function tfLoad(src) {
     if (typeof vals.api_key === 'string' && !/^[0-9a-zA-Z_-]{37,}$/.test(vals.api_key)) providerDiags.push(new TfDiag('Invalid Attribute Value', 'Attribute api_key API key must only contain characters 0-9, a-z, A-Z, hyphens and underscores', b.attrs.api_key.line, b.ctx, { withAddr }))
     if (vals.api_key != null && vals.email == null) providerDiags.push(new TfDiag('Invalid Attribute Combination', 'Attribute "email" must be specified when "api_key" is specified', b.attrs.api_key.line, b.ctx, { withAddr }))
   }
-  if (!diags.length && !notes.length && !cfg.hasRequiredProviders && Object.keys(cfg.res).length) note('without a required_providers entry for cloudflare/cloudflare, Terraform looks for "hashicorp/cloudflare", which doesn\'t exist, so terraform init fails. Keep the terraform { required_providers { ... } } block.')
+  if (!diags.length && !notes.length && !cfg.hasRequiredProviders && Object.keys(cfg.res).length) note('without a required_providers entry for cloudflare/cloudflare, Terraform looks for "hashicorp/cloudflare", which doesn’t exist, so terraform init fails. Keep the terraform { required_providers { ... } } block.')
   // references: every one must point at something declared, and at an attribute that exists
   const check = (owner, ctx) => (ref) => {
     const [root, a, b] = ref.parts
@@ -2018,8 +2137,8 @@ function tfLoad(src) {
       return
     }
     if (root === 'path' && (a === 'module' || a === 'root') && b === undefined) return
-    if (root === 'path' && a === undefined) throw new PlaygroundNote('referring to "path" on its own isn\'t simulated. Use path.module or path.root.')
-    if (['local', 'data', 'module', 'path', 'terraform', 'count', 'each', 'self'].includes(root)) throw new PlaygroundNote(`"${ref.parts.slice(0, 2).join('.')}" references aren't simulated on this page.`)
+    if (root === 'path' && a === undefined) throw new PlaygroundNote('referring to "path" on its own isn’t simulated. Use path.module or path.root.')
+    if (['local', 'data', 'module', 'path', 'terraform', 'count', 'each', 'self'].includes(root)) throw new PlaygroundNote(`"${ref.parts.slice(0, 2).join('.')}" references aren’t simulated on this page.`)
     if (a === undefined) throw new TfDiag('Invalid reference', 'A reference to a resource type must be followed by at least one attribute access, specifying the resource name.', ref.line, ctx)
     const addr = `${root}.${a}`
     const r = cfg.res[addr]
@@ -2027,10 +2146,10 @@ function tfLoad(src) {
       if (declared.resource[addr]) return
       throw new TfDiag('Reference to undeclared resource', `A managed resource "${root}" "${a}" has not been declared in the root module.`, ref.line, ctx)
     }
-    if (b === undefined) throw new PlaygroundNote(`referring to a whole resource (${addr}) isn't simulated; refer to one attribute, such as ${addr}.id.`)
+    if (b === undefined) throw new PlaygroundNote(`referring to a whole resource (${addr}) isn’t simulated; refer to one attribute, such as ${addr}.id.`)
     const names = Object.keys(schemaAttrs(r.type))
     if (!names.includes(b)) throw new TfDiag('Unsupported attribute', `This object has no argument, nested block, or exported attribute named "${b}".${didYouMean(b, names)}`, ref.line, ctx)
-    if (ref.parts.length > 3) throw new PlaygroundNote('nested attribute access on a resource isn\'t simulated.')
+    if (ref.parts.length > 3) throw new PlaygroundNote('nested attribute access on a resource isn’t simulated.')
     if (owner) {
       if (owner.addr && addr === owner.addr) throw new TfDiag('Self-referential block', `Configuration for ${addr} may not refer to itself.`, ref.line, ctx)
       owner.deps.add(addr)
@@ -2049,7 +2168,7 @@ function tfLoad(src) {
     own(r, () => checkArgs(r, Object.fromEntries(r.refAttrs.map((k) => [k, evalExpr(r.exprs[k], () => UNKNOWN)]))))
     if (!r.diags.length && r.notes.length === n1) {
       const unsim = r.refAttrs.find((k) => !r.spec.simulated.includes(k))
-      if (unsim) r.notes.push(`the ${r.type} argument "${unsim}" isn't simulated, so nothing was planned. This page simulates: ${r.spec.simulated.join(', ')}.`)
+      if (unsim) r.notes.push(`the ${r.type} argument "${unsim}" isn’t simulated, so nothing was planned. This page simulates: ${r.spec.simulated.join(', ')}.`)
     }
   }
   // report in dependency order, skipping anything that depends on a resource that failed
@@ -2099,7 +2218,7 @@ function walkExpr(ex, onRef, ctx) {
   else if (ex.k === 'obj') ex.fields.forEach((f) => walkExpr(f.value, onRef, ctx))
   else if (ex.k === 'tmpl') ex.parts.forEach((x) => typeof x === 'object' && walkExpr(x.expr, onRef, ctx))
   else if (ex.k === 'call') {
-    if (!FILE_FUNCS.includes(ex.name)) throw new PlaygroundNote(`the function ${ex.name}() isn't simulated on this page; only ${FILE_FUNCS.map((f) => f + '()').join(', ')} are.`)
+    if (!FILE_FUNCS.includes(ex.name)) throw new PlaygroundNote(`the function ${ex.name}() isn’t simulated on this page; only ${FILE_FUNCS.map((f) => f + '()').join(', ')} are.`)
     const values = [`while calling ${ex.name}(path)`]
     if (ex.args.length < 1) throw new TfDiag('Not enough function arguments', `Function "${ex.name}" expects 1 argument(s). Missing value for "path".`, ex.line, ctx, { values })
     if (ex.args.length > 1) throw new TfDiag('Too many function arguments', `Function "${ex.name}" expects only 1 argument(s).`, ex.line, ctx, { values })
@@ -2133,10 +2252,10 @@ function evalExpr(ex, resolve) {
       }
       return out
     }
-    case 'call': return callFileFunc(ex.name, ex.args.map((a) => evalExpr(a, resolve)), ex.line)
+    case 'call': return callFileFunc(ex.name, ex.args.map((a) => evalExpr(a, resolve)), ex.line, resolve.files ?? loadingFiles)
   }
 }
-const resolver = (cfg, values) => (ref) => {
+const resolver = (cfg, values) => Object.assign((ref) => {
   if (ref.parts[0] === 'path') return '.'
   if (ref.parts[0] === 'var') {
     let v = cfg.vars[ref.parts[1]]
@@ -2144,14 +2263,14 @@ const resolver = (cfg, values) => (ref) => {
       if (v === UNKNOWN) return UNKNOWN
       if (typeof step === 'number' && Array.isArray(v) && Number.isInteger(step) && step >= 0 && step < v.length) v = v[step]
       else if (typeof step === 'string' && isObj(v) && step in v) v = v[step]
-      else throw new PlaygroundNote(`looking up ${ref.parts.map((x, i) => (typeof x === 'number' ? `[${x}]` : i ? `.${x}` : x)).join('')} isn't simulated on this page.`)
+      else throw new PlaygroundNote(`looking up ${ref.parts.map((x, i) => (typeof x === 'number' ? `[${x}]` : i ? `.${x}` : x)).join('')} isn’t simulated on this page.`)
     }
     return v
   }
   const v = values[`${ref.parts[0]}.${ref.parts[1]}`]
   if (!v) return UNKNOWN
   return ref.parts[2] in v ? (v[ref.parts[2]] ?? null) : null
-}
+}, { files: cfg.files })
 // Where a nested value was written, for diagnostics that point at one field (bindings[0].type).
 function exprAt(ex, path) {
   let cur = ex
@@ -2210,7 +2329,7 @@ function checkArgs(r, attrs, refVal) {
   }
   if (typeErrs.length) throw chain(typeErrs)
   const diags = []
-  for (const [k, v] of Object.entries(out)) if (v === '' && schema[k][1].includes('r')) throw new PlaygroundNote(`an empty ${k} isn't simulated. Terraform would plan it, and Cloudflare would then reject it.`)
+  for (const [k, v] of Object.entries(out)) if (v === '' && schema[k][1].includes('r')) throw new PlaygroundNote(`an empty ${k} isn’t simulated. Terraform would plan it, and Cloudflare would then reject it.`)
   for (const [k, v] of Object.entries(out)) if (v === null && schema[k][1].includes('r'))
     diags.push(new TfDiag('Missing Configuration for Required Attribute', `Must set a configuration value for the ${k} attribute as the provider has marked it as required.\n\nRefer to the provider documentation or contact the provider developers for additional information about configurable attributes that are required.`, r.exprs[k].line, r.ctx, { withAddr: r.addr }))
   const oneOf = (path, line, allowed, v, ci = false) => {
@@ -2232,12 +2351,12 @@ function checkArgs(r, attrs, refVal) {
   if (diags.length) throw chain(diags)
   // values the provider accepts but this page doesn't model
   if (r.spec.kind === 'worker') {
-    if (typeof out.usage_model === 'string' && out.usage_model !== 'standard') throw new PlaygroundNote(`usage_model "${out.usage_model}" isn't simulated. This page supports "standard".`)
+    if (typeof out.usage_model === 'string' && out.usage_model !== 'standard') throw new PlaygroundNote(`usage_model "${out.usage_model}" isn’t simulated. This page supports "standard".`)
     if (Array.isArray(out.bindings)) for (const b of out.bindings) {
       if (!b || b === UNKNOWN || typeof b.type !== 'string') continue
-      if (!['r2_bucket', 'plain_text'].includes(b.type)) throw new PlaygroundNote(`binding type "${b.type}" isn't simulated. This page supports r2_bucket and plain_text.`)
+      if (!['r2_bucket', 'plain_text'].includes(b.type)) throw new PlaygroundNote(`binding type "${b.type}" isn’t simulated. This page supports r2_bucket and plain_text.`)
       const allowed = b.type === 'r2_bucket' ? ['type', 'name', 'bucket_name'] : ['type', 'name', 'text']
-      for (const key of Object.keys(b)) if (!allowed.includes(key)) throw new PlaygroundNote(`the binding field "${key}" isn't simulated for ${b.type}. This page supports: ${allowed.join(', ')}.`)
+      for (const key of Object.keys(b)) if (!allowed.includes(key)) throw new PlaygroundNote(`the binding field "${key}" isn’t simulated for ${b.type}. This page supports: ${allowed.join(', ')}.`)
     }
   }
   return out
@@ -2574,11 +2693,10 @@ function tfCall(A, kind, op, attrs, before) {
   }
 }
 async function tfApply(A, src, con) {
-  SIM_FILES['main.tf'] = src.endsWith('\n') ? src : src + '\n'
   const P = (t, c) => con.raw(t, c)
   const srcLines = src.split('\n')
   let cfg
-  try { cfg = tfLoad(src) } catch (e) { if (e instanceof TfDiag) { renderDiag(con, e, srcLines); return } throw e }
+  try { cfg = tfLoad(src, simFiles(src)) } catch (e) { if (e instanceof TfDiag) { renderDiag(con, e, srcLines); return } throw e }
   // refresh: read every resource in the state back from the cloud
   const cur = structuredClone(A.tf.resources)
   const gone = []
@@ -2618,7 +2736,7 @@ async function tfApply(A, src, con) {
           // The provider only uses `location` when it creates a bucket; later edits plan no change.
           desired.location = prev.attrs.location ?? null
           if (!deepEq(prev.attrs.jurisdiction ?? null, desired.jurisdiction ?? null))
-            throw new PlaygroundNote(`moving an existing bucket to another jurisdiction ("${prev.attrs.jurisdiction}" to "${desired.jurisdiction}") isn't simulated, so nothing was planned or changed.`)
+            throw new PlaygroundNote(`moving an existing bucket to another jurisdiction ("${prev.attrs.jurisdiction}" to "${desired.jurisdiction}") isn’t simulated, so nothing was planned or changed.`)
         }
         changed = r.spec.simulated.filter((k) => !deepEq(prev.attrs[k] ?? null, desired[k] ?? null))
         if (!changed.length) { action = 'noop'; after = prev.attrs }
@@ -2741,7 +2859,7 @@ function realExport(table, name) {
 // Stands in for a real export this page doesn't simulate: right typeof, and a clear note as soon as it's used.
 function unsimulated(path, kind, pkg) {
   if (kind && typeof kind === 'object') return kind.value
-  const note = () => { throw new PlaygroundNote(`${path} is part of the real ${pkg} package, but this page doesn't simulate it.`) }
+  const note = () => { throw new PlaygroundNote(`${path} is part of the real ${pkg} package, but this page doesn’t simulate it.`) }
   return new Proxy(kind === 'f' ? function () {} : {}, {
     get(t, k) { if (k === Symbol.toStringTag) return undefined; if (typeof k === 'symbol') return undefined; note() },
     apply: note, construct: note, has: note, ownKeys: note, getOwnPropertyDescriptor: note, set: note,
@@ -2780,8 +2898,7 @@ function alcErrorFrames(e) {
 // (oxc-parser@0.156.0) runs here, and its diagnostic is drawn the way rolldown draws it.
 let oxcP = null
 async function oxcFirstError(code) {
-  const M = await (oxcP ||= import('https://esm.sh/oxc-parser@0.156.0').catch(() => { oxcP = null; return null }))
-  if (!M) return undefined
+  const M = await (oxcP ||= bounded(import('https://esm.sh/oxc-parser@0.156.0'), 'the parser alchemy uses for syntax errors (oxc-parser 0.156.0)', 'esm.sh').catch((e) => { oxcP = null; throw e }))
   const r = await M.parseSync('alchemy.run.ts', code)
   return r.errors?.find((x) => x.severity === 'Error') ?? null
 }
@@ -2844,7 +2961,7 @@ function makeAlchemyRuntime(E, A, con) {
     if (!collecting) throw new PlaygroundNote('resources only run inside Alchemy.Stack(...) during a deploy.')
     const had = collecting.get(d.id)
     if (had && had !== d) {
-      if (!deepEq(had.props, d.props) || had.kind !== d.kind) throw new PlaygroundNote(`resource "${d.id}" is declared twice with different properties; this case isn't simulated.`)
+      if (!deepEq(had.props, d.props) || had.kind !== d.kind) throw new PlaygroundNote(`resource "${d.id}" is declared twice with different properties; this case isn’t simulated.`)
     } else if (!had) {
       collecting.set(d.id, d)
       for (const dep of d.deps) register(dep)   // bound resources deploy too
@@ -2859,13 +2976,13 @@ function makeAlchemyRuntime(E, A, con) {
   function declare(kind, id, props, extra) {
     const K = ALC_KINDS[kind]
     if (typeof id !== 'string' || !id) throw new PlaygroundNote(`${K.type}(id, props): this page needs a logical ID string as the first argument, such as "Uploads".`)
-    if (extra !== undefined) throw new PlaygroundNote(`Effect-style ${K.type} (a third argument with runtime code) isn't simulated. Use main plus env.`)
+    if (extra !== undefined) throw new PlaygroundNote(`Effect-style ${K.type} (a third argument with runtime code) isn’t simulated. Use main plus env.`)
     if (props === undefined || typeof props !== 'object' || props === null || E.Effect.isEffect?.(props)) throw new PlaygroundNote(`${K.type} props must be a plain object on this page.`)
     props = { ...props }
     for (const k of Object.keys(props)) {
-      if (!K.props.includes(k)) throw new PlaygroundNote(`${K.type} option "${k}" isn't simulated. This page supports: ${K.props.join(', ')}.`)
+      if (!K.props.includes(k)) throw new PlaygroundNote(`${K.type} option "${k}" isn’t simulated. This page supports: ${K.props.join(', ')}.`)
     }
-    if (typeof props.name !== 'string') throw new PlaygroundNote(`give ${K.type} "${id}" a string name. The names Alchemy generates when you leave it out aren't simulated.`)
+    if (typeof props.name !== 'string') throw new PlaygroundNote(`give ${K.type} "${id}" a string name. The names Alchemy generates when you leave it out aren’t simulated.`)
     const deps = []
     if (kind === 'worker') {
       if (typeof props.main !== 'string') throw new PlaygroundNote('Worker "main" must be a file path string on this page.')
@@ -2886,7 +3003,7 @@ function makeAlchemyRuntime(E, A, con) {
     Stack(name, options, program) {
       if (typeof name !== 'string' || !name) throw new PlaygroundNote('Alchemy.Stack(name, options, program): the stack name must be a string.')
       if (!options || typeof options !== 'object') throw new PlaygroundNote('Alchemy.Stack needs options with providers and state.')
-      for (const k of Object.keys(options)) if (!['providers', 'state'].includes(k)) throw new PlaygroundNote(`Stack option "${k}" isn't simulated. This page supports: providers, state.`)
+      for (const k of Object.keys(options)) if (!['providers', 'state'].includes(k)) throw new PlaygroundNote(`Stack option "${k}" isn’t simulated. This page supports: providers, state.`)
       if (!E.Effect.isEffect?.(program)) throw new PlaygroundNote('the third argument to Alchemy.Stack must be an Effect, such as Effect.gen(function* () { ... }).')
       return { [ALC_STACK]: true, name, options, program }
     },
@@ -2904,19 +3021,19 @@ function makeAlchemyRuntime(E, A, con) {
     get(t, k) { if (typeof k === 'symbol' || ['name', 'length', 'call', 'apply', 'bind'].includes(k)) return t[k]; const real = realExport('@alchemy.run/cloudflare#Worker', k); return real ? unsimulated(`Cloudflare.Worker.${String(k)}`, real, '@alchemy.run/cloudflare') : undefined },
   })
   const Cloudflare = proxyModule('Cloudflare', {
-    providers: (...a) => { if (a.length) throw new PlaygroundNote('options for Cloudflare.providers() aren\'t simulated.'); return PROVIDERS },
-    state: (...a) => { if (a.length) throw new PlaygroundNote('options for Cloudflare.state() aren\'t simulated.'); return { store: 'cloudflare' } },
+    providers: (...a) => { if (a.length) throw new PlaygroundNote('options for Cloudflare.providers() aren’t simulated.'); return PROVIDERS },
+    state: (...a) => { if (a.length) throw new PlaygroundNote('options for Cloudflare.state() aren’t simulated.'); return { store: 'cloudflare' } },
     R2,
     Worker,
   }, 'Cloudflare.providers, Cloudflare.state, Cloudflare.R2.Bucket and Cloudflare.Worker', '@alchemy.run/cloudflare', '@alchemy.run/cloudflare')
-  const State = proxyModule('State', { localState: (...a) => { if (a.length) throw new PlaygroundNote('options for State.localState() aren\'t simulated.'); return { store: 'local' } } }, 'State.localState', 'alchemy/State', 'alchemy')
+  const State = proxyModule('State', { localState: (...a) => { if (a.length) throw new PlaygroundNote('options for State.localState() aren’t simulated.'); return { store: 'local' } } }, 'State.localState', 'alchemy/State', 'alchemy')
   const modules = (spec) => {
     if (spec === 'alchemy') return Alchemy
     if (spec === '@alchemy.run/cloudflare') return Cloudflare
     if (spec === 'alchemy/State') return State
     if (spec === 'effect') return E
     if (spec.startsWith('effect/') && E[spec.slice(7)]) return E[spec.slice(7)]
-    throw new PlaygroundNote(`this page can't load "${spec}". Alchemy examples here can import alchemy, alchemy/State, @alchemy.run/cloudflare and effect.`)
+    throw new PlaygroundNote(`this page can’t load "${spec}". Alchemy examples here can import alchemy, alchemy/State, @alchemy.run/cloudflare and effect.`)
   }
   const named = (spec, name) => {
     const m = modules(spec)
@@ -2935,7 +3052,10 @@ function makeAlchemyRuntime(E, A, con) {
     log('Importing stack module', 'info')
   }
   const planningFailed = () => log(`Planning failed (${elapsed(performance.now() - t0)})`, 'err')
-  async function deploy(stack) {
+  // Runs in the worker: the stack's own code runs here to learn what should exist. Returns that as plain
+  // data for the page, which holds the account and state and does the rest (alcApply), or null if it already failed.
+  let result
+  async function collect(stack) {
     await sleep(180)
     if (!stack || !stack[ALC_STACK]) {
       planningFailed()
@@ -2949,15 +3069,62 @@ function makeAlchemyRuntime(E, A, con) {
     log('Resolving stack services', 'info'); await sleep(60)
     // 1. run the program to learn what should exist (the real CLI does this while resolving services)
     collecting = new Map()
-    let result, desired
+    let desired
     try { result = await E.Effect.runPromise(stack.program) }
     catch (e) {
       if (e instanceof PlaygroundNote) { planningFailed(); throw e }
       // the real CLI prints the error with its stack: the stack file's frame, then Alchemy's own frames
       con.raw(`[${clock()}] ERROR (#1): ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`, 'err')
       alcErrorFrames(e).forEach((l) => con.raw(l, 'err'))
-      return
+      return null
     } finally { desired = collecting; collecting = null }
+    const physical = (d) => d.props.name
+    const normalized = (d) => d.kind === 'bucket'
+      ? { name: physical(d) }
+      : { name: physical(d), main: d.props.main, env: Object.fromEntries(Object.entries(d.props.env ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v : { bucket: physical(decls.get(v)) }])) }
+    return {
+      name: stack.name, store, age: performance.now() - t0, hasResult: result !== undefined,
+      desired: [...desired.values()].map((d) => ({ kind: d.kind, id: d.id, deps: d.deps.map((x) => x.id), renamedFrom: d.renamedFrom, want: normalized(d) })),
+    }
+  }
+  // Also in the worker: the stack's return value, printed with the outputs the deploy produced (util.inspect, like the CLI).
+  function render(outputs) {
+    const resolve = (v) => {
+      if (v && v[ALC_TOKEN]) { const [id, key] = v[ALC_TOKEN]; return outputs.get(id)?.[key] }
+      if (Array.isArray(v)) return v.map(resolve)
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]))
+      return v
+    }
+    return inspect(resolve(result))
+  }
+  // alchemy.run.ts failed to import: a parse error, or an error thrown by its top-level code
+  async function importFailed(e, code) {
+    if (e instanceof PlaygroundNote) { planningFailed(); throw e }
+    if (e instanceof SyntaxError && (e.strip || e.compile)) {
+      const pe = await oxcFirstError(code)
+      if (pe === null) throw new PlaygroundNote(`this page’s TypeScript stripper can’t read this file (${e.message}), but the real CLI’s parser can, so the stack didn’t run here.`)
+      con.raw(`[${clock()}] ERROR (#1): Error: [PARSE_ERROR] ${pe.message}`, 'err')
+      parseErrorFrame(code, pe).forEach((l) => con.raw(l, 'err'))
+      con.raw('', 'err')
+      ALC_IMPORT_FRAMES.forEach((f) => con.raw(`    at ${f}`, 'err'))
+      return
+    }
+    con.raw(`[${clock()}] ERROR (#1): ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`, 'err')
+    const f = alcFileFrame(e)
+    if (f) [f, '    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)', '    at async node:internal/modules/esm/loader:647:26'].forEach((l) => con.raw(l, 'err'))
+    ALC_IMPORT_FRAMES.forEach((x) => con.raw(`    at ${x}`, 'err'))
+  }
+  return { modules, named, begin, collect, render, importFailed }
+}
+// The rest of `alchemy deploy`, on the page: read the state, plan, apply. P is what collect() returned.
+// Resolves to the outputs for render(), or null when the deploy stopped early.
+async function alcApply(P, A, con) {
+  const log = (text, cls = 'log', level = 'INFO') => con.raw(`[${clock()}] ${level}: ${text}`, cls)
+  const t0 = performance.now() - P.age
+  const planningFailed = () => log(`Planning failed (${elapsed(performance.now() - t0)})`, 'err')
+  const stack = { name: P.name }, store = P.store
+  const desired = new Map(P.desired.map((d) => [d.id, d]))
+  {
     log('Loading stack state', 'info'); await sleep(60)
     log('Computing plan', 'info'); await sleep(120)
     // 2. read the state; 3. compare
@@ -2966,12 +3133,9 @@ function makeAlchemyRuntime(E, A, con) {
     const keyOf = (id) => `${store}|${stack.name}|${stage}|${id}`
     const rowsOf = new Map([...S.values()].filter((r) => r.stack === stack.name && r.store === store && r.stage === stage).map((r) => [r.id, r]))
     const order = []
-    const visit = (d) => { if (order.includes(d)) return; d.deps.forEach((x) => visit(desired.get(x.id) ?? x)); order.push(d) }
+    const visit = (d) => { if (order.includes(d)) return; d.deps.forEach((id) => visit(desired.get(id))); order.push(d) }
     for (const d of desired.values()) visit(d)
-    const physical = (d) => d.props.name
-    const normalized = (d) => d.kind === 'bucket'
-      ? { name: physical(d) }
-      : { name: physical(d), main: d.props.main, env: Object.fromEntries(Object.entries(d.props.env ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v : { bucket: physical(decls.get(v)) }])) }
+    const normalized = (d) => d.want
     const claimed = new Set()
     const steps = order.map((d) => {
       let prev = rowsOf.get(d.id), renamed = null
@@ -2982,7 +3146,7 @@ function makeAlchemyRuntime(E, A, con) {
       if (prev) claimed.add(prev.id)
       const want = normalized(d)
       if (prev && prev.kind !== d.kind) planningFailed()
-      if (prev && prev.kind !== d.kind) throw new PlaygroundNote(`a resource of another type already uses the ID "${d.id}" in the state; this case isn't simulated.`)
+      if (prev && prev.kind !== d.kind) throw new PlaygroundNote(`a resource of another type already uses the ID "${d.id}" in the state; this case isn’t simulated.`)
       let action = !prev ? 'create' : prev.props.name !== want.name ? 'replace' : (!deepEq(prev.props, want) || renamed) ? 'update' : 'noop'
       // With no state for a resource, Alchemy first looks for it in the cloud (the provider's read):
       // an existing R2 bucket is adopted silently; a Worker only if its tags say this stack/stage/ID created it.
@@ -2998,8 +3162,8 @@ function makeAlchemyRuntime(E, A, con) {
     if (unowned) {
       planningFailed()
       con.raw(`[${clock()}] ERROR (#1): OwnedBySomeoneElse: Cannot adopt resource '${unowned.d.id}' (Cloudflare.Worker): it exists in the cloud but is not owned by this stack/stage/logical-id. Re-run with \`--adopt\` (or wrap the effect in \`adopt(true)\`) to take it over.`, 'err')
-      con.note('alchemy deploy --adopt isn\'t simulated here. Pick another Worker name, or press Start over.')
-      return
+      con.note('alchemy deploy --adopt isn’t simulated here. Pick another Worker name, or press Start over.')
+      return null
     }
     const deletes = [...rowsOf.values()].filter((r) => !claimed.has(r.id) && !desired.has(r.id))
     log(`Plan ready (${elapsed(performance.now() - t0)})`, 'ok')
@@ -3057,7 +3221,7 @@ function makeAlchemyRuntime(E, A, con) {
         }
       } catch (e) {
         if (!(e instanceof CloudError)) throw e
-        fail(st.d.id, e, started); return
+        fail(st.d.id, e, started); return null
       }
       ok++
       const done = { create: 'created', update: 'updated', adopted: 'adopted', replace: 'replaced' }[st.action]
@@ -3073,34 +3237,140 @@ function makeAlchemyRuntime(E, A, con) {
     }
     log('')
     log(`Done: ${ok} succeeded (${elapsed(performance.now() - applyStart)})`, 'ok')
-    // 6. print the stack outputs (util.inspect, like the CLI)
-    const resolve = (v) => {
-      if (v && v[ALC_TOKEN]) { const [id, key] = v[ALC_TOKEN]; return outputs.get(id)?.[key] }
-      if (Array.isArray(v)) return v.map(resolve)
-      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]))
-      return v
-    }
-    if (result !== undefined) con.raw(inspect(resolve(result)))
+    // 6. the worker prints the stack outputs
+    return P.hasResult ? outputs : null
   }
-  // alchemy.run.ts failed to import: a parse error, or an error thrown by its top-level code
-  async function importFailed(e, code) {
-    if (e instanceof PlaygroundNote) { planningFailed(); throw e }
-    if (e instanceof SyntaxError && (e.strip || e.compile)) {
-      const pe = await oxcFirstError(code)
-      if (pe === undefined) throw new PlaygroundNote('the parser the real CLI uses couldn\'t be loaded from esm.sh, so this syntax error can\'t be shown the way alchemy shows it. Check your connection and run again.')
-      if (pe === null) throw new PlaygroundNote(`this page's TypeScript stripper can't read this file (${e.message}), but the real CLI's parser can, so the stack didn't run here.`)
-      con.raw(`[${clock()}] ERROR (#1): Error: [PARSE_ERROR] ${pe.message}`, 'err')
-      parseErrorFrame(code, pe).forEach((l) => con.raw(l, 'err'))
-      con.raw('', 'err')
-      ALC_IMPORT_FRAMES.forEach((f) => con.raw(`    at ${f}`, 'err'))
-      return
-    }
-    con.raw(`[${clock()}] ERROR (#1): ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`, 'err')
-    const f = alcFileFrame(e)
-    if (f) [f, '    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)', '    at async node:internal/modules/esm/loader:647:26'].forEach((l) => con.raw(l, 'err'))
-    ALC_IMPORT_FRAMES.forEach((x) => con.raw(`    at ${x}`, 'err'))
+}
+
+// ================================================================ the worker that runs the reader's JavaScript and Alchemy code
+// Reader code runs in a Web Worker built from this same script, so an endless loop can't freeze the page.
+// The page stops the worker once the reader's code has run for RUN_LIMIT_S seconds. The account and the
+// state stay on the page: fetch() asks the page for each API call, and an Alchemy run hands its plan back.
+const RUN_LIMIT_S = 5, MAX_LINES = 2000
+function workerMain() {
+  const post = (m) => self.postMessage(m)
+  let lines = 0, capped = false
+  const emit = (text, kind = 'log') => {
+    if (capped) return
+    let rows = String(text).split('\n')
+    if (lines + rows.length > MAX_LINES) { rows = rows.slice(0, MAX_LINES - lines); capped = true }
+    lines += rows.length
+    if (rows.length) post({ t: 'out', kind, text: rows.join('\n') })
+    if (capped) post({ t: 'capped' })
   }
-  return { modules, named, begin, planningFailed, deploy, importFailed }
+  // the same lines Con prints on the page
+  class WorkerCon {
+    constructor(file) {
+      this.file = file
+      const mk = (k) => (...a) => this.out(k, a)
+      this.api = { log: mk('log'), info: mk('log'), warn: mk('err'), error: mk('err'), debug: mk('log'), table: mk('log') }
+    }
+    out(kind, args) { emit(formatArgs(args, this.file), kind) }
+    raw(text, kind = 'log') { emit(text, kind) }
+    note(text) { this.out('warn', ['Playground: ' + text]) }
+  }
+  // A script ends, as in Node, once its code has finished and no timer or API call is still pending.
+  const timers = new Set()
+  let apiSeq = 0, apiPending = 0, idleResolve = null, crash = () => {}
+  const apiWaits = new Map()
+  const isIdle = () => !timers.size && !apiPending
+  const idleCheck = () => { if (idleResolve && isIdle()) setTimeout(() => { if (idleResolve && isIdle()) { const r = idleResolve; idleResolve = null; r() } }, 0) }
+  const untilIdle = () => new Promise((r) => { idleResolve = r; idleCheck() })
+  const guarded = (fn, args) => () => { try { fn(...args) } catch (e) { crash(e) } }
+  const userTimers = {
+    setTimeout: (fn, ms, ...args) => { const id = setTimeout(() => { timers.delete(id); guarded(fn, args)(); idleCheck() }, ms); timers.add(id); return id },
+    clearTimeout: (id) => { clearTimeout(id); timers.delete(id); idleCheck() },
+    setInterval: (fn, ms, ...args) => { const id = setInterval(guarded(fn, args), ms); timers.add(id); return id },
+    clearInterval: (id) => { clearInterval(id); timers.delete(id); idleCheck() },
+  }
+  const account = {
+    api: (method, url, body, headers, actor) => new Promise((resolve) => {
+      const id = ++apiSeq
+      apiPending++
+      apiWaits.set(id, (r) => { apiWaits.delete(id); apiPending--; resolve(r); idleCheck() })
+      post({ t: 'api', id, args: [String(method), String(url), body, Object.fromEntries(Object.entries(headers ?? {}).map(([k, v]) => [k, String(v)])), actor] })
+    }),
+  }
+  // What the page prints when a run fails, worked out here where the real error object is.
+  function failure(e, lang, file, code, esm) {
+    if (e instanceof LoadError) return { load: e.message }
+    if (e instanceof PlaygroundNote) return { note: e.message }
+    try {
+      const lines = lang === 'js' && !(e instanceof SyntaxError && e.compile) ? nodeUncaught(e, file, code, esm)
+        : [e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${inspect(e)}`]
+      return { lines, hint: typeof e?.hint === 'string' ? e.hint : undefined }
+    } catch (n) { if (n instanceof PlaygroundNote) return { note: n.message }; throw n }
+  }
+  let RT = null, job = null
+  async function run({ lang, file, code }) {
+    const con = new WorkerCon(file)
+    let esm = true
+    try {
+      if (lang === 'js') {
+        await loadInspect()
+        if (niNote) post({ t: 'status', text: niNote })
+        esm = isModuleSyntax(code)
+        const __exports = {}
+        const require = (spec) => { if (esm) throw new ReferenceError('require is not defined in ES module scope, you can use import instead'); return nodeModule(spec) }
+        const proc = makeProcess(con, file)
+        const g = { console: con.api, fetch: cloudFetch(account, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token', __mod: nodeModule, __named: nodeNamed, __exports, require, process: proc, Buffer: NODE_BUFFER, global: globalThis, ...userTimers }
+        // CommonJS files get Node's module wrapper variables; ES modules don't have them
+        if (!esm) { const module = { exports: {} }; Object.assign(g, { __dirname: '/home/you/demo', __filename: `/home/you/demo/${file}`, module, exports: module.exports }) }
+        const crashed = new Promise((_, reject) => { crash = reject })
+        crashed.catch(() => {})
+        post({ t: 'busy' })
+        try { await Promise.race([(async () => { await runJS(esm ? rewriteModules(code) : code, g, esm); await untilIdle() })(), crashed]) }
+        catch (e) {
+          if (!(e instanceof NodeExit)) {
+            if (esm && e instanceof ReferenceError && /^(__dirname|__filename|module|exports) is not defined$/.test(e.message)) e.message += ' in ES module scope'
+            throw e
+          }
+        } finally { proc.__flush() }
+        post({ t: 'done' })
+      } else {
+        const E = await loadEffect()
+        await stripTypes('')
+        await loadInspect()
+        if (niNote) post({ t: 'status', text: niNote })
+        RT = makeAlchemyRuntime(E, null, con)
+        RT.begin('dev')
+        const __exports = {}
+        post({ t: 'busy' })
+        try { await runJS(rewriteModules(await stripTypes(code)), { console: con.api, __mod: RT.modules, __named: RT.named, __exports }, true) }
+        catch (e) {
+          post({ t: 'idle' })
+          if (e instanceof LoadError) throw e
+          await RT.importFailed(e, code)
+          return post({ t: 'done' })
+        }
+        const P = await RT.collect(__exports.default)
+        post(P ? { t: 'plan', P } : { t: 'done' })
+      }
+    } catch (e) {
+      post({ t: 'fail', ...failure(e, lang, file, code, esm) })
+    }
+  }
+  self.onmessage = ({ data: m }) => {
+    if (m.t === 'run') job = run(m)
+    else if (m.t === 'api') apiWaits.get(m.id)?.(m.r)
+    else if (m.t === 'render') {
+      post({ t: 'busy' })
+      try { post({ t: 'rendered', text: RT.render(new Map(m.outputs)) }) }
+      catch (e) { post({ t: 'fail', ...failure(e, 'alc') }) }
+    }
+  }
+  // fetch the libraries early, so the next run starts quickly; a failure here is reported by the run that needs them
+  loadInspect(); loadEffect().catch(() => {}); stripTypes('').catch(() => {})
+}
+let spareWorker = null
+const APP_URL = IS_PAGE ? URL.createObjectURL(new Blob([document.getElementById('app').textContent], { type: 'text/javascript' })) : null
+const newWorker = () => new Worker(APP_URL, { type: 'module', name: 'reader code' })
+// Every run gets a fresh worker, so nothing one run does can leak into another. One spare is kept warm.
+function takeWorker() {
+  const w = spareWorker ?? newWorker()
+  spareWorker = null
+  setTimeout(() => { spareWorker ??= newWorker() }, 300)
+  return w
 }
 
 // ================================================================ lesson grids
@@ -3115,7 +3385,7 @@ function mountCmp(root) {
     }))
     return { label: node.dataset.label, script: node.dataset.kind === 'script', variants, original: variants.map((v) => v.code), v: 0 }
   })
-  root.style.setProperty('--rows', 4)
+  root.style.setProperty('--rows', 5)
   root.style.setProperty('--cols', cols.length)
   const ctx = { account: null }
 
@@ -3160,6 +3430,7 @@ function mountCmp(root) {
     col.append(c.editor.wrap)
     const out = el('div', 'out'); out.setAttribute('role', 'log'); out.setAttribute('aria-live', 'polite'); out.setAttribute('aria-label', `${c.label} output`); out.tabIndex = 0; col.append(out)
     c.con = new Con(out)
+    c.status = el('p', 'status'); c.status.setAttribute('role', 'status'); col.append(c.status)
     c.state = el('div', 'state'); col.append(c.state)
     root.append(col)
   }
@@ -3195,7 +3466,7 @@ function mountCmp(root) {
         const STORE = { cloudflare: 'Cloudflare.state()', local: 'State.localState()' }
         const stores = [...new Set(es.map((e) => e.store))]
         const where = stores.length > 1
-          ? 'Two separate state stores: Cloudflare.state() keeps its rows in your Cloudflare account, State.localState() keeps its rows in .alchemy/ on disk. Neither can see the other\'s rows.'
+          ? 'Two separate state stores: Cloudflare.state() keeps its rows in your Cloudflare account, State.localState() keeps its rows in .alchemy/ on disk. Neither can see the other’s rows.'
           : stores[0] === 'local' ? 'State.localState() keeps this in .alchemy/ on disk.' : 'Cloudflare.state() keeps this in your Cloudflare account.'
         html = !es.length ? `<p>${A.alc.deployed ? 'The Alchemy state is empty: nothing is deployed.' : 'No Alchemy state yet.'}</p>`
           : `<details${wasOpen ? ' open' : ''}><summary>Alchemy state${stores.length > 1 ? ' (2 stores)' : ` in ${STORE[stores[0]]}`}, ${es.length} resource${es.length === 1 ? '' : 's'}</summary><pre tabindex="0" aria-label="Alchemy state contents">${hl(`// Simplified view. ${where}\n` + JSON.stringify(es.map((e) => ({ store: STORE[e.store], stack: e.stack, stage: e.stage, id: e.id, type: ALC_KINDS[e.kind].type, props: e.props, output: e.output })), null, 2), 'js')}</pre></details>`
@@ -3216,38 +3487,66 @@ function mountCmp(root) {
   newAccount()
 
   // ---------- running
+  // The column's status line: what the page says about a run (loading, stopped), apart from the program's output.
+  const say = (c, run, text, bad = false) => {
+    if (!run.alive) return
+    run.status = text ? [...(run.status ?? []), text] : []
+    c.status.textContent = run.status.join(' ')
+    c.status.classList.toggle('bad', bad)
+  }
   async function execute(c, run) {
     const v = c.variants[c.v], code = c.editor.value, con = run.con, A = run.A
     con.file = v.file
-    if (v.lang === 'js' || v.lang === 'alc') await loadInspect()
     con.raw('$ ' + (v.lang === 'tf' ? 'terraform apply -auto-approve' : v.lang === 'alc' ? 'alchemy deploy --yes --no-input --stage dev' : `${COMMAND[v.lang]} ${v.file}`), 'cmd')
-    if (v.lang === 'js') {
-      const esm = isModuleSyntax(code)
-      const __exports = {}
-      const require = (spec) => { if (esm) throw new ReferenceError('require is not defined in ES module scope, you can use import instead'); return nodeModule(spec) }
-      run.esm = esm
-      const proc = makeProcess(con, v.file)
-      const g = { console: con.api, fetch: cloudFetch(A, 'JS script'), ACCOUNT: 'demo-account', TOKEN: 'demo-token', __mod: nodeModule, __named: nodeNamed, __exports, require, process: proc, Buffer: NODE_BUFFER, global: globalThis }
-      // CommonJS files get Node's module wrapper variables; ES modules don't have them
-      if (!esm) { const module = { exports: {} }; Object.assign(g, { __dirname: '/home/you/demo', __filename: `/home/you/demo/${v.file}`, module, exports: module.exports }) }
-      try { await runJS(esm ? rewriteModules(code) : code, g, esm) }
-      catch (e) {
-        if (e instanceof NodeExit) return
-        if (esm && e instanceof ReferenceError && /^(__dirname|__filename|module|exports) is not defined$/.test(e.message)) e.message += ' in ES module scope'
-        throw e
-      } finally { proc.__flush() }
-    }
-    else if (v.lang === 'py') await runPython(code, con, v.file, () => { pyCtx.account = A })
+    if (v.lang === 'js' || v.lang === 'alc') await inWorker(c, run, v, code)
+    else if (v.lang === 'py') await runPython(code, con, v.file, () => { pyCtx.account = A }, (t) => say(c, run, t))
     else if (v.lang === 'tf') await tfApply(A, code, con)
-    else if (v.lang === 'alc') {
-      const E = await loadEffect()
-      const RT = makeAlchemyRuntime(E, A, con)
-      RT.begin('dev')
-      const __exports = {}
-      try { await runJS(rewriteModules(await stripTypes(code)), { console: con.api, __mod: RT.modules, __named: RT.named, __exports }, true) }
-      catch (e) { if (e instanceof Abandoned) throw e; return RT.importFailed(e, code) }
-      await RT.deploy(__exports.default)
-    }
+  }
+  // Runs a JavaScript or Alchemy column in a fresh worker. Resolves when the run ends, however it ends.
+  function inWorker(c, run, v, code) {
+    return new Promise((resolve, reject) => {
+      const w = takeWorker(), con = run.con
+      let timer = null, over = false
+      const stopClock = () => { clearTimeout(timer); timer = null }
+      const end = (then) => { if (over) return; over = true; stopClock(); w.terminate(); then() }
+      run.cancel = () => end(resolve)
+      const startClock = () => {
+        stopClock()
+        timer = setTimeout(() => end(() => { say(c, run, `Stopped after ${RUN_LIMIT_S} s: the program was still running. The page stopped it.`, true); resolve() }), RUN_LIMIT_S * 1000)
+      }
+      w.onmessage = async ({ data: m }) => {
+        if (over || !run.alive) return
+        if (m.t === 'out') con.raw(m.text, m.kind)
+        else if (m.t === 'busy') startClock()
+        else if (m.t === 'idle') stopClock()
+        else if (m.t === 'status') say(c, run, m.text)
+        else if (m.t === 'capped') say(c, run, `The output passed ${MAX_LINES.toLocaleString('en')} lines, so the page stopped showing it.`)
+        else if (m.t === 'api') {
+          let r
+          try { r = run.A.api(...m.args) } catch (e) { if (e instanceof Abandoned) return end(resolve); return end(() => reject(e)) }
+          w.postMessage({ t: 'api', id: m.id, r })
+        } else if (m.t === 'plan') {
+          stopClock()
+          try {
+            const outputs = await alcApply(m.P, run.A, con)
+            if (over) return
+            if (!outputs) return end(resolve)
+            startClock()
+            w.postMessage({ t: 'render', outputs: [...outputs] })
+          } catch (e) { end(() => reject(e)) }
+        } else if (m.t === 'rendered') { con.raw(m.text); end(resolve) }
+        else if (m.t === 'done') end(resolve)
+        else if (m.t === 'fail') end(() => {
+          if (m.load) say(c, run, m.load, true)
+          if (m.note) con.note(m.note)
+          m.lines?.forEach((l) => con.raw(l, 'err'))
+          if (m.hint) con.note(m.hint)
+          resolve()
+        })
+      }
+      w.onerror = (ev) => { ev.preventDefault(); end(() => reject(new Error(ev.message || 'the worker that runs this code failed to start'))) }
+      w.postMessage({ t: 'run', lang: v.lang, file: v.file, code })
+    })
   }
   const setBusy = (btn, busy, label, name) => { btn.setAttribute('aria-disabled', String(busy)); btn.textContent = label; if (name) btn.setAttribute('aria-label', `${label} ${name}`) }
   async function runCol(c) {
@@ -3256,16 +3555,16 @@ function mountCmp(root) {
     // output is dropped and any account change it still tries to make is refused.
     const run = { alive: true }
     c.run = run; c.busy = true; setBusy(c.runBtn, true, 'Running', c.label)
-    c.con.reset()
+    c.con.reset(); c.status.textContent = ''
     run.con = c.con.view()
     run.A = guardAccount(ctx.account, run)
     try { await execute(c, run) }
     catch (e) {
       if (!run.alive || e instanceof Abandoned) return
       const con = run.con
-      if (e instanceof PlaygroundNote) con.note(e.message)
+      if (e instanceof LoadError) { say(c, run, ''); say(c, run, e.message, true) }
+      else if (e instanceof PlaygroundNote) con.note(e.message)
       else if (e?.pyLast) e.pyLast.forEach((l) => con.raw(l, 'err'))
-      else if (c.variants[c.v].lang === 'js' && !(e instanceof SyntaxError && e.compile)) nodeUncaught(e, c.variants[c.v].file, c.editor.value, run.esm !== false).forEach((l) => con.raw(l, 'err'))
       else con.raw(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${inspect(e)}`, 'err')
       if (e?.hint) con.note(e.hint)
     } finally {
@@ -3274,9 +3573,9 @@ function mountCmp(root) {
   }
   function abandon(c, why) {
     const r = c.run
-    c.con.reset()
+    c.con.reset(); c.status.textContent = ''
     if (!r) return
-    r.alive = false; c.run = null; c.busy = false; setBusy(c.runBtn, false, 'Run', c.label)
+    r.alive = false; r.cancel?.(); c.run = null; c.busy = false; setBusy(c.runBtn, false, 'Run', c.label)
     c.con.note(`the run in progress was stopped ${why}. Nothing it prints or changes from now on is kept.`)
   }
   runAll.onclick = async () => {
@@ -3291,10 +3590,11 @@ function mountCmp(root) {
   })
   startOver.onclick = () => { cols.forEach((c) => abandon(c, 'by Start over')); newAccount() }
 }
-$$('.cmp').forEach(mountCmp)
-
-// warm up Effect and the type stripper so the first Alchemy run is quick
-setTimeout(() => { loadEffect().catch(() => {}); stripTypes('').catch(() => {}) }, 1000)
+if (IS_PAGE) {
+  $$('.cmp').forEach(mountCmp)
+  // start a worker early: it fetches Effect, the type stripper and Node's formatter, so the first run is quick
+  setTimeout(() => { spareWorker ??= newWorker() }, 1000)
+} else workerMain()
 </script>
 </body>
 </html>

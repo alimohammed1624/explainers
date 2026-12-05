@@ -11,19 +11,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
-<script type="importmap">
-{
-  "imports": {
-    "@trpc/server": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/index.mjs",
-    "@trpc/server/observable": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/observable/index.mjs",
-    "@trpc/server/rpc": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/rpc.mjs",
-    "@trpc/server/http": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/http.mjs",
-    "@trpc/server/unstable-core-do-not-import": "https://cdn.jsdelivr.net/npm/@trpc/server@11.36.1/dist/unstable-core-do-not-import.mjs",
-    "zod": "https://cdn.jsdelivr.net/npm/zod@4.6.7/index.js",
-    "eventsource-parser": "https://cdn.jsdelivr.net/npm/eventsource-parser@4.1.3/dist/index.js"
-  }
-}
-</script>
 <style>
 :root{
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#626b7b; --rule:#dfe3ea; --code:#f6f8fa;
@@ -103,7 +90,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
-.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.75;cursor:progress}
 
 .cmp{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
@@ -114,6 +101,9 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head .cmd{font:12.5px var(--mono);color:var(--muted)}
 .col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
 .col-head .run:hover{border-color:var(--faint)}
+.col-head .status{flex-basis:100%;font:13px/1.4 var(--sans);color:var(--muted)}
+.col-head .status:empty{display:none}
+.col-head .status.failed{color:var(--bad)}
 .srcs{border-top:1px solid var(--rule);background:var(--code)}
 .fname{font:12.5px var(--mono);color:var(--muted);padding:8px 16px 0}
 .fname + .editor{border-top:0}
@@ -192,6 +182,10 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+@media (forced-colors: active){
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible{outline:2px solid Highlight;outline-offset:2px}
+}
 </style>
 </head>
 <body>
@@ -234,6 +228,7 @@ main:focus{outline:none}
       <li>The <span class="lang l-rest">REST</span> and <span class="lang l-trpc">tRPC</span> columns are TypeScript, run with <code>tsc --noEmit &amp;&amp; tsx app.ts</code>: <code>tsc</code> checks the types and stops if it finds an error; <code>tsx</code> removes the types and runs the file. The checker is the real TypeScript 6.0.3, loaded into your browser the first time you run one of these columns.</li>
       <li>The <span class="lang l-grpc">gRPC</span> column is a <code>.proto</code> file plus JavaScript, run with <code>node app.js</code>.</li>
     </ul>
+    <p>Every column needs a connection the first time it runs, including the simulated parts: the page reads each program with the acorn parser, loaded from esm.sh, before it runs it.</p>
     <p>Under each output, "On the wire" shows every request and response the program sent over the network, byte for byte. The TypeScript columns are small projects with these two files:</p>
   </div>
   <div class="files">
@@ -619,7 +614,7 @@ main:focus{outline:none}
     <ul class="takeaways">
       <li><span class="lang l-rest">REST</span>: the status codes are HTTP's, here 404 and 400. The shape of the error body is up to you; this one is <code>{ error: "..." }</code>.</li>
       <li><span class="lang l-trpc">tRPC</span>: each <code>TRPCError</code> code maps to an HTTP status (<code>BAD_REQUEST</code> 400, <code>UNAUTHORIZED</code> 401, <code>NOT_FOUND</code> 404, <code>INTERNAL_SERVER_ERROR</code> 500, and more), and the error body always has the same shape, with a JSON-RPC style number such as <code>-32004</code>. zod's message lists every problem it found. Try <code>trpc.user.byId.query("abc")</code>: <code>tsc</code> rejects it before anything runs.</li>
-      <li><span class="lang l-grpc">gRPC</span>: gRPC has its own 17 status codes, from <code>OK</code> (0) to <code>UNAUTHENTICATED</code> (16). The HTTP status is always 200; the gRPC status travels in the <em>trailers</em>, headers sent after the body. A handler that throws gets <code>UNKNOWN</code>, and a method the server doesn't implement gets <code>UNIMPLEMENTED</code>: try renaming <code>getUser</code> on the server.</li>
+      <li><span class="lang l-grpc">gRPC</span>: gRPC has its own 17 status codes, from <code>OK</code> (0) to <code>UNAUTHENTICATED</code> (16). On gRPC's normal path the HTTP status is 200 and the result travels in the <code>grpc-status</code> <em>trailer</em>: trailers are headers sent after the body. There are exceptions. A call that fails before any message is sent can get a "trailers-only" response, one HEADERS frame that holds both <code>:status: 200</code> and <code>grpc-status</code>. And a failure outside gRPC, such as a proxy answering 404, 503 or a gateway error, comes back as that HTTP status with no <code>grpc-status</code>; the client turns it into a gRPC code (503 becomes <code>UNAVAILABLE</code>). A handler that throws gets <code>UNKNOWN</code>, and a method the server doesn't implement gets <code>UNIMPLEMENTED</code>: try renaming <code>getUser</code> on the server.</li>
     </ul>
   </section>
 
@@ -961,6 +956,7 @@ main:focus{outline:none}
           })
           console.log(response.status, await response.text())
         } catch (err) {
+          // Node's fetch can't parse the HTTP/2 reply.
           console.log(err.message)
           console.log(err.cause.message)
         }
@@ -971,7 +967,7 @@ main:focus{outline:none}
     <ul class="takeaways">
       <li><span class="lang l-rest">REST</span>: nothing changes. Plain HTTP and JSON is the whole protocol, so any language, any browser and <code>curl</code> can call it. That's why public APIs are usually REST.</li>
       <li><span class="lang l-trpc">tRPC</span>: it works too, once you know tRPC's URL format (<code>/trpc/&lt;path&gt;?input=&lt;JSON&gt;</code>) and its <code>{ result: { data } }</code> envelope. But the types stay in TypeScript: a client in another language gets no help from them.</li>
-      <li><span class="lang l-grpc">gRPC</span>: it fails. <code>fetch</code> sends HTTP/1.1, and the gRPC server only speaks HTTP/2: it answers with two HTTP/2 frames that <code>fetch</code> can't parse. Browsers can't make gRPC calls even over HTTP/2, because JavaScript in a browser can't read trailers. From a browser you use gRPC-Web through a proxy such as Envoy, or Connect, whose servers also accept gRPC-Web and plain JSON over HTTP. Other languages generate a client from the <code>.proto</code> with <code>protoc</code>.</li>
+      <li><span class="lang l-grpc">gRPC</span>: it fails. Node's <code>fetch</code> sends HTTP/1.1, and the gRPC server only speaks HTTP/2: it answers with two HTTP/2 frames, and Node's HTTP/1.1 parser rejects them. The two lines printed above are Node's error; a browser's <code>fetch</code> fails with a different message. A browser has a second problem that HTTP/2 doesn't fix: its <code>fetch</code> doesn't expose HTTP trailers, and gRPC puts each call's status in trailers. That's why gRPC-Web exists: it sends the status at the end of the response body instead. From a browser you use gRPC-Web through a proxy such as Envoy, or Connect, whose servers also accept gRPC-Web and plain JSON over HTTP. Other languages generate a client from the <code>.proto</code> with <code>protoc</code>.</li>
     </ul>
   </section>
 </div></section>
@@ -1033,19 +1029,20 @@ main:focus{outline:none}
 
 <footer><div class="wrap prose">
   <p>Real libraries, running in your browser: @trpc/server and @trpc/client 11.36.1 with zod 4.6.7, the <code>eventsource</code> package 5.1.7, and @grpc/proto-loader 0.8.1 with protobufjs 7.6.6, which read the <code>.proto</code> files and encode and decode every message. The type checker is TypeScript 6.0.3's own <code>tsc</code>, with @types/node 24.19.4, @types/express 5.0.6 and the libraries' own type declarations, loaded from jsDelivr; what it prints is what <code>tsc --noEmit</code> prints in a terminal with the <code>tsconfig.json</code> above. Values are printed with Node's own <code>util.inspect</code> code.</p>
-  <p>Simulated in JavaScript: Express 5.3.0, @grpc/grpc-js 1.14.7 (its server, client, status codes and HTTP/2 framing), Node 24.22.3's <code>fetch</code> and HTTP server, and tRPC's standalone adapter, which here hands each request to tRPC's real fetch adapter. The network is inside the page: each column's servers and clients only reach each other. All of this was checked against the real packages running under Node 24.22.3 and tsx 4.23.15, with the traffic captured between client and server. On the wire, HTTP/1.1 bodies sent in chunks are shown with the chunk sizes removed, HTTP/2 headers are shown decoded (they travel compressed, with HPACK), and the HTTP/2 frames that manage the connection rather than a call (SETTINGS, WINDOW_UPDATE, GOAWAY) aren't shown. Dates are your clock's. Stack traces aren't simulated: where tRPC puts one in an error response, the page says so in its place, and an uncaught exception shows only its first line. Anything else the page doesn't simulate stops the program with a note instead of guessing. Lines in italics are the page's own remarks, not output.</p>
+  <p>Simulated in JavaScript, in a Web Worker: Express 5.3.0, @grpc/grpc-js 1.14.7 (its server, client, status codes and HTTP/2 framing), Node 24.22.3's <code>fetch</code> and HTTP server, and tRPC's standalone adapter, which here hands each request to tRPC's real fetch adapter. The network is inside the page: each column's servers and clients only reach each other. All of this was checked against the real packages running under Node 24.22.3 and tsx 4.23.15, with the traffic captured between client and server. On the wire, HTTP/1.1 bodies sent in chunks are shown with the chunk sizes removed, HTTP/2 headers are shown decoded (they travel compressed, with HPACK), and the HTTP/2 frames that manage the connection rather than a call (SETTINGS, WINDOW_UPDATE, GOAWAY) aren't shown. Dates are your clock's. Stack traces aren't simulated: where tRPC puts one in an error response, the page says so in its place, and an uncaught exception shows only its first line. Anything else the page doesn't simulate stops the program with a note instead of guessing. The simulation isn't self-contained: it reads each program with acorn 8.15.0 and prints values with node-inspect-extracted 3.3.6, both loaded from esm.sh, so it needs a connection like the real libraries do. A program that keeps running for 5 seconds without giving control back, such as <code>while (true) {}</code>, is stopped, and output stops at 2,000 lines. Lines in italics are the page's own remarks, not output.</p>
 </div></footer>
 
-<script type="module">
+<script type="text/plain" id="runner">
+// The reader's programs run here, in a Web Worker, so a program that never stops can't freeze the
+// page. The worker sends the page a tick four times a second; when the ticks stop for 5 seconds,
+// the page stops the worker. Everything a program prints, and what it sends over the page's
+// network, is posted to the page as it happens.
+const post = (m) => self.postMessage(m)
+post({ t: 'ready' })
+setInterval(() => post({ t: 'tick' }), 250)
+
 // ================================================================ helpers
-const $$ = (s, r = document) => [...r.querySelectorAll(s)]
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
-function dedent(s) {
-  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
-  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
-  return lines.map((l) => l.slice(ind)).join('\n')
-}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const utf8 = new TextEncoder(), utf8d = new TextDecoder()
 const byteLength = (s) => utf8.encode(s).length
@@ -1061,7 +1058,7 @@ function modelled(target, label, run) {
     get(t, k, r) {
       if (typeof k === 'symbol' || k in t) return Reflect.get(t, k, r)
       if (PASS.has(k)) return undefined
-      const msg = `${label}.${k} isn't simulated on this page.`
+      const msg = `${label}.${k} isn’t simulated on this page.`
       run?.stop(msg)
       throw new Note(msg)
     },
@@ -1069,118 +1066,110 @@ function modelled(target, label, run) {
 }
 // Values that can't be printed the way node prints them (browser objects, simulated objects).
 const unprintable = new WeakSet()
+// The column's status line, above its output: what is loading. The page clears it when the run ends.
+const showStatus = (text) => post({ t: 'status', text })
 
 // ================================================================ versions and loading
 const CDN = 'https://cdn.jsdelivr.net/npm/'
-const V = { trpc: '11.36.1', zod: '4.6.7', es: '5.1.7', protoLoader: '0.8.1', protobuf: '7.6.6', ts: '6.0.3', typesNode: '24.19.4', undici: '7.24.6' }
+const V = { trpc: '11.36.1', zod: '4.6.7', es: '5.1.7', esParser: '4.1.3', protoLoader: '0.8.1', protobuf: '7.6.6', acorn: '8.15.0', inspect: '3.3.6' }
 const NODE_VERSION = 'v24.22.3'
-const withTimeout = (p, ms, what) => Promise.race([p, sleep(ms).then(() => { throw new LoadError(`Loading ${what} took longer than ${ms / 1000} seconds. Check your connection and run again.`) })])
-const loadInspect = once(() => import('https://esm.sh/node-inspect-extracted@3.3.6').then((m) => m.default ?? m))
+const LIB_TIMEOUT_MS = 30000
+// A failed or slow download stops the run with a LoadError, which the page shows in the column's
+// status line, not in the program's output.
+const loadFailure = (thing, url, reason) => new LoadError(`Couldn’t load ${thing} from ${new URL(url).host}: ${reason}. Check your connection, then press Run again.`)
+function within(p, ms, thing, url) {
+  let timer
+  return Promise.race([
+    p.catch((e) => { throw e instanceof LoadError ? e : loadFailure(thing, url, 'the request failed') }),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(loadFailure(thing, url, `no response after ${ms / 1000} s`)), ms) }),
+  ]).finally(() => clearTimeout(timer))
+}
+const ACORN_URL = `https://esm.sh/acorn@${V.acorn}`
+const INSPECT_URL = `https://esm.sh/node-inspect-extracted@${V.inspect}`
+const loadInspect = once(() => within(import(INSPECT_URL), LIB_TIMEOUT_MS, `node-inspect-extracted ${V.inspect}`, INSPECT_URL).then((m) => m.default ?? m))
 let nodeUtil = null
 loadInspect().then((m) => { nodeUtil = m }).catch(() => {})
-const loadAcorn = once(() => import('https://esm.sh/acorn@8.15.0'))
+const loadAcorn = once(() => within(import(ACORN_URL), LIB_TIMEOUT_MS, `acorn ${V.acorn}`, ACORN_URL))
+// A worker doesn't read the page's import maps, so the bare names the libraries import are resolved
+// here, to the files an import map would give. Packages whose files only import each other by
+// relative path load as they are; a file that imports another package by name (@trpc/client,
+// eventsource) is fetched and loaded from a copy that imports that package's file by URL. Either
+// way each file is loaded once, so the client and the server share one copy of @trpc/server.
+const IMPORT_MAP = {
+  '@trpc/server': `${CDN}@trpc/server@${V.trpc}/dist/index.mjs`,
+  '@trpc/server/observable': `${CDN}@trpc/server@${V.trpc}/dist/observable/index.mjs`,
+  '@trpc/server/rpc': `${CDN}@trpc/server@${V.trpc}/dist/rpc.mjs`,
+  '@trpc/server/http': `${CDN}@trpc/server@${V.trpc}/dist/http.mjs`,
+  '@trpc/server/unstable-core-do-not-import': `${CDN}@trpc/server@${V.trpc}/dist/unstable-core-do-not-import.mjs`,
+  zod: `${CDN}zod@${V.zod}/index.js`,
+  'eventsource-parser': `${CDN}eventsource-parser@${V.esParser}/dist/index.js`,
+}
+const AS_IS = [`${CDN}@trpc/server@${V.trpc}/`, `${CDN}zod@${V.zod}/`, `${CDN}eventsource-parser@${V.esParser}/`]
+const linkedUrls = new Map()
+function linked(url, path = []) {
+  if (AS_IS.some((p) => url.startsWith(p))) return Promise.resolve(url)
+  if (path.includes(url)) return Promise.reject(new Error(`Import cycle through ${url}`))
+  if (!linkedUrls.has(url)) linkedUrls.set(url, (async () => {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+    const text = await res.text()
+    const A = await loadAcorn()
+    const sources = []
+    const walk = (n) => {
+      if (!n || typeof n.type !== 'string') return
+      if (/^(ImportDeclaration|ExportNamedDeclaration|ExportAllDeclaration|ImportExpression)$/.test(n.type) && n.source?.type === 'Literal') sources.push(n.source)
+      for (const k in n) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v) }
+    }
+    walk(A.parse(text, { ecmaVersion: 'latest', sourceType: 'module' }))
+    const deps = await Promise.all(sources.map(async (s) => {
+      const relative = /^\.{0,2}\//.test(s.value)
+      const abs = relative ? new URL(s.value, url).href : IMPORT_MAP[s.value]
+      if (!abs) throw new Error(`${url} imports "${s.value}", which this page has no file for`)
+      return { s, relative, abs, to: await linked(abs, [...path, url]) }
+    }))
+    if (deps.every((d) => d.relative && d.to === d.abs)) return url
+    let out = text
+    for (const { s, to } of deps.sort((a, b) => b.s.start - a.s.start)) out = out.slice(0, s.start) + JSON.stringify(to) + out.slice(s.end)
+    return URL.createObjectURL(new Blob([out], { type: 'text/javascript' }))
+  })().catch((e) => { linkedUrls.delete(url); throw e }))
+  return linkedUrls.get(url)
+}
 const loadTrpc = once(async () => {
-  const [server, fetchAdapter, client] = await Promise.all([
-    import('@trpc/server'),
+  const [server, fetchAdapter, client] = await within(Promise.all([
+    import(IMPORT_MAP['@trpc/server']),
     import(`${CDN}@trpc/server@${V.trpc}/dist/adapters/fetch/index.mjs`),
-    import(`${CDN}@trpc/client@${V.trpc}/dist/index.mjs`),
-  ])
+    linked(`${CDN}@trpc/client@${V.trpc}/dist/index.mjs`).then((u) => import(u)),
+  ]), LIB_TIMEOUT_MS, `@trpc/server and @trpc/client ${V.trpc}`, CDN)
   return { server, fetchAdapter, client }
 })
-const loadZod = once(() => import('zod'))
-const loadEventSource = once(() => import(`${CDN}eventsource@${V.es}/dist/index.js`))
+const loadZod = once(() => within(import(IMPORT_MAP.zod), LIB_TIMEOUT_MS, `zod ${V.zod}`, CDN))
+const loadEventSource = once(() => within(linked(`${CDN}eventsource@${V.es}/dist/index.js`).then((u) => import(u)), LIB_TIMEOUT_MS, `eventsource ${V.es}`, CDN))
 const loadProto = once(async () => {
-  const [pl, pb] = await Promise.all([
+  const [pl, pb] = await within(Promise.all([
     import(`https://esm.sh/@grpc/proto-loader@${V.protoLoader}?deps=protobufjs@${V.protobuf}`),
     import(`https://esm.sh/protobufjs@${V.protobuf}`),
-  ])
+  ]), LIB_TIMEOUT_MS, `@grpc/proto-loader ${V.protoLoader} and protobufjs ${V.protobuf}`, 'https://esm.sh/')
   return { pl: pl.default?.fromJSON ? pl.default : pl, pb: pb.default ?? pb }
 })
 
-// ================================================================ syntax highlighting
-const KW = {
-  js: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void',
-  ts: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void type interface as satisfies keyof readonly enum namespace declare',
-}
-const LIT = 'true false null undefined'
-const PRIM = 'string number boolean unknown never any void object bigint symbol'
-const PROTO_KW = 'syntax package import option service rpc returns stream message enum repeated optional oneof map reserved'
-const PROTO_TYPES = 'double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes'
-const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
-function rulesFor(L) {
-  if (L === 'proto') return [
-    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y], ['str', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
-    ['kw', words(PROTO_KW)], ['type', words(PROTO_TYPES)], ['num', /\b\d+\b/y], ['type', /[A-Z][\w]*/y], ['id', /[A-Za-z_][\w]*/y],
-  ]
-  return [
-    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
-    ['str', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
-    ['kw', words(KW[L])], ['lit', words(LIT)], ...(L === 'ts' ? [['type', words(PRIM)]] : []), ['num', /\b\d+(?:\.\d+)?\b/y],
-    ['type', /[A-Z][\w$]*/y], ['fn', /[A-Za-z_$][\w$]*(?=\s*\()/y], ['id', /[A-Za-z_$][\w$]*/y],
-  ]
-}
-const ruleCache = {}
-function hl(code, lang) {
-  const L = lang === 'ts' || lang === 'proto' ? lang : 'js'
-  const rules = (ruleCache[L] ||= rulesFor(L))
-  const lead = rules.filter(([c]) => c === 'com' || c === 'str')
-  let out = '', i = 0
-  outer: while (i < code.length) {
-    for (const [cls, re] of lead) {
-      re.lastIndex = i; const m = re.exec(code)
-      if (m && m[0].length) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
-    }
-    const c = code[i]
-    if (/[\s.,;:(){}\[\]=+\-*\/<>!?&|%^~@]/.test(c)) { out += esc(c); i++; continue }
-    for (const [cls, re] of rules) {
-      re.lastIndex = i; const m = re.exec(code)
-      if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
-    }
-    out += esc(c); i++
-  }
-  return out
-}
-
-// ================================================================ editor
-// A textarea over a highlighted copy of the same text. Tab moves focus on, as in any textarea;
-// Ctrl+Enter (or Cmd+Enter) runs the column.
-function makeEditor(code, lang, onRun, label) {
-  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
-  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
-  const ta = el('textarea')
-  ta.value = code; ta.spellcheck = false
-  const narrow = matchMedia('(max-width: 640px)')
-  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
-  setWrap(); narrow.addEventListener('change', setWrap)
-  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
-  inner.append(pre, ta); wrap.append(inner)
-  const render = () => { pre.innerHTML = hl(ta.value, lang) + '\n' }
-  ta.addEventListener('input', render)
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() } })
-  render()
-  return { wrap, ta, get value() { return ta.value }, set(v) { ta.value = v; render() } }
-}
-
-// ================================================================ output pane
+// ================================================================ output, posted to the page
 class Con {
-  constructor(box) { this.box = box; this.live = null }
-  reset() { this.box.innerHTML = ''; this.live = null }
-  line(cls, text) { const row = el('div', 'ln ' + cls); row.textContent = text; this.box.append(row); this.box.scrollTop = this.box.scrollHeight }
+  line(cls, text) { post({ t: 'line', cls, text }) }
   cmd(t) { this.line('ln-cmd', t) }
   log(t) { this.line('ln-log', t) }
   err(t) { this.line('ln-err', t) }
   info(t) { this.line('ln-info', t) }
   note(t) { this.line('ln-note', t) }
-  ansi(text) { const row = el('div', 'ln ln-tsc'); row.innerHTML = ansiToHtml(text); this.box.append(row) }
 }
+
 // What node's console prints for these arguments, or a note when it can't be shown faithfully.
 function printable(v, depth = 0) {
-  if (v instanceof Error) return `an error, ${v.name}: ${v.message}. Node prints errors with their stack trace, which this page doesn't simulate. Log err.message instead`
+  if (v instanceof Error) return `an error, ${v.name}: ${v.message}. Node prints errors with their stack trace, which this page doesn’t simulate. Log err.message instead`
   if (typeof v === 'function') return Function.prototype.toString.call(v).includes('[native code]') ? 'a library function or proxy' : null
   if (!v || typeof v !== 'object') return null
   if (unprintable.has(v)) return 'an object this page simulates'
   const proto = Object.getPrototypeOf(v)
-  if (typeof Response !== 'undefined' && (v instanceof Response || v instanceof Request || v instanceof Headers || v instanceof ReadableStream || v instanceof AbortSignal || v instanceof Promise || v instanceof URL || v instanceof EventTarget)) return `a ${proto?.constructor?.name ?? 'browser'} object (node's version prints differently)`
+  if (typeof Response !== 'undefined' && (v instanceof Response || v instanceof Request || v instanceof Headers || v instanceof ReadableStream || v instanceof AbortSignal || v instanceof Promise || v instanceof URL || v instanceof EventTarget)) return `a ${proto?.constructor?.name ?? 'browser'} object (node’s version prints differently)`
   if (depth < 1) for (const x of Array.isArray(v) ? v.slice(0, 50) : proto === Object.prototype || proto === null ? Object.values(v).slice(0, 50) : []) { const w = printable(x, depth + 1); if (w) return w }
   return null
 }
@@ -1220,23 +1209,12 @@ function userHeaderList(h) {
   if (h instanceof Headers) return [...h]
   if (Array.isArray(h)) return h.map(([k, v]) => [String(k), String(v)])
   if (typeof h === 'object') return Object.entries(h).map(([k, v]) => [k, String(v)])
-  throw new Note('fetch headers of this kind aren\'t simulated on this page.')
+  throw new Note('fetch headers of this kind aren’t simulated on this page.')
 }
 const FETCH_INIT_KEYS = new Set(['method', 'headers', 'body', 'signal', 'cache', 'mode', 'redirect', 'credentials', 'keepalive'])
 const abortError = () => new DOMException('This operation was aborted', 'AbortError')
 
 // ================================================================ on the wire
-class Wire {
-  constructor(box) { this.box = box; this.items = []; this.queued = false; this.reset() }
-  reset() { this.items = []; this.render() }
-  add(item) { this.items.push(item); this.update(); return item }
-  update() { if (this.queued) return; this.queued = true; requestAnimationFrame(() => { this.queued = false; this.render() }) }
-  render() {
-    const label = '<span class="wire-label">On the wire</span>'
-    if (!this.items.length) { this.box.innerHTML = label + '<div class="wire-empty">Requests and responses appear here.</div>'; return }
-    this.box.innerHTML = label + this.items.map(renderWireItem).join('')
-  }
-}
 const wd = (dir, extra = '') => `<span class="wd">${dir === 'c' ? '<b>client → server</b>' : '<b>server → client</b>'}${extra}</span>`
 const wn = (t) => `<span class="wn">${esc(t)}</span>`
 const hexOf = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join(' ')
@@ -1252,7 +1230,7 @@ function renderWireItem(it) {
     if (it.res?.status) {
       s += wd('s') + renderHead(`HTTP/1.1 ${it.res.status} ${STATUS_TEXT[it.res.status] ?? ''}`.trimEnd(), it.res.headers)
       if (it.res.chunks.length) s += '\n\n' + it.res.chunks.map((c) => `<span class="wb">${esc(c.text)}</span>`).join('')
-      if (it.res.stackNote) s += wn('"stack" holds a stack trace from the server; this page doesn\'t simulate stack traces.')
+      if (it.res.stackNote) s += wn('"stack" holds a stack trace from the server; this page doesn’t simulate stack traces.')
       if (!it.res.ended) s += wn('…the response is still open.')
     } else if (it.res?.raw) {
       s += wd('s', ' · HTTP/2 frames, not HTTP/1.1') + it.res.raw.map((f) => `<span class="wf">${esc(f.name)}</span>\n<span class="whex">${hexOf(f.bytes)}</span>`).join('\n')
@@ -1276,7 +1254,7 @@ function renderWireItem(it) {
 }
 
 // ================================================================ a running program
-const IDLE_LIMIT_MS = 10000, RUN_LIMIT_MS = 40000
+const IDLE_LIMIT_MS = 10000, RUN_LIMIT_MS = 40000, MAX_LINES = 2000
 let runSeq = 0
 const liveRuns = new Set()
 class Run {
@@ -1287,6 +1265,7 @@ class Run {
     this.stopped = false; this.t0 = performance.now(); this.last = this.t0
     let resolve; this.done = new Promise((r) => { resolve = r }); this.resolve = resolve
     this.cleanups = []
+    this.lines = 0
   }
   touch() { this.last = performance.now() }
   hold(what) { const h = { what }; this.holds.add(h); this.touch(); return () => { if (this.holds.delete(h)) this.touch() } }
@@ -1303,8 +1282,17 @@ class Run {
     this.resolve(result)
   }
   check() { if (this.stopped) throw new Note('The program has stopped.') }
+  // Output stops at MAX_LINES lines: a program that prints without end is stopped there. The throw
+  // ends a loop that prints, such as while (true) console.log(i++).
+  counted() {
+    if (this.stopped) return false
+    if (++this.lines <= MAX_LINES) return true
+    this.con.note(`Playground: the program printed ${MAX_LINES.toLocaleString('en')} lines, the most this page shows, so the page stopped it.`)
+    this.finish({ quiet: true })
+    throw new Note('process.exit')
+  }
   print(kind, args) {
-    if (this.stopped) return
+    if (!this.counted()) return
     this.touch()
     const bad = args.map((a) => printable(a)).find(Boolean)
     if (bad) { this.con.note(`Playground: this console.${kind} call prints ${bad}.`); return }
@@ -1312,8 +1300,8 @@ class Run {
     kind === 'error' || kind === 'warn' ? this.con.err(text) : this.con.log(text)
   }
   listen(port, server, what) {
-    if (this.ports.has(port)) throw new Note(`Two servers in this program listen on port ${port}. Node would fail with EADDRINUSE, which this page doesn't simulate.`)
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Note(`Listening on port ${String(port)} isn't simulated on this page. Use a fixed port number such as 3000.`)
+    if (this.ports.has(port)) throw new Note(`Two servers in this program listen on port ${port}. Node would fail with EADDRINUSE, which this page doesn’t simulate.`)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Note(`Listening on port ${String(port)} isn’t simulated on this page. Use a fixed port number such as 3000.`)
     this.ports.set(port, { server, what })
   }
   unlisten(port) { this.ports.delete(port) }
@@ -1327,12 +1315,12 @@ function runFor(stack) {
   const live = runs.filter((r) => !r.stopped)
   return live.length === 1 ? live[0] : runs.length && !live.length ? runs.at(-1) : null
 }
-window.addEventListener('error', (ev) => {
+self.addEventListener('error', (ev) => {
   const r = runFor(`${ev.filename ?? ''} ${ev.error?.stack ?? ''}`)
   if (!r) return
   ev.preventDefault(); r.fail(ev.error ?? new Error(ev.message))
 })
-window.addEventListener('unhandledrejection', (ev) => {
+self.addEventListener('unhandledrejection', (ev) => {
   // A note raised inside library code that turned it into a rejection: the run has already stopped.
   const r = runFor(String(ev.reason?.stack ?? ''))
   if (!r) return
@@ -1355,19 +1343,19 @@ function fetchOnPage(run, input, init) {
   {
     init ??= {}
     run.check()
-    if (input instanceof Request) throw new Note('fetch with a Request object isn\'t simulated on this page. Pass the URL as a string.')
+    if (input instanceof Request) throw new Note('fetch with a Request object isn’t simulated on this page. Pass the URL as a string.')
     let url
     try { url = new URL(String(input)) } catch { return Promise.reject(new TypeError(`Failed to parse URL from ${input}`)) }
     if (url.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(url.hostname))
       throw new Note(`This page only simulates requests to http://localhost:<port>, not ${url.origin}.`)
-    for (const k of Object.keys(init ?? {})) if (!FETCH_INIT_KEYS.has(k)) throw new Note(`The fetch option "${k}" isn't simulated on this page.`)
+    for (const k of Object.keys(init ?? {})) if (!FETCH_INIT_KEYS.has(k)) throw new Note(`The fetch option "${k}" isn’t simulated on this page.`)
     const method = String(init.method ?? 'GET').toUpperCase()
     const body = init.body ?? null
     if (body != null && typeof body !== 'string') throw new Note('Only string request bodies are simulated on this page. Use JSON.stringify.')
     if (body != null && (method === 'GET' || method === 'HEAD')) return Promise.reject(new TypeError('Request with GET/HEAD method cannot have body.'))
     const port = Number(url.port || 80)
     const target = run.ports.get(port)
-    if (!target) throw new Note(`Nothing in this program is listening on port ${port}. Node's fetch would fail with ECONNREFUSED, which this page doesn't simulate.`)
+    if (!target) throw new Note(`Nothing in this program is listening on port ${port}. Node’s fetch would fail with ECONNREFUSED, which this page doesn’t simulate.`)
     const host = url.host
     const headers = undiciHeaders(host, userHeaderList(init.headers), { body, cache: init.cache })
     const req = { method, target: url.pathname + url.search, headers, body }
@@ -1450,9 +1438,9 @@ function makeHttpServer(run, label, handler) {
     listen(...a) {
       run.check()
       const cb = typeof a.at(-1) === 'function' ? a.pop() : null
-      if (typeof a[0] === 'object' && a[0] !== null) throw new Note('server.listen with an options object isn\'t simulated on this page. Pass a port number.')
-      if (a.length > 2) throw new Note('server.listen with a backlog isn\'t simulated on this page.')
-      if (a[1] != null && !['localhost', '127.0.0.1', '0.0.0.0', '::'].includes(a[1])) throw new Note(`Listening on host ${a[1]} isn't simulated on this page.`)
+      if (typeof a[0] === 'object' && a[0] !== null) throw new Note('server.listen with an options object isn’t simulated on this page. Pass a port number.')
+      if (a.length > 2) throw new Note('server.listen with a backlog isn’t simulated on this page.')
+      if (a[1] != null && !['localhost', '127.0.0.1', '0.0.0.0', '::'].includes(a[1])) throw new Note(`Listening on host ${a[1]} isn’t simulated on this page.`)
       const p = Number(a[0])
       run.listen(p, server, label)
       port = p
@@ -1502,7 +1490,7 @@ function sha1(bytes) {
 const weakEtag = (s) => { const b = utf8.encode(s); return `W/"${b.length.toString(16)}-${btoa(String.fromCharCode(...sha1(b))).slice(0, 27)}"` }
 // What mime-types' contentType() adds when res.set sets Content-Type: a charset for text types and JSON.
 function contentType(v) {
-  if (!v.includes('/')) throw new Note(`res.set("Content-Type", "${v}") looks the type up by file extension, which this page doesn't simulate. Write the full type, such as "application/json".`)
+  if (!v.includes('/')) throw new Note(`res.set("Content-Type", "${v}") looks the type up by file extension, which this page doesn’t simulate. Write the full type, such as "application/json".`)
   if (/;\s*charset=/i.test(v)) return v
   const t = v.split(';')[0].trim().toLowerCase()
   return /^text\/|^application\/(json|javascript)$/.test(t) ? `${v}; charset=utf-8` : v
@@ -1515,7 +1503,7 @@ function setCharset(v) {
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 function compilePath(path) {
   if (typeof path !== 'string' || !path.startsWith('/')) throw new Note('Only route paths written as strings starting with "/" are simulated on this page.')
-  if (/[*{}()?+\\]/.test(path)) throw new Note(`The route path "${path}" uses path-to-regexp features this page doesn't simulate. Plain segments and :params are.`)
+  if (/[*{}()?+\\]/.test(path)) throw new Note(`The route path "${path}" uses path-to-regexp features this page doesn’t simulate. Plain segments and :params are.`)
   const keys = []
   const src = path.replace(/\/$/, '').split('/').map((seg) => seg.replace(/:([A-Za-z_$][\w$]*)|[.$^|[\]]/g, (m, k) => { if (k) { keys.push(k); return '([^/]+?)' } return '\\' + m })).join('/')
   return { keys, re: new RegExp(`^${src}\\/?$`, 'i'), prefix: new RegExp(`^${src}(?=\\/|$)`, 'i') }
@@ -1526,7 +1514,7 @@ function makeExpress(run) {
     const stack = []
     const route = (method) => (path, ...handlers) => {
       run.check()
-      if (!handlers.length || handlers.some((h) => typeof h !== 'function')) throw new Note(`app.${method.toLowerCase()} needs a path and handler functions; other forms aren't simulated on this page.`)
+      if (!handlers.length || handlers.some((h) => typeof h !== 'function')) throw new Note(`app.${method.toLowerCase()} needs a path and handler functions; other forms aren’t simulated on this page.`)
       stack.push({ kind: 'route', method, ...compilePath(path), path, handlers })
       return app
     }
@@ -1537,7 +1525,7 @@ function makeExpress(run) {
         for (const fn of a) {
           if (fn === JSON_MW) stack.push({ kind: 'json' })
           else if (typeof fn === 'function') stack.push({ kind: 'use', ...compilePath(path === '/' ? '/' : path), path, fn })
-          else throw new Note('app.use with this argument isn\'t simulated on this page.')
+          else throw new Note('app.use with this argument isn’t simulated on this page.')
         }
         return app
       },
@@ -1546,7 +1534,7 @@ function makeExpress(run) {
     unprintable.add(app)
     return app
   }
-  express.json = (opts) => { if (opts && Object.keys(opts).length) throw new Note('express.json options aren\'t simulated on this page.'); return JSON_MW }
+  express.json = (opts) => { if (opts && Object.keys(opts).length) throw new Note('express.json options aren’t simulated on this page.'); return JSON_MW }
   const mod = modelled(Object.assign(express, {}), 'express', run)
   return { default: mod }
 }
@@ -1567,13 +1555,13 @@ function handleExpress(run, stack, reqInfo, sink) {
     headers: headersObj,
     get(name) { return headersObj[String(name).toLowerCase()] },
     header(name) { return headersObj[String(name).toLowerCase()] },
-    on(ev, f) { if (ev !== 'close') throw new Note(`req.on("${ev}") isn't simulated on this page.`); closeFns.push(f); return req },
+    on(ev, f) { if (ev !== 'close') throw new Note(`req.on("${ev}") isn’t simulated on this page.`); closeFns.push(f); return req },
     once(ev, f) { return req.on(ev, f) },
   }, 'req', run)
   unprintable.add(req)
   const res = makeExpressRes(run, req, sink, closeFns)
   res.setHeader('X-Powered-By', 'Express')
-  const mismatch = (err) => run.stop(`The handler for ${reqInfo.method} ${pathname} threw ${err?.name ?? 'an error'}${err?.message ? `: ${err.message}` : ''}. Express catches it, logs the stack trace on the server and answers 500 Internal Server Error with an HTML page showing that stack trace. This page doesn't simulate that answer, so the program stops here.`)
+  const mismatch = (err) => run.stop(`The handler for ${reqInfo.method} ${pathname} threw ${err?.name ?? 'an error'}${err?.message ? `: ${err.message}` : ''}. Express catches it, logs the stack trace on the server and answers 500 Internal Server Error with an HTML page showing that stack trace. This page doesn’t simulate that answer, so the program stops here.`)
   let i = 0
   const next = (err) => {
     if (run.stopped) return
@@ -1584,8 +1572,8 @@ function handleExpress(run, stack, reqInfo, sink) {
         const ct = headersObj['content-type'] ?? ''
         if (reqInfo.body != null && /^application\/json\b/i.test(ct)) {
           let parsed
-          try { parsed = JSON.parse(reqInfo.body) } catch (e) { return run.stop(`express.json() couldn't parse the request body (${e.message}). Express answers 400 Bad Request with an HTML error page that shows a stack trace, which this page doesn't simulate.`) }
-          if (parsed === null || typeof parsed !== 'object') return run.stop('express.json() only accepts objects and arrays by default, and answers 400 with an HTML error page that shows a stack trace, which this page doesn\'t simulate.')
+          try { parsed = JSON.parse(reqInfo.body) } catch (e) { return run.stop(`express.json() couldn’t parse the request body (${e.message}). Express answers 400 Bad Request with an HTML error page that shows a stack trace, which this page doesn’t simulate.`) }
+          if (parsed === null || typeof parsed !== 'object') return run.stop('express.json() only accepts objects and arrays by default, and answers 400 with an HTML error page that shows a stack trace, which this page doesn’t simulate.')
           req.body = parsed
         }
         continue
@@ -1606,7 +1594,7 @@ function handleExpress(run, stack, reqInfo, sink) {
       return routeNext()
     }
     // No route answered: express's final handler.
-    if (reqInfo.method === 'HEAD') return run.stop('HEAD requests aren\'t simulated on this page.')
+    if (reqInfo.method === 'HEAD') return run.stop('HEAD requests aren’t simulated on this page.')
     const body = ERROR_PAGE(escapeHtml(`Cannot ${reqInfo.method} ${encodeURI(pathname)}`))
     res.statusCode = 404
     const head = [['X-Powered-By', 'Express'], ['Content-Security-Policy', "default-src 'none'"], ['X-Content-Type-Options', 'nosniff'], ['Content-Type', 'text/html; charset=utf-8'], ['Content-Length', String(byteLength(body))]]
@@ -1623,17 +1611,17 @@ function makeExpressRes(run, req, sink, closeFns) {
   const headers = new Map()
   let status = 200, started = false, finished = false, chunked = false
   const startHead = (opts) => { started = true; sink.head(status, nodeResponseHead(status, [...headers.values()], opts), !!opts.chunked) }
-  const ensureOpen = (what) => { if (finished) throw new Note(`${what} after the response ended: node raises ERR_STREAM_WRITE_AFTER_END, which this page doesn't simulate.`) }
+  const ensureOpen = (what) => { if (finished) throw new Note(`${what} after the response ended: node raises ERR_STREAM_WRITE_AFTER_END, which this page doesn’t simulate.`) }
   const res = {
     get statusCode() { return status }, set statusCode(v) { status = v },
     get headersSent() { return started },
     get writableEnded() { return finished },
     status(code) {
-      if (!Number.isInteger(code) || code < 100 || code > 999) throw new Note(`res.status(${JSON.stringify(code)}): Express 5 throws for a status code that isn't a whole number from 100 to 999, which this page doesn't simulate.`)
+      if (!Number.isInteger(code) || code < 100 || code > 999) throw new Note(`res.status(${JSON.stringify(code)}): Express 5 throws for a status code that isn’t a whole number from 100 to 999, which this page doesn’t simulate.`)
       status = code; return res
     },
     setHeader(name, value) {
-      if (started) throw new Note('Setting a header after the response started: node throws ERR_HTTP_HEADERS_SENT, which this page doesn\'t simulate.')
+      if (started) throw new Note('Setting a header after the response started: node throws ERR_HTTP_HEADERS_SENT, which this page doesn’t simulate.')
       headers.set(String(name).toLowerCase(), [String(name), Array.isArray(value) ? value.join(', ') : String(value)]); return res
     },
     getHeader(name) { return headers.get(String(name).toLowerCase())?.[1] },
@@ -1659,7 +1647,7 @@ function makeExpressRes(run, req, sink, closeFns) {
           break
         case 'boolean': case 'number': case 'object':
           if (chunk === null) chunk = ''
-          else if (ArrayBuffer.isView(chunk)) throw new Note('Sending binary data isn\'t simulated on this page.')
+          else if (ArrayBuffer.isView(chunk)) throw new Note('Sending binary data isn’t simulated on this page.')
           else return res.json(chunk)
           break
       }
@@ -1678,21 +1666,21 @@ function makeExpressRes(run, req, sink, closeFns) {
     },
     write(chunk) {
       ensureOpen('res.write')
-      if (typeof chunk !== 'string') throw new Note('res.write with anything but a string isn\'t simulated on this page.')
+      if (typeof chunk !== 'string') throw new Note('res.write with anything but a string isn’t simulated on this page.')
       if (!started) { chunked = !headers.has('content-length'); startHead({ chunked }) }
       sink.chunk(chunk)
       return true
     },
     end(chunk) {
       ensureOpen('res.end')
-      if (chunk != null && typeof chunk !== 'string') throw new Note('res.end with anything but a string isn\'t simulated on this page.')
+      if (chunk != null && typeof chunk !== 'string') throw new Note('res.end with anything but a string isn’t simulated on this page.')
       if (!started) startHead({ chunked: false, length: chunk ? byteLength(chunk) : 0 })
       if (chunk) sink.chunk(chunk)
       finished = true; sink.end()
       setTimeout(() => closeFns.splice(0).forEach((f) => run.guard(f)()), 0)
       return res
     },
-    on(ev, f) { if (ev !== 'close' && ev !== 'finish') throw new Note(`res.on("${ev}") isn't simulated on this page.`); closeFns.push(f); return res },
+    on(ev, f) { if (ev !== 'close' && ev !== 'finish') throw new Note(`res.on("${ev}") isn’t simulated on this page.`); closeFns.push(f); return res },
     once(ev, f) { return res.on(ev, f) },
   }
   const api = modelled(res, 'res', run)
@@ -1734,7 +1722,7 @@ function makeTrpcServerModules(run, libs) {
     createHTTPServer(opts) {
       run.check()
       const allowed = new Set(['router', 'basePath', 'createContext', 'onError'])
-      for (const k of Object.keys(opts ?? {})) if (!allowed.has(k)) throw new Note(`The createHTTPServer option "${k}" isn't simulated on this page.`)
+      for (const k of Object.keys(opts ?? {})) if (!allowed.has(k)) throw new Note(`The createHTTPServer option "${k}" isn’t simulated on this page.`)
       const { api } = makeHttpServer(run, 'tRPC server', (req, sink) => handleTrpc(run, libs, opts, req, sink))
       return api
     },
@@ -1784,10 +1772,10 @@ function makeTrpcClientModule(run, libs, ES) {
   const mod = { ...real }
   for (const n of ['httpBatchLink', 'httpLink', 'httpBatchStreamLink']) mod[n] = withFetch(n)
   mod.httpSubscriptionLink = (opts = {}) => {
-    if (!opts.EventSource) throw new Note('httpSubscriptionLink without an EventSource option isn\'t simulated on this page. Node 24 has no global EventSource; pass one from the "eventsource" package, as the lesson does.')
+    if (!opts.EventSource) throw new Note('httpSubscriptionLink without an EventSource option isn’t simulated on this page. Node 24 has no global EventSource; pass one from the "eventsource" package, as the lesson does.')
     return real.httpSubscriptionLink(opts)
   }
-  for (const n of ['wsLink', 'createWSClient']) mod[n] = () => { throw new Note(`${n} (tRPC over WebSockets) isn't simulated on this page.`) }
+  for (const n of ['wsLink', 'createWSClient']) mod[n] = () => { throw new Note(`${n} (tRPC over WebSockets) isn’t simulated on this page.`) }
   mod.createTRPCClient = (opts) => { const c = real.createTRPCClient(opts); unprintable.add(c); return c }
   return mod
 }
@@ -1814,13 +1802,13 @@ STATUS_NAMES.forEach((n, i) => { Status[n] = i; Status[i] = n })
 const GRPC_UA = 'grpc-node-js/1.14.7'
 // grpc-js's serverErrorToStatus.
 function serverErrorToStatus(error) {
-  if (error === null || typeof error !== 'object') throw new Note(`Passing ${JSON.stringify(error)} as a gRPC error isn't simulated on this page. Pass an object with code and details.`)
+  if (error === null || typeof error !== 'object') throw new Note(`Passing ${JSON.stringify(error)} as a gRPC error isn’t simulated on this page. Pass an object with code and details.`)
   const status = { code: Status.UNKNOWN, details: 'message' in error ? error.message : 'Unknown Error' }
   if ('code' in error && typeof error.code === 'number' && Number.isInteger(error.code)) {
     status.code = error.code
     if ('details' in error && typeof error.details === 'string') status.details = error.details
   }
-  if (!(status.code in Status)) throw new Note(`gRPC status code ${status.code} isn't one of the 17 codes, and what grpc-js does with it isn't simulated on this page.`)
+  if (!(status.code in Status)) throw new Note(`gRPC status code ${status.code} isn’t one of the 17 codes, and what grpc-js does with it isn’t simulated on this page.`)
   return status
 }
 // grpc-js's callErrorFromStatus. Its metadata isn't modelled.
@@ -1873,7 +1861,7 @@ function annotate(bytes, desc) {
       else return null
     }
   } catch { return null }
-  return parts.length ? parts.join('; ') : 'no fields: every field has its default value, and proto3 doesn\'t send those'
+  return parts.length ? parts.join('; ') : 'no fields: every field has its default value, and proto3 doesn’t send those'
 }
 const framed = (msg) => { const b = [...msg]; return [0, b.length >>> 24 & 255, b.length >>> 16 & 255, b.length >>> 8 & 255, b.length & 255, ...b] }
 const prefixNote = (msg, desc) => `5-byte prefix: not compressed, ${msg.length} byte${msg.length === 1 ? '' : 's'} follow. Message: ${annotate([...msg], desc) ?? 'not annotated'}.`
@@ -1887,10 +1875,10 @@ function makeProtoLoader(run, col, P) {
   }
   function loadSync(filename, options = {}) {
     run.check()
-    if (Array.isArray(filename)) throw new Note('Loading several .proto files at once isn\'t simulated on this page.')
-    if (options.includeDirs) throw new Note('The includeDirs option isn\'t simulated on this page.')
+    if (Array.isArray(filename)) throw new Note('Loading several .proto files at once isn’t simulated on this page.')
+    if (options.includeDirs) throw new Note('The includeDirs option isn’t simulated on this page.')
     const text = fileText(filename)
-    if (/^\s*import\s/m.test(text)) throw new Note('.proto imports, such as Google\'s well-known types, aren\'t simulated on this page.')
+    if (/^\s*import\s/m.test(text)) throw new Note('.proto imports, such as Google’s well-known types, aren’t simulated on this page.')
     const root = new P.pb.Root()
     P.pb.parse(text, root, { keepCase: !!options.keepCase, alternateCommentMode: true })
     root.resolveAll()
@@ -1909,14 +1897,14 @@ function makeGrpc(run) {
   unprintable.add(INSECURE_CH); unprintable.add(INSECURE_SRV)
   const parseTarget = (t) => {
     const m = /^(?:dns:\/\/\/)?(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::\]|\[::1\]):(\d+)$/.exec(String(t))
-    if (!m) throw new Note(`The address "${t}" isn't simulated on this page. Use "localhost:<port>".`)
+    if (!m) throw new Note(`The address "${t}" isn’t simulated on this page. Use "localhost:<port>".`)
     return Number(m[2])
   }
   const isServiceDef = (o) => o && typeof o === 'object' && Object.values(o).length > 0 && Object.values(o).every((m) => m && typeof m.path === 'string' && 'requestSerialize' in m)
 
   class Server {
     constructor(options) {
-      if (options && Object.keys(options).length) throw new Note('grpc.Server options aren\'t simulated on this page.')
+      if (options && Object.keys(options).length) throw new Note('grpc.Server options aren’t simulated on this page.')
       this.handlers = new Map(); this.port = null; this.started = false
       unprintable.add(this)
       this.kind = 'grpc'
@@ -1924,7 +1912,7 @@ function makeGrpc(run) {
     addService(service, implementation) {
       run.check()
       if (service === null || typeof service !== 'object' || implementation === null || typeof implementation !== 'object') throw new Error('addService() requires two objects as arguments')
-      if (!isServiceDef(service)) throw new Note('addService with this service definition isn\'t simulated on this page.')
+      if (!isServiceDef(service)) throw new Note('addService with this service definition isn’t simulated on this page.')
       for (const [name, def] of Object.entries(service)) {
         let impl = def.originalName ? implementation[def.originalName] : undefined
         if (impl === undefined) impl = implementation[name]
@@ -1935,13 +1923,13 @@ function makeGrpc(run) {
     bindAsync(address, creds, callback) {
       run.check()
       if (creds !== INSECURE_SRV) throw new Note('Only grpc.ServerCredentials.createInsecure() is simulated on this page.')
-      if (typeof callback !== 'function') throw new Note('bindAsync without a callback isn\'t simulated on this page.')
+      if (typeof callback !== 'function') throw new Note('bindAsync without a callback isn’t simulated on this page.')
       const port = parseTarget(address)
       run.listen(port, this, 'gRPC server')
       this.port = port
       setTimeout(run.guard(() => callback(null, port)), 0)
     }
-    start() { throw new Note('server.start() is deprecated in grpc-js and isn\'t simulated on this page. It isn\'t needed: the server starts when bindAsync binds it.') }
+    start() { throw new Note('server.start() is deprecated in grpc-js and isn’t simulated on this page. It isn’t needed: the server starts when bindAsync binds it.') }
     forceShutdown() {
       if (this.port != null) { run.unlisten(this.port); this.port = null }
       for (const c of [...(this.live ?? [])]) c.kill()
@@ -1959,9 +1947,9 @@ function makeGrpc(run) {
       const serverCall = new Emitter(run)
       unprintable.add(serverCall)
       serverCall.cancelled = false
-      serverCall.getPeer = () => { throw new Note('call.getPeer() isn\'t simulated on this page.') }
-      serverCall.sendMetadata = () => { throw new Note('Sending metadata isn\'t simulated on this page.') }
-      Object.defineProperty(serverCall, 'metadata', { get() { throw new Note('Request metadata isn\'t simulated on this page.') } })
+      serverCall.getPeer = () => { throw new Note('call.getPeer() isn’t simulated on this page.') }
+      serverCall.sendMetadata = () => { throw new Note('Sending metadata isn’t simulated on this page.') }
+      Object.defineProperty(serverCall, 'metadata', { get() { throw new Note('Request metadata isn’t simulated on this page.') } })
       let finished = false
       const sendStatus = (st) => { if (finished) return; finished = true; s.respondStatus(st) }
       const respond = (err, value) => {
@@ -1974,7 +1962,7 @@ function makeGrpc(run) {
       }
       if (def.responseStream) {
         serverCall.write = (msg) => {
-          if (finished) throw new Note('Writing after call.end() isn\'t simulated on this page.')
+          if (finished) throw new Note('Writing after call.end() isn’t simulated on this page.')
           let bytes
           try { bytes = def.responseSerialize(msg) } catch { sendStatus({ code: Status.INTERNAL, details: 'Error serializing response' }); return false }
           s.respondMessage(bytes, def.responseType?.type); return true
@@ -1982,13 +1970,13 @@ function makeGrpc(run) {
         serverCall.end = () => sendStatus({ code: Status.OK, details: 'OK' })
         const plainEmit = serverCall.emit.bind(serverCall)
         serverCall.emit = (ev, ...a) => ev === 'error' ? (sendStatus(serverErrorToStatus(a[0])), true) : plainEmit(ev, ...a)
-        serverCall.destroy = () => { throw new Note('call.destroy() isn\'t simulated on this page. Use call.emit("error", { code, details }).') }
+        serverCall.destroy = () => { throw new Note('call.destroy() isn’t simulated on this page. Use call.emit("error", { code, details }).') }
       }
       s.onCancel = () => { serverCall.cancelled = true; serverCall.emit('cancelled', 'cancelled') }
       if (def.requestStream) {
         s.onMessage = (bytes) => serverCall.emit('data', decode(bytes))
         s.onHalfClose = () => serverCall.emit('end')
-        serverCall[Symbol.asyncIterator] = () => { throw new Note('Reading a request stream with for await isn\'t simulated on this page. Use call.on("data").') }
+        serverCall[Symbol.asyncIterator] = () => { throw new Note('Reading a request stream with for await isn’t simulated on this page. Use call.on("data").') }
       } else {
         serverCall.request = decode(s.firstMessage)
       }
@@ -2005,10 +1993,10 @@ function makeGrpc(run) {
   class Channel {
     constructor(target) { this.target = String(target); this.port = parseTarget(target); this.next = 1; this.closed = false }
     open(def) {
-      if (this.closed) throw new Note('Calling a method after client.close() isn\'t simulated on this page. grpc-js fails the call.')
+      if (this.closed) throw new Note('Calling a method after client.close() isn’t simulated on this page. grpc-js fails the call.')
       const entry = run.ports.get(this.port)
-      if (!entry) throw new Note(`Nothing in this program is listening on port ${this.port}. grpc-js would fail the call with 14 UNAVAILABLE after trying to connect, which this page doesn't simulate.`)
-      if (entry.server.kind !== 'grpc') throw new Note(`Port ${this.port} is an HTTP/1.1 server. A gRPC client talking to it isn't simulated on this page.`)
+      if (!entry) throw new Note(`Nothing in this program is listening on port ${this.port}. grpc-js would fail the call with 14 UNAVAILABLE after trying to connect, which this page doesn’t simulate.`)
+      if (entry.server.kind !== 'grpc') throw new Note(`Port ${this.port} is an HTTP/1.1 server. A gRPC client talking to it isn’t simulated on this page.`)
       return makeStream(this, entry.server, def)
     }
   }
@@ -2058,7 +2046,7 @@ function makeGrpc(run) {
         s.onDone?.()
         sendToClient(() => { release(); s.client.status(st) })
       },
-      kill() { if (!ended) run.stop(`The server was shut down while ${def.path} was still running. grpc-js then cancels the call, which this page doesn't simulate.`) },
+      kill() { if (!ended) run.stop(`The server was shut down while ${def.path} was still running. grpc-js then cancels the call, which this page doesn’t simulate.`) },
       deliver() { setTimeout(() => { if (!run.stopped) server.dispatch(s) }, 0) },
     }
     return s
@@ -2077,8 +2065,8 @@ function makeGrpc(run) {
   }
   function checkArgs(rest, needCallback) {
     const cb = rest.at(-1)
-    if (needCallback && typeof cb !== 'function') throw new Note('Calling a method without a callback isn\'t simulated on this page.')
-    if (rest.length > (needCallback ? 1 : 0)) throw new Note('Passing metadata or call options isn\'t simulated on this page.')
+    if (needCallback && typeof cb !== 'function') throw new Note('Calling a method without a callback isn’t simulated on this page.')
+    if (rest.length > (needCallback ? 1 : 0)) throw new Note('Passing metadata or call options isn’t simulated on this page.')
     return cb
   }
   function makeClientConstructor(methods, serviceName) {
@@ -2086,21 +2074,21 @@ function makeGrpc(run) {
       constructor(address, credentials, options) {
         run.check()
         if (credentials !== INSECURE_CH) throw new Note('Only grpc.credentials.createInsecure() is simulated on this page.')
-        if (options && Object.keys(options).length) throw new Note('Client options aren\'t simulated on this page.')
+        if (options && Object.keys(options).length) throw new Note('Client options aren’t simulated on this page.')
         Object.defineProperty(this, '_channel', { value: new Channel(address) })
         unprintable.add(this)
       }
       close() { this._channel.closed = true }
-      getChannel() { throw new Note('client.getChannel() isn\'t simulated on this page.') }
-      waitForReady() { throw new Note('client.waitForReady() isn\'t simulated on this page.') }
+      getChannel() { throw new Note('client.getChannel() isn’t simulated on this page.') }
+      waitForReady() { throw new Note('client.waitForReady() isn’t simulated on this page.') }
     }
     for (const [name, def] of Object.entries(methods)) {
       let fn
       if (!def.requestStream && !def.responseStream) fn = function (request, ...rest) {
         const callback = checkArgs(rest, true)
         const call = new Emitter(run); unprintable.add(call)
-        call.cancel = () => { throw new Note('call.cancel() isn\'t simulated on this page.') }
-        call.getPeer = () => { throw new Note('call.getPeer() isn\'t simulated on this page.') }
+        call.cancel = () => { throw new Note('call.cancel() isn’t simulated on this page.') }
+        call.getPeer = () => { throw new Note('call.getPeer() isn’t simulated on this page.') }
         const enc = serializeOrStatus(def, request)
         const s = enc.status ? localStream(run) : this._channel.open(def)
         let response = null
@@ -2160,8 +2148,8 @@ function makeGrpc(run) {
   }
   function makeReadable(def, s) {
     const call = new Emitter(run); unprintable.add(call)
-    call.cancel = () => { throw new Note('call.cancel() isn\'t simulated on this page.') }
-    call.getPeer = () => { throw new Note('call.getPeer() isn\'t simulated on this page.') }
+    call.cancel = () => { throw new Note('call.cancel() isn’t simulated on this page.') }
+    call.getPeer = () => { throw new Note('call.getPeer() isn’t simulated on this page.') }
     const queue = [], waiting = []
     let finished = false, failure = null
     s.client = {
@@ -2195,7 +2183,7 @@ function makeGrpc(run) {
     return {
       write(msg) {
         const enc = serializeOrStatus(def, msg)
-        if (enc.status) throw new Note(`The message couldn't be encoded (${enc.status.details}); what grpc-js does then isn't simulated on this page.`)
+        if (enc.status) throw new Note(`The message couldn’t be encoded (${enc.status.details}); what grpc-js does then isn’t simulated on this page.`)
         if (pending) s.sendMessage(pending, false)
         pending = enc.bytes
         queueMicrotask(() => { if (pending === enc.bytes) { pending = null; s.sendMessage(enc.bytes, false); s.flushPending() } })
@@ -2210,7 +2198,7 @@ function makeGrpc(run) {
   function makeWritable(def, s) {
     const call = new Emitter(run); unprintable.add(call)
     Object.assign(call, writableMethods(def, s))
-    call.cancel = () => { throw new Note('call.cancel() isn\'t simulated on this page.') }
+    call.cancel = () => { throw new Note('call.cancel() isn’t simulated on this page.') }
     return call
   }
 
@@ -2225,7 +2213,7 @@ function makeGrpc(run) {
     }
     return result
   }
-  const unsupported = (n) => () => { throw new Note(`grpc.${n} isn't simulated on this page.`) }
+  const unsupported = (n) => () => { throw new Note(`grpc.${n} isn’t simulated on this page.`) }
   return modelled({
     Server, status: Status,
     credentials: modelled({ createInsecure: () => INSECURE_CH, createSsl: unsupported('credentials.createSsl') }, 'grpc.credentials', run),
@@ -2237,19 +2225,22 @@ function makeGrpc(run) {
 // ================================================================ running a column's program
 // Names a browser has but node doesn't: using one in the program fails as node would, with a
 // ReferenceError. They're declared after the program's last line and never initialised.
-const BROWSER_ONLY = ['window', 'document', 'location', 'history', 'alert', 'prompt', 'confirm', 'localStorage', 'sessionStorage', 'XMLHttpRequest', 'EventSource', 'self', 'name', 'status', 'origin', 'opener', 'parent', 'frames', 'screen', 'open', 'close', 'print', 'stop', 'find', 'focus', 'blur', 'event']
+const BROWSER_ONLY = ['window', 'document', 'location', 'history', 'alert', 'prompt', 'confirm', 'localStorage', 'sessionStorage', 'XMLHttpRequest', 'EventSource', 'self', 'name', 'status', 'origin', 'opener', 'parent', 'frames', 'screen', 'open', 'close', 'print', 'stop', 'find', 'focus', 'blur', 'event', 'postMessage', 'onmessage', 'onmessageerror', 'importScripts']
 const AsyncFunction = (async function () {}).constructor
+let acornLoaded = false
 async function prepareModule(code, file) {
+  if (!acornLoaded) showStatus(`Loading acorn ${V.acorn}, the parser this page reads programs with…`)
   const A = await loadAcorn()
+  acornLoaded = true
   let ast
   try { ast = A.parse(code, { ecmaVersion: 'latest', sourceType: 'module' }) }
-  catch (e) { throw new Note(`node would refuse to run ${file}: it isn't valid JavaScript (${String(e.message).replace(/ \(\d+:\d+\)$/, '')}, line ${e.loc?.line}).`) }
+  catch (e) { throw new Note(`node would refuse to run ${file}: it isn’t valid JavaScript (${String(e.message).replace(/ \(\d+:\d+\)$/, '')}, line ${e.loc?.line}).`) }
   const edits = [], specs = [], declared = new Set()
   const names = (p) => { if (!p) return; if (p.type === 'Identifier') declared.add(p.name); else if (p.type === 'ObjectPattern') p.properties.forEach((q) => names(q.type === 'RestElement' ? q.argument : q.value)); else if (p.type === 'ArrayPattern') p.elements.forEach(names); else if (p.type === 'RestElement') names(p.argument); else if (p.type === 'AssignmentPattern') names(p.left) }
   const walk = (n) => {
     if (!n || typeof n.type !== 'string') return
-    if (n.type === 'ImportExpression') throw new Note('import() isn\'t simulated on this page.')
-    if (n.type === 'MetaProperty' && n.meta.name === 'import') throw new Note('import.meta isn\'t simulated on this page.')
+    if (n.type === 'ImportExpression') throw new Note('import() isn’t simulated on this page.')
+    if (n.type === 'MetaProperty' && n.meta.name === 'import') throw new Note('import.meta isn’t simulated on this page.')
     for (const k in n) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v) }
   }
   walk(ast)
@@ -2266,11 +2257,11 @@ async function prepareModule(code, file) {
       if (!n.specifiers.length) parts.push(`__import(${s}, null);`)
       edits.push({ start: n.start, end: n.end, text: parts.join(' ') })
     } else if (n.type === 'ExportNamedDeclaration') {
-      if (n.source) throw new Note('Re-exporting from another module isn\'t simulated on this page.')
+      if (n.source) throw new Note('Re-exporting from another module isn’t simulated on this page.')
       if (n.declaration) edits.push({ start: n.start, end: n.declaration.start, text: '' })
       else edits.push({ start: n.start, end: n.end, text: '' })
     } else if (n.type === 'ExportDefaultDeclaration') edits.push({ start: n.start, end: n.declaration.start, text: 'void ' })
-    else if (n.type === 'ExportAllDeclaration') throw new Note('Re-exporting from another module isn\'t simulated on this page.')
+    else if (n.type === 'ExportAllDeclaration') throw new Note('Re-exporting from another module isn’t simulated on this page.')
     if (n.type === 'VariableDeclaration') n.declarations.forEach((d) => names(d.id))
     if ((n.type === 'FunctionDeclaration' || n.type === 'ClassDeclaration') && n.id) declared.add(n.id.name)
     if (n.type === 'ExportNamedDeclaration' && n.declaration) {
@@ -2288,22 +2279,22 @@ const LIBS_FOR = {
   '@trpc/server': 'trpc', '@trpc/server/adapters/standalone': 'trpc', '@trpc/client': 'trpc', zod: 'zod', eventsource: 'es',
   '@grpc/grpc-js': 'proto', '@grpc/proto-loader': 'proto', express: null,
 }
-async function loadLibs(specs, con) {
+async function loadLibs(specs) {
   for (const s of specs) {
-    if (NODE_BUILTIN.test(s)) throw new Note(`Importing node's "${s}" module isn't simulated on this page.`)
-    if (!(s in LIBS_FOR)) throw new Note(`Importing "${s}" isn't simulated on this page. The packages this page has are: ${Object.keys(LIBS_FOR).join(', ')}.`)
+    if (NODE_BUILTIN.test(s)) throw new Note(`Importing node’s "${s}" module isn’t simulated on this page.`)
+    if (!(s in LIBS_FOR)) throw new Note(`Importing "${s}" isn’t simulated on this page. The packages this page has are: ${Object.keys(LIBS_FOR).join(', ')}.`)
   }
   const want = new Set(specs.map((s) => LIBS_FOR[s]).filter(Boolean))
   if (specs.includes('@trpc/server') || specs.includes('@trpc/client')) want.add('trpc')
   const libs = {}
   const jobs = []
-  if (want.has('trpc')) { if (!loadedOnce.trpc) con.info(`Loading @trpc/server and @trpc/client ${V.trpc}…`); jobs.push(loadTrpc().then((m) => { libs.trpc = m; loadedOnce.trpc = true })) }
+  if (want.has('trpc')) { if (!loadedOnce.trpc) showStatus(`Loading @trpc/server and @trpc/client ${V.trpc}…`); jobs.push(loadTrpc().then((m) => { libs.trpc = m; loadedOnce.trpc = true })) }
   if (want.has('zod')) jobs.push(loadZod().then((m) => { libs.zod = m }))
   if (want.has('es')) jobs.push(loadEventSource().then((m) => { libs.es = m }))
-  if (want.has('proto')) { if (!loadedOnce.proto) con.info(`Loading @grpc/proto-loader ${V.protoLoader} and protobufjs ${V.protobuf}…`); jobs.push(loadProto().then((m) => { libs.proto = m; loadedOnce.proto = true })) }
+  if (want.has('proto')) { if (!loadedOnce.proto) showStatus(`Loading @grpc/proto-loader ${V.protoLoader} and protobufjs ${V.protobuf}…`); jobs.push(loadProto().then((m) => { libs.proto = m; loadedOnce.proto = true })) }
   jobs.push(loadInspect().then((m) => { nodeUtil = m }))
-  try { await withTimeout(Promise.all(jobs), 60000, 'the libraries') }
-  catch (e) { if (e instanceof LoadError) throw e; throw new LoadError('Could not load the libraries from the CDN. Check your connection and run again.') }
+  // Each loader has its own time limit, and fails with a LoadError that names what it was loading.
+  await Promise.all(jobs)
   return libs
 }
 const loadedOnce = {}
@@ -2330,7 +2321,7 @@ function makeModules(run, col, libs) {
     try { has = name in mod } catch {}
     if (!has) throw new Note(REAL_LIBS.has(spec)
       ? `"${spec}" has no export named "${name}", so node would refuse to run the file (SyntaxError: The requested module '${spec}' does not provide an export named '${name}').`
-      : `"${name}" from "${spec}" isn't simulated on this page.`)
+      : `"${name}" from "${spec}" isn’t simulated on this page.`)
     return mod[name]
   }
 }
@@ -2338,11 +2329,11 @@ function makeTimers(run) {
   const add = (h, kind) => { run.timers.set(h, kind); run.touch(); return h }
   const api = {
     setTimeout(cb, ms, ...a) {
-      if (typeof cb !== 'function') throw new Note('setTimeout with something other than a function isn\'t simulated on this page.')
+      if (typeof cb !== 'function') throw new Note('setTimeout with something other than a function isn’t simulated on this page.')
       const h = setTimeout(() => { run.timers.delete(h); run.touch(); run.guard(cb)(...a) }, ms); return add(h, 'timeout')
     },
     setInterval(cb, ms, ...a) {
-      if (typeof cb !== 'function') throw new Note('setInterval with something other than a function isn\'t simulated on this page.')
+      if (typeof cb !== 'function') throw new Note('setInterval with something other than a function isn’t simulated on this page.')
       const h = setInterval(() => { run.touch(); run.guard(cb)(...a) }, ms); return add(h, 'interval')
     },
     setImmediate(cb, ...a) { const h = setTimeout(() => { run.timers.delete(h); run.guard(cb)(...a) }, 0); return add(h, 'timeout') },
@@ -2354,32 +2345,29 @@ function makeTimers(run) {
 }
 function makeConsole(run) {
   const say = (kind) => (...a) => run.print(kind, a)
-  const notSim = (k) => () => { if (!run.stopped) run.con.note(`Playground: console.${k} isn't simulated on this page.`) }
+  const notSim = (k) => () => { if (run.counted()) run.con.note(`Playground: console.${k} isn’t simulated on this page.`) }
   const c = { log: say('log'), info: say('log'), debug: say('log'), warn: say('warn'), error: say('error'), dir: (v) => run.print('log', [v]) }
   for (const k of ['table', 'trace', 'group', 'groupEnd', 'time', 'timeEnd', 'timeLog', 'count', 'assert', 'clear']) c[k] = notSim(k)
   return c
 }
 function makeProcess(run) {
-  const env = new Proxy({}, { ownKeys() { throw new Note('Listing process.env isn\'t simulated on this page.') } })
+  const env = new Proxy({}, { ownKeys() { throw new Note('Listing process.env isn’t simulated on this page.') } })
   return modelled({
     env, argv: ['/usr/bin/node', '/playground/app'], platform: 'linux', version: NODE_VERSION, exitCode: undefined,
     exit(code) { run.finish({ exit: code ?? 0 }); throw new Note('process.exit') },
     cwd: () => '/playground',
-    on() { throw new Note('process events aren\'t simulated on this page.') },
-    nextTick() { throw new Note('process.nextTick isn\'t simulated on this page.') },
+    on() { throw new Note('process events aren’t simulated on this page.') },
+    nextTick() { throw new Note('process.nextTick isn’t simulated on this page.') },
   }, 'process', run)
 }
 // The program runs until node would exit: its code has finished, and nothing is left that keeps
 // node running (a listening server, a request in progress, a timer).
-async function runProgram(col, entry, lang) {
+// TypeScript arrives here already turned into JavaScript by the page, with tsc's own transpiler.
+async function runProgram(col, code, file) {
   const con = col.con
-  let code = entry.editor.value
-  if (lang === 'ts') {
-    const { ts } = await loadTypeScript()
-    code = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: false }, reportDiagnostics: false }).outputText
-  }
-  const prep = await prepareModule(code, entry.file)
-  const libs = await loadLibs(prep.specs, con)
+  const prep = await prepareModule(code, file)
+  const libs = await loadLibs(prep.specs)
+  showStatus('')
   const run = new Run(col)
   col.run = run
   run.fetch = makeFetch(run)
@@ -2387,7 +2375,7 @@ async function runProgram(col, entry, lang) {
   const importer = makeModules(run, col, libs)
   const consoleApi = makeConsole(run)
   const proc = makeProcess(run)
-  const gThis = new Proxy(window, {
+  const gThis = new Proxy(self, {
     get(t, k) {
       if (k === 'fetch') return run.fetch
       if (k === 'console') return consoleApi
@@ -2397,10 +2385,10 @@ async function runProgram(col, entry, lang) {
       const v = Reflect.get(t, k); return typeof v === 'function' && !/^[A-Z]/.test(k) ? v.bind(t) : v
     },
   })
-  const BufferNote = new Proxy(function Buffer() {}, { get(t, k) { if (typeof k === 'symbol' || k === 'prototype' || k === 'name') return Reflect.get(t, k); throw new Note('Buffer isn\'t simulated on this page.') }, apply() { throw new Note('Buffer isn\'t simulated on this page.') }, construct() { throw new Note('Buffer isn\'t simulated on this page.') } })
+  const BufferNote = new Proxy(function Buffer() {}, { get(t, k) { if (typeof k === 'symbol' || k === 'prototype' || k === 'name') return Reflect.get(t, k); throw new Note('Buffer isn’t simulated on this page.') }, apply() { throw new Note('Buffer isn’t simulated on this page.') }, construct() { throw new Note('Buffer isn’t simulated on this page.') } })
   const globals = {
     console: consoleApi, fetch: run.fetch, process: proc, Buffer: BufferNote, globalThis: gThis, global: gThis,
-    WebSocket: function WebSocket() { throw new Note('WebSocket isn\'t simulated on this page.') },
+    WebSocket: function WebSocket() { throw new Note('WebSocket isn’t simulated on this page.') },
     __import: (s, n) => importer(s, n),
     ...T,
   }
@@ -2437,16 +2425,157 @@ async function runProgram(col, entry, lang) {
     }
   } finally { setTimeout(() => liveRuns.delete(run), 15000) }
   const result = await run.done
-  run.wire.update()
+  run.wire.flush()
   if (result.error) {
     const e = result.error
     if (e instanceof Note) { if (e.message !== 'process.exit') con.note(`Playground: ${e.message}`) }
     else {
       if (e instanceof ReferenceError) { const m = /^Cannot access '([^']+)' before initialization$/.exec(e.message); if (m && prep.shadow.has(m[1])) e.message = `${m[1]} is not defined` }
-      con.note('The program stopped with an uncaught exception. Node prints it with a stack trace, which this page doesn\'t simulate. The error was:')
+      con.note('The program stopped with an uncaught exception. Node prints it with a stack trace, which this page doesn’t simulate. The error was:')
       con.err(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${nodeUtil ? nodeUtil.inspect(e) : String(e)}`)
     }
   } else if (result.note) con.note(`Playground: ${result.note}`)
+}
+
+// ================================================================ on the wire, posted to the page
+class Wire {
+  constructor(id) { this.id = id; this.items = []; this.queued = false }
+  add(item) { this.items.push(item); this.update(); return item }
+  update() { if (this.queued) return; this.queued = true; setTimeout(() => { this.queued = false; this.flush() }, 16) }
+  flush() { post({ t: 'wire', id: this.id, html: this.items.map(renderWireItem).join('') }) }
+}
+
+// ================================================================ messages from the page
+// { t: 'run', id, code, file, sources: [{ file, text }] } runs one program; { t: 'warm' } starts the
+// downloads early. The worker answers 'line', 'wire' and 'status' messages, then 'done'.
+self.onmessage = async ({ data: m }) => {
+  if (m.t === 'warm') {
+    const quiet = () => {}
+    loadAcorn().catch(quiet); loadInspect().catch(quiet)
+    if (m.kind === 'trpc') { loadTrpc().catch(quiet); loadZod().catch(quiet) }
+    if (m.kind === 'grpc') loadProto().catch(quiet)
+    return
+  }
+  if (m.t !== 'run') return
+  const con = new Con()
+  con.line = (cls, text) => post({ t: 'line', id: m.id, cls, text })
+  const col = { con, wire: new Wire(m.id), sources: m.sources.map((s) => ({ file: s.file, editor: { value: s.text } })) }
+  let loadError = null
+  try { await runProgram(col, m.code, m.file) }
+  catch (e) {
+    col.run?.finish({ note: 'stopped' })
+    if (e instanceof Note) con.note(`Playground: ${e.message}`)
+    else if (e instanceof LoadError) loadError = e.message
+    else { con.note('The page failed while running this column, which is a bug in the page:'); con.err(String(e?.stack ?? e)) }
+  }
+  col.wire.flush()
+  post({ t: 'done', id: m.id, loadError })
+}
+</script>
+<script type="module">
+// ================================================================ helpers
+const $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+// Something this page doesn't simulate. The program stops, and the message is shown as a note.
+class Note extends Error { constructor(msg) { super(msg); this.name = 'Note' } }
+// A download that failed or took too long. Its message goes in the column's status line.
+class LoadError extends Error {}
+const once = (fn) => { let p = null; return () => (p ||= fn().catch((e) => { p = null; throw e })) }
+
+// ================================================================ versions and loading
+const CDN = 'https://cdn.jsdelivr.net/npm/'
+const V = { trpc: '11.36.1', zod: '4.6.7', es: '5.1.7', ts: '6.0.3', typesNode: '24.19.4', undici: '7.24.6' }
+const TS_TIMEOUT_MS = 90000
+
+// ================================================================ syntax highlighting
+const KW = {
+  js: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void',
+  ts: 'const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void type interface as satisfies keyof readonly enum namespace declare',
+}
+const LIT = 'true false null undefined'
+const PRIM = 'string number boolean unknown never any void object bigint symbol'
+const PROTO_KW = 'syntax package import option service rpc returns stream message enum repeated optional oneof map reserved'
+const PROTO_TYPES = 'double float int32 int64 uint32 uint64 sint32 sint64 fixed32 fixed64 sfixed32 sfixed64 bool string bytes'
+const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
+function rulesFor(L) {
+  if (L === 'proto') return [
+    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y], ['str', /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+    ['kw', words(PROTO_KW)], ['type', words(PROTO_TYPES)], ['num', /\b\d+\b/y], ['type', /[A-Z][\w]*/y], ['id', /[A-Za-z_][\w]*/y],
+  ]
+  return [
+    ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
+    ['str', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+    ['kw', words(KW[L])], ['lit', words(LIT)], ...(L === 'ts' ? [['type', words(PRIM)]] : []), ['num', /\b\d+(?:\.\d+)?\b/y],
+    ['type', /[A-Z][\w$]*/y], ['fn', /[A-Za-z_$][\w$]*(?=\s*\()/y], ['id', /[A-Za-z_$][\w$]*/y],
+  ]
+}
+const ruleCache = {}
+function hl(code, lang) {
+  const L = lang === 'ts' || lang === 'proto' ? lang : 'js'
+  const rules = (ruleCache[L] ||= rulesFor(L))
+  const lead = rules.filter(([c]) => c === 'com' || c === 'str')
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of lead) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    const c = code[i]
+    if (/[\s.,;:(){}\[\]=+\-*\/<>!?&|%^~@]/.test(c)) { out += esc(c); i++; continue }
+    for (const [cls, re] of rules) {
+      re.lastIndex = i; const m = re.exec(code)
+      if (m && m[0].length) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(c); i++
+  }
+  return out
+}
+
+// ================================================================ editor
+// A textarea over a highlighted copy of the same text. Tab moves focus on, as in any textarea;
+// Ctrl+Enter (or Cmd+Enter) runs the column.
+function makeEditor(code, lang, onRun, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner')
+  const pre = el('pre'); pre.setAttribute('aria-hidden', 'true')
+  const ta = el('textarea')
+  ta.value = code; ta.spellcheck = false
+  const narrow = matchMedia('(max-width: 640px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value, lang) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() } })
+  render()
+  return { wrap, ta, get value() { return ta.value }, set(v) { ta.value = v; render() } }
+}
+
+// ================================================================ output pane
+// The program's transcript. What the page is doing (loading a library, or why it couldn't) goes in
+// the column's status line instead, which is cleared when the run ends unless something failed.
+const MAX_SHOWN = 2100
+class Con {
+  constructor(box, statusBox) { this.box = box; this.statusBox = statusBox; this.count = 0 }
+  reset() { this.box.innerHTML = ''; this.count = 0; this.status('') }
+  status(text, failed = false) { this.statusBox.textContent = text; this.statusBox.classList.toggle('failed', failed) }
+  line(cls, text) {
+    if (++this.count > MAX_SHOWN) return
+    const row = el('div', 'ln ' + cls); row.textContent = text; this.box.append(row); this.box.scrollTop = this.box.scrollHeight
+  }
+  cmd(t) { this.line('ln-cmd', t) }
+  log(t) { this.line('ln-log', t) }
+  err(t) { this.line('ln-err', t) }
+  info(t) { this.line('ln-info', t) }
+  note(t) { this.line('ln-note', t) }
+  ansi(text) { const row = el('div', 'ln ln-tsc'); row.innerHTML = ansiToHtml(text); this.box.append(row) }
 }
 
 // ================================================================ tsc, the real one
@@ -2492,10 +2621,14 @@ let tsLoaded = false
 const loadTypeScript = once(async () => {
   try {
     const tsReady = import(`${CDN}typescript@${V.ts}/+esm`).then((m) => m.default ?? m)
-    const [ts, files] = await withTimeout(Promise.all([tsReady, loadTscFiles(tsReady)]), 90000, 'TypeScript')
+    let timer
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new LoadError(`no response after ${TS_TIMEOUT_MS / 1000} s`)), TS_TIMEOUT_MS) })
+    const [ts, files] = await Promise.race([Promise.all([tsReady, loadTscFiles(tsReady)]), late]).finally(() => clearTimeout(timer))
     tsLoaded = true
     return { ts, files }
-  } catch (e) { throw e instanceof LoadError ? e : new LoadError(`Could not load TypeScript ${V.ts} and the type declarations from jsDelivr. Check your connection and run again.`) }
+  } catch (e) {
+    throw new LoadError(`Couldn’t load TypeScript ${V.ts} and its type declarations from cdn.jsdelivr.net: ${e instanceof LoadError ? e.message : 'the request failed'}. Check your connection, then press Run again.`)
+  }
 })
 function runTsc(ts, base, project) {
   const files = new Map(base)
@@ -2514,7 +2647,7 @@ function runTsc(ts, base, project) {
     write: (s) => { out += s },
     writeOutputIsTTY: () => true,
     readFile: (p) => files.get(p),
-    writeFile: () => { throw new Note('tsc tried to write a file, which this page doesn\'t simulate.') },
+    writeFile: () => { throw new Note('tsc tried to write a file, which this page doesn’t simulate.') },
     fileExists: (p) => files.has(p),
     directoryExists: (p) => dirs.has(p),
     createDirectory: () => {},
@@ -2574,6 +2707,60 @@ const setBusy = (btn, busy, label) => {
   else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
 }
 const COLUMN_LIMIT_MS = 150000
+
+// ================================================================ the program runner
+// Each column runs its programs in its own Web Worker, built from the script in #runner. A program
+// that keeps the worker busy (an endless loop) stops its ticks; after STALL_MS without one the page
+// stops the worker, and the next run starts a new one.
+const RUNNER_URL = URL.createObjectURL(new Blob([document.getElementById('runner').textContent], { type: 'text/javascript' }))
+const STALL_MS = 5000
+let runIds = 0
+class Wire {
+  constructor(box) { this.box = box; this.reset() }
+  reset() { this.show('') }
+  show(html) { this.box.innerHTML = '<span class="wire-label">On the wire</span>' + (html || '<div class="wire-empty">Requests and responses appear here.</div>') }
+}
+class Runner {
+  constructor() { this.worker = null; this.handle = null; this.lastTick = 0 }
+  ensure() {
+    if (this.worker) return this.worker
+    const w = this.worker = new Worker(RUNNER_URL, { type: 'module', name: 'program runner' })
+    this.lastTick = performance.now()
+    w.onmessage = ({ data }) => { this.lastTick = performance.now(); this.handle?.(data) }
+    w.onerror = (ev) => { ev.preventDefault(); this.kill(); this.handle?.({ t: 'crash', text: ev.message || 'The program runner stopped.' }) }
+    return w
+  }
+  kill() { this.worker?.terminate(); this.worker = null }
+  warm(kind) { this.ensure().postMessage({ t: 'warm', kind }) }
+  // Runs one program and resolves with how it ended: { loadError }, { stalled } or { crash }.
+  run(c, code, file) {
+    const id = ++runIds
+    const w = this.ensure()
+    return new Promise((resolve) => {
+      let lastCheck = performance.now()
+      this.lastTick = lastCheck
+      const finish = (r) => { clearInterval(timer); this.handle = null; this.cancel = null; resolve(r) }
+      this.cancel = () => { this.kill(); finish({ cancelled: true }) }
+      this.handle = (m) => {
+        if (m.t === 'crash') return finish({ crash: m.text })
+        if (m.id !== undefined && m.id !== id) return
+        if (m.t === 'line') c.con.line(m.cls, m.text)
+        else if (m.t === 'wire') c.wire.show(m.html)
+        else if (m.t === 'status') c.con.status(m.text)
+        else if (m.t === 'done') finish({ loadError: m.loadError })
+      }
+      const timer = setInterval(() => {
+        const now = performance.now()
+        // The page itself was busy (tsc checking another column) or throttled: its messages may
+        // still be queued, so the worker gets a fresh 5 seconds.
+        if (now - lastCheck > 1500) this.lastTick = now
+        lastCheck = now
+        if (now - this.lastTick > STALL_MS) { this.kill(); finish({ stalled: true }) }
+      }, 250)
+      w.postMessage({ t: 'run', id, code, file, sources: c.sources.map((s) => ({ file: s.file, text: s.editor.value })) })
+    })
+  }
+}
 function mountCmp(root, lessonId) {
   const cols = $$(':scope > .col', root).map((node) => {
     const kind = node.dataset.col
@@ -2597,7 +2784,10 @@ function mountCmp(root, lessonId) {
     c.runBtn.setAttribute('aria-label', `Run ${c.label}, lesson ${lessonId}`)
     c.runBtn.onclick = () => runCol(c)
     head.append(c.runBtn)
+    c.statusBox = el('div', 'status'); c.statusBox.setAttribute('role', 'status')
+    head.append(c.statusBox)
     col.append(head)
+    c.runner = new Runner()
     const srcs = el('div', 'srcs')
     for (const s of c.sources) {
       const lang = s.file.endsWith('.proto') ? 'proto' : s.file.endsWith('.ts') ? 'ts' : 'js'
@@ -2611,7 +2801,7 @@ function mountCmp(root, lessonId) {
     showTypes(c, null)
     const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output, lesson ${lessonId}`); out.tabIndex = 0
     col.append(out)
-    c.con = new Con(out)
+    c.con = new Con(out, c.statusBox)
     const wire = el('div', 'wire'); wire.setAttribute('role', 'region'); wire.setAttribute('aria-label', `${c.label}, on the wire, lesson ${lessonId}`); wire.tabIndex = 0
     col.append(wire)
     c.wire = new Wire(wire)
@@ -2628,17 +2818,23 @@ function mountCmp(root, lessonId) {
     const con = c.con
     con.cmd(`$ ${c.command}`)
     const entry = c.sources.find((s) => s.file === c.entry)
+    let code = entry.editor.value
     if (c.lang === 'ts') {
-      if (!tsLoaded) con.info(`Loading TypeScript ${V.ts} and the type declarations it checks against…`)
+      if (!tsLoaded) con.status(`Loading TypeScript ${V.ts} and the type declarations it checks against…`)
       const { ts, files } = await loadTypeScript()
+      con.status('')
       await sleep(0)
       const r = runTsc(ts, files, { files: { 'tsconfig.json': TSCONFIG, 'package.json': PACKAGE_JSON, [entry.file]: entry.editor.value }, args: ['--noEmit'], typeFile: entry.file, types: c.types })
       if (c.types) showTypes(c, r.types ?? [])
       if (r.output) con.ansi(r.output)
-      if (r.exitCode !== 0) { con.note(`tsc exited with code ${r.exitCode}, so tsx didn't run.`); return }
+      if (r.exitCode !== 0) { con.note(`tsc exited with code ${r.exitCode}, so tsx didn’t run.`); return }
       con.note('tsc found no errors, so tsx runs next.')
+      code = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: false }, reportDiagnostics: false }).outputText
     }
-    await runProgram(c, entry, c.lang)
+    const r = await c.runner.run(c, code, entry.file)
+    if (r.loadError) throw new LoadError(r.loadError)
+    if (r.stalled) con.note(`Stopped after ${STALL_MS / 1000} s: the program was still running. The page stopped it.`)
+    if (r.crash) throw new Error(r.crash)
   }
   async function runCol(c) {
     if (c.busy) return
@@ -2646,12 +2842,13 @@ function mountCmp(root, lessonId) {
     c.con.reset(); c.wire.reset()
     let guard
     try {
-      await Promise.race([execute(c), new Promise((_, rej) => { guard = setTimeout(() => rej(new LoadError(`The run didn't finish within ${COLUMN_LIMIT_MS / 1000} seconds, so this page stopped waiting for it.`)), COLUMN_LIMIT_MS) })])
+      await Promise.race([execute(c), new Promise((_, rej) => { guard = setTimeout(() => rej(new Note(`The run didn’t finish within ${COLUMN_LIMIT_MS / 1000} seconds, so this page stopped it.`)), COLUMN_LIMIT_MS) })])
+      c.con.status('')
     } catch (e) {
-      c.run?.finish({ note: 'stopped' })
-      if (e instanceof Note) c.con.note(`Playground: ${e.message}`)
-      else if (e instanceof LoadError) c.con.err(e.message)
-      else { c.con.note('The page failed while running this column, which is a bug in the page:'); c.con.err(String(e?.stack ?? e)) }
+      c.runner.cancel?.()
+      if (e instanceof Note) { c.con.status(''); c.con.note(`Playground: ${e.message}`) }
+      else if (e instanceof LoadError) c.con.status(e.message, true)
+      else { c.con.status(''); c.con.note('The page failed while running this column, which is a bug in the page:'); c.con.err(String(e?.stack ?? e)) }
     } finally { clearTimeout(guard); c.busy = false; setBusy(c.runBtn, false) }
   }
   let allBusy = false
@@ -2661,12 +2858,13 @@ function mountCmp(root, lessonId) {
     try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
   }
   resetCode.onclick = () => cols.forEach((c) => { c.sources.forEach((s) => s.editor.set(s.original)); if (!c.busy) { c.con.reset(); c.wire.reset() }; showTypes(c, null) })
+  // Start the downloads when the reader reaches a lesson, so Run is quick.
+  const warmUp = () => {
+    loadTypeScript().catch(() => {})
+    for (const c of cols) if (!c.busy) c.runner.warm(c.kind)
+  }
   root.parentElement.addEventListener('focusin', warmUp, { once: true })
   root.parentElement.addEventListener('pointerover', warmUp, { once: true })
-}
-function warmUp() {
-  loadAcorn().catch(() => {}); loadInspect().catch(() => {})
-  loadTypeScript().catch(() => {}); loadTrpc().catch(() => {}); loadZod().catch(() => {}); loadProto().catch(() => {})
 }
 $$('.cmp').forEach((root) => mountCmp(root, root.closest('.lesson').id.slice(1)))
 </script>

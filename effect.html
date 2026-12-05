@@ -12,11 +12,11 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#677080; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --js:#d4a106; --py:#3572a5; --effect:#6e56cf;
   --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
-  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df;
+  --hl-com:#57606a; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df;
   --tl-bar:#9aa4b5; --tl-pending:#9db4d6; --tl-cancelled:#b8bfcb;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -85,7 +85,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
-.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.75;cursor:progress}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
 .seg button{border:0;background:var(--paper);padding:7px 12px;border-left:1px solid var(--rule)}
 .seg button:first-child{border-left:0}
@@ -113,7 +113,12 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)}
 .typerow{padding:10px 16px;border-top:1px solid var(--rule);font:12.5px/1.5 var(--mono);color:var(--code-ink);white-space:pre-wrap;overflow-wrap:anywhere}
 .typerow small{display:block;font:13px var(--sans);color:var(--muted);margin-bottom:2px;white-space:normal}
-.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto}
+.outcell{border-top:1px solid var(--rule);min-width:0}
+.col-note{padding:8px 16px;border-bottom:1px solid var(--rule);font:13.5px/1.5 var(--sans);color:var(--ink);background:var(--code)}
+.col-note p{margin:0}
+.col-note p + p{margin-top:4px}
+.col-note .status{color:var(--muted)}
+.out{padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:460px;overflow:auto}
 .out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 .ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;gap:10px}
 .ln .ts{color:var(--faint);flex:none;width:36px;text-align:right}
@@ -172,6 +177,10 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+@media (forced-colors: active){
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible{outline:2px solid Highlight}
+}
 </style>
 </head>
 <body>
@@ -186,7 +195,7 @@ main:focus{outline:none}
     <div class="sig-line before">getUser(id): Promise&lt;User&gt;</div>
     <div class="sig-line after"><span class="g">getUser(id):&nbsp;</span><span class="g">Effect&lt;<span class="p a"><b>User</b><span>what you get</span></span>,&nbsp;</span><span class="g"><span class="p e"><b>NotFound</b><span>how it can fail</span></span>,&nbsp;</span><span class="g"><span class="p r"><b>Database</b><span>what it needs</span></span>&gt;</span></div>
     <ul class="sig-legend"><li class="a"><b>User</b>: what you get</li><li class="e"><b>NotFound</b>: how it can fail</li><li class="r"><b>Database</b>: what it needs</li></ul>
-    <figcaption>A Promise type only says what you get when things go well. An Effect type also lists the errors you expect and what it needs to run. TypeScript keeps that list accurate as you handle errors, and won't let you run an Effect until everything it needs has been provided.</figcaption>
+    <figcaption>A Promise type only says what you get when things go well. An Effect type also lists the errors you expect and what it needs to run. TypeScript keeps that list accurate as you handle errors, and won’t let you run an Effect until everything it needs has been provided.</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents">
@@ -203,7 +212,7 @@ main:focus{outline:none}
   <h2>What Effect is</h2>
   <div class="prose">
     <p>Effect is a TypeScript library. Its core idea: every function should say what it returns, which errors it can fail with, and what it needs to run.</p>
-    <p>The examples use Effect 4, the current major version. (In Effect 3, lesson 3's service is written <code>Context.Tag("Database")&lt;Database, {…}&gt;()</code>: the name comes first and the types second, the reverse of Effect 4's <code>Context.Service&lt;Database, {…}&gt;()("Database")</code>. Only renaming <code>Service</code> to <code>Tag</code> doesn't compile.) Your browser can't check types, so they're removed before the code runs, as <code>tsx</code> does.</p>
+    <p>The examples use Effect 4, the current major version. (In Effect 3, lesson 3's service is written <code>Context.Tag("Database")&lt;Database, {…}&gt;()</code>: the name comes first and the types second, the reverse of Effect 4's <code>Context.Service&lt;Database, {…}&gt;()("Database")</code>. Only renaming <code>Service</code> to <code>Tag</code> doesn’t compile.) Your browser can’t check types, so they’re removed before the code runs, as <code>tsx</code> does.</p>
     <p>The row under each piece of code shows what a type checker knows about the original example: <code>tsc</code> for JavaScript and TypeScript, <code>mypy</code> or the written type hints for Python. Where it says <code>any</code>, the checker has no information about that value.</p>
     <p>Alchemy v2, an infrastructure tool, is built on Effect. See <a href="terraform-alchemy.html">Terraform and Alchemy, side by side</a>.</p>
   </div>
@@ -260,14 +269,14 @@ main:focus{outline:none}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-js">JavaScript</span>: a Promise starts right away and runs only once.</li>
-      <li><span class="lang l-py">Python</span>: a coroutine waits until it's awaited, but also runs only once.</li>
-      <li><span class="lang l-effect">Effect</span>: waits until you run it, and can run again. That's why retry and timeout take one line each in lesson 2.</li>
+      <li><span class="lang l-py">Python</span>: a coroutine waits until it’s awaited, but also runs only once.</li>
+      <li><span class="lang l-effect">Effect</span>: waits until you run it, and can run again. That’s why retry and timeout take one line each in lesson 2.</li>
     </ul>
   </section>
 
   <section class="lesson" id="e1">
     <h3>1. Errors that might happen</h3>
-    <div class="prose"><p>The fake server has users <code>"1"</code>, <code>"2"</code> and <code>"42"</code>. All three versions ask for <code>"99"</code>, who doesn't exist. Compare the type row: only Effect's type mentions <code>NotFound</code>. Then try <code>"42"</code>.</p></div>
+    <div class="prose"><p>The fake server has users <code>"1"</code>, <code>"2"</code> and <code>"42"</code>. All three versions ask for <code>"99"</code>, who doesn’t exist. Compare the type row: only Effect’s type mentions <code>NotFound</code>. Then try <code>"42"</code>.</p></div>
     <div class="cmp" data-env="server">
       <div class="col" data-label="JavaScript" data-lang="js" data-file="user.js" data-type-label="tsc infers" data-type="getUser(id: any): Promise<any>"><script type="text/plain">
         async function getUser(id) {
@@ -333,13 +342,13 @@ main:focus{outline:none}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-js">JavaScript</span> and <span class="lang l-py">Python</span>: the error is hidden from the type. You find out when the program crashes.</li>
-      <li><span class="lang l-effect">Effect</span>: the error is part of the type, so your editor shows that <code>NotFound</code> can happen. After <code>catchTag</code> handles it, the type says there are no expected errors left. Unexpected ones, like a thrown exception, can still make it fail at runtime. TypeScript doesn't force you to handle every error, but you can always see which expected ones are left.</li>
+      <li><span class="lang l-effect">Effect</span>: the error is part of the type, so your editor shows that <code>NotFound</code> can happen. After <code>catchTag</code> handles it, the type says there are no expected errors left. Unexpected ones, like a thrown exception, can still make it fail at runtime. TypeScript doesn’t force you to handle every error, but you can always see which expected ones are left.</li>
     </ul>
   </section>
 
   <section class="lesson" id="e2">
     <h3>2. Retry and timeout</h3>
-    <div class="prose"><p>Each version tries up to 3 times, gives up on any try after 2 seconds, and waits a little longer between tries. The fake server starts out slow, so most tries time out. Under each version, the timeline shows its requests as the run happened. A cancelled request stops at a dashed line, the moment it was cancelled. A request that isn't cancelled keeps running, even after the next try has started.</p></div>
+    <div class="prose"><p>Each version tries up to 3 times, gives up on any try after 2 seconds, and waits a little longer between tries. The fake server starts out slow, so most tries time out. Under each version, the timeline shows its requests as the run happened. A cancelled request stops at a dashed line, the moment it was cancelled. A request that isn’t cancelled keeps running, even after the next try has started.</p></div>
     <div class="cmp" data-env="server" data-timeline="on" data-server="slow">
       <div class="col" data-label="JavaScript" data-lang="js" data-file="retry.js" data-type-label="tsc infers" data-type="getUserWithRetry(id: any): Promise<any>"><script type="text/plain">
         async function getUser(id) {
@@ -432,7 +441,7 @@ main:focus{outline:none}
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-js">JavaScript</span>: you write the loop by hand. <code>Promise.race</code> stops waiting but doesn't stop the request, so its bar carries on while the next try's request is already running. You could cancel <code>fetch</code> by passing it an <code>AbortSignal</code>, for example <code>AbortSignal.timeout(2000)</code>, but this loop doesn't.</li>
+      <li><span class="lang l-js">JavaScript</span>: you write the loop by hand. <code>Promise.race</code> stops waiting but doesn’t stop the request, so its bar carries on while the next try’s request is already running. You could cancel <code>fetch</code> by passing it an <code>AbortSignal</code>, for example <code>AbortSignal.timeout(2000)</code>, but this loop doesn’t.</li>
       <li><span class="lang l-py">Python</span>: also a hand-written loop, but <code>asyncio.wait_for</code> cancels the request when it times out.</li>
       <li><span class="lang l-effect">Effect</span>: a few lines describe what you want. Requests are cancelled, and both expected errors show up in the type.</li>
     </ul>
@@ -515,7 +524,7 @@ main:focus{outline:none}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-js">JavaScript</span> and <span class="lang l-py">Python</span>: the database is a hidden import. Tests swap it out from the outside with mocking.</li>
-      <li><span class="lang l-effect">Effect</span>: the database is part of the type. You pass in the real one or a fake one, and if you forget, the code won't compile.</li>
+      <li><span class="lang l-effect">Effect</span>: the database is part of the type. You pass in the real one or a fake one, and if you forget, the code won’t compile.</li>
     </ul>
   </section>
 
@@ -525,13 +534,13 @@ main:focus{outline:none}
       <tr><th></th><th><span class="lang l-js">JavaScript</span></th><th><span class="lang l-py">Python</span></th><th><span class="lang l-effect">Effect</span></th></tr>
       <tr><td>Expected errors</td><td>Hidden, found at runtime</td><td>Hidden, found at runtime</td><td class="good">Listed in the type</td></tr>
       <tr><td>Retry and timeout</td><td>Hand-written loops</td><td>Loops or <code>tenacity</code></td><td class="good">One line each</td></tr>
-      <tr><td>Cancel on timeout</td><td>Not with <code>Promise.<wbr>race</code>; only if you pass <code>fetch</code> an <code>Abort<wbr>Signal</code></td><td class="good">Yes, with <code>asyncio.<wbr>wait_for</code></td><td class="good">Yes: the work is interrupted automatically, and the request is aborted when you pass Effect's signal to <code>fetch</code></td></tr>
+      <tr><td>Cancel on timeout</td><td>Not with <code>Promise.<wbr>race</code>; only if you pass <code>fetch</code> an <code>Abort<wbr>Signal</code></td><td class="good">Yes, with <code>asyncio.<wbr>wait_for</code></td><td class="good">Yes: the work is interrupted automatically, and the request is aborted when you pass Effect’s signal to <code>fetch</code></td></tr>
       <tr><td>Dependencies</td><td>Imports and mocking</td><td>Imports and patching</td><td class="good">In the type, passed in</td></tr>
       <tr><td>Learning cost</td><td class="good">Familiar</td><td class="good">Familiar</td><td class="meh">High, lots of new syntax</td></tr>
     </table></div>
     <div class="two">
       <div><h4>Worth it for</h4><ul><li>Backends with many I/O calls, retries, timeouts and failure modes</li><li>Large codebases where "what can fail here?" really matters</li><li>Code that needs easy testing with swappable dependencies</li><li>Complex concurrency: queues, workers, pipelines</li></ul></div>
-      <div><h4>Not worth it for</h4><ul><li>Small scripts and simple apps, where async/await is fine</li><li>Teams that don't want to learn what is almost a new dialect of TypeScript</li><li>Frontends where every kilobyte counts</li></ul></div>
+      <div><h4>Not worth it for</h4><ul><li>Small scripts and simple apps, where async/await is fine</li><li>Teams that don’t want to learn what is almost a new dialect of TypeScript</li><li>Frontends where every kilobyte counts</li></ul></div>
     </div>
     <p class="prose">Effect is to async/await what TypeScript is to JavaScript: more syntax up front, and in return the types show expected failures and dependencies that would otherwise only show up at runtime.</p>
   </section>
@@ -539,10 +548,14 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide, the first time you use them. TypeScript types are removed with sucrase before code runs, so they aren't checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. Everything runs on the page itself, so a program that keeps running for 3 seconds without a pause (an endless loop, say) is stopped with a note instead of freezing the tab; real node, tsx and python would keep going. Errors from inside Effect show its own frames through esm.sh&#8217;s source maps, as tsx does with Effect&#8217;s; frames from Node&#8217;s internals may differ.
+  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide, the first time you use them. TypeScript types are removed with sucrase before code runs, so they aren’t checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. JavaScript and Effect programs run in a background worker, which the page stops if it goes 5 seconds without a pause (an endless loop, say). Python runs on the page itself and is stopped after 3 seconds without a pause, so the tab doesn’t freeze. Real node, tsx and python would keep going. Each pane shows the first 2,000 lines a program prints. Errors from inside Effect show its own frames through esm.sh’s source maps, as tsx does with Effect’s; frames from Node’s internals may differ.
 </div></footer>
 
-<script type="module">
+<script type="module" id="runtime">
+// This one script runs twice: on the page, where it builds the lessons and runs Python, and in
+// background workers (made from this script's own text), where JavaScript and Effect programs
+// run. A program that never stops can then be ended without freezing the page.
+const IN_PAGE = typeof document !== 'undefined'
 // ================================================================ helpers
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -553,6 +566,19 @@ function dedent(s) {
   return lines.map((l) => l.slice(ind)).join('\n')
 }
 class PlaygroundNote extends Error { constructor(msg) { super(msg); this.name = 'Playground' } }
+// Code loaded from a CDN. A load that fails or takes too long becomes a note for the reader
+// instead of a program error, and the next Run tries again.
+const LOAD_TIMEOUT_S = 30
+class LoadError extends Error {
+  constructor(thing, host, why) { super(`Couldn’t load ${thing} from ${host}: ${why}. Check your connection, then press Run again.`); this.name = 'LoadError' }
+}
+function loading(p, thing, host, seconds = LOAD_TIMEOUT_S) {
+  let timer
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new LoadError(thing, host, `no response after ${seconds} s`)), seconds * 1000) })
+  return Promise.race([p, late])
+    .catch((e) => { throw e instanceof LoadError ? e : new LoadError(thing, host, 'the request failed') })
+    .finally(() => clearTimeout(timer))
+}
 
 // ================================================================ syntax highlighting
 const KW = {
@@ -622,9 +648,9 @@ function makeEditor(code, lang, onRun) {
 // Values are formatted with Node's own util.inspect code (node-inspect-extracted), so the
 // pane matches what `node` / `tsx` print in a terminal. A small fallback covers loading failures.
 let nodeUtil = null, nodeUtilP = null
-const loadNodeUtil = () => nodeUtilP ||= import('https://esm.sh/node-inspect-extracted@3.3.6')
+const loadNodeUtil = () => nodeUtilP ||= loading(import('https://esm.sh/node-inspect-extracted@3.3.6'), 'Node’s value formatter (node-inspect-extracted)', 'esm.sh')
   .then((m) => (nodeUtil = m.default ?? m))
-  .catch(() => { nodeUtilP = null; return null })
+  .catch((e) => { nodeUtilP = null; throw e })
 const IDENT = /^[A-Za-z_$][\w$]*$/
 function quoteStr(s) {
   const q = s.includes("'") && !s.includes('"') ? '"' : "'"
@@ -651,20 +677,6 @@ const errHeader = (e) => {
 //   at getUser (eval at runJS (https://…/effect.html:1:2), <anonymous>:5:22)
 // The function body starts on line 3 of that source, so the user's line is N - 2.
 const FRAME = /^\s*at (async )?(?:(.+?) \()?(?:eval at .*, <anonymous>|(playground-run-\d+\.js)):(\d+):(\d+)\)?$/
-// The loop guard (see guardLoops) inserts calls into the code that runs, which moves later
-// columns on those lines. colMapByTag maps a reported column back to the column the learner wrote.
-const colMapByTag = new Map()
-function origCol(tag, line, col) {
-  const ins = colMapByTag.get(tag)?.get(line)
-  if (!ins) return col
-  let shift = 0
-  for (const [at, len] of ins) {   // `at` is a column in the learner's code
-    if (col >= at + shift + len) shift += len
-    else if (col >= at + shift) return at   // inside the inserted text itself
-    else break
-  }
-  return col - shift
-}
 function parseFrame(text, next) {
   const m = FRAME.exec(text)
   if (!m) return null
@@ -675,7 +687,7 @@ function parseFrame(text, next) {
   const timer = /^\s*at __nodeTimer \(/.test(next ?? '')
   const immediate = /^\s*at __nodeImmediate \(/.test(next ?? '')
   const col = line === 1 ? +m[5] - STRICT.length : +m[5]
-  return { kind: 'user', async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line, col: origCol(m[3], line, col), top, timer, immediate }
+  return { kind: 'user', async: !!m[1], name: m[2] && m[2] !== 'eval' ? m[2] : null, line, col, top, timer, immediate }
 }
 function rawStack(e) { return String(nodeViews.get(e)?.site?.stack ?? e?.stack ?? '').split('\n').slice(1) }
 function userFrames(e) {
@@ -734,7 +746,7 @@ function nodeStack(e, run) {
 // (the same files tsx shows through Effect's own source maps). Maps are fetched before an
 // error is printed (see prefetchLibMaps), then used synchronously.
 Error.stackTraceLimit = 40   // the page's own frames are dropped before printing, so keep more
-const libMaps = new Map()   // module URL -> decoded map, or null while loading / if unavailable
+const libMaps = new Map()   // module URL -> decoded map, or a promise while loading
 const B64 = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((c, i) => [c, i]))
 function decodeMappings(str) {
   const lines = []
@@ -758,19 +770,30 @@ function decodeMappings(str) {
   }
   return lines
 }
+// Returns a LoadError if the map couldn't be loaded (it is tried again next time).
+const LIB_MAP_TIMEOUT_S = 15
 async function loadLibMap(url) {
-  if (libMaps.has(url)) return
-  libMaps.set(url, null)
-  try {
-    const m = await (await fetch(url + '.map')).json()
-    libMaps.set(url, { lines: decodeMappings(m.mappings), sources: m.sources.map((x) => {
-      const i = x.lastIndexOf('node_modules/'); return i < 0 ? x : x.slice(i)
-    }), contents: m.sourcesContent ?? [] })
-  } catch {}
+  if (libMaps.has(url)) { const v = libMaps.get(url); return v instanceof Promise ? v : null }
+  const p = (async () => {
+    try {
+      const r = await fetch(url + '.map', { signal: AbortSignal.timeout(LIB_MAP_TIMEOUT_S * 1000) })
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      const m = await r.json()
+      libMaps.set(url, { lines: decodeMappings(m.mappings), sources: m.sources.map((x) => {
+        const i = x.lastIndexOf('node_modules/'); return i < 0 ? x : x.slice(i)
+      }), contents: m.sourcesContent ?? [] })
+      return null
+    } catch (e) {
+      libMaps.delete(url)
+      return new LoadError('Effect’s source maps', 'esm.sh', e?.name === 'TimeoutError' ? `no response after ${LIB_MAP_TIMEOUT_S} s` : 'the request failed')
+    }
+  })()
+  libMaps.set(url, p)
+  return p
 }
 function mapLibPosition(url, line, col) {
   const m = libMaps.get(url)
-  const segs = m?.lines[line - 1]
+  const segs = m?.lines?.[line - 1]
   if (!segs?.length) return null
   let best = null
   for (const s of segs) { if (s[0] <= col - 1) best = s; else break }
@@ -778,15 +801,17 @@ function mapLibPosition(url, line, col) {
   return { path: m.sources[best[1]], line: best[2] + 1, col: best[3] + 1, source: (m.contents[best[1]] ?? '').split('\n')[best[2]] }
 }
 // Fetches the source maps for every library frame in an error (and what it carries) before printing.
+// Returns the first load failure, if any: those frames are then left out.
 async function prefetchLibMaps(v, seen = new Set()) {
-  if (!v || typeof v !== 'object' || seen.has(v)) return
+  if (!v || typeof v !== 'object' || seen.has(v)) return null
   seen.add(v)
   if (v instanceof TimerThrow || v instanceof RejectionThrow) return prefetchLibMaps(v.value, seen)
   const urls = new Set()
   for (const l of rawStack(v)) { const m = LIB_FRAME.exec(l); if (m) urls.add(m[3]) }
-  await Promise.all([...urls].map(loadLibMap))
-  if (v instanceof Error) await prefetchLibMaps(v.cause, seen)
-  for (const x of Object.values(v).slice(0, 20)) if (x instanceof Error) await prefetchLibMaps(x, seen)
+  let failed = (await Promise.all([...urls].map(loadLibMap))).find(Boolean) ?? null
+  if (v instanceof Error) failed ||= await prefetchLibMaps(v.cause, seen)
+  for (const x of Object.values(v).slice(0, 20)) if (x instanceof Error) failed ||= await prefetchLibMaps(x, seen)
+  return failed
 }
 // Temporarily give every Error reachable from `values` a Node-style stack, run fn, then restore.
 function withNodeStacks(values, run, fn) {
@@ -883,11 +908,14 @@ function formatTime(ms) {
   if (ms >= 60000) { const m = Math.floor(ms / 60000); return `${m}:${((ms - m * 60000) / 1000).toFixed(3).padStart(6, '0')} (m:ss.mmm)` }
   return ms >= 1000 ? `${(ms / 1000).toFixed(3)}s` : `${ms.toFixed(3)}ms`
 }
+// A program's console. Lines go to a sink: the output pane on the page, or messages to the page
+// from a worker. Only the first LINE_CAP lines a program prints are kept.
+const LINE_CAP = 2000
 class Con {
-  constructor(box, timing) {
-    this.box = box; this.timing = timing; this.t0 = performance.now(); this.run = null
+  constructor(sink, timing) {
+    this.sink = sink; this.timing = timing; this.t0 = performance.now(); this.run = null
     this.indent = ''; this.counts = new Map(); this.timers = new Map()
-    this.pend = { log: '', err: '' }; this.exited = false
+    this.pend = { log: '', err: '' }; this.exited = false; this.lines = 0
     const say = (kind) => (...a) => this.out(kind, formatArgs(a, this.run))
     this.api = {
       log: say('log'), info: say('log'), debug: say('log'), dirxml: say('log'),
@@ -904,10 +932,10 @@ class Con {
       assert: (cond, ...a) => { if (!cond) this.out('err', a.length ? `Assertion failed: ${formatArgs(a, this.run)}` : 'Assertion failed') },
       trace: (...a) => { const e = new Error(); this.out('err', [`Trace${a.length ? ': ' + formatArgs(a, this.run) : ''}`, ...(this.run ? userFrames(e).map((f) => nodeFrame(f, this.run)) : [])].join('\n')) },
       clear: () => this.reset(),
-      table: () => this.out('err', "Playground: console.table isn't simulated here. Use console.log instead."),
+      table: () => this.out('err', 'Playground: console.table isn’t simulated here. Use console.log instead.'),
     }
   }
-  reset() { this.box.innerHTML = ''; this.t0 = performance.now(); this.indent = ''; this.counts.clear(); this.timers.clear(); this.pend = { log: '', err: '' }; this.exited = false }
+  reset() { this.sink.clear(); this.t0 = performance.now(); this.indent = ''; this.counts.clear(); this.timers.clear(); this.pend = { log: '', err: '' }; this.exited = false; this.lines = 0 }
   // process.stdout.write / process.stderr.write: text without a newline waits for the rest of its line.
   write(kind, s) {
     if (this.exited) return
@@ -923,17 +951,30 @@ class Con {
     if (kind === 'log' || kind === 'err') {
       if (this.exited) return
       if (this.pend[kind]) { text = this.pend[kind] + text; this.pend[kind] = '' }
+      if (this.lines >= LINE_CAP) return
+      this.lines += String(text).split('\n').length
+      if (this.lines >= LINE_CAP) this.sink.note(`Output stopped at ${LINE_CAP.toLocaleString('en')} lines. The page doesn’t show any more of it.`)
     }
-    const row = el('div', 'ln ln-' + kind)
-    if (ts) row.append(el('span', 'ts', ((performance.now() - this.t0) / 1000).toFixed(1) + 's'))
-    const m = el('span'); m.textContent = this.indent ? text.replace(/^/gm, this.indent) : text
-    row.append(m); this.box.append(row); this.box.scrollTop = this.box.scrollHeight
-    makeScrollableFocusable(this.box)
+    this.sink.line(kind, this.indent ? text.replace(/^/gm, this.indent) : text, ts ? ((performance.now() - this.t0) / 1000).toFixed(1) + 's' : null)
   }
   log(text) { this.out('log', text) }
   info(text) { this.out('info', text) }
   err(text) { this.out('err', text) }
   raw(text, kind = 'log') { this.out(kind, text, false) }
+}
+// An output pane on the page. `notes` shows the page's own notes next to the transcript.
+function paneSink(box, notes) {
+  return {
+    line(kind, text, ts) {
+      const row = el('div', 'ln ln-' + kind)
+      if (ts) row.append(el('span', 'ts', ts))
+      const m = el('span'); m.textContent = text
+      row.append(m); box.append(row); box.scrollTop = box.scrollHeight
+      makeScrollableFocusable(box)
+    },
+    clear() { box.innerHTML = '' },
+    note: (text) => notes.add(text),
+  }
 }
 // Scroll regions with nothing focusable inside get a tab stop once they actually scroll,
 // so keyboard users can scroll them. The tab stop is never removed again, so focus can't be lost.
@@ -1074,13 +1115,11 @@ async function nodeScope(js, tool) {
   return { js: out, shadow, tla, helpers }
 }
 // ---------------------------------------------------------------- runaway code
-// Everything here runs on the page's own thread, so a loop that never ends would freeze the tab.
-// A call to a guard is inserted at the start of every loop body and function body (parsed with
-// a real JavaScript parser). The guard stops the program once it has run for BUSY_LIMIT_MS
-// without pausing: no timer, request or other task got a turn in that time, which also covers
-// endless chains of promise callbacks. node itself would keep running.
+// Python runs on the page's own thread, so a loop that never ends would freeze the tab. Python's
+// guard (see PY_SERVER) asks how long the page has been busy without letting anything else run,
+// and stops the script after BUSY_LIMIT_MS. JavaScript and Effect run in a worker instead (see
+// runInWorker), which the page ends if it stops answering for WORKER_LIMIT_MS.
 const BUSY_LIMIT_MS = 3000
-const GUARD = '__playgroundGuard'
 let taskMark = 0
 const taskEnd = new MessageChannel()
 taskEnd.port1.onmessage = () => { taskMark = 0 }
@@ -1089,53 +1128,6 @@ function busyMs() {
   const now = performance.now()
   if (!taskMark) { taskMark = now; taskEnd.port2.postMessage(0) }
   return now - taskMark
-}
-class GuardStop extends Error { constructor() { super('stopped by the playground'); this.name = 'GuardStop' } }
-function makeGuard(onStop) {
-  let stopped = false, n = 0
-  return function __playgroundGuard() {
-    if (stopped) throw new GuardStop()
-    if ((++n & 1023) !== 0) return
-    if (busyMs() > BUSY_LIMIT_MS) { stopped = true; onStop(); throw new GuardStop() }
-  }
-}
-const busyNote = (cmd) => `stopped after ${BUSY_LIMIT_MS / 1000} s of running without a pause, so the tab doesn't freeze. Real ${cmd} would keep running.`
-// Inserts the guard calls. Returns the new code and, per line, where text was inserted (in the
-// learner's columns) so error positions can be mapped back (see origCol).
-async function guardLoops(js) {
-  const A = await loadAcorn()
-  if (!A) return { js, cols: new Map() }
-  let ast
-  try { ast = A.parse(js, { ecmaVersion: 'latest', sourceType: 'script', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true }) }
-  catch { return { js, cols: new Map() } }
-  const edits = []   // { at: offset, text }
-  const call = GUARD + '();'
-  const guardBody = (body) => {
-    if (body.type === 'BlockStatement') edits.push({ at: body.start + 1, text: call })
-    else { edits.push({ at: body.start, text: '{' + call }); edits.push({ at: body.end, text: '}' }) }
-  }
-  walkAst(ast, 0, (n) => {
-    if (/^(?:While|DoWhile|For|ForIn|ForOf)Statement$/.test(n.type)) guardBody(n.body)
-    else if (FUNCTION_NODES.has(n.type)) {
-      if (n.body.type === 'BlockStatement') edits.push({ at: n.body.start + 1, text: call })
-      else { edits.push({ at: n.body.start, text: `(${GUARD}(), ` }); edits.push({ at: n.body.end, text: ')' }) }
-    }
-  })
-  if (!edits.length) return { js, cols: new Map() }
-  // Line and column (1-based) of each insertion point in the learner's code.
-  const lineStarts = [0]
-  for (let i = 0; i < js.length; i++) if (js[i] === '\n') lineStarts.push(i + 1)
-  const cols = new Map()
-  const lineOf = (at) => { let lo = 0, hi = lineStarts.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (lineStarts[mid] <= at) lo = mid; else hi = mid - 1 } return lo }
-  for (const e of edits) {
-    const l = lineOf(e.at), col = e.at - lineStarts[l] + 1
-    if (!cols.has(l + 1)) cols.set(l + 1, [])
-    cols.get(l + 1).push([col, e.text.length])
-  }
-  for (const list of cols.values()) list.sort((a, b) => a[0] - b[0])
-  let out = js
-  for (const e of edits.sort((a, b) => b.at - a.at)) out = out.slice(0, e.at) + e.text + out.slice(e.at)
-  return { js: out, cols }
 }
 
 function rewordError(e, msg) {
@@ -1174,7 +1166,7 @@ function explainModuleScope(e, run) {
 
 // A program ended by process.exit(). Node prints nothing for it.
 class ProcessExit { constructor(code) { this.code = code } }
-const notSimulated = (what) => new PlaygroundNote(`${what} isn't simulated on this page.`)
+const notSimulated = (what) => new PlaygroundNote(`${what} isn’t simulated on this page.`)
 // An object that answers for the properties this page models and gives a playground note for
 // any other property, instead of quietly returning undefined. Listing or printing it whole
 // (console.log(process)) also gets a note: Node's real object has far more in it.
@@ -1253,8 +1245,7 @@ function nodeGlobals(run, con, T, life, tool, tla) {
 const jsRuns = new Set()
 // An exception thrown by a timer callback. `loc` is where the browser says it was thrown.
 class TimerThrow { constructor(value, loc) { this.value = value; this.loc = loc } }
-window.addEventListener('error', (ev) => {
-  if (ev.error instanceof GuardStop) { ev.preventDefault(); return }
+globalThis.addEventListener('error', (ev) => {
   const runs = [...jsRuns]
   if (!runs.length) return
   const target = runs.find((r) => ev.filename === r.tag) ?? (runs.length === 1 ? runs[0] : null)
@@ -1269,8 +1260,7 @@ window.addEventListener('error', (ev) => {
   }
   target.end(new TimerThrow(ev.error, loc))
 })
-window.addEventListener('unhandledrejection', (ev) => {
-  if (ev.reason instanceof GuardStop) { ev.preventDefault(); return }
+globalThis.addEventListener('unhandledrejection', (ev) => {
   const runs = [...jsRuns]
   if (!runs.length) return
   if (ev.reason instanceof ProcessExit) { ev.preventDefault(); return }
@@ -1447,7 +1437,7 @@ function asNodeError(e, view) {
 class ToolOutput extends Error { constructor(text) { super('tool output'); this.text = text } }
 
 let acornP = null
-const loadAcorn = () => acornP ||= import('https://esm.sh/acorn@8.15.0').catch(() => { acornP = null; return null })
+const loadAcorn = () => acornP ||= loading(import('https://esm.sh/acorn@8.15.0'), 'the JavaScript parser (acorn)', 'esm.sh').catch((e) => { acornP = null; throw e })
 // What `node file.js` prints when the file isn't valid module code: V8's own message (taken from
 // the browser's V8 by importing the source as a module that throws before running anything),
 // placed at the position a JavaScript parser reports.
@@ -1470,13 +1460,13 @@ async function nodeParseError(src, file) {
 }
 let esbuildP = null
 const ESBUILD = 'https://cdn.jsdelivr.net/npm/esbuild-wasm@0.28.2/'
-const loadEsbuild = () => esbuildP ||= import(ESBUILD + 'esm/browser.min.js')
-  .then(async (m) => { await m.initialize({ wasmURL: ESBUILD + 'esbuild.wasm' }); return m })
-  .catch(() => { esbuildP = null; return null })
-// Runs the same compiler tsx uses. Returns { code } or { failure: ToolOutput } or null if unavailable.
+// This already runs in a worker, so esbuild doesn't start one of its own.
+const loadEsbuild = () => esbuildP ||= loading(import(ESBUILD + 'esm/browser.min.js')
+  .then(async (m) => { await m.initialize({ wasmURL: ESBUILD + 'esbuild.wasm', worker: false }); return m }), 'the TypeScript compiler tsx uses (esbuild)', 'cdn.jsdelivr.net')
+  .catch((e) => { esbuildP = null; throw e })
+// Runs the same compiler tsx uses. Returns { code } or { failure: ToolOutput } or null.
 async function esbuildCompile(src, file) {
   const B = await loadEsbuild()
-  if (!B) return null
   try { return { code: (await B.transform(src, { loader: 'ts', format: 'esm', target: 'esnext', sourcefile: `/playground/${file}` })).code } }
   catch (e) {
     const errors = e?.errors ?? []
@@ -1569,9 +1559,11 @@ function wrapResponse(res, url, q) {
 }
 // The random delay and failure for each request. A run uses draws(n) for its request n, so runs
 // that share one makeDraws() (Run all three) meet exactly the same server.
-function makeDraws() {
-  const list = []
-  return (n) => { while (list.length < n) list.push({ delay: 0.5 + Math.random(), fail: Math.random() }); return list[n - 1] }
+// A worker gets the page's list (draws.list), so its column meets the same server too.
+function makeDraws(list = []) {
+  const draws = (n) => { while (list.length < n) list.push({ delay: 0.5 + Math.random(), fail: Math.random() }); return list[n - 1] }
+  draws.list = list
+  return draws
 }
 function makeRecorder(getCfg, onChange, onNote, draws = makeDraws()) {
   const rec = { start: performance.now(), end: null, reqs: [] }
@@ -1587,9 +1579,9 @@ function makeRecorder(getCfg, onChange, onNote, draws = makeDraws()) {
     const shown = u.origin === FAKE_ORIGIN ? u.pathname + u.search + u.hash : req.url
     // Real fetch would go to the network. The fake server only answers GET /users/<id>.
     if (u.origin !== FAKE_ORIGIN || !/^\/users\/[^/]*$/.test(u.pathname) || u.search)
-      return note(`fetch("${shown}") isn't simulated. The fake server only answers paths like "/users/42".`)
+      return note(`fetch("${shown}") isn’t simulated. The fake server only answers paths like "/users/42".`)
     if (req.method !== 'GET' && req.method !== 'HEAD')
-      return note(`${req.method} requests aren't simulated. The fake server only answers GET (and HEAD) requests.`)
+      return note(`${req.method} requests aren’t simulated. The fake server only answers GET (and HEAD) requests.`)
     const signal = init?.signal ?? (input instanceof Request ? input.signal : null)
     const q = { n: rec.reqs.length + 1, url: shown, start: performance.now() - rec.start, end: null, state: 'pending', read: false }
     rec.reqs.push(q)
@@ -1667,15 +1659,14 @@ function rewriteModules(code) {
 let effectP = null, effectLoaded = false
 // keep-names keeps class and function names through minification, so errors and values print
 // as AsyncFiberError, FiberImpl, SchemaError… exactly as they do under tsx.
-const loadEffect = () => effectP ||= import('https://esm.sh/effect@4.2.0?keep-names')
+const loadEffect = () => effectP ||= loading(import('https://esm.sh/effect@4.2.0?keep-names'), 'Effect', 'esm.sh')
   .then((m) => { effectLoaded = true; return m })
-  .catch((e) => { effectP = null; throw new Error('Could not load Effect from esm.sh. Check your connection and run again. ' + e.message) })
+  .catch((e) => { effectP = null; throw e })
 // TypeScript syntax is accepted: types are stripped (not checked) before running, like tsx does.
 let sucraseP = null
 async function stripTypes(code) {
-  sucraseP ||= import('https://esm.sh/sucrase@3').catch(() => { sucraseP = null; return null })
+  sucraseP ||= loading(import('https://esm.sh/sucrase@3'), 'the TypeScript type stripper (sucrase)', 'esm.sh').catch((e) => { sucraseP = null; throw e })
   const S = await sucraseP
-  if (!S) throw new Error('Could not load the TypeScript type stripper (sucrase) from esm.sh. Check your connection and run again.')
   try { return S.transform(code, { transforms: ['typescript'], disableESTransforms: true }).code }
   catch (e) { throw new SyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, '')) }
 }
@@ -1683,7 +1674,7 @@ function effectModules(E) {
   const mod = (spec) => {
     if (spec === 'effect') return E
     if (spec.startsWith('effect/') && Object.hasOwn(E, spec.slice(7))) return E[spec.slice(7)]
-    throw new PlaygroundNote(`This page can't load "${spec}". Effect examples here can import from "effect" and "effect/<Module>".`)
+    throw new PlaygroundNote(`This page can’t load "${spec}". Effect examples here can import from "effect" and "effect/<Module>".`)
   }
   const named = (spec, names) => {
     const m = mod(spec)
@@ -1757,11 +1748,11 @@ async function prepareEffect(code, file) {
 }
 // Module-only syntax this page can't run inside a function.
 function noteUnsupportedSyntax(code) {
-  if (/\bimport\.meta\b/.test(code)) throw new PlaygroundNote("import.meta isn't simulated on this page.")
+  if (/\bimport\.meta\b/.test(code)) throw new PlaygroundNote('import.meta isn’t simulated on this page.')
 }
 // The JavaScript columns run plain node. Their imports aren't simulated.
 const jsModules = {
-  mod: (spec) => { throw new PlaygroundNote(`Importing "${spec}" isn't simulated in the JavaScript columns. The lessons only use built-in globals like fetch and console.`) },
+  mod: (spec) => { throw new PlaygroundNote(`Importing "${spec}" isn’t simulated in the JavaScript columns. The lessons only use built-in globals like fetch and console.`) },
   named: (spec) => jsModules.mod(spec),
 }
 async function prepareJS(code, file) {
@@ -1811,10 +1802,12 @@ async function runEffect(code, con, fetch, extra, tag) {
 
 // ================================================================ Python (Pyodide)
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
+const PY_LOAD_TIMEOUT_S = 60   // Pyodide is a large download
+const PY_DIR = '/home/pyodide'   // Pyodide's home folder, where the script is said to live
 const pyCtx = { fetch: null }
 let pyP = null, pyQ = Promise.resolve()
 function loadPy() {
-  return pyP ||= (async () => {
+  return pyP ||= loading((async () => {
     const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs')
     const py = await loadPyodide({ indexURL: PYODIDE })
     py.registerJsModule('_playground', {
@@ -1828,7 +1821,7 @@ function loadPy() {
       }),
     })
     return py
-  })().catch((e) => { pyP = null; throw new Error('Could not load Python (Pyodide). Check your connection and run again. ' + e.message) })
+  })(), 'Python (Pyodide)', 'cdn.jsdelivr.net', PY_LOAD_TIMEOUT_S).catch((e) => { pyP = null; throw e })
 }
 // The page's helpers live in their own namespace. Only `fetch` is handed to the script, so a
 // script that forgets `import asyncio` fails with NameError just like it would with python3.
@@ -2026,7 +2019,7 @@ def _guard_on():
 def _guard_off():
     _MON.set_events(_TOOL, 0)
     _MON.register_callback(_TOOL, _MON.events.JUMP, None)
-_STOP_NOTE = "stopped after {:g} s of running without a pause, so the tab doesn't freeze. Real python would keep running.".format(_BUSY_LIMIT_MS / 1000)
+_STOP_NOTE = "stopped after {:g} s of running without a pause, so the tab doesn’t freeze. Real python would keep running.".format(_BUSY_LIMIT_MS / 1000)
 
 # python3's standard library lives in a different folder than this Python's; tracebacks show the
 # usual Linux location. Pyodide's own helpers (its event loop, this page) are not shown.
@@ -2107,15 +2100,16 @@ function pythonError(e) {
   let last = i < 0 ? lines.at(-1) : type === 'ModuleNotFoundError' ? lines[i] : lines.slice(i).join('\n')
   return Object.assign(new Error(last), { pyLast: last })
 }
-function runPython(code, file, con, setup) {
+function runPython(code, file, con, setup, status) {
   const job = pyQ.then(async () => {
-    if (!pyP) con.info('Starting Python in your browser. The first run takes a few seconds.')
-    const py = await loadPy()
+    if (!pyP) status?.('Starting Python in your browser. The first run takes a few seconds.')
+    let py
+    try { py = await loadPy() } finally { status?.(null) }
     py.setStdout({ batched: (s) => con.log(s) })
     py.setStderr({ batched: (s) => con.err(s) })
     const helpers = py.globals.get('dict')()
     const g = py.globals.get('dict')()
-    const filename = `/playground/${file}`
+    const filename = `${PY_DIR}/${file}`
     const cleanup = setup?.()
     try {
       await py.runPythonAsync(PY_SERVER, { globals: helpers, filename: '<playground>' })
@@ -2139,8 +2133,114 @@ function runPython(code, file, con, setup) {
   return job
 }
 
-// ================================================================ lesson grids
+// ================================================================ running a program
 const COMMAND = { js: 'node', py: 'python', effect: 'tsx' }
+// Prints what node, tsx or python print when a program fails, or the page's note about it.
+async function reportError(e, con, run) {
+  con.flush()
+  // A playground note raised inside a timer callback or a rejected promise.
+  if ((e instanceof TimerThrow || e instanceof RejectionThrow) && e.value instanceof PlaygroundNote) e = e.value
+  if (e instanceof LoadError) con.sink.note(e.message)
+  else if (e instanceof PlaygroundNote) { if (!e.reported) con.err(`Playground: ${e.message}`) }
+  else if (e instanceof ToolOutput) con.out('err ln-pre', e.text, false)
+  else if (e?.pyText !== undefined) con.out('err ln-pre', e.pyText, false)
+  else if (e?.pyLast !== undefined) { if (e.pyLast) con.err(e.pyLast) }
+  else {
+    const failed = await prefetchLibMaps(e)
+    con.out('err ln-pre', uncaughtText(e, run), false)
+    if (failed) con.sink.note(failed.message)
+  }
+}
+// Runs a JavaScript (node) or Effect (tsx) program. This happens in a worker (see the end).
+async function runNode(lang, code, file, con, startRec, status) {
+  const run = con.run, tool = COMMAND[lang]
+  await loadNodeUtil()
+  activeRuns.add(con)
+  try {
+    let js
+    if (lang === 'js') js = await prepareJS(code, file)
+    else {
+      if (!effectLoaded) { status('Loading Effect…'); try { await loadEffect() } finally { status(null) } }
+      js = await prepareEffect(code, file)
+      checkEffectImports(code, js, await loadEffect(), run)
+    }
+    const scope = await nodeScope(js, tool)
+    Object.assign(run, { shadow: scope.shadow, tla: scope.tla })
+    const rec = startRec(), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
+    const node = nodeGlobals(run, con, T, life, tool, scope.tla)
+    const start = lang === 'js'
+      ? (tag) => runJS(scope.js, { console: con.api, fetch: rec.fetch, ...T.api, ...node, ...scope.helpers, __mod: jsModules.mod, __named: jsModules.named, __exports: {} }, tag)
+      : (tag) => runEffect(scope.js, con, rec.fetch, { ...T.api, ...node, ...scope.helpers }, tag)
+    try {
+      await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); return start(tag) },
+        T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null), life)
+    } catch (e) { T.stop(); throw e } finally { rec.finish() }
+  } finally { activeRuns.delete(con) }
+}
+
+// ---------------------------------------------------------------- workers
+// JavaScript and Effect programs run in a worker made from this script. The page pings it four
+// times a second; a worker that hasn't answered for WORKER_LIMIT_MS is stuck in code that never
+// pauses (an endless loop, say), so the page ends it. A worker that finished cleanly is reused.
+const WORKER_LIMIT_MS = 5000
+const STOPPED_NOTE = `Stopped after ${WORKER_LIMIT_MS / 1000} s: the program was still running. The page stopped it.`
+const idleWorkers = []
+let workerURL = null
+function newWorker() {
+  workerURL ||= URL.createObjectURL(new Blob([document.getElementById('runtime').textContent], { type: 'text/javascript' }))
+  return new Worker(workerURL, { type: 'module' })
+}
+function releaseWorker(w) { if (idleWorkers.length < 2) idleWorkers.push(w); else w.terminate() }
+let workerRuns = 0
+// Runs a program in a worker. `on` handles what it sends: line, clear, note, status, rec.
+// Resolves when the program has finished or been stopped.
+function runInWorker(job, on) {
+  return new Promise((resolve) => {
+    const w = idleWorkers.pop() ?? newWorker(), id = ++workerRuns
+    let heard = performance.now(), tick = heard, done = false, started = false
+    const finish = (reuse) => {
+      if (done) return
+      done = true
+      clearInterval(timer); w.onmessage = w.onerror = null
+      if (reuse) releaseWorker(w); else w.terminate()
+      resolve()
+    }
+    const timer = setInterval(() => {
+      const now = performance.now(), late = now - tick > 1000
+      tick = now
+      // If the page itself was busy (running Python, say), it couldn't ping the worker or read its
+      // answers, so the worker gets another ping before anything is decided.
+      if (!late && now - heard > WORKER_LIMIT_MS) { on.stopped(); finish(false) }
+      else w.postMessage({ type: 'ping' })
+    }, 250)
+    w.onmessage = ({ data: m }) => {
+      heard = performance.now(); started = true
+      if (m.id !== id) return
+      if (m.type === 'done') finish(true)
+      else on[m.type]?.(m)
+    }
+    w.onerror = (ev) => {
+      ev.preventDefault()
+      if (started) return
+      on.note({ text: `Couldn’t start the page’s JavaScript runner: ${ev.message || 'the browser gave no reason'}.` })
+      finish(false)
+    }
+    w.postMessage({ type: 'run', id, ...job })
+    on.post = (msg) => { if (!done) w.postMessage(msg) }
+  })
+}
+
+// ================================================================ lesson grids
+// The page's notes for one column: a status line while something loads, and notes about a run.
+function makeNotes(box) {
+  const status = el('p', 'status')
+  const sync = () => { box.hidden = !box.childElementCount }
+  return {
+    status(text) { if (text) { status.textContent = text; if (!status.isConnected) box.prepend(status) } else status.remove(); sync() },
+    add(text) { const p = el('p'); p.textContent = text; box.append(p); sync() },
+    clear() { box.replaceChildren(); sync() },
+  }
+}
 const setBusy = (btn, busy, label) => {
   // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
   if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
@@ -2175,7 +2275,7 @@ function mountCmp(root) {
     }
     for (const [k, name] of [['fast', 'Fast'], ['slow', 'Slow'], ['unreliable', 'Unreliable']]) {
       const b = el('button', '', name); b.dataset.mode = k
-      b.onclick = () => { ctx.mode = k; sync() }
+      b.onclick = () => { ctx.mode = k; sync(); cols.forEach((c) => c.post?.({ type: 'mode', mode: k })) }
       seg.append(b)
     }
     actions.append(label, seg, desc); sync()
@@ -2201,9 +2301,13 @@ function mountCmp(root) {
       if (c.type) tr.innerHTML = `<small>For the original code, ${esc(c.typeLabel.replace(/^The/, 'the'))}</small>${hl(c.type, c.lang)}`
       col.append(tr)
     }
+    const cell = el('div', 'outcell')
+    const noteBox = el('div', 'col-note'); noteBox.setAttribute('role', 'status'); noteBox.hidden = true
     const out = el('div', 'out'); out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${c.label} output`)
-    col.append(out)
-    c.con = new Con(out, !!timeout)
+    cell.append(noteBox, out)
+    col.append(cell)
+    c.notes = makeNotes(noteBox)
+    c.con = new Con(paneSink(out, c.notes), !!timeout)
     if (timeout) { c.timeline = el('div', 'timeline'); col.append(c.timeline) }
     root.append(col)
   }
@@ -2257,61 +2361,43 @@ function mountCmp(root) {
     const code = c.editor.value, con = c.con
     con.raw(`$ ${COMMAND[c.lang]} ${c.file}`, 'cmd')
     c.run = con.run = { cmd: COMMAND[c.lang], file: c.file, lines: code.split('\n') }
-    const startRec = (draws) => {
-      con.mark()
-      c.rec = makeRecorder(cfg, renderTimelines, (msg) => con.err(`Playground: ${msg}`), draws)
-      renderTimelines()
-      return c.rec
-    }
-    if (c.lang !== 'py') await loadNodeUtil()
-    const entry = c.lang === 'py' ? { api: realConsole } : con
-    activeRuns.add(entry)
-    try {
-      if (c.lang === 'js') {
-        const scope = await nodeScope(await prepareJS(code, c.file), 'node')
-        Object.assign(c.run, { shadow: scope.shadow, tla: scope.tla })
-        const guarded = await guardLoops(scope.js)
-        const rec = startRec(draws), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
-        const node = nodeGlobals(c.run, con, T, life, 'node', scope.tla)
-        const guard = makeGuard(() => life.stop?.(new PlaygroundNote(busyNote('node'))))
-        try {
-          await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); colMapByTag.set(tag, guarded.cols); return runJS(guarded.js, { console: con.api, fetch: rec.fetch, ...T.api, ...node, ...scope.helpers, __mod: jsModules.mod, __named: jsModules.named, __exports: {}, [GUARD]: guard }, tag) },
-            T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null), life)
-        } catch (e) { T.stop(); throw e } finally { rec.finish() }
-      } else if (c.lang === 'effect') {
-        if (!effectLoaded) { con.info('Loading Effect…'); await loadEffect() }
-        const js = await prepareEffect(code, c.file)
-        checkEffectImports(code, js, await loadEffect(), c.run)
-        const scope = await nodeScope(js, 'tsx')
-        Object.assign(c.run, { shadow: scope.shadow, tla: scope.tla })
-        const guarded = await guardLoops(scope.js)
-        const rec = startRec(draws), T = makeNodeTimers(), life = { onExit: () => { con.exited = true } }
-        const node = nodeGlobals(c.run, con, T, life, 'tsx', scope.tla)
-        const guard = makeGuard(() => life.stop?.(new PlaygroundNote(busyNote('tsx'))))
-        try {
-          await runNodeProgram((tag) => { shadowByTag.set(tag, scope.shadow); colMapByTag.set(tag, guarded.cols); return runEffect(guarded.js, con, rec.fetch, { ...T.api, ...node, ...scope.helpers, [GUARD]: guard }, tag) },
-            T, (msg) => con.err(`Playground: ${msg}`), () => rec.reqs.some((q) => q.end == null), life)
-        } catch (e) { T.stop(); throw e } finally { rec.finish() }
-      } else if (c.lang === 'py') {
-        await runPython(code, c.file, con, () => { const rec = startRec(draws); pyCtx.fetch = rec.fetch; return () => rec.finish() })
+    if (c.lang === 'py') {
+      const startRec = () => {
+        con.mark()
+        c.rec = makeRecorder(cfg, renderTimelines, (msg) => con.err(`Playground: ${msg}`), draws)
+        renderTimelines()
+        return c.rec
       }
-    } finally { activeRuns.delete(entry) }
+      const entry = { api: realConsole }
+      activeRuns.add(entry)
+      try { await runPython(code, c.file, con, () => { const rec = startRec(); pyCtx.fetch = rec.fetch; return () => rec.finish() }, (t) => c.notes.status(t)) }
+      finally { activeRuns.delete(entry) }
+      return
+    }
+    draws(100)   // the worker gets the first 100 draws, which the other columns use too
+    const on = {
+      line: (m) => con.sink.line(m.kind, m.text, m.ts),
+      clear: () => con.sink.clear(),
+      note: (m) => c.notes.add(m.text),
+      status: (m) => c.notes.status(m.text),
+      // The worker's clock starts at a different moment, so its times are converted.
+      rec: (m) => { c.rec = { start: m.start - performance.timeOrigin, end: m.end, reqs: m.reqs }; renderTimelines() },
+      stopped: () => {
+        c.notes.status(null); c.notes.add(STOPPED_NOTE)
+        if (c.rec && c.rec.end == null) { c.rec.end = performance.now() - c.rec.start; renderTimelines() }
+      },
+    }
+    c.post = (msg) => on.post?.(msg)
+    try { await runInWorker({ lang: c.lang, code, file: c.file, mode: ctx.mode, timing: con.timing, draws: draws.list }, on) }
+    finally { c.post = null }
   }
   async function runCol(c, draws = makeDraws()) {
     if (c.busy) return
     c.busy = true; setBusy(c.runBtn, true, 'Running')
-    c.con.reset()
+    c.con.reset(); c.notes.clear()
     try { await execute(c, draws) }
-    catch (e) {
-      c.con.flush()
-      // A playground note raised inside a timer callback or a rejected promise.
-      if ((e instanceof TimerThrow || e instanceof RejectionThrow) && e.value instanceof PlaygroundNote) e = e.value
-      if (e instanceof PlaygroundNote) { if (!e.reported) c.con.err(`Playground: ${e.message}`) }
-      else if (e instanceof ToolOutput) c.con.out('err ln-pre', e.text, false)
-      else if (e?.pyText !== undefined) c.con.out('err ln-pre', e.pyText, false)
-      else if (e?.pyLast !== undefined) { if (e.pyLast) c.con.err(e.pyLast) }
-      else { await prefetchLibMaps(e); c.con.out('err ln-pre', uncaughtText(e, c.run), false) }
-    } finally { c.con.flush(); c.busy = false; setBusy(c.runBtn, false) }
+    catch (e) { await reportError(e, c.con, c.run) }
+    finally { c.con.flush(); c.notes.status(null); c.busy = false; setBusy(c.runBtn, false) }
   }
   let allBusy = false
   runAll.onclick = async () => {
@@ -2324,13 +2410,43 @@ function mountCmp(root) {
   resetCode.onclick = () => cols.forEach((c) => {
     c.editor.set(c.original)
     c.con.reset()
+    if (!c.busy) c.notes.clear()
     if (timeout && !c.busy) { c.rec = null; renderTimelines() }
   })
 }
-$$('.cmp').forEach(mountCmp)
 
-// warm up Effect and the type stripper so the first run is quick
-setTimeout(() => { loadEffect().catch(() => {}); stripTypes('').catch(() => {}); loadNodeUtil() }, 1000)
+if (IN_PAGE) {
+  $$('.cmp').forEach(mountCmp)
+  // Start a worker early and load Effect and the type stripper in it, so the first run is quick.
+  setTimeout(() => { if (!idleWorkers.length) { const w = newWorker(); w.postMessage({ type: 'warm' }); idleWorkers.push(w) } }, 1000)
+} else {
+  // ---------------------------------------------------------------- inside a worker
+  let mode = 'fast'
+  self.onmessage = async ({ data: m }) => {
+    if (m.type === 'ping') return postMessage({ type: 'pong' })
+    if (m.type === 'mode') { mode = m.mode; return }
+    if (m.type === 'warm') { for (const load of [loadNodeUtil, loadAcorn, loadEffect, () => stripTypes('')]) load().catch(() => {}); return }
+    if (m.type !== 'run') return
+    const send = (msg) => postMessage({ id: m.id, ...msg })
+    mode = m.mode
+    const con = new Con({
+      line: (kind, text, ts) => send({ type: 'line', kind, text, ts }),
+      clear: () => send({ type: 'clear' }),
+      note: (text) => send({ type: 'note', text }),
+    }, m.timing)
+    con.run = { cmd: COMMAND[m.lang], file: m.file, lines: m.code.split('\n') }
+    const draws = makeDraws(m.draws)
+    const startRec = () => {
+      con.mark()
+      const rec = makeRecorder(() => SERVER[mode], () => send({ type: 'rec', start: performance.timeOrigin + rec.start, end: rec.end, reqs: rec.reqs }), (msg) => con.err(`Playground: ${msg}`), draws)
+      send({ type: 'rec', start: performance.timeOrigin + rec.start, end: null, reqs: [] })
+      return rec
+    }
+    try { await runNode(m.lang, m.code, m.file, con, startRec, (text) => send({ type: 'status', text })) }
+    catch (e) { await reportError(e, con, con.run) }
+    finally { con.flush(); send({ type: 'done' }) }
+  }
+}
 </script>
 </body>
 </html>

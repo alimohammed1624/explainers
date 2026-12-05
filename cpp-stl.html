@@ -13,12 +13,12 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#6c7585; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --c:#5b6b82; --cpp:#00599c; --stl:#7c3aed;
   --on-ink:#fff; --ink-hover:#30394c; --focus-ring:rgba(11,92,173,.35); --code-ink:#1f2328;
   --sel:rgba(11,92,173,.2);
-  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#8250df;
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#8250df;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -88,8 +88,8 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 
-.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.col{display:grid;grid-row:span 3;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
 .col:first-child{border-left:0}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
@@ -111,6 +111,15 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .out:empty:before{content:"Output appears here.";display:block;color:var(--faint);font-family:var(--sans);font-size:13.5px}
 .o-cmd,.o-info{color:var(--muted)} .o-cmd{color:var(--faint)} .o-err{color:var(--bad)} .o-warn{color:var(--warn)}
 .o-info{font-family:var(--sans);font-size:13.5px}
+/* the page's own status (compile time, download problems), kept out of the transcript */
+.col-status{margin:0;padding:0 16px;font-size:13.5px;color:var(--muted)}
+.col-status:not(:empty){padding:8px 16px;border-top:1px solid var(--rule)}
+.col-status.bad{color:var(--bad)}
+/* links between the columns of one lesson, for narrow screens where they stack */
+.col:focus{outline:none} .col{scroll-margin-top:12px}
+.jump{display:none;flex-wrap:wrap;gap:4px 18px;margin:0;padding:6px 14px;font-size:14px;border-top:1px solid var(--rule)}
+.jump a{color:var(--muted);padding:4px 0}
+.jump a:hover{color:var(--ink)}
 
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}
@@ -144,10 +153,15 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .cmp{grid-template-columns:1fr;grid-template-rows:none}
   .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
   .col:first-child{border-top:0}
+  .jump{display:flex}
 }
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+@media (forced-colors:active){
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible,a:focus-visible,.out:focus-visible,.tablewrap:focus-visible{outline:2px solid Highlight}
+}
 </style>
 </head>
 <body>
@@ -1057,6 +1071,7 @@ function load(onProgress) {
 self.onmessage = async ({ data: { id, args, files } }) => {
   try { await load((p) => self.postMessage({ id, progress: p })) }
   catch (e) { self.postMessage({ id, loadError: String((e && e.message) || e) }); return }
+  self.postMessage({ id, loaded: true })
   const dec = new TextDecoder()
   let diag = ''
   const collect = (b) => { if (b) diag += dec.decode(b, { stream: true }) }
@@ -1072,8 +1087,15 @@ self.onmessage = async ({ data: { id, args, files } }) => {
 `
 let compilerWorker = null, clangReady = false, jobSeq = 0, queue = Promise.resolve()
 const jobs = new Map()
-function compilerFailed(message) {
-  for (const j of jobs.values()) j.resolve({ loadError: message })
+// A Clang download that makes no progress for this long is given up, so Run works again.
+const LOAD_IDLE_S = 45
+// The worker is thrown away, so the next Run starts the download from scratch.
+// Compiles that were already waiting when a download failed report the same failure instead
+// of starting another download each; the next press of Run tries again.
+let failEpoch = 0, lastLoadError = null
+function compilerFailed(result) {
+  if (result.loadError) { failEpoch++; lastLoadError = result.loadError }
+  for (const j of jobs.values()) j.resolve(result)
   jobs.clear()
   compilerWorker?.terminate(); compilerWorker = null; clangReady = false
 }
@@ -1085,18 +1107,35 @@ function getCompiler() {
     const j = jobs.get(data.id)
     if (!j) return
     if ('progress' in data) { j.onProgress(data.progress); return }
+    if (data.loaded) { clangReady = true; j.onLoaded(); return }
+    if (data.loadError) { console.warn('Clang load failed:', data.loadError); compilerFailed({ loadError: 'the request failed' }); return }
     jobs.delete(data.id); j.resolve(data)
   }
-  compilerWorker.onerror = (e) => { e.preventDefault?.(); compilerFailed(e.message || 'the compiler stopped unexpectedly') }
+  compilerWorker.onerror = (e) => {
+    e.preventDefault?.(); console.warn('Clang worker error:', e.message)
+    compilerFailed(clangReady ? { ok: false, diag: '', status: null, error: 'the compiler stopped unexpectedly.' } : { loadError: 'the request failed' })
+  }
   return compilerWorker
 }
 // One compile at a time; the others wait their turn.
 function compile(lang, source, onStart, onProgress) {
   const { file, args } = TOOL[lang]
+  const epoch = failEpoch
   const job = queue.then(() => new Promise((resolve) => {
+    if (epoch !== failEpoch) { resolve({ loadError: lastLoadError }); return }
     onStart()
     const id = ++jobSeq
-    jobs.set(id, { resolve, onProgress })
+    let idle = 0
+    const watch = () => {
+      clearTimeout(idle)
+      if (!clangReady) idle = setTimeout(() => compilerFailed({ loadError: `no response after ${LOAD_IDLE_S} s` }), LOAD_IDLE_S * 1000)
+    }
+    jobs.set(id, {
+      resolve: (r) => { clearTimeout(idle); resolve(r) },
+      onProgress: (p) => { watch(); onProgress(p) },
+      onLoaded: () => clearTimeout(idle),
+    })
+    watch()
     getCompiler().postMessage({ id, args: [...args, file, '-o', 'main'], files: { [file]: source } })
   }))
   queue = job.catch(() => {})
@@ -1241,8 +1280,10 @@ function mountCmp(root) {
   root.before(actions)
 
   root.innerHTML = ''
+  const lessonId = root.closest('.lesson')?.id || `cmp${$$('.cmp').indexOf(root)}`
   for (const c of cols) {
     const label = LABEL[c.lang], col = el('div', 'col')
+    col.id = `${lessonId}-${c.lang}`; col.tabIndex = -1
     col.style.setProperty('--k', `var(--${c.lang})`)
     const head = el('div', 'col-head')
     head.append(el('span', 'name', esc(label)), el('span', 'file', esc(TOOL[c.lang].file)))
@@ -1255,7 +1296,17 @@ function mountCmp(root) {
     const out = el('pre', 'out')
     out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${label} output`)
     c.term = new Term(out)
-    col.append(head, c.editor.wrap, out)
+    c.status = el('p', 'col-status'); c.status.setAttribute('role', 'status')
+    // Shown only on narrow screens, where the columns stack: links to the same lesson's other columns.
+    const jump = el('nav', 'jump'); jump.setAttribute('aria-label', `Other versions of this lesson`)
+    const at = cols.indexOf(c)
+    cols.forEach((o, i) => {
+      if (o === c) return
+      const a = el('a', '', i < at ? `<span aria-hidden="true">↑</span> ${esc(LABEL[o.lang])} version` : `Jump to the ${esc(LABEL[o.lang])} version <span aria-hidden="true">↓</span>`)
+      a.href = `#${lessonId}-${o.lang}`
+      jump.append(a)
+    })
+    col.append(head, jump, c.editor.wrap, out, c.status)
     root.append(col)
   }
 
@@ -1263,7 +1314,7 @@ function mountCmp(root) {
     if (c.busy) return
     c.busy = true; setBusy(c.runBtn, true, 'Running')
     const t = c.term, { file, args } = TOOL[c.lang]
-    t.reset()
+    t.reset(); c.status.textContent = ''; c.status.classList.toggle('bad', false)
     try {
       t.line(`$ ${args.join(' ')} ${file} -o main && ./main`, 'o-cmd')
       t.setStatus('Waiting for the compiler…')
@@ -1271,14 +1322,16 @@ function mountCmp(root) {
         () => t.setStatus(clangReady ? 'Compiling…' : `${LOADING}…`),
         (p) => t.setStatus(p < 100 ? `${LOADING}: ${p}%` : 'Compiling…'))
       t.clearStatus()
-      if (res.loadError) { t.line(`Playground: Clang couldn't be loaded (${res.loadError}). Check your connection and press Run again.`, 'o-err'); return }
-      clangReady = true
+      if (res.loadError) {
+        c.status.textContent = `Couldn’t load Clang from cdn.jsdelivr.net: ${res.loadError}. Check your connection, then press Run again.`
+        c.status.classList.add('bad'); return
+      }
       if (res.diag) t.diagnostics(res.diag)
       if (!res.ok) {
-        t.line(res.status != null ? `Playground: ${args[0]} exited with status ${res.status}, so ./main didn't run.` : `Playground: ${res.error}`, 'o-info')
+        t.line(res.status != null ? `Playground: ${args[0]} exited with status ${res.status}, so ./main didn’t run.` : `Playground: ${res.error}`, 'o-info')
         return
       }
-      t.line(`Playground: compiled in ${res.ms < 1000 ? `${Math.round(res.ms)} ms` : `${(res.ms / 1000).toFixed(1)} s`}`, 'o-info')
+      c.status.textContent = `Compiled in ${res.ms < 1000 ? `${Math.round(res.ms)} ms` : `${(res.ms / 1000).toFixed(1)} s`}.`
       t.setStatus('Running…')
       const r = await runProgram(res.wasm, (fd, data) => t.stream(fd, data))
       t.clearStatus(); t.endStreams()
@@ -1294,7 +1347,7 @@ function mountCmp(root) {
     allBusy = true; setBusy(runAll, true, 'Running all three')
     try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
   }
-  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) c.term.reset() })
+  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) { c.term.reset(); c.status.textContent = '' } })
 }
 $$('.cmp').forEach(mountCmp)
 </script>

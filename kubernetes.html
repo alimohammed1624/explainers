@@ -13,12 +13,12 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#656d7a; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --docker:#1d63ed; --compose:#b45309; --k8s:#6d28d9;
   --on-ink:#fff; --ink-hover:#30394c; --panel:#fbfcfd; --strip-none:#e7eaf0;
   --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
-  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-flag:#116329; --hl-key:#0550ae; --hl-lit:#953800;
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-flag:#116329; --hl-key:#0550ae; --hl-lit:#953800;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -108,6 +108,9 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
 .editor textarea::selection{background:var(--sel);color:transparent}
 .editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+@media (forced-colors: active){
+  .editor:focus-within,button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
+}
 .slot.files .slot-label,.slot.cmds .slot-label{background:var(--code)}
 .t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-flag{color:var(--hl-flag)} .t-key{color:var(--hl-key)} .t-lit{color:var(--hl-lit)}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:640px;overflow:auto}
@@ -734,6 +737,14 @@ function classifyImage(ref) {
   return { status: 'missing', why: 'tag', repo: path, familiar, canonical }
 }
 const imageKey = (ref) => { const c = classifyImage(ref); return c.status === 'ok' ? c.key : null }
+// the API server's default imagePullPolicy: Always for the latest tag (or no tag), else IfNotPresent
+function defaultPullPolicy(ref) {
+  const r = String(ref ?? '')
+  if (r.includes('@')) return 'IfNotPresent'
+  const last = r.slice(r.lastIndexOf('/') + 1)
+  const tag = last.includes(':') ? last.slice(last.lastIndexOf(':') + 1) : 'latest'
+  return tag === 'latest' ? 'Always' : 'IfNotPresent'
+}
 // what a pull of a missing image reports
 const pullError = (c) => (c.why === 'repo'
   ? `pull access denied for ${c.repo}, repository does not exist or may require 'docker login'`
@@ -1529,6 +1540,7 @@ class Cluster {
     this.objs = { Pod: new Map(), Deployment: new Map(), ReplicaSet: new Map(), Service: new Map(), ConfigMap: new Map(), Secret: new Map() }
     this.nextIp = 5
     this.uid = 0
+    this.images = new Set()   // images the node has already pulled
   }
   get t() { return this.w.t }
   rand5() { let s = ''; for (let i = 0; i < 5; i++) s += K8S_ALPHA[Math.floor(this.w.rand() * K8S_ALPHA.length)]; return s }
@@ -1606,6 +1618,7 @@ class Cluster {
   }
   createPod(name, spec, labels, owner) {
     const p = { kind: 'Pod', name, spec: clone(spec), labels: labels || {}, owner, created: this.t, ip: null, deleting: null, uid: ++this.uid,
+      pullPolicies: spec.containers.map((x) => x.imagePullPolicy || defaultPullPolicy(x.image)),
       ct: { state: 'creating', reason: 'ContainerCreating', restarts: 0, started: null, lastFinished: null, crashes: 0, image: spec.containers[0].image } }
     this.objs.Pod.set(name, p)
     return p
@@ -1628,12 +1641,14 @@ class Cluster {
     if (p.ip == null && t - p.created >= 0.5) p.ip = `10.244.0.${this.nextIp++}`
     const img = ct.image
     if (ct.state === 'creating' || ct.state === 'waiting') {
-      const age = t - p.created
+      const age = t - (ct.attemptAt ?? p.created)
       if (age < 1) return
-      if (this.envProblem(p)) { ct.state = 'waiting'; ct.reason = 'CreateContainerConfigError'; return }
       let ist
       try { ist = classifyImage(img).status } catch { ist = 'missing' }
+      // the kubelet checks the image before it builds the container's settings
       if (ist === 'invalid') { ct.state = 'waiting'; ct.reason = 'InvalidImageName'; return }
+      if (p.pullPolicies?.[0] === 'Never' && !(ist === 'ok' && this.images.has(imageKey(img)))) { ct.state = 'waiting'; ct.reason = 'ErrImageNeverPull'; return }
+      if (this.envProblem(p)) { ct.state = 'waiting'; ct.reason = 'CreateContainerConfigError'; return }
       if (ist === 'missing') {
         // the registry lookup takes a moment to fail, then kubelet backs off and retries
         if (age < 3) return
@@ -1645,14 +1660,30 @@ class Cluster {
         ct.reason = since - tries[k] < 12 ? 'ErrImagePull' : 'ImagePullBackOff'
         return
       }
-      if (age >= 2) { ct.state = 'running'; ct.reason = null; ct.started = t }
+      if (age >= 2) {
+        ct.state = 'running'; ct.reason = null; ct.started = t; this.images.add(imageKey(img))
+        if (ct.replaced) { ct.restarts++; ct.replaced = false }   // the replacement container finally started
+      }
+      return
+    }
+    if (ct.state === 'terminated' && ct.restartAt != null && t >= ct.restartAt - 1e-9 && ct.pendingImage && !this.canStart(p, ct.pendingImage)) {
+      // a new image the kubelet can't get: it reports why, as for a new Pod
+      ct.image = ct.pendingImage; ct.pendingImage = null; ct.restartAt = null; ct.replaced = true
+      ct.state = 'waiting'; ct.reason = 'ContainerCreating'; ct.attemptAt = t - 1
       return
     }
     if (ct.state === 'terminated' && ct.restartAt != null && t >= ct.restartAt - 1e-9) {
       ct.state = 'running'; ct.reason = null; ct.started = t; ct.restarts++; ct.restartAt = null
-      if (ct.pendingImage) { ct.image = ct.pendingImage; ct.pendingImage = null }
+      if (ct.pendingImage) { ct.image = ct.pendingImage; ct.pendingImage = null; this.images.add(imageKey(ct.image)) }
     }
     if (ct.state === 'terminated' && ct.restartAt != null && t - ct.lastFinished >= 1) ct.reason = 'CrashLoopBackOff'
+  }
+  // whether the container can start right away with this image (an image the playground runs,
+  // and either pullable or already on the node)
+  canStart(p, img) {
+    let key = null
+    try { key = imageKey(img) } catch { /* not modelled: treat as missing */ }
+    return key != null && (p.pullPolicies?.[0] !== 'Never' || this.images.has(key))
   }
   crash(p) {
     const ct = p.ct
@@ -2635,6 +2666,7 @@ function kApply(c, p, o, w) {
     const notSim = simCheck(doc, kind)
     if (notSim.length) throw new Note(`${notSim[0]} is a real ${kind} field, but this playground doesn't simulate it, so nothing from this file was applied. Remove it to continue.`)
     const { errs, warns, notes } = validate(doc, kind)
+    const podSpec = kind === 'Pod' ? doc.spec : kind === 'Deployment' ? doc.spec?.template?.spec : null
     // nodePorts are checked when the Service is stored, after validation has passed
     if (!errs.length && kind === 'Service' && doc.spec?.type === 'NodePort') {
       ;(doc.spec.ports || []).forEach((pt, i) => {
@@ -2646,12 +2678,15 @@ function kApply(c, p, o, w) {
         if (taken) errs.push(`spec.ports[${i}].nodePort: Invalid value: ${np}: provided port is already allocated`)
       })
     }
+    // fields the API server won't change on an existing object
+    const upd = live ? updateErrors(kind, live, doc) : null
+    if (upd) errs.push(...upd.errs)
     const invalid = (list) => `The ${kind} "${name}" is invalid: ${list.length === 1 ? list[0] : '\n' + list.map((e) => '* ' + e).join('\n')}`
-    if (errs.length) { plan.push({ err: invalid(errs) }); continue }
+    if (errs.length) { plan.push({ err: invalid(errs), note: upd?.note }); continue }
     if (notes.length) throw new Note(`${notes[0]} Nothing from this file was applied.`)
+    if (podSpec?.containers?.length > 1) throw new Note(`This ${kind === 'Pod' ? 'Pod' : 'Deployment\'s Pod template'} has ${podSpec.containers.length} containers. The playground only simulates Pods with one container, so nothing from this file was applied. (Two nginx containers in one Pod would share its network, and only one of them could listen on port 80.)`)
     // images are pulled later, by the kubelet: a missing one fails in the Pod, and a real
     // image the playground doesn't run gets a note before anything is applied
-    const podSpec = kind === 'Pod' ? doc.spec : kind === 'Deployment' ? doc.spec?.template?.spec : null
     for (const ct of podSpec?.containers || []) {
       try { classifyImage(ct.image) } catch (e) { if (e instanceof Note) throw new Note(`${e.message} Nothing from this file was applied.`); throw e }
     }
@@ -2661,7 +2696,7 @@ function kApply(c, p, o, w) {
   }
   const errors = []
   for (const it of plan) {
-    if (it.err) { errors.push(it.err); continue }
+    if (it.err) { errors.push(it); continue }
     const live = c.objs[it.kind].get(it.name)
     const cfg = clone(it.doc)
     if (!live) { for (const wn of it.warns) o.warn(`Warning: ${wn}`); createObject(c, it.kind, it.name, cfg); o.out(`${kindRef(it.kind)}/${it.name} created`); continue }
@@ -2670,7 +2705,11 @@ function kApply(c, p, o, w) {
     o.out(`${kindRef(it.kind)}/${it.name} ${how}`)
   }
   if (errors.length > 1) throw new Note(`kubectl would report ${errors.length} errors here, one per failing object, and the playground doesn't model how it lists several errors together. The objects shown above were applied.`)
-  if (errors.length) kErr(o, errors[0])
+  if (errors.length) {
+    o.err(errors[0].err)
+    if (errors[0].note) o.note('Playground: ' + errors[0].note)
+    throw new Fail()
+  }
 }
 // a free port from the NodePort range, as the API server's allocator picks one
 function allocNodePort(c, own = []) {
@@ -2691,10 +2730,10 @@ function specOf(kind, doc) {
   return { spec: clone(doc.spec) }
 }
 function createObject(c, kind, name, doc) {
-  const base = { kind, name, labels: clone(doc.metadata?.labels) || {}, created: c.t, applied: doc, uid: ++c.uid }
+  const base = { kind, name, labels: clone(doc.metadata?.labels) || {}, annotations: clone(doc.metadata?.annotations) || {}, created: c.t, applied: doc, uid: ++c.uid }
   if (kind === 'Pod') {
     const p = c.createPod(name, doc.spec, doc.metadata?.labels || {}, null)
-    p.applied = doc
+    p.applied = doc; p.annotations = base.annotations
     return
   }
   if (kind === 'Deployment') { const d = { ...base, spec: clone(doc.spec) }; d.spec.replicas ??= 1; d.spec.template.metadata ??= {}; c.objs.Deployment.set(name, d); c.syncDeployment(d); return }
@@ -2719,27 +2758,64 @@ function threeWay(live, last, next) {
 }
 function mergedFor(kind, live, doc) {
   const last = live.applied
-  return threeWay({ spec: live.spec, labels: live.labels }, { spec: last?.spec, labels: last?.metadata?.labels }, { spec: doc.spec, labels: doc.metadata?.labels || {} })
+  return threeWay({ spec: live.spec, labels: live.labels, annotations: live.annotations || {} },
+    { spec: last?.spec, labels: last?.metadata?.labels, annotations: last?.metadata?.annotations },
+    { spec: doc.spec, labels: doc.metadata?.labels || {}, annotations: doc.metadata?.annotations || {} })
+}
+// The fields of a running Pod's spec that an update may change (pkg/apis/core/validation).
+const POD_UPDATABLE = ['`spec.containers[*].image`', '`spec.initContainers[*].image`', '`spec.activeDeadlineSeconds`',
+  '`spec.tolerations` (only additions to existing tolerations)', '`spec.terminationGracePeriodSeconds` (allow it to be set to 1 if it was previously negative)',
+  '`spec.schedulingGates` (only deletions of existing scheduling gates)', '`spec.nodeSelector` (only additions, and only while the pod has scheduling gates)',
+  '`spec.affinity.nodeAffinity` (only while the pod has scheduling gates)'].join(',')
+// A Pod spec as the API server compares it: defaults filled in, images left out (those may
+// change), and empty lists treated like missing ones.
+function podSpecForCompare(spec, policies) {
+  const tidy = (v) => {
+    if (Array.isArray(v)) return v.length ? v.map(tidy) : undefined
+    if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, tidy(v[k])]).filter(([, x]) => x !== undefined && x !== null))
+    return v
+  }
+  return tidy({
+    ...spec, restartPolicy: spec.restartPolicy || 'Always',
+    containers: spec.containers.map((x, i) => ({ ...x, image: '', imagePullPolicy: policies[i], ports: (x.ports || []).map((pt) => ({ ...pt, protocol: pt.protocol || 'TCP' })) })),
+  })
+}
+// What a Pod's containers end up with for imagePullPolicy after an update: the file's value,
+// a new default when the file drops a value it used to set, or else the current one.
+function pullPoliciesAfter(live, spec) {
+  return spec.containers.map((x, i) => x.imagePullPolicy || (live.spec.containers[i]?.imagePullPolicy ? defaultPullPolicy(x.image) : live.pullPolicies[i] ?? defaultPullPolicy(x.image)))
+}
+// The API server's errors for an update that changes a field it won't change, in its words.
+// Returns { errs, note } or null.
+function updateErrors(kind, live, doc) {
+  const merged = mergedFor(kind, live, doc)
+  if (kind === 'Pod') {
+    const nc = merged.spec?.containers
+    if (!Array.isArray(nc) || !nc.length) return null   // validation has already reported it
+    if (nc.length !== live.spec.containers.length) return { errs: ['spec.containers: Forbidden: pod updates may not add or remove containers'] }
+    if (!deepEq(podSpecForCompare(live.spec, live.pullPolicies), podSpecForCompare(merged.spec, pullPoliciesAfter(live, merged.spec))))
+      return { errs: [`spec: Forbidden: pod updates may not change fields other than ${POD_UPDATABLE}`], note: 'kubectl follows this message with a diff of the whole Pod spec, which isn\'t reproduced here. A running Pod\'s labels and annotations can change, but most of its spec can\'t. To change those fields, delete the Pod and apply it again, or use a Deployment.' }
+  }
+  if (kind === 'Deployment') {
+    const sel = merged.spec?.selector
+    if (sel && goJson(sel.matchLabels || {}) !== goJson(live.spec.selector.matchLabels || {})) return { errs: [`spec.selector: Invalid value: ${goJson({ matchLabels: sel.matchLabels })}: field is immutable`] }
+  }
+  return null
 }
 function checkUpdate(kind, live, doc) {
-  if (kind === 'Pod') {
-    const merged = mergedFor(kind, live, doc)
-    const strip = (sp) => ({ ...sp, containers: sp.containers.map((x) => ({ ...x, image: '' })) })
-    if (!deepEq(strip(live.spec), strip(merged.spec)) || !deepEq(live.labels, merged.labels)) throw new Note(`Kubernetes only lets you change a running Pod's container images. Other changes to the Pod "${live.name}" are refused with a long message that isn't simulated, so nothing was applied. Delete the Pod first, or use a Deployment.`)
-  }
-  if (kind === 'Deployment' && !deepEq(mergedFor(kind, live, doc).spec.selector, live.spec.selector)) throw new Note('A Deployment\'s selector can\'t be changed after it\'s created. Kubernetes refuses with a message that isn\'t simulated, so nothing was applied. Delete the Deployment first.')
   if (kind === 'Service' && ((mergedFor(kind, live, doc).spec.type || 'ClusterIP') !== (live.spec.type || 'ClusterIP'))) throw new Note('Changing a Service\'s type isn\'t simulated, so nothing was applied. Delete the Service first.')
 }
 function updateObject(c, kind, live, doc) {
-  const last = live.applied
+  // apply checked the update with updateErrors() first: only allowed changes get here
   if (kind === 'Pod') {
-    const merged = threeWay({ spec: live.spec, labels: live.labels }, { spec: last?.spec, labels: last?.metadata?.labels }, { spec: doc.spec, labels: doc.metadata?.labels || {} })
+    const merged = mergedFor(kind, live, doc)
     const before = clone(live.spec)
     const after = merged.spec
-    const strip = (s) => ({ ...s, containers: s.containers.map((x) => ({ ...x, image: '' })) })
-    if (!deepEq(strip(before), strip(after)) || !deepEq(live.labels, merged.labels)) throw new Note(`Kubernetes only lets you change a running Pod's container images. Other changes to the Pod "${live.name}" are refused with a long message that isn't simulated. Delete the Pod first, or use a Deployment.`)
+    const metaChanged = !deepEq(live.labels, merged.labels) || !deepEq(live.annotations || {}, merged.annotations)
     live.applied = doc
-    if (deepEq(before, after)) return 'unchanged'
+    live.labels = merged.labels; live.annotations = merged.annotations
+    if (deepEq(before, after)) return metaChanged ? 'configured' : 'unchanged'
+    live.pullPolicies = pullPoliciesAfter(live, after)
     live.spec = after
     const img = after.containers[0].image
     if (img !== live.ct.image) {
@@ -2749,27 +2825,27 @@ function updateObject(c, kind, live, doc) {
     return 'configured'
   }
   if (kind === 'Deployment') {
-    const merged = threeWay({ spec: live.spec, labels: live.labels }, { spec: last?.spec, labels: last?.metadata?.labels }, { spec: doc.spec, labels: doc.metadata?.labels || {} })
-    if (!deepEq(merged.spec.selector, live.spec.selector)) throw new Note('A Deployment\'s selector can\'t be changed after it\'s created. Kubernetes refuses with a message that isn\'t simulated. Delete the Deployment first.')
+    const merged = mergedFor(kind, live, doc)
     merged.spec.replicas ??= 1
     live.applied = doc
-    const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels)
-    live.spec = merged.spec; live.labels = merged.labels
+    const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels) || !deepEq(merged.annotations, live.annotations || {})
+    live.spec = merged.spec; live.labels = merged.labels; live.annotations = merged.annotations
     return changed ? 'configured' : 'unchanged'
   }
   if (kind === 'Service') {
-    const merged = threeWay({ spec: live.spec, labels: live.labels }, { spec: last?.spec, labels: last?.metadata?.labels }, { spec: doc.spec, labels: doc.metadata?.labels || {} })
+    const merged = mergedFor(kind, live, doc)
     if ((merged.spec.type || 'ClusterIP') !== (live.spec.type || 'ClusterIP')) throw new Note('Changing a Service\'s type isn\'t simulated. Delete the Service first.')
     live.applied = doc
-    const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels)
+    const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels) || !deepEq(merged.annotations, live.annotations || {})
+    live.annotations = merged.annotations
     for (const pt of merged.spec.ports) if (merged.spec.type === 'NodePort') pt.nodePortAlloc = pt.nodePort ?? live.spec.ports.find((q) => q.port === pt.port)?.nodePortAlloc ?? allocNodePort(c, merged.spec.ports)
     live.spec = merged.spec; live.labels = merged.labels
     return changed ? 'configured' : 'unchanged'
   }
   const next = specOf(kind, doc)
   live.applied = doc
-  const changed = !deepEq(next.data, live.data) || !deepEq(doc.metadata?.labels || {}, live.labels)
-  Object.assign(live, next); live.labels = clone(doc.metadata?.labels) || {}
+  const changed = !deepEq(next.data, live.data) || !deepEq(doc.metadata?.labels || {}, live.labels) || !deepEq(doc.metadata?.annotations || {}, live.annotations || {})
+  Object.assign(live, next); live.labels = clone(doc.metadata?.labels) || {}; live.annotations = clone(doc.metadata?.annotations) || {}
   return changed ? 'configured' : 'unchanged'
 }
 // ---------- kubectl delete
@@ -2959,8 +3035,10 @@ function kLogs(c, p, o) {
     if (ct.reason === 'ErrImagePull') waiting('image can\'t be pulled')
     if (ct.reason === 'ImagePullBackOff') waiting('trying and failing to pull image')
     if (ct.reason === 'InvalidImageName') waiting('InvalidImageName')
+    if (ct.reason === 'ErrImageNeverPull') waiting('ErrImageNeverPull')
     throw new Note(`The container in ${pod.name} hasn't started (${c.podStatus(pod)}), and the playground doesn't model kubectl's message for that.`)
   }
+  if (ct.replaced && ct.state !== 'running') throw new Note(`The container in ${pod.name} was stopped for the new image, and the new one hasn't started (${c.podStatus(pod)}). kubectl logs would show the old container's log, which the playground doesn't simulate.`)
   if (ct.restarts) throw new Note('This container has restarted, so kubectl logs shows the newest start. The playground only simulates the log of a container that started once.')
   o.out(nginxLogs(ct.started, ct.image).join('\n'))
 }
@@ -3241,7 +3319,8 @@ function appendTranscript(c, lines) {
   for (const l of lines) {
     if (inline && l.k === 'cmd') { inline.append(el('span', 'inl', esc(l.t))); inline = null; continue }
     const d = el('div', 'ln ln-' + l.k)
-    d.textContent = l.t
+    // the playground's own words get typographic apostrophes; real tool output is left as printed
+    d.textContent = l.k === 'note' || l.k === 'event' ? l.t.replace(/(\w)'(\w)/g, '$1’$2') : l.t
     c.out.append(d)
     inline = l.nonl ? d : null
   }

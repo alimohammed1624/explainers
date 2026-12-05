@@ -13,7 +13,7 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#656d7a; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --git:#d4571e; --jj:#2f7d6d; --ddb:#6e56cf;
   --you:#0b5cad; --agent:#a3368c; --base:#5b6475;
@@ -85,6 +85,9 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .pane label{display:block;font-size:13.5px;color:var(--muted);padding:8px 14px 0}
 textarea.file{display:block;width:100%;border:0;resize:vertical;background:var(--code);font:13px/1.6 var(--mono);color:var(--code-ink);padding:12px 14px;min-height:120px;tab-size:2}
 textarea.file:focus{outline:0;box-shadow:inset 0 0 0 2px var(--focus-ring)}
+@media (forced-colors: active){
+  textarea.file:focus,button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
+}
 .linesel{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;border-top:1px solid var(--rule);font-size:14px;color:var(--muted)}
 .btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--rule);align-items:center}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
@@ -119,7 +122,8 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .thread{list-style:none;margin:0;padding:0}
 .thread li{padding:10px 14px;border-top:1px solid var(--rule);display:flex;gap:12px;align-items:flex-start}
 .thread li:first-child{border-top:0}
-.thread li.future{opacity:.45}
+/* not sent yet: muted text instead of opacity, so the labels keep 4.5:1 contrast */
+.thread li.future .msg{color:var(--muted)}
 .thread li.undone .msg{color:var(--muted)}
 .thread li.current{background:var(--current-bg)}
 .thread .msg{flex:1;font-size:15px}
@@ -203,10 +207,10 @@ snapshot working copy   args: jj status</pre></div>
 
   <section class="lesson" id="d1">
     <h3>1. What gets recorded</h3>
-    <div class="prose"><p>Type in the file, or press <em>Agent edit</em> to let an agent change it. Git notices nothing until you commit. jj takes a snapshot when you run a jj command. DeltaDB records each edit the moment it happens.</p></div>
+    <div class="prose"><p>Type in the file, or press <em>Agent edit</em> to let an agent change it. Git records nothing until you run a command such as <code>git add</code> or <code>git commit</code>. jj takes a snapshot when you run a jj command. DeltaDB records each edit the moment it happens.</p></div>
     <div id="demo1"></div>
     <ul class="takeaways">
-      <li><span class="lang c-git">Git</span> only knows about the moments you commit. Everything typed in between is gone from history.</li>
+      <li><span class="lang c-git">Git</span> saves a copy of the file only when you run a command that takes one: <code>git add</code> stages it, <code>git stash</code> sets it aside, and <code>git commit</code> records it. Only commits become history. The next <code>git add</code> replaces what was staged, and anything typed between commands is never recorded.</li>
       <li><span class="lang c-jj">jj</span> snapshots the working copy at the start of most jj commands (help and <code>--ignore-working-copy</code> are exceptions), so <code>jj st</code> is enough to save your progress. Edits between two commands still get merged into one snapshot.</li>
       <li><span class="lang c-ddb">DeltaDB</span> keeps every edit as a delta with an identity, an author and the version it builds on. There is nothing to stage or commit.</li>
     </ul>
@@ -1013,7 +1017,7 @@ function lesson2() {
     const moved = atHead !== commentText
     cols.git.term.innerHTML = `${span('dim', 'Comment saved as a permalink:')}\ngithub.com/you/app/blob/${span('warn', commentGit.short)}/retry.js#L${line}\n\n${span('dim', 'Opens (the file as of ' + commentGit.short + '):')}\n${line}  ${esc(commentText)}\n\n${span('dim', `Line ${line} at the latest commit (${git.head.short}):`)}\n${atHead === undefined ? span('dim', '(file has fewer lines)') : `${line}  <span class="${moved ? 'hl' : ''}">${esc(atHead)}</span>`}`
     cols.git.note.innerHTML = git.commits.length === 1
-      ? `<p>The permalink is pinned to commit <code>${commentGit.short}</code>. Your edits aren't committed yet, so nothing has changed for Git. Press <em>git commit</em>.</p>`
+      ? `<p>The permalink is pinned to commit <code>${commentGit.short}</code>. Your edits aren’t committed yet, so nothing has changed for Git. Press <em>git commit</em>.</p>`
       : `<p>The permalink still opens the old snapshot. ${moved ? '<span class="bad-t">Line ' + line + ' in the latest commit is different code.</span>' : 'Line ' + line + ' in the latest commit happens to be the same code.'}</p>`
     const now = lineAt(jjSnap.text, line), jmoved = now !== commentText
     // jj file show prints the whole file; line `line` is only highlighted, not changed.
@@ -1025,8 +1029,8 @@ function lesson2() {
     }
     cols.jj.term.innerHTML = `${span('dim', 'Comment refers to change')} ${span('warn', jjChange)}${span('dim', ', line ' + line)}\n\n${anno('The latest version of the change. Line ' + line + ' is highlighted.')}\n${span('cmd', `$ jj file show -r ${jjChange} retry.js`)}\n${fileWithLine(jjSnap.text, jmoved ? 'hl' : 'hlok')}\n\n${anno('The exact commit that was reviewed. Line ' + line + ' is highlighted.')}\n${span('cmd', `$ jj file show -r ${jjCommitAtComment} retry.js`)}\n${fileWithLine(START, 'hlok')}`
     cols.jj.note.innerHTML = jjSnap.text === START
-      ? `<p>You're editing the working-copy change <code>${jjChange}</code>. Nothing is snapshotted until a jj command runs. Press <em>jj st</em>.</p>`
-      : `<p>The change ID follows the change as it's rewritten, but line numbers don't follow code. ${jmoved ? '<span class="bad-t">Line ' + line + ' is now different code.</span>' : 'Line ' + line + ' is still the same code.'} The old commit ID still shows the reviewed version.</p>`
+      ? `<p>You’re editing the working-copy change <code>${jjChange}</code>. Nothing is snapshotted until a jj command runs. Press <em>jj st</em>.</p>`
+      : `<p>The change ID follows the change as it’s rewritten, but line numbers don’t follow code. ${jmoved ? '<span class="bad-t">Line ' + line + ' is now different code.</span>' : 'Line ' + line + ' is still the same code.'} The old commit ID still shows the reviewed version.</p>`
     // DeltaDB: resolve the anchor through the characters
     const range = anchorRange(), live = range.filter((e) => !e.del)
     let html
@@ -1067,7 +1071,7 @@ function lesson3() {
   // (null while its merge commit holds a conflict); whether either result differs from DeltaDB's.
   let gitMid, gitDiv, jjText, jjDiv, jjLog
   const shared = makeShared(root, { title: 'config.toml', hint: 'Both copies start from the same version.', panes: [
-    { label: 'Your copy', rows: 5 }, { label: "Agent's copy", rows: 5 },
+    { label: 'Your copy', rows: 5 }, { label: "Agent’s copy", rows: 5 },
   ] })
   const [taYou, taAgent] = shared.areas
   const go = btn('Combine both copies', 'btn primary'), sameB = btn('Example: same line', 'btn'), diffB = btn('Example: different lines', 'btn')
@@ -1130,10 +1134,10 @@ function lesson3() {
     if (combined && !unsent(you, agent).length && !unsent(agent, you).length) {
       if (gitMid) {
         cols.git.term.innerHTML = gitRefuse()
-        cols.git.note.innerHTML = '<p><span class="bad-t">Git refuses.</span> The first merge is still unresolved: until someone fixes <code>config.toml</code>, runs <code>git add</code> and commits, Git won\'t merge again.</p>'
+        cols.git.note.innerHTML = '<p><span class="bad-t">Git refuses.</span> The first merge is still unresolved: until someone fixes <code>config.toml</code>, runs <code>git add</code> and commits, Git won’t merge again.</p>'
       } else {
         cols.git.term.innerHTML = `${span('cmd', '$ git merge agent')}\nAlready up to date.`
-        cols.git.note.innerHTML = '<p>Nothing new to merge: the agent\'s commit is already part of <code>main</code>.</p>'
+        cols.git.note.innerHTML = '<p>Nothing new to merge: the agent’s commit is already part of <code>main</code>.</p>'
       }
       if (jjLog) {
         cols.jj.term.innerHTML = jjLog
@@ -1154,9 +1158,9 @@ function lesson3() {
     let g = '', gitResult = null
     if (gitMid) {
       g = gitRefuse()
-      cols.git.note.innerHTML = '<p><span class="bad-t">Git refuses.</span> It is still in the middle of the earlier merge: until someone fixes <code>config.toml</code>, runs <code>git add</code> and commits, Git won\'t start another merge. DeltaDB keeps going.</p>'
+      cols.git.note.innerHTML = '<p><span class="bad-t">Git refuses.</span> It is still in the middle of the earlier merge: until someone fixes <code>config.toml</code>, runs <code>git add</code> and commits, Git won’t start another merge. DeltaDB keeps going.</p>'
     } else if (gitDiv) {
-      g = span('warn', 'Playground: after the last round, Git\'s merge result differed from the combined text shown above, so Git\'s main and this copy no longer start from the same version. Continuing from there isn\'t simulated; choose an example to start over.')
+      g = span('warn', 'Playground: after the last round, Git’s merge result differed from the combined text shown above, so Git’s main and this copy no longer start from the same version. Continuing from there isn’t simulated; choose an example to start over.')
       cols.git.note.innerHTML = ''
     } else {
     g = `${span('cmd', '$ git merge agent')}\n`
@@ -1173,12 +1177,12 @@ function lesson3() {
     } else if (same(O, B)) {
       gitResult = fromLines(T)
       g += `Updating ${ids.base.git}..${ids.agent.git}\nFast-forward\n${stat(O, T)}\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(T))}`
-      cols.git.note.innerHTML = '<p><span class="ok-t">Fast-forward.</span> You changed nothing, so Git just moves to the agent\'s version.</p>'
+      cols.git.note.innerHTML = '<p><span class="ok-t">Fast-forward.</span> You changed nothing, so Git just moves to the agent’s version.</p>'
     } else if (binaryMerge && !same(O, T)) {
       // Git never merges binary files line by line: it keeps your version and reports a conflict.
       gitMid = true
       g += `${span('warn', 'warning: Cannot merge binary files: config.toml (HEAD vs. agent)')}\nAuto-merging config.toml\n${span('err', 'CONFLICT (content): Merge conflict in config.toml')}\nAutomatic merge failed; fix conflicts and then commit the result.\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(O))}`
-      cols.git.note.innerHTML = '<p><span class="bad-t">The merge stopped.</span> The file contains a NUL byte, so Git treats it as binary and won\'t merge it line by line. It leaves your version in place, with no conflict markers, and you choose which version to keep.</p>'
+      cols.git.note.innerHTML = '<p><span class="bad-t">The merge stopped.</span> The file contains a NUL byte, so Git treats it as binary and won’t merge it line by line. It leaves your version in place, with no conflict markers, and you choose which version to keep.</p>'
     } else if (!conflicts.length) {
       const merged = chunks.flatMap((c) => c.ok)
       gitResult = fromLines(merged)
@@ -1188,7 +1192,7 @@ function lesson3() {
       g += `\n\n${span('cmd', '$ cat config.toml')}\n${showFile(fromLines(merged))}`
       cols.git.note.innerHTML = same(O, T)
         ? '<p><span class="ok-t">Merged cleanly.</span> Both copies made the same change.</p>'
-        : '<p><span class="ok-t">Merged cleanly.</span> The two writers changed lines that aren\'t next to each other.</p>'
+        : '<p><span class="ok-t">Merged cleanly.</span> The two writers changed lines that aren’t next to each other.</p>'
     } else {
       gitMid = true
       g += `Auto-merging config.toml\n${span('err', 'CONFLICT (content): Merge conflict in config.toml')}\nAutomatic merge failed; fix conflicts and then commit the result.\n\n${span('cmd', '$ cat config.toml')}\n`
@@ -1207,12 +1211,12 @@ function lesson3() {
     const jjGo = jjText !== null && !jjDiv
     if (!jjGo) {
       cols.jj.term.innerHTML = span('warn', jjText === null
-        ? 'Playground: jj\'s merge commit from the last round still holds a conflict. Building on top of an unresolved conflict isn\'t simulated; choose an example to start over.'
-        : 'Playground: after the last round, jj\'s merge result differed from the combined text shown above, so jj\'s working copy and this copy no longer start from the same version. Continuing from there isn\'t simulated; choose an example to start over.')
+        ? 'Playground: jj’s merge commit from the last round still holds a conflict. Building on top of an unresolved conflict isn’t simulated; choose an example to start over.'
+        : 'Playground: after the last round, jj’s merge result differed from the combined text shown above, so jj’s working copy and this copy no longer start from the same version. Continuing from there isn’t simulated; choose an example to start over.')
       cols.jj.note.innerHTML = ''
     } else {
     const t = stamp()
-    let j = `${span('dim', 'The working copy (@) is the agent\'s change.')}\n${span('cmd', `$ jj new ${ids.you.change} ${ids.agent.change} -m "Merge"`)}\n`
+    let j = `${span('dim', 'The working copy (@) is the agent’s change.')}\n${span('cmd', `$ jj new ${ids.you.change} ${ids.agent.change} -m "Merge"`)}\n`
     // a change that ends up identical to its parent is shown as (empty), like real jj
     const ey = same(O, B) ? '(empty) ' : '', ea = same(T, B) ? '(empty) ' : ''
     j += esc(`Working copy  (@) now at: ${ids.merge.change} ${ids.merge.commit} ${conflicted ? '(conflict) ' : ''}(empty) Merge\nParent commit (@-)      : ${ids.you.change} ${ids.you.commit} ${ey}Your edit\nParent commit (@-)      : ${ids.agent.change} ${ids.agent.commit} ${ea}Agent edit\n`)
@@ -1249,7 +1253,7 @@ function lesson3() {
     cols.jj.term.innerHTML = j; jjLog = lg
     jjText = conflicted ? null : fromLines(mergedOk)
     cols.jj.note.innerHTML = conflicted
-      ? '<p><span class="bad-t">The merge commit holds the conflict</span>, but jj didn\'t stop. You can keep working and resolve it later, then <code>jj squash</code> the fix in.</p>'
+      ? '<p><span class="bad-t">The merge commit holds the conflict</span>, but jj didn’t stop. You can keep working and resolve it later, then <code>jj squash</code> the fix in.</p>'
       : '<p><span class="ok-t">Merged cleanly</span> into a new merge commit.</p>'
     }
     // ---------- DeltaDB
@@ -1270,12 +1274,12 @@ function lesson3() {
       const reason = first.id.ts !== second.id.ts
         ? `the insert by "${first.id.actor}" has the later Lamport timestamp (${first.id.ts} vs ${second.id.ts}), and this simulation puts the later insert first`
         : `both have Lamport timestamp ${first.id.ts}, so the tie is broken by actor ID and the higher ID, "${first.id.actor}", goes first`
-      tieNote = ` Both of you inserted text at the same spot. Each insert's first character has an ID (Lamport timestamp, actor); ${esc(reason)}. Every replica applies the same rule, so they agree.`
+      tieNote = ` Both of you inserted text at the same spot. Each insert’s first character has an ID (Lamport timestamp, actor); ${esc(reason)}. Every replica applies the same rule, so they agree.`
     }
     cols.ddb.term.innerHTML = h
     const sameText = ta === tb
     const retyped = [['you', O, youOnly], ['agent', T, agentOnly]].filter(([, L, ds]) => same(L, B) && ds.length).map(([w]) => w)
-    cols.ddb.note.innerHTML = `<p>${sameText ? '<span class="ok-t">Both copies converged</span> on identical text, whatever order the deltas arrive in. Both boxes above now show it.' : '<span class="bad-t">The copies differ.</span>'}${tieNote} ${conflicted ? 'Converging isn\'t the same as being right, though: read the combined line before trusting it.' : !binaryMerge && fromLines(mergedOk) !== ta ? 'Converging isn\'t the same as being right, though: here DeltaDB\'s text differs from Git\'s merge, because both copies\' edits were kept, one after the other. Read it before trusting it.' : ''}${retyped.length ? ` The ${retyped.join(' and ')} copy looks unchanged, but it was edited and changed back. Git and jj compare snapshots, so they see no change; DeltaDB recorded the retyped characters as new edits.` : ''}</p>`
+    cols.ddb.note.innerHTML = `<p>${sameText ? '<span class="ok-t">Both copies converged</span> on identical text, whatever order the deltas arrive in. Both boxes above now show it.' : '<span class="bad-t">The copies differ.</span>'}${tieNote} ${conflicted ? 'Converging isn’t the same as being right, though: read the combined line before trusting it.' : !binaryMerge && fromLines(mergedOk) !== ta ? 'Converging isn’t the same as being right, though: here DeltaDB’s text differs from Git’s merge, because both copies\' edits were kept, one after the other. Read it before trusting it.' : ''}${retyped.length ? ` The ${retyped.join(' and ')} copy looks unchanged, but it was edited and changed back. Git and jj compare snapshots, so they see no change; DeltaDB recorded the retyped characters as new edits.` : ''}</p>`
     // Both copies are now the converged replicas. The next round starts from this text.
     setTxt(taYou, ta); setTxt(taAgent, tb); lastYou = ta; lastAgent = tb
     trYou.breakRun(); trAgent.breakRun()
@@ -1286,7 +1290,7 @@ function lesson3() {
     roundStart = new Set(a.deltas.map((d) => d.id))
     base = ta; baseLabel = 'Combined version'; round++; combined = true
     ids = newIds({ change: changeId(nextSeed('cb')), commit: hex(nextSeed('cbc'), 8), git: hex(nextSeed('cbg'), 7) })
-    hintEl.textContent = 'Both copies now hold DeltaDB\'s combined text. Edit either one to start another round from it. Git and jj carry on from their own results, shown below.'
+    hintEl.textContent = 'Both copies now hold DeltaDB’s combined text. Edit either one to start another round from it. Git and jj carry on from their own results, shown below.'
   }
   function findSiblingRace(d, old) {
     const firstByDelta = new Map()
@@ -1316,7 +1320,7 @@ function lesson4() {
   ]
   let doc, states, pos, git, jjSnaps, lastAction, played, jjChange, jjEmpty, gitOut
   const box = el('div', 'shared')
-  const head = el('div', 'shared-head', '<span class="title">Thread with a coding agent</span><span class="hint">retry.js doesn\'t exist until the agent writes it.</span>')
+  const head = el('div', 'shared-head', '<span class="title">Thread with a coding agent</span><span class="hint">retry.js doesn’t exist until the agent writes it.</span>')
   const body = el('div', 'shared-body'); body.style.setProperty('--panes', 2)
   const tpane = el('div', 'pane'), fpane = el('div', 'pane')
   const list = el('ol', 'thread'); tpane.append(list)
@@ -1388,7 +1392,7 @@ function lesson4() {
     STEPS.forEach((s, i) => {
       const li = el('li', i < pos ? '' : i < played ? 'undone' : 'future')
       if (i === pos - 1) li.classList.add('current')
-      const status = i < pos ? esc(s.reply) : i < played ? `${esc(s.reply)} <em>(undone; still in DeltaDB's history)</em>` : 'not sent yet'
+      const status = i < pos ? esc(s.reply) : i < played ? `${esc(s.reply)} <em>(undone; still in DeltaDB’s history)</em>` : 'not sent yet'
       li.append(el('div', 'msg', `<b>${i + 1}. <span class="who-you">You:</span></b> ${esc(s.ask)}<small><span class="who-agent">Agent:</span> ${status}</small>`))
       const r = btn('Go back here')
       r.dataset.fk = 'back-' + (i + 1)
@@ -1405,7 +1409,7 @@ function lesson4() {
     // Git
     let g = `${span('cmd', '$ git log --oneline')}\n` + (git.length ? git.slice().reverse().map((c) => `${span('warn', c.short)} ${esc(c.msg)}`).join('\n') : "fatal: your current branch 'main' does not have any commits yet")
     if (gitOut) g += `\n\n${gitOut}`
-    let gn = `<p>${git.length} commit${git.length === 1 ? '' : 's'}. The conversation itself lives in the agent's chat, not in Git.</p>`
+    let gn = `<p>${git.length} commit${git.length === 1 ? '' : 's'}. The conversation itself lives in the agent’s chat, not in Git.</p>`
     if (lastAction) {
       g += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`
       if (lastAction.g) g += span('okc', `$ git restore --source=${lastAction.g.short} retry.js`)
@@ -1421,7 +1425,7 @@ function lesson4() {
       return `${i === 0 ? '@' : '○'}  ${jjChange}${i ? '/' + i : ''} you@example.com ${c.at} ${span('warn', c.commit)}${i ? span('dim', ' (hidden)') : ''}\n${bar}  ${c.desc}\n${bar}  ${span('dim', `-- operation ${c.op} ${c.what}`)}`
     }).join('\n')
     if (!jjSnaps.length) j += '\n' + anno('no snapshots yet: no jj command has run')
-    let jn = '<p>A snapshot is taken only when a jj command runs. Agents that only edit files don\'t create any.</p>'
+    let jn = '<p>A snapshot is taken only when a jj command runs. Agents that only edit files don’t create any.</p>'
     if (lastAction) {
       j += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`
       if (lastAction.j) j += span('okc', `$ jj restore --from ${lastAction.j.commit}`)
