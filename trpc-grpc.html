@@ -1245,7 +1245,8 @@ function renderWireItem(it) {
       s += wd('s') + renderHead(`HTTP/1.1 ${it.res.status} ${STATUS_TEXT[it.res.status] ?? ''}`.trimEnd(), it.res.headers)
       if (it.res.chunks.length) s += '\n\n' + it.res.chunks.map((c) => `<span class="wb">${esc(c.text)}</span>`).join('')
       if (it.res.stackNote) s += wn('"stack" holds a stack trace from the server; this page doesn’t simulate stack traces.')
-      if (!it.res.ended) s += wn('…the response is still open.')
+      if (it.res.cancelled) s += wn('The client stopped reading the response.')
+      else if (!it.res.ended) s += wn('…the response is still open.')
     } else if (it.res?.raw) {
       s += wd('s', ' · HTTP/2 frames, not HTTP/1.1') + it.res.raw.map((f) => `<span class="wf">${esc(f.name)}</span>\n<span class="whex">${hexOf(f.bytes)}</span>`).join('\n')
       s += wn(it.res.note)
@@ -1343,9 +1344,13 @@ self.addEventListener('unhandledrejection', (ev) => {
 })
 
 // ---------- fetch, as node has it, on the page's network
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+const BODY_HEADERS = new Set(['content-encoding', 'content-language', 'content-location', 'content-type', 'content-length'])
+const ORIGIN_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie', 'host'])
+const redirectFailure = (cause) => new TypeError('fetch failed', { cause: typeof cause === 'string' ? new Error(cause) : cause })
 function makeFetch(run) {
-  return function fetch(input, init = {}) {
-    try { return fetchOnPage(run, input, init) }
+  return async function fetch(input, init = {}) {
+    try { return await fetchOnPage(run, input, init) }
     catch (e) {
       if (!(e instanceof Note)) throw e
       // Libraries such as tRPC's links would turn the note into an error of their own.
@@ -1354,79 +1359,117 @@ function makeFetch(run) {
     }
   }
 }
-function fetchOnPage(run, input, init) {
-  {
-    init ??= {}
+async function fetchOnPage(run, input, init) {
+  init ??= {}
+  run.check()
+  if (input instanceof Request) throw new Note('fetch with a Request object isn’t simulated on this page. Pass the URL as a string.')
+  let url
+  try { url = new URL(String(input)) } catch { throw new TypeError(`Failed to parse URL from ${input}`) }
+  for (const k of Object.keys(init)) if (!FETCH_INIT_KEYS.has(k)) throw new Note(`The fetch option "${k}" isn’t simulated on this page.`)
+  const redirect = init.redirect === undefined ? 'follow' : String(init.redirect)
+  if (!['follow', 'manual', 'error'].includes(redirect)) throw new TypeError(`undefined: ${redirect} is not an accepted type. Expected one of follow, manual, error.`)
+  let method = String(init.method ?? 'GET').toUpperCase(), body = init.body ?? null
+  if (body != null && typeof body !== 'string') throw new Note('Only string request bodies are simulated on this page. Use JSON.stringify.')
+  if (body != null && (method === 'GET' || method === 'HEAD')) throw new TypeError('Request with GET/HEAD method cannot have body.')
+  let headers = userHeaderList(init.headers)
+  for (let redirects = 0; ; redirects++) {
     run.check()
-    if (input instanceof Request) throw new Note('fetch with a Request object isn’t simulated on this page. Pass the URL as a string.')
-    let url
-    try { url = new URL(String(input)) } catch { return Promise.reject(new TypeError(`Failed to parse URL from ${input}`)) }
     if (url.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(url.hostname))
-      throw new Note(`This page only simulates requests to http://localhost:<port>, not ${url.origin}.`)
-    for (const k of Object.keys(init ?? {})) if (!FETCH_INIT_KEYS.has(k)) throw new Note(`The fetch option "${k}" isn’t simulated on this page.`)
-    const method = String(init.method ?? 'GET').toUpperCase()
-    const body = init.body ?? null
-    if (body != null && typeof body !== 'string') throw new Note('Only string request bodies are simulated on this page. Use JSON.stringify.')
-    if (body != null && (method === 'GET' || method === 'HEAD')) return Promise.reject(new TypeError('Request with GET/HEAD method cannot have body.'))
-    const port = Number(url.port || 80)
-    const target = run.ports.get(port)
-    if (!target) throw new Note(`Nothing in this program is listening on port ${port}. Node’s fetch would fail with ECONNREFUSED, which this page doesn’t simulate.`)
-    const host = url.host
-    const headers = undiciHeaders(host, userHeaderList(init.headers), { body, cache: init.cache })
-    const req = { method, target: url.pathname + url.search, headers, body }
-    const item = run.wire.add({ type: 'h1', req, res: null })
-    if (target.server.kind === 'grpc') return grpcFromHttp1(run, item)
-    if (init.signal?.aborted) return Promise.reject(init.signal.reason ?? abortError())
-    return new Promise((resolve, reject) => {
-      const release = run.hold(`the response to ${method} ${url.pathname}`)
-      let controller, settled = false, ended = false
-      const closeListeners = []
-      const stream = new ReadableStream({
-        start(c) { controller = c },
-        cancel() { if (!ended) { ended = true; item.aborted = !item.res; closeListeners.forEach((f) => f()); release() } },
-      })
-      const abort = () => {
-        if (ended) return
-        // The server's last bytes may already be on their way: let them arrive first.
-        if (settled && !run.stopped && !abort.waited) { abort.waited = true; setTimeout(abort, 0); return }
-        ended = true
-        if (!settled) { settled = true; item.aborted = true; run.wire.update(); reject(abortError()) }
-        else { try { controller.error(abortError()) } catch {} }
-        closeListeners.forEach((f) => f())
-        release()
-      }
-      init.signal?.addEventListener('abort', abort, { once: true })
-      run.cleanups.push(abort)
-      const sink = {
-        head(status, list, chunked) {
-          if (ended) return
-          item.res = { status, headers: list, chunks: [], chunked, ended: false }
-          run.wire.update(); run.touch()
-          settled = true
-          const h = new Headers()
-          for (const [k, v] of list) { try { h.append(k, v) } catch {} }
-          const nullBody = status === 204 || status === 304 || method === 'HEAD'
-          resolve(new Response(nullBody ? null : stream, { status, statusText: STATUS_TEXT[status] ?? '', headers: h }))
-          if (nullBody) { ended = true; release() }
-        },
-        chunk(text) {
-          if (ended || text === '') return
-          item.res.chunks.push({ text }); run.wire.update(); run.touch()
-          controller.enqueue(utf8.encode(text))
-        },
-        stackNote() { item.res.stackNote = true },
-        end() {
-          if (ended) return
-          ended = true; item.res.ended = true; run.wire.update()
-          try { controller.close() } catch {}
-          release()
-        },
-        get closed() { return ended },
-      }
-      const reqInfo = { ...req, host, onClose: (f) => closeListeners.push(f) }
-      queueMicrotask(() => { if (!run.stopped) target.server.handle(reqInfo, sink) })
-    })
+      throw new Note(redirects ? `The redirect goes to ${url.origin}. This page only follows redirects to http://localhost:<port>.` : `This page only simulates requests to http://localhost:<port>, not ${url.origin}.`)
+    url.hash = ''
+    const response = await fetchHop(run, url, { method, body, headers, cache: init.cache, signal: init.signal })
+    const { status } = response
+    const isRedirect = REDIRECT_STATUSES.has(status)
+    if (isRedirect && redirect === 'error') {
+      await response.body?.cancel()
+      throw redirectFailure('unexpected redirect')
+    }
+    const location = isRedirect && redirect === 'follow' ? response.headers.get('location') : null
+    if (location === null) return Object.defineProperties(response, { url: { value: url.href }, redirected: { value: redirects > 0 } })
+
+    await response.body?.cancel()
+    let nextUrl
+    try { nextUrl = new URL(location, url) }
+    catch { throw redirectFailure(Object.assign(new TypeError('Invalid URL'), { code: 'ERR_INVALID_URL', input: location, base: url.href })) }
+    if (!['http:', 'https:'].includes(nextUrl.protocol)) throw redirectFailure('URL scheme must be a HTTP(S) scheme')
+    if (redirects === 20) throw redirectFailure('redirect count exceeded')
+    if (nextUrl.username || nextUrl.password) throw redirectFailure('cross origin not allowed for request mode "cors"')
+    if (((status === 301 || status === 302) && method === 'POST') || (status === 303 && method !== 'GET' && method !== 'HEAD')) {
+      method = 'GET'
+      body = null
+      headers = headers.filter(([name]) => !BODY_HEADERS.has(name.toLowerCase()))
+    }
+    if (nextUrl.origin !== url.origin) headers = headers.filter(([name]) => !ORIGIN_HEADERS.has(name.toLowerCase()))
+    url = nextUrl
   }
+}
+function fetchHop(run, url, { method, body, headers: userHeaders, cache, signal }) {
+  if (signal?.aborted) return Promise.reject(signal.reason ?? abortError())
+  const port = Number(url.port || 80)
+  const target = run.ports.get(port)
+  if (!target) throw new Note(`Nothing in this program is listening on port ${port}. Node’s fetch would fail with ECONNREFUSED, which this page doesn’t simulate.`)
+  const host = url.host
+  const headers = undiciHeaders(host, userHeaders, { body, cache })
+  const req = { method, target: url.pathname + url.search, headers, body }
+  const item = run.wire.add({ type: 'h1', req, res: null })
+  if (target.server.kind === 'grpc') return grpcFromHttp1(run, item)
+  return new Promise((resolve, reject) => {
+    const release = run.hold(`the response to ${method} ${url.pathname}`)
+    let controller, settled = false, ended = false
+    const closeListeners = []
+    const stream = new ReadableStream({
+      start(c) { controller = c },
+      cancel() {
+        if (ended) return
+        ended = true
+        item.res.cancelled = true
+        run.wire.update()
+        closeListeners.forEach((f) => f())
+        finish()
+      },
+    })
+    const finish = () => { signal?.removeEventListener('abort', abort); release() }
+    const abort = () => {
+      if (ended) return
+      // The server's last bytes may already be on their way: let them arrive first.
+      if (settled && !run.stopped && !abort.waited) { abort.waited = true; setTimeout(abort, 0); return }
+      ended = true
+      if (!settled) { settled = true; item.aborted = true; run.wire.update(); reject(abortError()) }
+      else { try { controller.error(abortError()) } catch {} }
+      closeListeners.forEach((f) => f())
+      finish()
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    run.cleanups.push(abort)
+    const sink = {
+      head(status, list, chunked) {
+        if (ended) return
+        item.res = { status, headers: list, chunks: [], chunked, ended: false }
+        run.wire.update(); run.touch()
+        settled = true
+        const h = new Headers()
+        for (const [k, v] of list) { try { h.append(k, v) } catch {} }
+        const nullBody = status === 204 || status === 304 || method === 'HEAD'
+        resolve(new Response(nullBody ? null : stream, { status, statusText: STATUS_TEXT[status] ?? '', headers: h }))
+        if (nullBody) { ended = true; item.res.ended = true; finish() }
+      },
+      chunk(text) {
+        if (ended || text === '') return
+        item.res.chunks.push({ text }); run.wire.update(); run.touch()
+        controller.enqueue(utf8.encode(text))
+      },
+      stackNote() { item.res.stackNote = true },
+      end() {
+        if (ended) return
+        ended = true; item.res.ended = true; run.wire.update()
+        try { controller.close() } catch {}
+        finish()
+      },
+      get closed() { return ended },
+    }
+    const reqInfo = { ...req, host, onClose: (f) => closeListeners.push(f) }
+    queueMicrotask(() => { if (!run.stopped && !ended) target.server.handle(reqInfo, sink) })
+  })
 }
 // HTTP/1.1 to a gRPC server. grpc-js only speaks HTTP/2: it answers with an empty SETTINGS
 // frame and a GOAWAY (PROTOCOL_ERROR), and node's fetch fails to parse that as HTTP/1.1.
@@ -1520,8 +1563,8 @@ function compilePath(path) {
   if (typeof path !== 'string' || !path.startsWith('/')) throw new Note('Only route paths written as strings starting with "/" are simulated on this page.')
   if (/[*{}()?+\\]/.test(path)) throw new Note(`The route path "${path}" uses path-to-regexp features this page doesn’t simulate. Plain segments and :params are.`)
   const keys = []
-  const src = path.replace(/\/$/, '').split('/').map((seg) => seg.replace(/:([A-Za-z_$][\w$]*)|[.$^|[\]]/g, (m, k) => { if (k) { keys.push(k); return '([^/]+?)' } return '\\' + m })).join('/')
-  return { keys, re: new RegExp(`^${src}\\/?$`, 'i'), prefix: new RegExp(`^${src}(?=\\/|$)`, 'i') }
+  const src = path.replace(/\/+$/, '').split('/').map((seg) => seg.replace(/:([A-Za-z_$][\w$]*)|[.$^|[\]]/g, (m, k) => { if (k) { keys.push(k); return '([^/]+?)' } return '\\' + m })).join('/')
+  return { keys, re: new RegExp(`^${src}\\/?$`, 'i'), prefix: new RegExp(src ? `^${src}(?:\\/$)?(?=\\/|$)` : '^', 'i') }
 }
 const JSON_MW = Symbol('express.json')
 function makeExpress(run) {
@@ -1538,9 +1581,8 @@ function makeExpress(run) {
       use(...a) {
         const path = typeof a[0] === 'string' ? a.shift() : '/'
         for (const fn of a) {
-          if (fn === JSON_MW) stack.push({ kind: 'json' })
-          else if (typeof fn === 'function') stack.push({ kind: 'use', ...compilePath(path === '/' ? '/' : path), path, fn })
-          else throw new Note('app.use with this argument isn’t simulated on this page.')
+          if (fn !== JSON_MW && typeof fn !== 'function') throw new Note('app.use with this argument isn’t simulated on this page.')
+          stack.push({ kind: 'use', ...compilePath(path), fn })
         }
         return app
       },
@@ -1580,14 +1622,14 @@ function parseQuery(search) {
   return query
 }
 function handleExpress(run, stack, reqInfo, sink) {
-  const q = reqInfo.target.indexOf('?')
-  const pathname = q < 0 ? reqInfo.target : reqInfo.target.slice(0, q), search = q < 0 ? '' : reqInfo.target.slice(q + 1)
+  const pathname = reqInfo.target.split('?', 1)[0]
   const headersObj = Object.fromEntries(reqInfo.headers.map(([k, v]) => [k.toLowerCase(), v]))
-  const query = parseQuery(search)
   const closeFns = []
   reqInfo.onClose(() => closeFns.forEach((f) => run.guard(f)()))
   const req = modelled({
-    method: reqInfo.method, url: reqInfo.target, originalUrl: reqInfo.target, path: pathname, query, params: {}, body: undefined,
+    method: reqInfo.method, url: reqInfo.target, originalUrl: reqInfo.target, baseUrl: '', params: {}, body: undefined,
+    get path() { return this.url.split('?', 1)[0] },
+    get query() { const q = this.url.indexOf('?'); return parseQuery(q < 0 ? '' : this.url.slice(q + 1)) },
     headers: headersObj,
     get(name) { return headersObj[String(name).toLowerCase()] },
     header(name) { return headersObj[String(name).toLowerCase()] },
@@ -1597,14 +1639,45 @@ function handleExpress(run, stack, reqInfo, sink) {
   unprintable.add(req)
   const res = makeExpressRes(run, req, sink, closeFns)
   res.setHeader('X-Powered-By', 'Express')
+  const finalPage = (status, message) => {
+    const body = ERROR_PAGE(escapeHtml(message))
+    res.statusCode = status
+    for (const name of ['Content-Encoding', 'Content-Language', 'Content-Range']) res.removeHeader(name)
+    res.setHeader('Content-Security-Policy', "default-src 'none'")
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+    res.setHeader('Content-Length', byteLength(body))
+    res.end(body)
+  }
   const mismatch = (err) => run.stop(`The handler for ${reqInfo.method} ${pathname} threw ${err?.name ?? 'an error'}${err?.message ? `: ${err.message}` : ''}. Express catches it, logs the stack trace on the server and answers 500 Internal Server Error with an HTML page showing that stack trace. This page doesn’t simulate that answer, so the program stops here.`)
-  let i = 0
+  let i = 0, mount = '', slashAdded = false
   const next = (err) => {
     if (run.stopped) return
+    if (mount) {
+      // Strip the extra slash added for a request that ended at the mount.
+      if (slashAdded && (req.url === '/' || req.url.startsWith('/?') || (mount.endsWith('/') && req.url.startsWith('/')))) req.url = req.url.slice(1)
+      req.url = mount + req.url
+      req.baseUrl = mount = ''
+      slashAdded = false
+    }
     if (err !== undefined && err !== 'route' && err !== 'router') return mismatch(err)
     while (i < stack.length) {
       const layer = stack[i++]
-      if (layer.kind === 'json') {
+      const m = (layer.kind === 'use' ? layer.prefix : layer.re).exec(req.path)
+      if (!m) continue
+      const params = {}
+      for (const [j, key] of layer.keys.entries()) {
+        const value = m[j + 1]
+        try { params[key] = decodeURIComponent(value) }
+        catch {
+          if (res.headersSent) return run.stop('Express closes the connection when it can’t decode a route parameter after the response has started.')
+          // Express shows the error and its stack. The page only shows the first line.
+          return finalPage(400, `URIError: Failed to decode param '${value}'`)
+        }
+      }
+      if (layer.kind === 'route' && layer.method !== 'ALL' && layer.method !== reqInfo.method) continue
+      req.params = params
+      if (layer.fn === JSON_MW) {
         const ct = headersObj['content-type'] ?? ''
         if (reqInfo.body != null && /^application\/json\b/i.test(ct)) {
           let parsed
@@ -1614,13 +1687,16 @@ function handleExpress(run, stack, reqInfo, sink) {
         }
         continue
       }
-      if (layer.kind === 'use') { if (!layer.prefix.test(pathname)) continue; return call(layer.fn) }
-      if (layer.method !== 'ALL' && layer.method !== reqInfo.method) continue
-      const m = layer.re.exec(pathname)
-      if (!m) continue
-      const params = {}
-      layer.keys.forEach((k, j) => { try { params[k] = decodeURIComponent(m[j + 1]) } catch { params[k] = m[j + 1] } })
-      req.params = params
+      if (layer.kind === 'use') {
+        mount = m[0]
+        if (mount) {
+          req.url = req.url.slice(mount.length)
+          slashAdded = !req.url.startsWith('/')
+          if (slashAdded) req.url = '/' + req.url
+          req.baseUrl = mount.replace(/\/$/, '')
+        }
+        return call(layer.fn)
+      }
       let h = 0
       const routeNext = (err) => {
         if (err === 'route' || (err === undefined && h >= layer.handlers.length)) return next()
@@ -1630,11 +1706,9 @@ function handleExpress(run, stack, reqInfo, sink) {
       return routeNext()
     }
     // No route answered: express's final handler.
+    if (res.headersSent) return
     if (reqInfo.method === 'HEAD') return run.stop('HEAD requests aren’t simulated on this page.')
-    const body = ERROR_PAGE(escapeHtml(`Cannot ${reqInfo.method} ${encodeURI(pathname)}`))
-    res.statusCode = 404
-    const head = [['X-Powered-By', 'Express'], ['Content-Security-Policy', "default-src 'none'"], ['X-Content-Type-Options', 'nosniff'], ['Content-Type', 'text/html; charset=utf-8'], ['Content-Length', String(byteLength(body))]]
-    sink.head(404, nodeResponseHead(404, head, {}), false); sink.chunk(body); sink.end()
+    return finalPage(404, `Cannot ${reqInfo.method} ${encodeURI(pathname)}`)
   }
   const call = (fn, nx = next) => {
     let ret

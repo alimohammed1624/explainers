@@ -1171,8 +1171,21 @@ const BufferStub = new Proxy(function Buffer() {}, {
 })
 // Everything Node puts in scope for a program that the browser doesn't (or has differently).
 function nodeGlobals(run, con, T, life, tool, tla) {
-  const g = { process: makeProcess(run, con, life), Buffer: BufferStub, global: globalThis, setImmediate: T.api.setImmediate, clearImmediate: T.api.clearImmediate }
-  if (tool === 'tsx' && !tla) { const exports = {}; Object.assign(g, { exports, module: { exports } }) }
+  const worker = globalThis
+  const g = { console: con.api, fetch: noFetch(life), process: makeProcess(run, con, life), Buffer: BufferStub, ...T.api }
+  // These browser functions need the worker as their receiver when called through a property.
+  for (const name of ['atob', 'btoa', 'queueMicrotask', 'structuredClone']) {
+    g[name] = Object.defineProperty(worker[name].bind(worker), 'name', { value: name })
+  }
+  const global = new Proxy(g, {
+    get(target, key, receiver) {
+      if (Reflect.has(target, key)) return Reflect.get(target, key, receiver)
+      if (!BROWSER_ONLY.includes(key)) return Reflect.get(worker, key)
+    },
+    has(target, key) { return Reflect.has(target, key) || (!BROWSER_ONLY.includes(key) && Reflect.has(worker, key)) },
+  })
+  g.global = g.globalThis = global
+  if (tool === 'tsx' && !tla) { const exports = {}; return { ...g, exports, module: { exports } } }
   return g
 }
 
@@ -1745,7 +1758,7 @@ if (!IN_PAGE) self.onmessage = async ({ data }) => {
   activeRuns.add(con)
   post({ t: 'start' })
   try {
-    await runNodeProgram((tag) => { shadowByTag.set(tag, run.shadow); return runJS(data.js, { console: con.api, fetch: noFetch(life), ...T.api, ...node, ...helpers }, tag) },
+    await runNodeProgram((tag) => { shadowByTag.set(tag, run.shadow); return runJS(data.js, { ...node, ...helpers }, tag) },
       T, undefined, life)
   } catch (e) { T.stop(); reportFailure(con, e, run) }
   con.flush()
