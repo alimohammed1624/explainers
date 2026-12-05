@@ -503,7 +503,7 @@ main:focus{outline:none}
 
 <footer><div class="wrap prose">
   <p><strong>How the simulated traces were checked.</strong> Each program on this page, plus variations of them (missing files, other sizes, flushes, more arguments, both terminal and file output), was run under <code>strace -f</code> in a Docker container: Ubuntu 24.04 with glibc 2.39, Python 3.12.3, GCC 13.3 (<code>gcc -std=gnu17 -O0 -Wall main.c -o main</code>) and strace 6.8, on Linux 7.3.6, with address randomisation turned off (<code>setarch -R</code>) and no <code>LANG</code> set. Of 61 such programs, the simulator matched the real traces line for line for 57, with standard output both a terminal and a file. For 3 it says what it doesn't model (a float, and two sizes just above glibc's mmap threshold). In the last one, lesson 4's system call version with a longer argument list, everything matched except one pointer: the address of <code>envp</code> passed to <code>execve</code> depends on how the compiler laid out <code>main</code>, so after you edit that program it can differ from a real run. Only process IDs and random bytes were left out of the comparison. With two processes, each process's own lines were compared, since the way they mix varies from run to run. Later, 52 programs (the 15 on this page and 37 edited ones, among them long <code>printf</code> lines, <code>memset</code> and <code>strcpy</code>, loops that never end and Python errors) were checked the same way in the same image on another machine. There every mapped address came out one page (4096 bytes) lower and the programs ran in other directories, so addresses and the details of the current directory were left out of that comparison; all other lines matched, for 12 runs up to the point where the simulator stops with a note.</p>
-  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; it runs in a Web Worker and is stopped after 10 s. C is compiled with <code>clang -std=gnu17 -O0 -Wall</code> by Clang 22.1.6 for <code>wasm32-wasip1</code> from the <a href="https://yowasp.org/">YoWASP</a> project's <code>@yowasp/clang</code> package (about 23 MB the first time) and run with a small WASI layer on this page, which provides standard output and error and a read-only <code>notes.txt</code>; it is stopped after 10 s too. The system call simulator is plain JavaScript on this page, run in a Web Worker. It shows at most 2,000 system calls per trace.</p>
+  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; it runs in a Web Worker and is stopped after 10 s. C is compiled with <code>clang -std=gnu17 -O0 -Wall</code> by Clang 22.1.6 for <code>wasm32-wasip1</code> from the <a href="https://yowasp.org/">YoWASP</a> project's <code>@yowasp/clang</code> package (about 23 MB the first time) and run with a small WASI layer on this page, which provides standard output and error and a read-only <code>notes.txt</code>; it is stopped after 10 s too. The system call simulator is plain JavaScript on this page, run in a Web Worker. It shows at most 2,000 system calls per trace. Programs get no keyboard input: reading standard input sees end of input.</p>
 </div></footer>
 
 <script type="module">
@@ -978,11 +978,12 @@ class Libc {
     this.errno = 0
     this.sigintRestorer = false  // whether system() has already set SIGINT once
   }
+  // exit_group gets the whole int; the exit status anyone sees is its low 8 bits.
   exit(code, flush = true) {
     if (flush) this.stdout.flush()
     this.p.call(`exit_group(${code})`, '?')
-    this.p.ev.push({ k: 'exited', code })
-    throw new ProcExit(code)
+    this.p.ev.push({ k: 'exited', code: code & 255 })
+    throw new ProcExit(code & 255)
   }
 }
 class ProcExit { constructor(code) { this.code = code } }
@@ -1384,7 +1385,7 @@ class CParser {
 const C_CONST = {
   NULL: 0, EOF: -1, O_RDONLY: 0, O_WRONLY: 1, O_RDWR: 2, O_CREAT: 64, O_TRUNC: 512, O_APPEND: 1024,
   PROT_READ: 1, PROT_WRITE: 2, PROT_EXEC: 4, PROT_NONE: 0, MAP_PRIVATE: 2, MAP_SHARED: 1, MAP_ANONYMOUS: 32, MAP_ANON: 32,
-  STDIN_FILENO: 0, STDOUT_FILENO: 1, STDERR_FILENO: 2, EXIT_SUCCESS: 0, EXIT_FAILURE: 1, ENOENT: 2, BUFSIZ: 8192,
+  STDIN_FILENO: 0, STDOUT_FILENO: 1, STDERR_FILENO: 2, EXIT_SUCCESS: 0, EXIT_FAILURE: 1, ENOENT: 2, EBADF: 9, BUFSIZ: 8192,
 }
 const ERRNO_TEXT = { 2: 'No such file or directory', 9: 'Bad file descriptor', 14: 'Bad address', 22: 'Invalid argument' }
 const ERRNO_NAME = { 2: 'ENOENT', 9: 'EBADF', 22: 'EINVAL' }
@@ -1469,7 +1470,7 @@ const DECLARED_IN = {
   'sys/wait.h': 'waitpid wait WEXITSTATUS WIFEXITED size_t pid_t',
   'sys/types.h': 'size_t ssize_t pid_t off_t',
   'sys/stat.h': 'off_t',
-  'errno.h': 'ENOENT errno',
+  'errno.h': 'ENOENT EBADF errno',
   'stddef.h': 'NULL size_t',
   'signal.h': 'size_t pid_t',
   'stdint.h': '',
@@ -1881,7 +1882,9 @@ function runC(sim, src) {
         case 'write': {
           const fd = num(args[0]), len = num(args[2])
           const src = bufArg(args[1], len, name)
-          return proc.writeFd(fd, src.b.subarray(src.off, src.off + len))
+          const wrote = proc.writeFd(fd, src.b.subarray(src.off, src.off + len))
+          if (wrote < 0) libc.errno = 9
+          return wrote
         }
         case 'read': {
           const fd = num(args[0]), len = num(args[2])
@@ -1974,8 +1977,8 @@ function runC(sim, src) {
         case 'WEXITSTATUS': return (num(args[0]) >> 8) & 255
         case 'WIFEXITED': return (num(args[0]) & 0x7f) === 0 ? 1 : 0
         case 'system': return doSystem(new TextDecoder().decode(strOf(args[0])))
-        case 'exit': libc.exit(intFrom(args[0], types[0], 'int') & 255)
-        case '_exit': case '_Exit': libc.exit(intFrom(args[0], types[0], 'int') & 255, false)
+        case 'exit': libc.exit(intFrom(args[0], types[0], 'int'))
+        case '_exit': case '_Exit': libc.exit(intFrom(args[0], types[0], 'int'), false)
         case 'abort': nm('abort() isn\'t modelled.')
         case 'sleep': nm('sleep() isn\'t modelled.')
       }
@@ -2091,7 +2094,7 @@ function runC(sim, src) {
     }
     try { run(ast); libc.exit(0) }
     catch (x) {
-      if (x instanceof Ret) libc.exit(x.v & 255)
+      if (x instanceof Ret) libc.exit(x.v)
       else throw x
     }
   }
@@ -2496,6 +2499,7 @@ function runPy(sim, src) {
         if (e.v === 'sys' && imported.has('sys')) return SYS
         if (e.v === 'subprocess' && imported.has('subprocess')) return SUBPROCESS
         if (['print', 'len', 'range', 'str', 'int', 'bytearray', 'open', 'repr'].includes(e.v)) return { t: 'builtin', name: e.v }
+        if (e.v === 'input') nm('input() reads standard input. Programs on this page get no keyboard input, so it sees end of input and raises EOFError; its calls aren\'t modelled.')
         throw new PyErr('NameError', `name '${e.v}' is not defined`)
       }
       case 'attr': {
@@ -3112,7 +3116,8 @@ self.onmessage = ({ data: { wasm } }) => {
       view().setUint32(pfd, fd, true)
       return 0
     },
-    proc_exit(code) { throw new Exit(code) },
+    // As on Linux, the exit status anyone sees is the low 8 bits of what the program passed.
+    proc_exit(code) { throw new Exit(code & 255) },
     clock_time_get(id, precision, p) {
       const ns = id === 0 ? BigInt(Date.now()) * 1000000n : BigInt(Math.round(performance.now() * 1e6))
       view().setBigUint64(p, ns, true); return 0
@@ -3173,6 +3178,8 @@ self.onmessage = async ({ data: { code } }) => {
   self.postMessage({ loaded: true })
   const send = (fd) => ({ write: (b) => { self.postMessage({ fd, data: b.slice() }); return b.length } })
   py.setStdout(send(1)); py.setStderr(send(2))
+  // No keyboard: standard input is at end of input, as in python3 main.py </dev/null.
+  py.setStdin({ stdin: () => null })
   const dir = '/home/pyodide'
   py.FS.writeFile(dir + '/notes.txt', ${JSON.stringify(NOTES)})
   py.FS.writeFile(dir + '/main.py', code)

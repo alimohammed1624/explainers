@@ -439,7 +439,7 @@ main:focus{outline:none}
     </div>
     <p class="try"><b>Try it:</b> in C, replace the whole <code>if (parse_id(text, &amp;id) != 0) { ... }</code> block with just <code>parse_id(text, &amp;id);</code>. clang compiles it without a warning, and <code>"abc"</code> is looked up with whatever value <code>id</code> happened to hold. In Haskell, replace the whole <code>case findUser uid of</code> block with <code>Right (findUser uid)</code>. GHC rejects it: a <code>Maybe String</code> is not a <code>String</code>.</p>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: every pointer might be <code>NULL</code> and every return code might be ignored. The comments are the only place that says which.</li>
+      <li><span class="lang l-c">C</span>: every pointer might be <code>NULL</code> and every return code might be ignored. The comments are the only place that says which. On this page, reading or writing through <code>NULL</code> doesn't crash, because WebAssembly has no protection at address 0. On Linux the same program ends with "Segmentation fault" and exit status 139.</li>
       <li><span class="lang l-hs">Haskell</span>: there is no null. Values that can be missing have a different type, and <code>case</code> makes you handle both outcomes. Inside <code>do</code>, <code>uid &lt;- parseId text</code> stops at the first <code>Left</code>, which replaces the C pattern of checking a return code and returning early.</li>
     </ul>
   </section>
@@ -786,7 +786,7 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  <p>Both compilers run for real in your browser, the first time you press Run. C is compiled by clang 22.1.6 built for WebAssembly by the <a href="https://yowasp.org/">YoWASP</a> project, loaded from jsDelivr. It compiles for the <code>wasm32-wasi</code> target with wasi-libc instead of Linux and glibc. Programs run in a Web Worker using <a href="https://github.com/bjorn3/browser_wasi_shim">browser_wasi_shim</a>. Because of the target, <code>long</code> and pointers are 32 bits, and reading through a <code>NULL</code> pointer returns 0 instead of crashing. A program that crashes stops with a note under the editor instead of the shell's "Segmentation fault".</p>
+  <p>Both compilers run for real in your browser, the first time you press Run. C is compiled by clang 22.1.6 built for WebAssembly by the <a href="https://yowasp.org/">YoWASP</a> project, loaded from jsDelivr. It compiles for the <code>wasm32-wasi</code> target with wasi-libc instead of Linux and glibc. Programs run in a Web Worker using <a href="https://github.com/bjorn3/browser_wasi_shim">browser_wasi_shim</a>. Because of the target, <code>long</code> and pointers are 32 bits. WebAssembly has no protection at address 0, so reads and writes through a <code>NULL</code> pointer don't crash here, while on Linux they end with "Segmentation fault" and exit status 139. A program that does crash stops with a note under the editor instead of the shell's "Segmentation fault".</p>
   <p>Haskell is compiled by GHC 9.14.0.20251031, a pre-release of GHC 9.14.1. It is built for WebAssembly by the GHC WebAssembly team and loaded from <a href="https://haskell-wasm.github.io/ghc-in-browser/">haskell-wasm.github.io/ghc-in-browser</a>, with its WASI layer from esm.sh. That site always serves its latest build and offers no versioned copies, so the page can’t pin one; if the build changes in a way the page can’t load, Run says so. Like <code>runghc</code>, it compiles to bytecode and interprets it. The output was compared with what <code>runghc -Wall Main.hs</code> prints with GHC 9.14.1. An uncaught exception is reported by this GHC build as an internal error, so the page shows the message <code>runghc</code> prints for it instead, which has the same text.</p>
   <p>Programs get no keyboard input: reading standard input sees end of input. A program is stopped after 10&nbsp;s or 100,000 characters of output. A download that makes no progress for 60&nbsp;s is given up.</p>
 </div></footer>
@@ -806,14 +806,14 @@ onmessage = async ({ data }) => {
     const { commands } = await clangP
     const diag = []
     const sink = (b) => { if (b) diag.push(b.slice()) }
-    let files = null, ok = true
+    let files = null, ok = true, status = 0
     try {
       files = await commands.clang(['-Wall', 'main.c', '-o', 'main'], { 'main.c': data.code }, { stdout: sink, stderr: sink })
     } catch (e) {
-      if (e && typeof e.code === 'number' && e.files) ok = false
+      if (e && typeof e.code === 'number' && e.files) { ok = false; status = e.code }
       else throw e
     }
-    postMessage({ t: 'compiled', ok, diag, wasm: ok ? files.main : null })
+    postMessage({ t: 'compiled', ok, status, diag, wasm: ok ? files.main : null })
   } catch (e) {
     postMessage({ t: 'fail', msg: String((e && e.message) || e) })
   }
@@ -927,17 +927,25 @@ async function boot() {
 // The file is compiled as /tmp/Main.hs; runghc in the current directory calls it Main.hs.
 const fix = (s) => s.split('/tmp/Main.hs').join('Main.hs')
 const PANIC = "panic! (the 'impossible' happened)"
-let dec, errLine, held, loadFailed
+// After a failed compile the playground ends its error output with this line; runghc doesn't
+// print it. A program can write the same text, so the line waits (pending) until the run ends.
+const LOAD_FAILED = 'user error (load returned Failed)'
+// The header GHC gives a compile error.
+const COMPILE_ERROR = /^(?:\/tmp\/Main\.hs:[\d:(),-]+|<no location info>): error:/
+let dec, errLine, held, loadFailed, pending, sawError, sawOut
 function resetOut() {
   dec = { 1: new TextDecoder(), 2: new TextDecoder() }
-  errLine = ''; held = null; loadFailed = false
+  errLine = ''; held = null; loadFailed = false; pending = false; sawError = false; sawOut = false
 }
+// More output followed the waiting line, so the program wrote it: print it.
+function keep() { if (pending) { pending = false; emit(2, LOAD_FAILED + '\n') } }
 // Sent as soon as it is written: the program may never return (an endless loop).
 function emit(fd, text) { if (text) postMessage({ t: 'out', fd, text }) }
 function onOut(fd, bytes) {
   if (!active) return
   const text = dec[fd].decode(bytes, { stream: true })
   if (fd === 1) {
+    if (text) { keep(); sawOut = true }
     // keep the terminal's order: unfinished error text comes before what's printed next
     if (errLine) { emit(2, fix(errLine)); errLine = '' }
     emit(1, text); return
@@ -947,16 +955,21 @@ function onOut(fd, bytes) {
   errLine = lines.pop()
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
+    keep()
     // GHC's report of an uncaught exception, held back and rewritten when the run ends
     if (line === PANIC) { held = lines.slice(i).join('\n') + '\n' + errLine; errLine = ''; return }
-    // the playground's own message after a failed compile; runghc doesn't print it
-    if (line === 'user error (load returned Failed)') { loadFailed = true; continue }
+    if (line === LOAD_FAILED) { pending = true; continue }
+    if (!sawOut && COMPILE_ERROR.test(line)) sawError = true
     emit(2, fix(line) + '\n')
   }
 }
 // runghc reports every uncaught exception as an ErrorCall, followed by the exception's text.
 const PANIC_RE = /^panic! \(the 'impossible' happened\)\n {2}GHC version [^\n]*:\n\t([\s\S]*)\n\nPlease report this as a GHC bug: {2}https:\/\/www\.haskell\.org\/ghc\/reportabug\n\n$/
-function finish() {
+function finish(status) {
+  // The waiting line is the playground's own only if it ended a run that failed with status 1,
+  // after a compile error and with nothing on standard output. Otherwise the program wrote it.
+  if (pending && status === 1 && sawError && !sawOut && !errLine) { pending = false; loadFailed = true }
+  keep()
   if (errLine) { emit(2, fix(errLine)); errLine = '' }
   let crashed = false
   if (held !== null) {
@@ -989,7 +1002,7 @@ onmessage = async ({ data }) => {
     else if (msg !== 'ExitSuccess') { active = false; finish(); postMessage({ t: 'fail', msg }); return }
   }
   active = false
-  const crashed = finish()
+  const crashed = finish(status)
   postMessage({ t: 'exit', code: status, crashed, loadFailed })
 }
 </script>
@@ -1182,7 +1195,7 @@ async function runC(code, ui, run) {
   const res = await compileC(code, ui, run)
   const diag = decodeAll(res.diag)
   if (diag) term.push(2, diag)
-  if (!res.ok) return
+  if (!res.ok) { term.drain(); ui.note(`clang exited with status ${res.status}, so ./main didn’t run.`); return }
   await run.race(new Promise((resolve, reject) => {
     const w = new Worker(workerURL('c-run-worker'), { type: 'module' })
     let timer = 0, over = false
@@ -1259,7 +1272,9 @@ function runHaskellJob(code, ui, run) {
       }
       if (data.t === 'exit') {
         settle(); term.drain()
-        if (data.code !== 0) term.line(`[exit status ${data.code}]`, 'ln-info')
+        // A failed compile is the page's news, so it goes in the status line, not the transcript.
+        if (data.loadFailed) ui.note(`ghc exited with status ${data.code}, so the program didn’t run.`)
+        else if (data.code !== 0) term.line(`[exit status ${data.code}]`, 'ln-info')
         resolve(); return
       }
       kill()

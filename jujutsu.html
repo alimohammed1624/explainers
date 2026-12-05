@@ -1066,6 +1066,45 @@ const byName = (x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' }) || (x
 
 // ---------- paths and patterns
 const GLOB = /[*?[]/
+// Git's wildmatch uses ASCII for the POSIX character classes in bracket expressions.
+const posixClasses = {
+  alnum: 'A-Za-z0-9', alpha: 'A-Za-z', blank: ' \\t', cntrl: '\\x00-\\x1f\\x7f',
+  digit: '0-9', graph: '\\x21-\\x7e', lower: 'a-z', print: '\\x20-\\x7e',
+  punct: '\\x21-\\x2f\\x3a-\\x40\\x5b-\\x60\\x7b-\\x7e', space: ' \\t\\n\\r',
+  upper: 'A-Z', xdigit: 'A-Fa-f0-9',
+}
+function globBracket(pattern, start) {
+  let i = start + 1
+  const negated = pattern[i] === '!' || pattern[i] === '^'
+  if (negated) i++
+  const first = i
+  let body = '', previous = '', valid = true
+  // Encode literals so that escaped ']', '-' and backslash stay literal inside the regexp.
+  const literal = (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0')
+  while (i < pattern.length) {
+    let ch = pattern[i++]
+    if (ch === ']' && i > first + 1) return { re: valid ? '[' + (negated ? '^' : '') + body + ']' : '(?!)', end: i - 1 }
+    if (ch === '-' && previous && i < pattern.length && pattern[i] !== ']') {
+      let end = pattern[i++]
+      if (end === '\\' && i < pattern.length) end = pattern[i++]
+      if (previous <= end) body += '-' + literal(end)
+      previous = ''
+      continue
+    }
+    if (ch === '[' && pattern[i] === ':') {
+      const end = pattern.indexOf(':]', i + 1)
+      if (end < 0) return null
+      const name = pattern.slice(i + 1, end)
+      if (Object.hasOwn(posixClasses, name)) body += posixClasses[name]
+      else valid = false
+      i = end + 2; previous = ''
+      continue
+    }
+    if (ch === '\\' && i < pattern.length) ch = pattern[i++]
+    body += literal(ch); previous = ch
+  }
+  return null
+}
 // Shell-style pattern -> RegExp. cross: whether * and ? may match '/'. ** always may.
 function globRe(p, cross) {
   let re = '^'
@@ -1077,9 +1116,9 @@ function globRe(p, cross) {
     } else if (ch === '\\' && i + 1 < p.length) { i++; re += p[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') }
     else if (ch === '?') re += cross ? '.' : '[^/]'
     else if (ch === '[') {
-      const j = p.indexOf(']', i + 2)
-      if (j < 0) re += '\\['
-      else { let cls = p.slice(i + 1, j); if (cls[0] === '!') cls = '^' + cls.slice(1); re += '[' + cls.replace(/\\/g, '\\\\') + ']'; i = j }
+      const bracket = globBracket(p, i)
+      if (!bracket) re += '\\['
+      else { re += (cross ? '' : '(?!/)') + bracket.re; i = bracket.end }
     } else re += ch.replace(/[.+^${}()|\\\]]/g, '\\$&')
   }
   return new RegExp(re + '$')
@@ -1453,7 +1492,7 @@ class Git {
 
   run(args, env, o) {
     const [sub, ...rest] = args
-    const known = { status: 1, add: 1, commit: 1, log: 1, reflog: 1, reset: 1, switch: 1, checkout: 1, branch: 1, rebase: 1, diff: 1, restore: 1, rm: 1, stash: 1 }
+    const known = { status: 1, add: 1, commit: 1, merge: this.unmerged.size, log: 1, reflog: 1, reset: 1, switch: 1, checkout: 1, branch: 1, rebase: 1, diff: 1, restore: 1, rm: 1, stash: 1 }
     if (!sub) { o.note(`Playground: git needs a command here. Supported: ${GIT_SUPPORTED}.`); return }
     if (sub.startsWith('-')) { o.note(`Playground: options before the git command, like ${sub}, aren't simulated. Supported: ${GIT_SUPPORTED}.`); return }
     if (!known[sub]) {
@@ -1673,6 +1712,24 @@ class Git {
       o.hint('hint: Use -f if you really want to add them.\nhint: Disable this message with "git config set advice.addIgnoredFile false"')
     }
   }
+  refuseUnmerged(o, action) {
+    if (action === 'Committing') for (const p of [...this.unmerged].sort()) o.out(`U\t${p}`)
+    o.err(`error: ${action} is not possible because you have unmerged files.`)
+    o.hint("hint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.")
+    o.err('fatal: Exiting because of an unresolved conflict.')
+  }
+  // Only reached with an unmerged index. Git refuses before choosing a merge strategy.
+  cmd_merge(rest, env, o) {
+    const a = parseArgs(o, rest, {
+      values: { '-m': 'msg', '--message': 'msg' },
+      bools: { '--ff': 'ff', '--no-ff': 'noFf', '--ff-only': 'ffOnly', '--squash': 'squash', '--commit': 'commit', '--no-commit': 'noCommit', '--no-edit': 'noEdit', '--abort': 'abort', '--continue': 'cont' },
+    }, 'git merge')
+    if (a.abort || a.cont) {
+      if (rest.length !== 1) { o.note('Playground: git merge --abort and --continue take no other arguments here.'); return }
+      o.err(a.abort ? 'fatal: There is no merge to abort (MERGE_HEAD missing).' : 'fatal: There is no merge in progress (MERGE_HEAD missing).'); return
+    }
+    this.refuseUnmerged(o, 'Merging')
+  }
   cmd_commit(rest, env, o) {
     const a = parseArgs(o, rest, { values: { '-m': 'msg', '--message': 'msg', '--fixup': 'fixup' }, bools: { '-a': 'all', '--all': 'all', '-am': 'am', '--amend': 'amend', '--no-edit': 'noEdit', '-o': 'only', '--only': 'only', '-i': 'include', '--include': 'include' }, multi: ['msg'] }, 'git commit')
     if (a.am) { a.all = true; if (!a._.length) { o.err("error: switch `m' requires a value"); return } (a.msg ||= []).unshift(a._.shift()) }
@@ -1699,6 +1756,10 @@ class Git {
     } else if (a.only || a.include) throw new GitFatal('fatal: No paths with --include/--only does not make sense.')
     if (a.fixup !== undefined && /^(amend|reword):/.test(a.fixup)) { o.note(`Playground: --fixup=${a.fixup.split(':')[0]}: isn't simulated. Plain --fixup=COMMIT is.`); return }
     if (a.fixup !== undefined && a.msg) { o.note('Playground: --fixup together with -m isn\'t simulated.'); return }
+    if (this.unmerged.size) {
+      if (a.all) { o.note("Playground: committing all tracked files during a conflict isn't simulated. Resolve the conflicts with git add and continue the rebase."); return }
+      return this.refuseUnmerged(o, 'Committing')
+    }
     if (a.amend) return this.amend(o, a, env)
     if (a.noEdit && !a.msg) { o.note('Playground: git commit --no-edit without --amend opens your editor. Add -m "message" instead.'); return }
     let msg = a.msg ? a.msg.join('\n\n') : undefined
@@ -1707,7 +1768,7 @@ class Git {
       if (!t) { o.err(`fatal: could not lookup commit '${a.fixup}'`); return }
       msg = `fixup! ${this.c(t).subj}`
     }
-    if (msg === undefined && !this.unmerged.size) {
+    if (msg === undefined) {
       const idx = pathTree ? { ...pathTree } : a.all ? { ...this.index, ...Object.fromEntries(Object.keys(this.index).map((p) => [p, this.files[p]])) } : this.index
       for (const p of Object.keys(idx)) if (idx[p] === undefined) delete idx[p]
       if (same(idx, this.tree(this.headId))) { this.statusFor(o, pathTree); return }
@@ -1716,11 +1777,6 @@ class Git {
       // an editor that leaves the file alone gives git an empty message, so it gives up
       if (runEditor(o, gitEditor(env))) { o.err('Aborting commit due to empty commit message.'); return }
       o.note('Playground: git commit without -m opens your editor. Add -m "message" instead, or put GIT_EDITOR=true in front to see what happens when the editor changes nothing.'); return
-    }
-    if (this.unmerged.size) {
-      for (const p of [...this.unmerged].sort()) o.out(`U\t${p}`)
-      o.err("error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.")
-      return
     }
     // Work out what would be committed without changing the staging area yet: git leaves
     // it alone when the commit is refused.
@@ -1753,15 +1809,10 @@ class Git {
     if (!this.headId) { o.err('fatal: You have nothing to amend.'); return }
     const old = this.c(this.headId)
     let msg = a.msg ? a.msg.join('\n\n') : a.noEdit ? old.msg : undefined
-    // git refuses unmerged files before it starts the editor; an editor that changes nothing keeps the old message
-    if (msg === undefined && !this.unmerged.size) {
+    // An editor that changes nothing keeps the old message.
+    if (msg === undefined) {
       if (!runEditor(o, gitEditor(env))) { o.note('Playground: git commit --amend opens your editor with the old message. Add -m "message", or --no-edit to keep it.'); return }
       msg = old.msg
-    }
-    if (this.unmerged.size) {
-      for (const p of [...this.unmerged].sort()) o.out(`U\t${p}`)
-      o.err("error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.")
-      return
     }
     const idx = { ...this.index }
     if (a.all) for (const p of Object.keys(idx)) { if (p in this.files) idx[p] = this.files[p]; else delete idx[p] }
@@ -1997,6 +2048,7 @@ class Git {
     const arg = a._[0] ?? 'HEAD'
     const t = this.rev(arg)
     if (!t) this.ambiguous(o, arg)
+    if (a.soft && this.unmerged.size) { o.err('fatal: Cannot do a soft reset in the middle of a merge.'); return }
     const oldIndex = this.index
     this.setHead(t)
     this.logRef(t, `reset: moving to ${arg}`)
@@ -2087,6 +2139,11 @@ class Git {
       ? { values: { '-b': 'create' }, bools: { '--detach': 'detach' } }
       : { values: { '-c': 'create', '--create': 'create' }, bools: { '-d': 'detach', '--detach': 'detach' } }, usage)
     const from = this.head.ref ?? this.head.id
+    const cannotSwitch = 'fatal: cannot switch branch while rebasing\nConsider "git rebase --quit" or "git worktree add".'
+    const refuseCheckout = () => {
+      for (const p of [...this.unmerged].sort()) o.out(`${p}: needs merge`)
+      o.err('error: you need to resolve your current index first')
+    }
     if (a.create !== undefined) {
       if (a.dd || a._.length > 1) { o.note(`Playground: ${usage} ${isCheckout ? '-b' : '-c'} here takes a new branch name and at most one starting point.`); return }
       const start = a._[0] ? this.rev(a._[0]) : this.headId
@@ -2094,6 +2151,8 @@ class Git {
       if (a.detach) { o.err("fatal: '--detach' cannot be used with '-b/-B/--orphan'"); return }
       if (this.branches[a.create]) { o.err(`fatal: a branch named '${a.create}' already exists`); return }
       if (!this.okBranchName(o, a.create)) return
+      if (this.rebase && !isCheckout) { o.err(cannotSwitch); return }
+      if (this.rebase && this.unmerged.size && a._.length) return refuseCheckout()
       if (this.rebase) { o.note('Playground: creating a branch in the middle of a rebase isn\'t simulated. Finish the rebase first.'); return }
       const moved = start !== this.headId, oldHead = this.head
       if (moved && !this.checkoutTo(o, start)) return
@@ -2138,9 +2197,9 @@ class Git {
       name = prev
     }
     // switching while a rebase is in progress
-    if (this.rebase && (this.branches[name] || this.rev(name))) {
-      if (!isCheckout) { o.err('fatal: cannot switch branch while rebasing\nConsider "git rebase --quit" or "git worktree add".'); return }
-      if (this.unmerged.size) { for (const p of [...this.unmerged].sort()) o.err(`${p}: needs merge`); o.err('error: you need to resolve your current index first'); return }
+    if (this.rebase && (this.branches[name] || ((isCheckout || a.detach) && this.rev(name)))) {
+      if (!isCheckout) { o.err(cannotSwitch); return }
+      if (this.unmerged.size) return refuseCheckout()
       o.note('Playground: switching branches in the middle of a rebase isn\'t simulated. Finish it with git rebase --continue, --skip or --abort first.'); return
     }
     if (this.branches[name] && !a.detach) {
@@ -2157,7 +2216,10 @@ class Git {
     }
     const target = this.rev(name)
     if (target) {
-      if (!isCheckout && !a.detach) { o.err(`fatal: a branch is expected, got commit '${name}'\nhint: If you want to detach HEAD at the commit, try again with the --detach option.`); return }
+      if (!isCheckout && !a.detach) {
+        const targetName = name === 'HEAD' || name === '@' ? `'${this.head.ref ? 'refs/heads/' + this.head.ref : 'HEAD'}'` : `commit '${name}'`
+        o.err(`fatal: a branch is expected, got ${targetName}\nhint: If you want to detach HEAD at the commit, try again with the --detach option.`); return
+      }
       if (!this.checkoutTo(o, target)) return
       const oldHead = this.head, oldId = this.headId
       this.head = { id: target }
@@ -2810,6 +2872,7 @@ class Jj {
   // everything between them), ::y (y and its ancestors), x:: (x and its descendants),
   // x..y (ancestors of y that aren't ancestors of x), ..y and x... Returns a Set of ids.
   revset(o, s) {
+    if (s === 'all()') return new Set([...this.view.visible, ROOT])
     const m = /^(.*?)(::|\.\.)(.*)$/.exec(s)
     if (!m) { const id = this.rev(o, s, { empty: true }); return new Set(id == null ? [] : [id]) }
     const [, x, op, y] = m
@@ -2825,12 +2888,12 @@ class Jj {
     return new Set([...upTo].filter((id) => !notIn.has(id)))
   }
   rev(o, s, { what = 'rev', empty = false } = {}) {
-    if (/[()|&:~,!]/.test(s.replace(/^root\(\)/, ''))) {
-      o.note(`Playground: the revset \`${s}\` isn't supported here. This playground understands @, root(), change IDs, commit IDs, bookmark names, and - (parent) or + (child) suffixes like @--. jj log -r and jj show also take ranges like ::@, @-:: and @--::@.`)
+    if (/[()|&:~,!]/.test(s.replace(/^(?:root|trunk)\(\)/, ''))) {
+      o.note(`Playground: the revset \`${s}\` isn't supported here. This playground understands @, root(), trunk(), change IDs, commit IDs, bookmark names, and - (parent) or + (child) suffixes like @--. jj log -r and jj show also take all() and ranges like ::@, @-:: and @--::@.`)
       throw new Stop()
     }
     // a quoted name ("main" or 'main') is the same symbol as the bare name
-    const m = /^(root\(\)|"[^"\\]*"|'[^']*'|.*?)([-+]*)$/.exec(s)
+    const m = /^((?:root|trunk)\(\)|"[^"\\]*"|'[^']*'|.*?)([-+]*)$/.exec(s)
     let base = m[1]
     if (/^(["']).*\1$/.test(base)) base = base.slice(1, -1)
     let ids
@@ -2844,7 +2907,8 @@ class Jj {
       throw new Stop()
     }
     else if (base === '@') ids = [this.view.wc]
-    else if (base === 'root()') ids = [ROOT]
+    // With no origin or upstream remote bookmarks, jj's default trunk() is root().
+    else if (base === 'root()' || base === 'trunk()') ids = [ROOT]
     else if (base in this.view.bookmarks) ids = [this.view.bookmarks[base]]
     else if (/^[k-z]+$/.test(base)) {
       ids = [...this.view.visible, ROOT].filter((id) => this.c(id).change.startsWith(base))
@@ -3062,16 +3126,16 @@ class Jj {
     const limit = a.n === undefined ? Infinity : Number(a.n)
     const { nodes, order } = this.logModel()
     let lines
-    if (a.r === undefined) {
+    const picked = a.r === undefined ? null : new Set(a.r.flatMap((r) => [...this.revset(o, r)]))
+    if (!picked || order.every((id) => picked.has(id))) {
       if (a.noGraph) lines = order.slice(0, limit).flatMap((id) => [nodes.get(id).text, ...(nodes.get(id).text2 != null ? [nodes.get(id).text2] : [])])
       else {
         lines = []
         let count = 0
         // each commit starts with a line holding its symbol; keep the first N
-        for (const l of this.logLines()) { if (/^[│ ]*[@○◆×]/.test(l) && ++count > limit) break; lines.push(l) }
+        for (const l of renderGraph(nodes, order, 'jj')) { if (/^[│ ]*[@○◆×]/.test(l) && ++count > limit) break; lines.push(l) }
       }
     } else {
-      const picked = new Set(a.r.flatMap((r) => [...this.revset(o, r)]))
       const chosen = order.filter((id) => picked.has(id))
       // A set on several branches, like x:: (x and its descendants), is drawn as a graph
       // when no commits between the chosen ones are left out. A parent outside the set

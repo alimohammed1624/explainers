@@ -934,7 +934,7 @@ main:focus{outline:none}
 
 <footer><div class="wrap prose">
   <p>Lean code is sent to <a href="https://godbolt.org">Compiler Explorer</a> when you press Run, and nothing else is sent. It's checked by Lean 4.29.1 (compiler ID <code>lean_4_29_1</code>), which runs <code>lean</code> on the file. Compiler Explorer can't run Lean programs, so <code>main</code> only runs through <code>#eval main</code>. Only Lean's own library is there, not Mathlib. Results of <code>#eval</code>, <code>#check</code> and <code>trace_state</code> are plain lines, and errors and warnings start with a position. Lean prints them in file order with nothing between them, so the lines after an error are part of it until the next <code>#eval</code> result; a gap in the file isn't shown. Compiler Explorer names the file <code>&lt;source&gt;</code>; this page shows it as <code>Main.lean</code>. Line numbers match the editor; columns count from 0, as Lean prints them. Compiler Explorer may return a saved result if the same code ran recently. If the service can't be reached, is busy or is rate-limiting, the page says so and shows no output.</p>
-  <p>Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; if it hasn't arrived after 60 seconds, the page stops waiting and says so. It runs in a Web Worker and is stopped after 10 seconds. The Python output was checked against CPython; the mypy message in section 2 is from mypy, which doesn't run on this page.</p>
+  <p>Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; if it hasn't arrived after 60 seconds, the page stops waiting and says so. It runs in a Web Worker and is stopped after 10 seconds. Programs get no keyboard input: reading standard input sees end of input. The Python output was checked against CPython; the mypy message in section 2 is from mypy, which doesn't run on this page.</p>
 </div></footer>
 
 <script type="module">
@@ -1116,46 +1116,81 @@ async function checkLean(source, stop) {
 const LEAN_MSG = /^<source>:(\d+):(\d+): (error|warning|info)(\([^)]*\))?:(.*)$/
 // Compiler Explorer tags each message it recognises with a severity: 3 error, 2 warning, 1 info.
 const CE_SEVERITY = { 3: 'error', 2: 'warning', 1: 'info' }
-// The code with comments and strings blanked out, so a "sorry" inside them doesn't count.
-const leanCodeOnly = (src) => src.replace(/--[^\n]*|\/-[\s\S]*?(?:-\/|$(?![\s\S]))|"(?:\\.|[^"\\])*"?/g, ' ')
-const SORRY_WORD = /(?<![\w'.])(sorry|admit)(?![\w'!?])/
-// `axiom name : type` declares something Lean takes as true without proof.
-const AXIOM_DECL = /(?<![\w'.])axiom\s+([^\s:({\[⦃]+)/g
-// native_decide (or decide +native) makes Lean add an axiom of its own, named like
-// thm._native.native_decide.ax_1_1, saying the compiled check came out true.
-const NATIVE = /(?<![\w'.])(native_decide|decide\s*\+native)(?![\w'!?])/
-// Lean's three standard axioms.
-const STD_AXIOMS = new Set(['propext', 'Classical.choice', 'Quot.sound'])
+// Keep qualified names together, so an option like warn.sorry isn't a use of sorry.
+const LEAN_IDENT = /(?:[\p{L}_][\p{L}\p{M}\p{N}_'!?]*|«[^»]*»)/u.source
+const LEAN_QUALIFIED = String.raw`${LEAN_IDENT}(?:\.${LEAN_IDENT})*`
+const LEAN_NAME = new RegExp('^' + LEAN_QUALIFIED + '$', 'u')
+const PROOF_HOLE = /^(?:sorry|admit|(?:_root_\.)?(?:sorryAx|«sorryAx»))$/
+function leanTokens(source) {
+  const token = new RegExp([
+    /--[^\r\n]*|\/-/.source,
+    /r(#*)"|[fsm]!"|"(?:\\[\s\S]|[^"\\])*"?/.source,
+    /'(?:\\(?:x[\da-fA-F]{2}|u[\da-fA-F]{4}|.)|[^'\\])'/.source,
+    String.raw`\x60?${LEAN_QUALIFIED}|\S`,
+  ].join('|'), 'gu')
+  const block = /\/-|-\//g
+  const stringPart = /(?:\\[\s\S]|[^"\\{])*(["{]|\\?$)/y
+  const tokens = [], braces = []
+  for (let match; (match = token.exec(source));) {
+    const word = match[0]
+    if (word === '/-') {
+      block.lastIndex = token.lastIndex
+      let depth = 1, next
+      while (depth && (next = block.exec(source))) depth += next[0] === '/-' ? 1 : -1
+      token.lastIndex = depth ? source.length : block.lastIndex
+      continue
+    }
+    if (word.startsWith('--')) continue
+    if (match[1] !== undefined) {
+      const end = '"' + match[1]
+      const at = source.indexOf(end, token.lastIndex)
+      token.lastIndex = at < 0 ? source.length : at + end.length
+      tokens.push('""')
+      continue
+    }
+    // In s!"text {expr}", only expr is Lean code.
+    const term = braces.length - 1
+    if (term >= 0 && word === '{') braces[term]++
+    const closesTerm = term >= 0 && word === '}' && --braces[term] === 0
+    if (closesTerm || /^[fsm]!"$/.test(word)) {
+      if (closesTerm) braces.pop()
+      stringPart.lastIndex = token.lastIndex
+      const part = stringPart.exec(source)
+      token.lastIndex = stringPart.lastIndex
+      if (part[1] === '{') braces.push(1)
+      tokens.push('""')
+    } else if (word.startsWith('"') || word.startsWith("'")) tokens.push('""')
+    else tokens.push(word)
+  }
+  return tokens
+}
 // Turns the response into output lines, and the editor lines to mark.
 // The verdict comes from Lean's exit status: Lean exits with 1 when it reports an error,
 // and with 0 otherwise. Text that only looks like an error (a program can print
 // "<source>:1:0: error: ..." with IO.eprintln) doesn't change it.
-function leanTranscript(r, source) {
+function leanTranscript(r, source = '') {
   const L = [], marks = new Map()
   const accepted = r.code === 0 && !r.timedOut
-  let errors = 0, warnings = 0, sorries = 0, panics = 0, lookalikes = 0, sorryAx = false
-  const printed = new Set()
+  let errors = 0, warnings = 0, sorries = 0, panics = 0, lookalikes = 0
   L.push({ k: 'step', html: `Check <span>lean Main.lean (${esc(LEAN.name)})</span>` })
-  const items = [...(r.stdout || []), ...(r.stderr || [])]
+  const stdout = r.stdout || []
+  const items = [...stdout, ...(r.stderr || [])]
   const lines = items.map((x) => (x.text ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f]|\x1b\[[0-9;]*[A-Za-z]/g, ''))
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i]
-    if (/\bsorryAx\b/.test(t)) sorryAx = true
-    // #print axioms: "'u' depends on axioms: [propext, sorryAx]", wrapped onto more lines when long
-    const ax = /depends on axioms: \[(.*)$/.exec(t)
-    if (ax) {
-      let list = ax[1]
-      for (let j = i + 1; !list.includes(']') && j < lines.length && j < i + 50; j++) list += ' ' + lines[j]
-      for (const n of list.split(']')[0].split(',').map((x) => x.trim()).filter(Boolean)) printed.add(n)
-    }
     const m = LEAN_MSG.exec(t)
-    const sev = m && (CE_SEVERITY[items[i].tag?.severity] || m[3])
+    const sev = m && CE_SEVERITY[items[i].tag?.severity]
     // Lean exited with 0, so it reported no error: an "error" line is the program's own output.
-    if (m && sev === 'error' && accepted) lookalikes++
-    else if (m) {
+    if (m?.[3] === 'error' && accepted) lookalikes++
+    else if (sev) {
       const line = +m[1]
       if (sev === 'error') errors++
-      if (sev === 'warning') { warnings++; if (/uses [`']sorry[`']/.test(m[5])) sorries++ }
+      // Compiler Explorer can tag lines printed by #eval on stdout. Use those tags
+      // to display the transcript, and use stderr and source for the proof verdict.
+      if (sev === 'warning' && (!accepted || i >= stdout.length)) {
+        warnings++
+        if (/uses [`']sorry[`']/.test(m[5])) sorries++
+      }
       if (sev !== 'info' && marks.get(line) !== 'error') marks.set(line, sev)
       L.push({ k: 'msg', html: `<button type="button" class="loc" data-line="${line}" aria-label="Main.lean:${line}:${esc(m[2])}, go to line ${line}">Main.lean:${line}:${esc(m[2])}</button>: <span class="sev-${sev}">${sev}${esc(m[4] || '')}:</span>${esc(m[5])}` })
       continue
@@ -1184,24 +1219,18 @@ function leanTranscript(r, source) {
     else L.push({ k: 'bad', html: `Lean stopped${code}.` })
   } else {
     const w = warnings ? `, with ${plural(warnings, 'warning')}` : ''
-    // Accepted is not the same as proved: sorry (or admit) fills a gap without a proof,
-    // and its warning can be switched off with set_option warn.sorry false.
+    const tokens = leanTokens(source)
+    // The warning can be switched off with set_option warn.sorry false.
+    const hole = tokens.find((word) => PROOF_HOLE.test(word))
     const why = []
     if (sorries) why.push(`${plural(sorries, 'declaration')} ${sorries === 1 ? 'uses' : 'use'} <code>sorry</code>`)
-    else {
-      const word = SORRY_WORD.exec(leanCodeOnly(source || ''))
-      if (word) why.push(`the code uses <code>${word[1]}</code>`)
-    }
-    if (sorryAx) why.push('the output lists <code>sorryAx</code>, so something here depends on an unfinished proof')
-    // Axioms: the ones the file declares, and any others #print axioms lists beyond the standard three.
-    const declared = [...new Set([...leanCodeOnly(source || '').matchAll(AXIOM_DECL)].map((x) => x[1]))]
-    const native = NATIVE.exec(leanCodeOnly(source || ''))
-    const extra = [...printed].filter((n) => n !== 'sorryAx' && !STD_AXIOMS.has(n) && !declared.some((d) => n === d || n.endsWith('.' + d)) && !(native && n.includes('._native.')))
+    else if (hole) why.push(`the code uses <code>${esc(hole)}</code>`)
+    const declared = [...new Set(tokens.flatMap((word, i) => word === 'axiom' && LEAN_NAME.test(tokens[i + 1] ?? '') ? [tokens[i + 1]] : []))]
+    const native = tokens.find((word, i) => word === 'native_decide' || (word === 'decide' && tokens[i + 1] === '+' && tokens[i + 2] === 'native'))
     const names = (xs) => xs.map((x) => `<code>${esc(x)}</code>`).join(', ')
     const ax = []
     if (declared.length) ax.push(`the file declares ${declared.length === 1 ? 'the axiom' : `${declared.length} axioms:`} ${names(declared)}`)
-    if (native) ax.push(`the code uses <code>${esc(native[1])}</code>, for which Lean adds an axiom saying the compiled check came out true`)
-    if (extra.length) ax.push(`<code>#print axioms</code> lists ${names(extra)}, beyond Lean’s standard three (<code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>)`)
+    if (native) ax.push(`the code uses <code>${native === 'decide' ? 'decide +native' : native}</code>, for which Lean adds an axiom saying the compiled check came out true`)
     const axNote = ax.length ? ` It also rests on axioms, which Lean takes as true without proof: ${ax.join(', and ')}. A false axiom, such as <code>axiom magic : False</code>, lets you prove anything.` : ''
     if (why.length) L.push({ k: 'warn', html: `Lean accepted the file${w}, but the proof isn’t complete: ${why.join(', and ')}. A proof that uses <code>sorry</code> is unfinished, and so is anything that relies on it.${axNote}` })
     else if (ax.length) L.push({ k: 'warn', html: `Lean accepted the file${w}: everything in it type-checked, but only under axioms it takes as true without proof. ${ax.join(', and ').replace(/^./, (c) => c.toUpperCase())}. A false axiom, such as <code>axiom magic : False</code>, lets you prove anything, even <code>0 = 1</code>.` })
@@ -1232,6 +1261,7 @@ self.onmessage = async ({ data: { code } }) => {
     if (!py) {
       const { loadPyodide } = await import(${JSON.stringify(PYODIDE + 'pyodide.mjs')})
       py = await loadPyodide({ indexURL: ${JSON.stringify(PYODIDE)} })
+      py.setStdin({ stdin: () => null })
     }
   } catch (e) { self.postMessage({ loadError: String((e && e.message) || e) }); return }
   self.postMessage({ loaded: true })

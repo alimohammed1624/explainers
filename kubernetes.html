@@ -762,6 +762,7 @@ const IMAGE_ENV = (img) => ({
 })
 const pad2 = (n) => String(n).padStart(2, '0')
 const BASE_DATE = Date.UTC(2026, 11, 3, 10, 0, 0)
+const kubeTimestamp = (t) => new Date(BASE_DATE + Math.floor(t) * 1000).toISOString().replace('.000Z', 'Z')
 function nginxLogs(t, image) {
   const d = new Date(BASE_DATE + Math.floor(t) * 1000)
   const ts = `${d.getUTCFullYear()}/${pad2(d.getUTCMonth() + 1)}/${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`
@@ -1545,10 +1546,35 @@ class Cluster {
     this.created = -600
     this.objs = { Pod: new Map(), Deployment: new Map(), ReplicaSet: new Map(), Service: new Map(), ConfigMap: new Map(), Secret: new Map() }
     this.nextIp = 5
-    this.uid = 0
+    this.version = 0
+    this.builtins = {
+      Service: { ...this.newIdentity(this.created), name: 'kubernetes', builtin: true, labels: { component: 'apiserver', provider: 'kubernetes' } },
+      ConfigMap: { ...this.newIdentity(this.created), name: 'kube-root-ca.crt', builtin: true, data: { 'ca.crt': '' }, labels: {} },
+    }
     this.images = new Set()   // images the node has already pulled
   }
   get t() { return this.w.t }
+  newIdentity(created = this.t) {
+    // getRandomValues also works when the page is served over plain HTTP.
+    const bytes = crypto.getRandomValues(new Uint8Array(16))
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    const uid = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+    return { uid, created, resourceVersion: String(++this.version) }
+  }
+  changed(obj) { obj.resourceVersion = String(++this.version) }
+  // The controllers report changes to the number of live or ready Pods in their status.
+  podCountsChanged(p) {
+    const rs = this.objs.ReplicaSet.get(p.owner)
+    if (!rs) return
+    this.changed(rs)
+    const d = this.objs.Deployment.get(rs.owner)
+    if (d) this.changed(d)
+  }
+  setReplicas(rs, count) {
+    if (rs.replicas !== count) { rs.replicas = count; this.changed(rs) }
+  }
   rand5() { let s = ''; for (let i = 0; i < 5; i++) s += K8S_ALPHA[Math.floor(this.w.rand() * K8S_ALPHA.length)]; return s }
   templateHash(tpl) {
     const n = String(fnv32a(JSON.stringify(tpl)))
@@ -1558,7 +1584,13 @@ class Cluster {
   tick() {
     for (const d of [...this.objs.Deployment.values()]) this.syncDeployment(d)
     for (const rs of [...this.objs.ReplicaSet.values()]) this.syncReplicaSet(rs)
-    for (const p of [...this.objs.Pod.values()]) this.kubelet(p)
+    for (const p of this.objs.Pod.values()) {
+      const { state, reason, restarts } = p.ct
+      const ip = p.ip, ready = this.podReady(p)
+      this.kubelet(p)
+      if (state !== p.ct.state || reason !== p.ct.reason || restarts !== p.ct.restarts || ip !== p.ip) this.changed(p)
+      if (ready !== this.podReady(p)) this.podCountsChanged(p)
+    }
   }
   rsOf(d) { return [...this.objs.ReplicaSet.values()].filter((r) => r.owner === d.name) }
   podsOf(rs) { return [...this.objs.Pod.values()].filter((p) => p.owner === rs.name) }
@@ -1570,27 +1602,27 @@ class Cluster {
     const maxRev = Math.max(0, ...all.map((r) => r.revision))
     let nrs = all.find((r) => r.hash === hash)
     if (!nrs) {
-      nrs = { kind: 'ReplicaSet', name: `${d.name}-${hash}`, owner: d.name, hash, template: clone(tpl), replicas: 0, revision: maxRev + 1, created: this.t, selector: { ...d.spec.selector.matchLabels, 'pod-template-hash': hash } }
+      nrs = { kind: 'ReplicaSet', name: `${d.name}-${hash}`, owner: d.name, hash, template: clone(tpl), replicas: 0, revision: maxRev + 1, ...this.newIdentity(), selector: { ...d.spec.selector.matchLabels, 'pod-template-hash': hash } }
       this.objs.ReplicaSet.set(nrs.name, nrs)
-    } else if (nrs.revision !== maxRev) nrs.revision = maxRev + 1
+    } else if (nrs.revision !== maxRev) { nrs.revision = maxRev + 1; this.changed(nrs) }
     const old = all.filter((r) => r !== nrs)
     const want = d.spec.replicas ?? 1
     const strat = d.spec.strategy?.type || 'RollingUpdate'
     if (strat === 'Recreate') {
-      for (const r of old) r.replicas = 0
+      for (const r of old) this.setReplicas(r, 0)
       if (old.some((r) => this.podsOf(r).length)) return
-      nrs.replicas = want
+      this.setReplicas(nrs, want)
       return
     }
     const resolve = (v, up) => (typeof v === 'string' ? (up ? Math.ceil : Math.floor)(want * parseInt(v, 10) / 100) : v)
     let surge = resolve(d.spec.strategy?.rollingUpdate?.maxSurge ?? '25%', true)
     let unavail = resolve(d.spec.strategy?.rollingUpdate?.maxUnavailable ?? '25%', false)
     if (surge === 0 && unavail === 0) unavail = 1
-    if (!old.some((r) => r.replicas > 0)) { nrs.replicas = want; return }
+    if (!old.some((r) => r.replicas > 0)) { this.setReplicas(nrs, want); return }
     // scale the new ReplicaSet up within maxSurge
     const total = all.reduce((s, r) => s + r.replicas, 0)
-    if (nrs.replicas < want) nrs.replicas += Math.max(0, Math.min(want + surge - total, want - nrs.replicas))
-    if (nrs.replicas > want) nrs.replicas = want
+    if (nrs.replicas < want) this.setReplicas(nrs, nrs.replicas + Math.max(0, Math.min(want + surge - total, want - nrs.replicas)))
+    if (nrs.replicas > want) this.setReplicas(nrs, want)
     // scale old ReplicaSets down while keeping enough Pods available
     const readyOf = (r) => this.podsOf(r).filter((p) => this.podReady(p)).length
     const existing = all.reduce((s, r) => s + this.podsOf(r).filter((p) => !p.deleting).length, 0)
@@ -1601,13 +1633,13 @@ class Cluster {
     for (const r of old.sort((a, b) => a.created - b.created)) {
       if (canDown <= 0) break
       const unhealthy = r.replicas - readyOf(r)
-      if (unhealthy > 0) { const k = Math.min(unhealthy, canDown); r.replicas -= k; canDown -= k }
+      if (unhealthy > 0) { const k = Math.min(unhealthy, canDown); this.setReplicas(r, r.replicas - k); canDown -= k }
     }
     const availableAll = all.reduce((s, r) => s + readyOf(r), 0)
     let down = Math.min(availableAll - minAvail, old.reduce((s, r) => s + r.replicas, 0))
     for (const r of old.sort((a, b) => a.created - b.created)) {
       if (down <= 0) break
-      const k = Math.min(r.replicas, down); r.replicas -= k; down -= k
+      const k = Math.min(r.replicas, down); this.setReplicas(r, r.replicas - k); down -= k
     }
   }
   syncReplicaSet(rs) {
@@ -1623,13 +1655,16 @@ class Cluster {
     }
   }
   createPod(name, spec, labels, owner) {
-    const p = { kind: 'Pod', name, spec: clone(spec), labels: labels || {}, owner, created: this.t, ip: null, deleting: null, uid: ++this.uid,
+    const p = { kind: 'Pod', name, spec: clone(spec), labels: labels || {}, owner, ...this.newIdentity(), ip: null, deleting: null,
       pullPolicies: spec.containers.map((x) => x.imagePullPolicy || defaultPullPolicy(x.image)),
       ct: { state: 'creating', reason: 'ContainerCreating', restarts: 0, started: null, lastFinished: null, crashes: 0, image: spec.containers[0].image } }
     this.objs.Pod.set(name, p)
+    this.podCountsChanged(p)
     return p
   }
-  deletePod(p) { if (!p.deleting) p.deleting = { at: this.t } }
+  deletePod(p) {
+    if (!p.deleting) { p.deleting = { at: this.t }; this.changed(p); this.podCountsChanged(p) }
+  }
   envProblem(p) {
     for (const c of p.spec.containers) for (const e of c.env || []) {
       const vf = e.valueFrom
@@ -1697,6 +1732,7 @@ class Cluster {
     const ranFor = this.t - ct.started
     ct.crashes = ranFor >= 600 ? 1 : ct.crashes + 1
     ct.state = 'terminated'; ct.reason = 'Error'; ct.lastFinished = this.t
+    this.changed(p); this.podCountsChanged(p)
     const pol = p.spec.restartPolicy || 'Always'
     ct.restartAt = pol === 'Never' ? null : this.t + (ct.crashes === 1 ? 1 : Math.min(10 * 2 ** (ct.crashes - 2), 300))
     return true
@@ -2464,10 +2500,14 @@ function oneTarget(p, o, sub, allowed) {
 }
 // ---------- kubectl get
 function objectJson(c, kind, obj) {
-  const meta = { name: obj.name, namespace: 'default', ...(obj.labels && Object.keys(obj.labels).length ? { labels: obj.labels } : {}) }
+  const meta = {
+    name: obj.name, namespace: 'default', uid: obj.uid, resourceVersion: obj.resourceVersion,
+    creationTimestamp: kubeTimestamp(obj.created),
+    ...(obj.labels && Object.keys(obj.labels).length ? { labels: obj.labels } : {}),
+  }
   if (kind === 'Pod') return { apiVersion: 'v1', kind, metadata: meta, spec: obj.spec, status: { phase: c.podStatus(obj) === 'Running' ? 'Running' : 'Pending', podIP: obj.ip ?? undefined } }
   if (kind === 'Deployment') { const s = c.depStatus(obj); return { apiVersion: 'apps/v1', kind, metadata: meta, spec: { ...obj.spec, replicas: obj.spec.replicas ?? 1 }, status: { replicas: s.replicas, updatedReplicas: s.updated, readyReplicas: s.ready || undefined, availableReplicas: s.available || undefined } } }
-  if (kind === 'ReplicaSet') return { apiVersion: 'apps/v1', kind, metadata: { name: obj.name, namespace: 'default' }, spec: { replicas: obj.replicas } }
+  if (kind === 'ReplicaSet') return { apiVersion: 'apps/v1', kind, metadata: meta, spec: { replicas: obj.replicas } }
   if (kind === 'Service') return { apiVersion: 'v1', kind, metadata: meta, spec: { ...obj.spec, clusterIP: obj.clusterIP } }
   if (kind === 'ConfigMap') return { apiVersion: 'v1', kind, metadata: meta, data: obj.data }
   if (kind === 'Secret') return { apiVersion: 'v1', kind, metadata: meta, type: obj.type || 'Opaque', data: obj.data }
@@ -2577,8 +2617,8 @@ function printRows(c, kind, rows, objs, p, o, outFmt) {
 function listOf(c, kind) {
   const by = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
   if (kind === 'EndpointSlice') return [{ name: 'kubernetes', labels: {} }, ...[...c.objs.Service.values()].map((s) => ({ name: s.sliceName, svc: s, labels: { 'kubernetes.io/service-name': s.name } }))].sort(by)
-  if (kind === 'Service') return [{ name: 'kubernetes', builtin: true, labels: { component: 'apiserver', provider: 'kubernetes' } }, ...c.objs.Service.values()].sort(by)
-  if (kind === 'ConfigMap') return [{ name: 'kube-root-ca.crt', builtin: true, data: { 'ca.crt': '' }, labels: {} }, ...c.objs.ConfigMap.values()].sort(by)
+  if (kind === 'Service') return [c.builtins.Service, ...c.objs.Service.values()].sort(by)
+  if (kind === 'ConfigMap') return [c.builtins.ConfigMap, ...c.objs.ConfigMap.values()].sort(by)
   return [...c.objs[kind].values()].sort(by)
 }
 function tableFor(c, kind, wide, selOk) {
@@ -2707,7 +2747,10 @@ function kApply(c, p, o, w) {
     const live = c.objs[it.kind].get(it.name)
     const cfg = clone(it.doc)
     if (!live) { for (const wn of it.warns) o.warn(`Warning: ${wn}`); createObject(c, it.kind, it.name, cfg); o.out(`${kindRef(it.kind)}/${it.name} created`); continue }
+    const ready = it.kind === 'Pod' && c.podReady(live)
     const how = updateObject(c, it.kind, live, cfg)
+    if (how === 'configured') c.changed(live)
+    if (it.kind === 'Pod' && ready !== c.podReady(live)) c.podCountsChanged(live)
     if (how !== 'unchanged') for (const wn of it.warns) o.warn(`Warning: ${wn}`)
     o.out(`${kindRef(it.kind)}/${it.name} ${how}`)
   }
@@ -2742,12 +2785,13 @@ function specOf(kind, doc) {
   return { spec: clone(doc.spec) }
 }
 function createObject(c, kind, name, doc) {
-  const base = { kind, name, labels: clone(doc.metadata?.labels) || {}, annotations: clone(doc.metadata?.annotations) || {}, created: c.t, applied: doc, uid: ++c.uid }
+  const annotations = clone(doc.metadata?.annotations) || {}
   if (kind === 'Pod') {
     const p = c.createPod(name, doc.spec, doc.metadata?.labels || {}, null)
-    p.applied = doc; p.annotations = base.annotations
+    p.applied = doc; p.annotations = annotations
     return
   }
+  const base = { kind, name, labels: clone(doc.metadata?.labels) || {}, annotations, ...c.newIdentity(), applied: doc }
   if (kind === 'Deployment') { const d = { ...base, spec: clone(doc.spec) }; d.spec.replicas ??= 1; d.spec.template.metadata ??= {}; c.objs.Deployment.set(name, d); c.syncDeployment(d); return }
   if (kind === 'Service') {
     const s = { ...base, spec: clone(doc.spec), clusterIP: `10.96.${Math.floor(c.w.rand() * 254) + 1}.${Math.floor(c.w.rand() * 254) + 1}`, sliceName: `${name}-${c.rand5()}` }
@@ -2919,7 +2963,7 @@ function kScale(c, p, o) {
   if (!/^-?\d+$/.test(v)) kErr(o, `error: invalid argument "${v}" for "--replicas" flag: strconv.ParseInt: parsing "${v}": invalid syntax\nSee 'kubectl scale --help' for usage.`)
   if (Number(v) < 0) kErr(o, 'error: The --replicas=COUNT flag is required, and COUNT must be greater than or equal to 0')
   const d = getDeployment(c, p, o, 'scale')
-  d.spec.replicas = Number(v)
+  if (d.spec.replicas !== Number(v)) { d.spec.replicas = Number(v); c.changed(d) }
   o.out(`deployment.apps/${d.name} scaled`)
 }
 function kSetImage(c, p, o) {
@@ -2940,7 +2984,7 @@ function kSetImage(c, p, o) {
   const tpl = clone(d.spec.template)
   for (const [targets, img] of updates) for (const t of targets) t.image = img
   // kubectl prints nothing when the image is already set
-  if (!deepEq(tpl, d.spec.template)) o.out(`deployment.apps/${d.name} image updated`)
+  if (!deepEq(tpl, d.spec.template)) { c.changed(d); o.out(`deployment.apps/${d.name} image updated`) }
 }
 function parseDur(v) {
   const m = /^(\d+)(s|m|h)?$/.exec(v) || /^(\d+)m(\d+)s$/.exec(v)
@@ -3004,14 +3048,15 @@ function kRolloutUndo(c, p, o) {
   const target = want ? rss.find((r) => r.revision === want) : rss.find((r) => r.hash !== curHash && r.revision < Math.max(...rss.map((x) => x.revision))) || rss[1]
   if (!target) kErr(o, `error: unable to find specified revision ${want} in history`)
   if (target.hash === curHash) throw new Note('That revision is already the current one, and the playground doesn\'t model kubectl\'s message for that.')
-  d.spec.template = clone(target.template)
+  d.spec.template = clone(target.template); c.changed(d)
   o.out(`deployment.apps/${d.name} rolled back`)
 }
 function kRolloutRestart(c, p, o) {
   onlyFlags(p.flags, [], 'kubectl rollout restart')
   const d = getDeployment(c, p, o, 'rollout restart')
   d.spec.template.metadata ??= {}
-  d.spec.template.metadata.annotations = { ...d.spec.template.metadata.annotations, 'kubectl.kubernetes.io/restartedAt': new Date(BASE_DATE + Math.floor(c.t) * 1000).toISOString().replace('.000Z', 'Z') }
+  d.spec.template.metadata.annotations = { ...d.spec.template.metadata.annotations, 'kubectl.kubernetes.io/restartedAt': kubeTimestamp(c.t) }
+  c.changed(d)
   o.out(`deployment.apps/${d.name} restarted`)
 }
 // ---------- kubectl logs / exec
@@ -3282,8 +3327,11 @@ function buildPanel(c) {
   const svcs = [...k.objs.Service.values()]
   if (!deps.length && !pods.length && !svcs.length && !k.objs.ConfigMap.size && !k.objs.Secret.size) { p.append(el('p', '', 'Nothing in the cluster yet.')); return }
   for (const d of deps) {
-    const s = k.depStatus(d)
-    p.append(el('p', 'facts-line', `Deployment <b>${esc(d.name)}</b> wants ${plural(s.want, 'Pod')} of ${esc(d.spec.template.spec.containers.map((x) => x.image).join(', '))}: ${s.ready} ready.`))
+    const image = d.spec.template.spec.containers[0].image
+    const ready = k.rsOf(d).flatMap((rs) => k.podsOf(rs)).filter((pod) => k.podReady(pod))
+    const onImage = ready.filter((pod) => pod.ct.image === image).length
+    const detail = onImage < ready.length ? ` (${onImage} on ${esc(image)})` : ''
+    p.append(el('p', 'facts-line', `Deployment <b>${esc(d.name)}</b> wants ${plural(d.spec.replicas ?? 1, 'Pod')} of ${esc(image)}: ${ready.length} ready${detail}.`))
   }
   if (pods.length) {
     const st = (x) => { const t = k.podStatus(x); return { t, cls: t === 'Running' ? 'st-ok' : t === 'Terminating' ? 'st-gone' : /Error|BackOff|ErrImage/.test(t) ? 'st-bad' : 'st-wait' } }

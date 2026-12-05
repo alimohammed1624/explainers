@@ -1162,6 +1162,8 @@ self.onmessage = ({ data: { wasm } }) => {
   // wasi-libc then line-buffers standard output, as on a terminal.
   const TTY_RIGHTS = (1n << 1n) | (1n << 6n)  // fd_read | fd_write
   const EBADF = 8, ESPIPE = 70
+  const closed = new Set()  // of 0, 1 and 2, the ones the program has closed
+  const isOpen = (fd) => fd >= 0 && fd <= 2 && !closed.has(fd)
   const wasi = {
     args_sizes_get(pc, ps) {
       const v = view()
@@ -1180,7 +1182,7 @@ self.onmessage = ({ data: { wasm } }) => {
     environ_sizes_get(pc, ps) { const v = view(); v.setUint32(pc, 0, true); v.setUint32(ps, 0, true); return 0 },
     environ_get() { return 0 },
     fd_write(fd, iovs, n, pnw) {
-      if (fd !== 1 && fd !== 2) return EBADF
+      if ((fd !== 1 && fd !== 2) || closed.has(fd)) return EBADF
       const v = view(), parts = []
       let total = 0
       for (let i = 0; i < n; i++) {
@@ -1198,11 +1200,12 @@ self.onmessage = ({ data: { wasm } }) => {
       v.setUint32(pnw, total, true)
       return 0
     },
-    fd_read(fd, iovs, n, pnr) { if (fd !== 0) return EBADF; view().setUint32(pnr, 0, true); return 0 },
-    fd_close(fd) { return fd <= 2 ? 0 : EBADF },
-    fd_seek(fd) { return fd <= 2 ? ESPIPE : EBADF },
+    fd_read(fd, iovs, n, pnr) { if (fd !== 0 || closed.has(fd)) return EBADF; view().setUint32(pnr, 0, true); return 0 },
+    // Once the program closes 0, 1 or 2, that descriptor is gone: nothing here can open it again.
+    fd_close(fd) { if (!isOpen(fd)) return EBADF; closed.add(fd); return 0 },
+    fd_seek(fd) { return isOpen(fd) ? ESPIPE : EBADF },
     fd_fdstat_get(fd, p) {
-      if (fd > 2) return EBADF
+      if (!isOpen(fd)) return EBADF
       const v = view()
       v.setUint8(p, 2)  // character device
       v.setUint16(p + 2, 0, true)

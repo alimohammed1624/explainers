@@ -554,7 +554,7 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  <p>Python runs for real in your browser through Pyodide 0.27.2, and the Alchemy stacks run on the real Effect 4.2.0 library from esm.sh, loaded the first time you use them. TypeScript types are removed with sucrase 3.35.1 before code runs. JavaScript, Python and Alchemy code runs in background workers, and the page stops a program that is still running after 10 s. The Cloudflare account, its API, Terraform and the Alchemy CLI are simulations that run in this page.</p>
+  <p>Python runs for real in your browser through Pyodide 0.27.2, and the Alchemy stacks run on the real Effect 4.2.0 library from esm.sh, loaded the first time you use them. TypeScript types are removed with sucrase 3.35.1 before code runs. JavaScript, Python and Alchemy code runs in background workers, and the page stops a program that is still running after 10 s. Programs get no keyboard input: reading standard input sees end of input. The Cloudflare account, its API, Terraform and the Alchemy CLI are simulations that run in this page.</p>
   <p>Terraform output follows Terraform 1.17 with the cloudflare/cloudflare 5.29 provider, as it looks in an 80-column terminal. When a Worker changes, the real plan also lists values the provider recomputes, such as <code>etag</code>; those are left out here. Alchemy output follows the plain log format of alchemy 2.0.0-beta.87, without its credential messages. Anything the playground doesn’t model prints a note starting with "Playground:" and changes nothing. When a file has several syntax mistakes, real Terraform sometimes lists extra follow-on errors that this page leaves out. Alchemy keeps a separate state in each state store, so switching between <code>Cloudflare.state()</code> and <code>State.localState()</code> starts from an empty state, as it does for real. Check the real docs before copying code into a project.</p>
 </div></footer>
 
@@ -1139,6 +1139,12 @@ function pyWorkerMain() {
   const loading = (async () => {
     const { loadPyodide } = await bounded(import(PYODIDE + 'pyodide.mjs'), PY_THING, PY_HOST)
     py = await bounded(loadPyodide({ indexURL: PYODIDE }), PY_THING, PY_HOST)
+    // No keyboard: input() sees end of input, as with python3 main.py </dev/null.
+    py.setStdin({ stdin: () => {
+      // input() has written its prompt but no newline; show it before the read fails, as a terminal does.
+      for (const fd of [1, 2]) { const s = py.FS.getStream(fd); s?.stream_ops?.fsync?.(s) }
+      return null
+    } })
     py.registerJsModule('_playground', { cloud_request: (m, u, b, h) => apiCall(m, u, b ?? null, JSON.parse(h || '{}')) })
   })()
   loading.then(() => post({ t: 'loaded' }), (e) => post({ t: 'loadfail', text: e.message }))

@@ -549,7 +549,7 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide on cdn.jsdelivr.net. Nothing is fetched from esm.sh until you point at or focus a lesson’s code; then Effect and the page’s JavaScript helpers start loading in the background. Pyodide is fetched the first time you run Python. TypeScript types are removed with sucrase before code runs, so they aren’t checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. Each program gets 10 seconds from when it starts; after that the page stops it, where real node, tsx and python would keep going. Stop ends a run sooner. JavaScript, Effect and Python programs run in background workers, so a program that never ends can’t freeze the page. After Stop or the time limit, the next Python run starts Python again, which takes a few seconds. When the top-level code awaits something that nothing is left to finish, node exits with code 13 and prints a warning, and so does this page. Each pane shows the first 2,000 lines a program prints. Errors from inside Effect show its own frames through esm.sh’s source maps, as tsx does with Effect’s; frames from Node’s internals may differ.
+  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide on cdn.jsdelivr.net. Nothing is fetched from esm.sh until you point at or focus a lesson’s code; then Effect and the page’s JavaScript helpers start loading in the background. Pyodide is fetched the first time you run Python. TypeScript types are removed with sucrase before code runs, so they aren’t checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. Each program gets 10 seconds from when it starts; after that the page stops it, where real node, tsx and python would keep going. Stop ends a run sooner. JavaScript, Effect and Python programs run in background workers, so a program that never ends can’t freeze the page. After Stop or the time limit, the next Python run starts Python again, which takes a few seconds. When the top-level code awaits something that nothing is left to finish, node exits with code 13 and prints a warning, and so does this page. Each pane shows the first 2,000 lines a program prints. Programs get no keyboard input: reading standard input sees end of input. Errors from inside Effect show its own frames through esm.sh’s source maps, as tsx does with Effect’s; frames from Node’s internals may differ.
 </div></footer>
 
 <script type="module" id="runtime">
@@ -2297,6 +2297,12 @@ function pyWorkerMain() {
   const ready = loading((async () => {
     const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs')
     const py = await loadPyodide({ indexURL: PYODIDE })
+    // No keyboard: input() sees end of input, as with python3 main.py </dev/null.
+    py.setStdin({ stdin: () => {
+      // input() has written its prompt but no newline; show it before the read fails, as a terminal does.
+      for (const fd of [1, 2]) { const s = py.FS.getStream(fd); s?.stream_ops?.fsync?.(s) }
+      return null
+    } })
     py.registerJsModule('_playground', {
       server_fetch: (url, signal) => new Promise((resolve, reject) => {
         const id = ++lastCall

@@ -1212,7 +1212,7 @@ end algorithm; *)</pre>
 </main>
 
 <footer><div class="wrap prose">
-  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run. It runs in a Web Worker and is stopped after 10 seconds. Standard output and standard error appear together, as in a terminal; <code>unittest</code> prints its report on standard error. The TLA+ columns run the JavaScript model checker described <a href="#checker">above</a>, in a Web Worker, on this page.</p>
+  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run. It runs in a Web Worker and is stopped after 10 seconds. Programs get no keyboard input: reading standard input sees end of input. Standard output and standard error appear together, as in a terminal; <code>unittest</code> prints its report on standard error. The TLA+ columns run the JavaScript model checker described <a href="#checker">above</a>, in a Web Worker, on this page.</p>
   <p><strong>Real TLC.</strong> To run these specs yourself, install Java 11 or later and download <code>tla2tools.jar</code> from the <a href="https://github.com/tlaplus/tlaplus/releases">tlaplus releases</a>, save the two files of a column as <code>Bank.tla</code> and <code>Bank.cfg</code>, and run <code>java -jar tla2tools.jar Bank.tla</code>. The TLA+ Toolbox and the TLA+ extension for VS Code do the same from an editor.</p>
 </div></footer>
 
@@ -3830,6 +3830,8 @@ self.onmessage = async ({ data: { code, file } }) => {
     if (!py) {
       const { loadPyodide } = await import(${JSON.stringify(PYODIDE + 'pyodide.mjs')})
       py = await loadPyodide({ indexURL: ${JSON.stringify(PYODIDE)} })
+      // No keyboard: input() sees end of input, as with python3 main.py </dev/null.
+      py.setStdin({ stdin: () => null })
       py.runPython(\`
 import sys, traceback, types
 def _run_main(src, path):
