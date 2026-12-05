@@ -9,15 +9,16 @@
 <meta name="description" content="Kubernetes compared with plain Docker and Docker Compose, with the same tasks done in all three and files and commands you can edit and run in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
+  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#656d7a; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --docker:#1d63ed; --compose:#b45309; --k8s:#6d28d9;
   --on-ink:#fff; --ink-hover:#30394c; --panel:#fbfcfd; --strip-none:#e7eaf0;
-  --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
-  --hl-com:#6e7781; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-flag:#116329; --hl-key:#0550ae; --hl-lit:#953800;
+  --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:#0b5cad;
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-flag:#116329; --hl-key:#0550ae; --hl-lit:#953800;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -27,7 +28,7 @@
     --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
     --docker:#5d95f7; --compose:#e8913f; --k8s:#a98bfa;
     --on-ink:#0f1218; --ink-hover:#c3cad6; --panel:#131720; --strip-none:#2a313d;
-    --code-ink:#d6dce6; --sel:rgba(106,168,236,.32); --focus-ring:rgba(106,168,236,.5);
+    --code-ink:#d6dce6; --sel:rgba(106,168,236,.32); --focus-ring:#6aa8ec;
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-flag:#7ee787; --hl-key:#79c0ff; --hl-lit:#ffa657;
   }
 }
@@ -93,7 +94,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c)}
 .col-head .name{font-weight:600}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
 .col-head .run:hover{border-color:var(--faint)}
 .slot{border-top:1px solid var(--rule);display:flex;flex-direction:column;min-width:0}
 .slot-label{font:13px/1.4 var(--sans);color:var(--muted);padding:8px 16px 0}
@@ -107,6 +108,9 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
 .editor textarea::selection{background:var(--sel);color:transparent}
 .editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+@media (forced-colors: active){
+  .editor:focus-within,button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
+}
 .slot.files .slot-label,.slot.cmds .slot-label{background:var(--code)}
 .t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-flag{color:var(--hl-flag)} .t-key{color:var(--hl-key)} .t-lit{color:var(--hl-lit)}
 .out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:640px;overflow:auto}
@@ -120,6 +124,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)}
 .ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
 .ln-event{color:var(--ink);font:500 13.5px/1.6 var(--sans);margin-top:10px;border-top:1px dashed var(--rule);padding-top:8px}
+.ln-time{color:var(--muted);font:500 13.5px/1.6 var(--sans)}
+.status{border-top:1px solid var(--rule);padding:6px 16px;font:italic 13.5px/1.5 var(--sans);color:var(--muted)}
+.status:empty{border-top:0;padding:0}
+kbd{font:500 .8em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:.05em .35em;background:var(--code)}
 .panel{border-top:1px solid var(--rule);padding:10px 16px 14px;background:var(--panel);font-size:14px}
 .panel h3{font:600 13px/1.4 var(--sans);color:var(--muted);margin:0 0 6px}
 .panel p{margin:4px 0;color:var(--muted)}
@@ -182,9 +190,15 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .ed-inner{width:100%}
   .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
 }
+@media (forced-colors: active){.editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}}
+@media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
+.skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
+main:focus{outline:none}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
   <p class="crumb"><a href="./">All explainers</a></p>
@@ -198,7 +212,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     <figcaption>Docker and Compose start containers when you ask them to. Kubernetes stores what you asked for as the desired state. Its controllers keep comparing that with what is actually running and fix any difference, for as long as the cluster runs.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents"><ol start="0">
+  <nav class="toc" aria-label="Contents"><ol>
     <li><a href="#l0">Run one web server</a></li>
     <li><a href="#l1">Keep it running</a></li>
     <li><a href="#l2">Run several copies</a></li>
@@ -209,15 +223,15 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   </ol></nav>
 </div></header>
 
-<main>
+<main id="main" tabindex="-1">
 <section class="part"><div class="wrap">
   <div class="prose">
     <p>Each column is its own simulated machine. The Docker and Compose columns are a computer with Docker and Docker Compose. The Kubernetes column is a practice cluster with one node, like one made with <code>kind</code>. The <code>nginx:1.30</code> and <code>nginx:1.31</code> images are already downloaded everywhere.</p>
-    <p>Press <em>Run all three</em>, or edit the files and commands first. Every run starts from an empty machine, and lines starting with <code>#</code> are comments. Each line takes about a second of simulated time, and <code>sleep 5</code> waits five more. The bottom row shows what is running when the script ends. If a line uses something the playground can't simulate, it says so and stops there.</p>
+    <p>Press <em>Run all three</em>, or edit the files and commands first. Every run starts from an empty machine, and lines starting with <code>#</code> are comments. Each line takes about a second of simulated time, and <code>sleep 5</code> waits five more. The bottom row shows what is running when the script ends. If a line uses something the playground can't simulate, it says so in the status line under the commands and stops there. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in.</p>
   </div>
 
   <section class="lesson" id="l0">
-    <h2>0. Run one web server</h2>
+    <h2>1. Run one web server</h2>
     <div class="prose"><p>Start the nginx web server, version 1.30, and check that it's running. Docker runs it as a container. Kubernetes runs containers inside a <em>Pod</em>, its smallest unit.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -263,12 +277,12 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
     <ul class="takeaways">
       <li><span class="lang l-docker">Docker</span>: one command starts one container. <code>-p 8080:80</code> makes it reachable on port 8080 of the machine.</li>
       <li><span class="lang l-compose">Compose</span>: the same settings live in <code>compose.yaml</code>, and <code>docker compose up -d</code> makes the machine match the file.</li>
-      <li><span class="lang l-k8s">Kubernetes</span>: <code>kubectl apply</code> sends the Pod's description to the cluster. The cluster stores it, picks a node (a machine) for it, and that node starts the container, which is why the Pod shows <em>ContainerCreating</em> for a moment. The Pod gets its own IP address inside the cluster. To reach it from outside you'd add a Service (lesson 2) or use <code>kubectl port-forward</code>.</li>
+      <li><span class="lang l-k8s">Kubernetes</span>: <code>kubectl apply</code> sends the Pod's description to the cluster. The cluster stores it, picks a node (a machine) for it, and that node starts the container, which is why the Pod shows <em>ContainerCreating</em> for a moment. The Pod gets its own IP address inside the cluster. To reach it from outside you'd add a Service (lesson 3) or use <code>kubectl port-forward</code>.</li>
     </ul>
   </section>
 
   <section class="lesson" id="l1" data-actions>
-    <h2>1. Keep it running</h2>
+    <h2>2. Keep it running</h2>
     <div class="prose"><p>Here the app should stay up. Run all three, then use the buttons above the columns to make the app crash, or to delete its container or Pod, and see what each tool does about it. The buttons act on all three columns at once.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -328,7 +342,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   </section>
 
   <section class="lesson" id="l2">
-    <h2>2. Run several copies</h2>
+    <h2>3. Run several copies</h2>
     <div class="prose"><p>Run three copies of the web server and spread requests across them.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -407,7 +421,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   </section>
 
   <section class="lesson" id="l3" data-strip>
-    <h2>3. Ship a new version</h2>
+    <h2>4. Ship a new version</h2>
     <div class="prose"><p>Replace nginx 1.30 with 1.31, then try a version that doesn't exist. The strip under each column has one square per simulated second, showing whether something was there to answer requests.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -493,7 +507,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   </section>
 
   <section class="lesson" id="l4">
-    <h2>4. Settings and secrets</h2>
+    <h2>5. Settings and secrets</h2>
     <div class="prose"><p>Give the app a setting and a password without building them into the image.</p></div>
     <div class="cmp">
       <div class="col" data-col="docker">
@@ -599,7 +613,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 <section class="part" id="summary"><div class="wrap">
   <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: Docker, Compose and Kubernetes compared"><table class="sum">
-    <tr><th></th><th><span class="lang l-docker">Docker</span></th><th><span class="lang l-compose">Compose</span></th><th><span class="lang l-k8s">Kubernetes</span></th></tr>
+    <tr><td></td><th><span class="lang l-docker">Docker</span></th><th><span class="lang l-compose">Compose</span></th><th><span class="lang l-k8s">Kubernetes</span></th></tr>
     <tr><td>What you write</td><td>Commands with flags</td><td><code>compose.yaml</code></td><td>YAML objects: Deployments, Services, ConfigMaps…</td></tr>
     <tr><td>Machines</td><td>One</td><td>One</td><td>A cluster of nodes</td></tr>
     <tr><td>A crashed process</td><td>Restart policy</td><td>Restart policy</td><td>Restarted by the node, waiting longer each time</td></tr>
@@ -729,6 +743,14 @@ function classifyImage(ref) {
   return { status: 'missing', why: 'tag', repo: path, familiar, canonical }
 }
 const imageKey = (ref) => { const c = classifyImage(ref); return c.status === 'ok' ? c.key : null }
+// the API server's default imagePullPolicy: Always for the latest tag (or no tag), else IfNotPresent
+function defaultPullPolicy(ref) {
+  const r = String(ref ?? '')
+  if (r.includes('@')) return 'IfNotPresent'
+  const last = r.slice(r.lastIndexOf('/') + 1)
+  const tag = last.includes(':') ? last.slice(last.lastIndexOf(':') + 1) : 'latest'
+  return tag === 'latest' ? 'Always' : 'IfNotPresent'
+}
 // what a pull of a missing image reports
 const pullError = (c) => (c.why === 'repo'
   ? `pull access denied for ${c.repo}, repository does not exist or may require 'docker login'`
@@ -740,6 +762,7 @@ const IMAGE_ENV = (img) => ({
 })
 const pad2 = (n) => String(n).padStart(2, '0')
 const BASE_DATE = Date.UTC(2026, 11, 3, 10, 0, 0)
+const kubeTimestamp = (t) => new Date(BASE_DATE + Math.floor(t) * 1000).toISOString().replace('.000Z', 'Z')
 function nginxLogs(t, image) {
   const d = new Date(BASE_DATE + Math.floor(t) * 1000)
   const ts = `${d.getUTCFullYear()}/${pad2(d.getUTCMonth() + 1)}/${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`
@@ -1523,9 +1546,35 @@ class Cluster {
     this.created = -600
     this.objs = { Pod: new Map(), Deployment: new Map(), ReplicaSet: new Map(), Service: new Map(), ConfigMap: new Map(), Secret: new Map() }
     this.nextIp = 5
-    this.uid = 0
+    this.version = 0
+    this.builtins = {
+      Service: { ...this.newIdentity(this.created), name: 'kubernetes', builtin: true, labels: { component: 'apiserver', provider: 'kubernetes' } },
+      ConfigMap: { ...this.newIdentity(this.created), name: 'kube-root-ca.crt', builtin: true, data: { 'ca.crt': '' }, labels: {} },
+    }
+    this.images = new Set()   // images the node has already pulled
   }
   get t() { return this.w.t }
+  newIdentity(created = this.t) {
+    // getRandomValues also works when the page is served over plain HTTP.
+    const bytes = crypto.getRandomValues(new Uint8Array(16))
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    const uid = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+    return { uid, created, resourceVersion: String(++this.version) }
+  }
+  changed(obj) { obj.resourceVersion = String(++this.version) }
+  // The controllers report changes to the number of live or ready Pods in their status.
+  podCountsChanged(p) {
+    const rs = this.objs.ReplicaSet.get(p.owner)
+    if (!rs) return
+    this.changed(rs)
+    const d = this.objs.Deployment.get(rs.owner)
+    if (d) this.changed(d)
+  }
+  setReplicas(rs, count) {
+    if (rs.replicas !== count) { rs.replicas = count; this.changed(rs) }
+  }
   rand5() { let s = ''; for (let i = 0; i < 5; i++) s += K8S_ALPHA[Math.floor(this.w.rand() * K8S_ALPHA.length)]; return s }
   templateHash(tpl) {
     const n = String(fnv32a(JSON.stringify(tpl)))
@@ -1535,7 +1584,13 @@ class Cluster {
   tick() {
     for (const d of [...this.objs.Deployment.values()]) this.syncDeployment(d)
     for (const rs of [...this.objs.ReplicaSet.values()]) this.syncReplicaSet(rs)
-    for (const p of [...this.objs.Pod.values()]) this.kubelet(p)
+    for (const p of this.objs.Pod.values()) {
+      const { state, reason, restarts } = p.ct
+      const ip = p.ip, ready = this.podReady(p)
+      this.kubelet(p)
+      if (state !== p.ct.state || reason !== p.ct.reason || restarts !== p.ct.restarts || ip !== p.ip) this.changed(p)
+      if (ready !== this.podReady(p)) this.podCountsChanged(p)
+    }
   }
   rsOf(d) { return [...this.objs.ReplicaSet.values()].filter((r) => r.owner === d.name) }
   podsOf(rs) { return [...this.objs.Pod.values()].filter((p) => p.owner === rs.name) }
@@ -1547,27 +1602,27 @@ class Cluster {
     const maxRev = Math.max(0, ...all.map((r) => r.revision))
     let nrs = all.find((r) => r.hash === hash)
     if (!nrs) {
-      nrs = { kind: 'ReplicaSet', name: `${d.name}-${hash}`, owner: d.name, hash, template: clone(tpl), replicas: 0, revision: maxRev + 1, created: this.t, selector: { ...d.spec.selector.matchLabels, 'pod-template-hash': hash } }
+      nrs = { kind: 'ReplicaSet', name: `${d.name}-${hash}`, owner: d.name, hash, template: clone(tpl), replicas: 0, revision: maxRev + 1, ...this.newIdentity(), selector: { ...d.spec.selector.matchLabels, 'pod-template-hash': hash } }
       this.objs.ReplicaSet.set(nrs.name, nrs)
-    } else if (nrs.revision !== maxRev) nrs.revision = maxRev + 1
+    } else if (nrs.revision !== maxRev) { nrs.revision = maxRev + 1; this.changed(nrs) }
     const old = all.filter((r) => r !== nrs)
     const want = d.spec.replicas ?? 1
     const strat = d.spec.strategy?.type || 'RollingUpdate'
     if (strat === 'Recreate') {
-      for (const r of old) r.replicas = 0
+      for (const r of old) this.setReplicas(r, 0)
       if (old.some((r) => this.podsOf(r).length)) return
-      nrs.replicas = want
+      this.setReplicas(nrs, want)
       return
     }
     const resolve = (v, up) => (typeof v === 'string' ? (up ? Math.ceil : Math.floor)(want * parseInt(v, 10) / 100) : v)
     let surge = resolve(d.spec.strategy?.rollingUpdate?.maxSurge ?? '25%', true)
     let unavail = resolve(d.spec.strategy?.rollingUpdate?.maxUnavailable ?? '25%', false)
     if (surge === 0 && unavail === 0) unavail = 1
-    if (!old.some((r) => r.replicas > 0)) { nrs.replicas = want; return }
+    if (!old.some((r) => r.replicas > 0)) { this.setReplicas(nrs, want); return }
     // scale the new ReplicaSet up within maxSurge
     const total = all.reduce((s, r) => s + r.replicas, 0)
-    if (nrs.replicas < want) nrs.replicas += Math.max(0, Math.min(want + surge - total, want - nrs.replicas))
-    if (nrs.replicas > want) nrs.replicas = want
+    if (nrs.replicas < want) this.setReplicas(nrs, nrs.replicas + Math.max(0, Math.min(want + surge - total, want - nrs.replicas)))
+    if (nrs.replicas > want) this.setReplicas(nrs, want)
     // scale old ReplicaSets down while keeping enough Pods available
     const readyOf = (r) => this.podsOf(r).filter((p) => this.podReady(p)).length
     const existing = all.reduce((s, r) => s + this.podsOf(r).filter((p) => !p.deleting).length, 0)
@@ -1578,13 +1633,13 @@ class Cluster {
     for (const r of old.sort((a, b) => a.created - b.created)) {
       if (canDown <= 0) break
       const unhealthy = r.replicas - readyOf(r)
-      if (unhealthy > 0) { const k = Math.min(unhealthy, canDown); r.replicas -= k; canDown -= k }
+      if (unhealthy > 0) { const k = Math.min(unhealthy, canDown); this.setReplicas(r, r.replicas - k); canDown -= k }
     }
     const availableAll = all.reduce((s, r) => s + readyOf(r), 0)
     let down = Math.min(availableAll - minAvail, old.reduce((s, r) => s + r.replicas, 0))
     for (const r of old.sort((a, b) => a.created - b.created)) {
       if (down <= 0) break
-      const k = Math.min(r.replicas, down); r.replicas -= k; down -= k
+      const k = Math.min(r.replicas, down); this.setReplicas(r, r.replicas - k); down -= k
     }
   }
   syncReplicaSet(rs) {
@@ -1600,12 +1655,16 @@ class Cluster {
     }
   }
   createPod(name, spec, labels, owner) {
-    const p = { kind: 'Pod', name, spec: clone(spec), labels: labels || {}, owner, created: this.t, ip: null, deleting: null, uid: ++this.uid,
+    const p = { kind: 'Pod', name, spec: clone(spec), labels: labels || {}, owner, ...this.newIdentity(), ip: null, deleting: null,
+      pullPolicies: spec.containers.map((x) => x.imagePullPolicy || defaultPullPolicy(x.image)),
       ct: { state: 'creating', reason: 'ContainerCreating', restarts: 0, started: null, lastFinished: null, crashes: 0, image: spec.containers[0].image } }
     this.objs.Pod.set(name, p)
+    this.podCountsChanged(p)
     return p
   }
-  deletePod(p) { if (!p.deleting) p.deleting = { at: this.t } }
+  deletePod(p) {
+    if (!p.deleting) { p.deleting = { at: this.t }; this.changed(p); this.podCountsChanged(p) }
+  }
   envProblem(p) {
     for (const c of p.spec.containers) for (const e of c.env || []) {
       const vf = e.valueFrom
@@ -1623,12 +1682,14 @@ class Cluster {
     if (p.ip == null && t - p.created >= 0.5) p.ip = `10.244.0.${this.nextIp++}`
     const img = ct.image
     if (ct.state === 'creating' || ct.state === 'waiting') {
-      const age = t - p.created
+      const age = t - (ct.attemptAt ?? p.created)
       if (age < 1) return
-      if (this.envProblem(p)) { ct.state = 'waiting'; ct.reason = 'CreateContainerConfigError'; return }
       let ist
       try { ist = classifyImage(img).status } catch { ist = 'missing' }
+      // the kubelet checks the image before it builds the container's settings
       if (ist === 'invalid') { ct.state = 'waiting'; ct.reason = 'InvalidImageName'; return }
+      if (p.pullPolicies?.[0] === 'Never' && !(ist === 'ok' && this.images.has(imageKey(img)))) { ct.state = 'waiting'; ct.reason = 'ErrImageNeverPull'; return }
+      if (this.envProblem(p)) { ct.state = 'waiting'; ct.reason = 'CreateContainerConfigError'; return }
       if (ist === 'missing') {
         // the registry lookup takes a moment to fail, then kubelet backs off and retries
         if (age < 3) return
@@ -1640,14 +1701,30 @@ class Cluster {
         ct.reason = since - tries[k] < 12 ? 'ErrImagePull' : 'ImagePullBackOff'
         return
       }
-      if (age >= 2) { ct.state = 'running'; ct.reason = null; ct.started = t }
+      if (age >= 2) {
+        ct.state = 'running'; ct.reason = null; ct.started = t; this.images.add(imageKey(img))
+        if (ct.replaced) { ct.restarts++; ct.replaced = false }   // the replacement container finally started
+      }
+      return
+    }
+    if (ct.state === 'terminated' && ct.restartAt != null && t >= ct.restartAt - 1e-9 && ct.pendingImage && !this.canStart(p, ct.pendingImage)) {
+      // a new image the kubelet can't get: it reports why, as for a new Pod
+      ct.image = ct.pendingImage; ct.pendingImage = null; ct.restartAt = null; ct.replaced = true
+      ct.state = 'waiting'; ct.reason = 'ContainerCreating'; ct.attemptAt = t - 1
       return
     }
     if (ct.state === 'terminated' && ct.restartAt != null && t >= ct.restartAt - 1e-9) {
       ct.state = 'running'; ct.reason = null; ct.started = t; ct.restarts++; ct.restartAt = null
-      if (ct.pendingImage) { ct.image = ct.pendingImage; ct.pendingImage = null }
+      if (ct.pendingImage) { ct.image = ct.pendingImage; ct.pendingImage = null; this.images.add(imageKey(ct.image)) }
     }
     if (ct.state === 'terminated' && ct.restartAt != null && t - ct.lastFinished >= 1) ct.reason = 'CrashLoopBackOff'
+  }
+  // whether the container can start right away with this image (an image the playground runs,
+  // and either pullable or already on the node)
+  canStart(p, img) {
+    let key = null
+    try { key = imageKey(img) } catch { /* not modelled: treat as missing */ }
+    return key != null && (p.pullPolicies?.[0] !== 'Never' || this.images.has(key))
   }
   crash(p) {
     const ct = p.ct
@@ -1655,6 +1732,7 @@ class Cluster {
     const ranFor = this.t - ct.started
     ct.crashes = ranFor >= 600 ? 1 : ct.crashes + 1
     ct.state = 'terminated'; ct.reason = 'Error'; ct.lastFinished = this.t
+    this.changed(p); this.podCountsChanged(p)
     const pol = p.spec.restartPolicy || 'Always'
     ct.restartAt = pol === 'Never' ? null : this.t + (ct.crashes === 1 ? 1 : Math.min(10 * 2 ** (ct.crashes - 2), 300))
     return true
@@ -2422,10 +2500,14 @@ function oneTarget(p, o, sub, allowed) {
 }
 // ---------- kubectl get
 function objectJson(c, kind, obj) {
-  const meta = { name: obj.name, namespace: 'default', ...(obj.labels && Object.keys(obj.labels).length ? { labels: obj.labels } : {}) }
+  const meta = {
+    name: obj.name, namespace: 'default', uid: obj.uid, resourceVersion: obj.resourceVersion,
+    creationTimestamp: kubeTimestamp(obj.created),
+    ...(obj.labels && Object.keys(obj.labels).length ? { labels: obj.labels } : {}),
+  }
   if (kind === 'Pod') return { apiVersion: 'v1', kind, metadata: meta, spec: obj.spec, status: { phase: c.podStatus(obj) === 'Running' ? 'Running' : 'Pending', podIP: obj.ip ?? undefined } }
   if (kind === 'Deployment') { const s = c.depStatus(obj); return { apiVersion: 'apps/v1', kind, metadata: meta, spec: { ...obj.spec, replicas: obj.spec.replicas ?? 1 }, status: { replicas: s.replicas, updatedReplicas: s.updated, readyReplicas: s.ready || undefined, availableReplicas: s.available || undefined } } }
-  if (kind === 'ReplicaSet') return { apiVersion: 'apps/v1', kind, metadata: { name: obj.name, namespace: 'default' }, spec: { replicas: obj.replicas } }
+  if (kind === 'ReplicaSet') return { apiVersion: 'apps/v1', kind, metadata: meta, spec: { replicas: obj.replicas } }
   if (kind === 'Service') return { apiVersion: 'v1', kind, metadata: meta, spec: { ...obj.spec, clusterIP: obj.clusterIP } }
   if (kind === 'ConfigMap') return { apiVersion: 'v1', kind, metadata: meta, data: obj.data }
   if (kind === 'Secret') return { apiVersion: 'v1', kind, metadata: meta, type: obj.type || 'Opaque', data: obj.data }
@@ -2445,7 +2527,8 @@ function jsonpath(expr, root, o) {
   for (const p of parts) {
     const next = []
     for (const v of vals) {
-      if (p.key !== undefined) { if (v && typeof v === 'object' && p.key in v && v[p.key] !== undefined) next.push(v[p.key]); else throw new Note(`The field ${expr} isn't present on this object, and kubectl's error for that is long and isn't simulated.`) }
+      // kubectl's default --allow-missing-template-keys=true: a missing field prints nothing
+      if (p.key !== undefined) { if (v && typeof v === 'object' && p.key in v && v[p.key] !== undefined) next.push(v[p.key]) }
       else if (p.all) { if (!Array.isArray(v)) throw new Note(`[*] only works on lists (${expr}).`); next.push(...v) }
       else { if (!Array.isArray(v) || p.idx >= v.length) throw new Note(`That index isn't present (${expr}).`); next.push(v[p.idx]) }
     }
@@ -2534,8 +2617,8 @@ function printRows(c, kind, rows, objs, p, o, outFmt) {
 function listOf(c, kind) {
   const by = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
   if (kind === 'EndpointSlice') return [{ name: 'kubernetes', labels: {} }, ...[...c.objs.Service.values()].map((s) => ({ name: s.sliceName, svc: s, labels: { 'kubernetes.io/service-name': s.name } }))].sort(by)
-  if (kind === 'Service') return [{ name: 'kubernetes', builtin: true, labels: { component: 'apiserver', provider: 'kubernetes' } }, ...c.objs.Service.values()].sort(by)
-  if (kind === 'ConfigMap') return [{ name: 'kube-root-ca.crt', builtin: true, data: { 'ca.crt': '' }, labels: {} }, ...c.objs.ConfigMap.values()].sort(by)
+  if (kind === 'Service') return [c.builtins.Service, ...c.objs.Service.values()].sort(by)
+  if (kind === 'ConfigMap') return [c.builtins.ConfigMap, ...c.objs.ConfigMap.values()].sort(by)
   return [...c.objs[kind].values()].sort(by)
 }
 function tableFor(c, kind, wide, selOk) {
@@ -2630,6 +2713,7 @@ function kApply(c, p, o, w) {
     const notSim = simCheck(doc, kind)
     if (notSim.length) throw new Note(`${notSim[0]} is a real ${kind} field, but this playground doesn't simulate it, so nothing from this file was applied. Remove it to continue.`)
     const { errs, warns, notes } = validate(doc, kind)
+    const podSpec = kind === 'Pod' ? doc.spec : kind === 'Deployment' ? doc.spec?.template?.spec : null
     // nodePorts are checked when the Service is stored, after validation has passed
     if (!errs.length && kind === 'Service' && doc.spec?.type === 'NodePort') {
       ;(doc.spec.ports || []).forEach((pt, i) => {
@@ -2641,12 +2725,15 @@ function kApply(c, p, o, w) {
         if (taken) errs.push(`spec.ports[${i}].nodePort: Invalid value: ${np}: provided port is already allocated`)
       })
     }
+    // fields the API server won't change on an existing object
+    const upd = live ? updateErrors(kind, live, doc) : null
+    if (upd) errs.push(...upd.errs)
     const invalid = (list) => `The ${kind} "${name}" is invalid: ${list.length === 1 ? list[0] : '\n' + list.map((e) => '* ' + e).join('\n')}`
-    if (errs.length) { plan.push({ err: invalid(errs) }); continue }
+    if (errs.length) { plan.push({ err: invalid(errs), note: upd?.note }); continue }
     if (notes.length) throw new Note(`${notes[0]} Nothing from this file was applied.`)
+    if (podSpec?.containers?.length > 1) throw new Note(`This ${kind === 'Pod' ? 'Pod' : 'Deployment\'s Pod template'} has ${podSpec.containers.length} containers. The playground only simulates Pods with one container, so nothing from this file was applied. (Two nginx containers in one Pod would share its network, and only one of them could listen on port 80.)`)
     // images are pulled later, by the kubelet: a missing one fails in the Pod, and a real
     // image the playground doesn't run gets a note before anything is applied
-    const podSpec = kind === 'Pod' ? doc.spec : kind === 'Deployment' ? doc.spec?.template?.spec : null
     for (const ct of podSpec?.containers || []) {
       try { classifyImage(ct.image) } catch (e) { if (e instanceof Note) throw new Note(`${e.message} Nothing from this file was applied.`); throw e }
     }
@@ -2656,16 +2743,28 @@ function kApply(c, p, o, w) {
   }
   const errors = []
   for (const it of plan) {
-    if (it.err) { errors.push(it.err); continue }
+    if (it.err) { errors.push(it); continue }
     const live = c.objs[it.kind].get(it.name)
     const cfg = clone(it.doc)
     if (!live) { for (const wn of it.warns) o.warn(`Warning: ${wn}`); createObject(c, it.kind, it.name, cfg); o.out(`${kindRef(it.kind)}/${it.name} created`); continue }
+    const ready = it.kind === 'Pod' && c.podReady(live)
     const how = updateObject(c, it.kind, live, cfg)
+    if (how === 'configured') c.changed(live)
+    if (it.kind === 'Pod' && ready !== c.podReady(live)) c.podCountsChanged(live)
     if (how !== 'unchanged') for (const wn of it.warns) o.warn(`Warning: ${wn}`)
     o.out(`${kindRef(it.kind)}/${it.name} ${how}`)
   }
-  if (errors.length > 1) throw new Note(`kubectl would report ${errors.length} errors here, one per failing object, and the playground doesn't model how it lists several errors together. The objects shown above were applied.`)
-  if (errors.length) kErr(o, errors[0])
+  if (errors.length > 1) {
+    const applied = plan.length - errors.length
+    const what = applied === 0 ? "Nothing from this file was applied."
+      : `The ${applied === 1 ? 'object' : `${applied} objects`} listed above ${applied === 1 ? 'was' : 'were'} applied; the ${errors.length} failing ones weren't.`
+    throw new Note(`kubectl would report ${errors.length} errors here, one per failing object, and the playground doesn't model how it lists several errors together. ${what}`)
+  }
+  if (errors.length) {
+    o.err(errors[0].err)
+    if (errors[0].note) o.note('Playground: ' + errors[0].note)
+    throw new Fail()
+  }
 }
 // a free port from the NodePort range, as the API server's allocator picks one
 function allocNodePort(c, own = []) {
@@ -2686,12 +2785,13 @@ function specOf(kind, doc) {
   return { spec: clone(doc.spec) }
 }
 function createObject(c, kind, name, doc) {
-  const base = { kind, name, labels: clone(doc.metadata?.labels) || {}, created: c.t, applied: doc, uid: ++c.uid }
+  const annotations = clone(doc.metadata?.annotations) || {}
   if (kind === 'Pod') {
     const p = c.createPod(name, doc.spec, doc.metadata?.labels || {}, null)
-    p.applied = doc
+    p.applied = doc; p.annotations = annotations
     return
   }
+  const base = { kind, name, labels: clone(doc.metadata?.labels) || {}, annotations, ...c.newIdentity(), applied: doc }
   if (kind === 'Deployment') { const d = { ...base, spec: clone(doc.spec) }; d.spec.replicas ??= 1; d.spec.template.metadata ??= {}; c.objs.Deployment.set(name, d); c.syncDeployment(d); return }
   if (kind === 'Service') {
     const s = { ...base, spec: clone(doc.spec), clusterIP: `10.96.${Math.floor(c.w.rand() * 254) + 1}.${Math.floor(c.w.rand() * 254) + 1}`, sliceName: `${name}-${c.rand5()}` }
@@ -2714,27 +2814,64 @@ function threeWay(live, last, next) {
 }
 function mergedFor(kind, live, doc) {
   const last = live.applied
-  return threeWay({ spec: live.spec, labels: live.labels }, { spec: last?.spec, labels: last?.metadata?.labels }, { spec: doc.spec, labels: doc.metadata?.labels || {} })
+  return threeWay({ spec: live.spec, labels: live.labels, annotations: live.annotations || {} },
+    { spec: last?.spec, labels: last?.metadata?.labels, annotations: last?.metadata?.annotations },
+    { spec: doc.spec, labels: doc.metadata?.labels || {}, annotations: doc.metadata?.annotations || {} })
+}
+// The fields of a running Pod's spec that an update may change (pkg/apis/core/validation).
+const POD_UPDATABLE = ['`spec.containers[*].image`', '`spec.initContainers[*].image`', '`spec.activeDeadlineSeconds`',
+  '`spec.tolerations` (only additions to existing tolerations)', '`spec.terminationGracePeriodSeconds` (allow it to be set to 1 if it was previously negative)',
+  '`spec.schedulingGates` (only deletions of existing scheduling gates)', '`spec.nodeSelector` (only additions, and only while the pod has scheduling gates)',
+  '`spec.affinity.nodeAffinity` (only while the pod has scheduling gates)'].join(',')
+// A Pod spec as the API server compares it: defaults filled in, images left out (those may
+// change), and empty lists treated like missing ones.
+function podSpecForCompare(spec, policies) {
+  const tidy = (v) => {
+    if (Array.isArray(v)) return v.length ? v.map(tidy) : undefined
+    if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, tidy(v[k])]).filter(([, x]) => x !== undefined && x !== null))
+    return v
+  }
+  return tidy({
+    ...spec, restartPolicy: spec.restartPolicy || 'Always',
+    containers: spec.containers.map((x, i) => ({ ...x, image: '', imagePullPolicy: policies[i], ports: (x.ports || []).map((pt) => ({ ...pt, protocol: pt.protocol || 'TCP' })) })),
+  })
+}
+// What a Pod's containers end up with for imagePullPolicy after an update: the file's value,
+// a new default when the file drops a value it used to set, or else the current one.
+function pullPoliciesAfter(live, spec) {
+  return spec.containers.map((x, i) => x.imagePullPolicy || (live.spec.containers[i]?.imagePullPolicy ? defaultPullPolicy(x.image) : live.pullPolicies[i] ?? defaultPullPolicy(x.image)))
+}
+// The API server's errors for an update that changes a field it won't change, in its words.
+// Returns { errs, note } or null.
+function updateErrors(kind, live, doc) {
+  const merged = mergedFor(kind, live, doc)
+  if (kind === 'Pod') {
+    const nc = merged.spec?.containers
+    if (!Array.isArray(nc) || !nc.length) return null   // validation has already reported it
+    if (nc.length !== live.spec.containers.length) return { errs: ['spec.containers: Forbidden: pod updates may not add or remove containers'] }
+    if (!deepEq(podSpecForCompare(live.spec, live.pullPolicies), podSpecForCompare(merged.spec, pullPoliciesAfter(live, merged.spec))))
+      return { errs: [`spec: Forbidden: pod updates may not change fields other than ${POD_UPDATABLE}`], note: 'kubectl follows this message with a diff of the whole Pod spec, which isn\'t reproduced here. A running Pod\'s labels and annotations can change, but most of its spec can\'t. To change those fields, delete the Pod and apply it again, or use a Deployment.' }
+  }
+  if (kind === 'Deployment') {
+    const sel = merged.spec?.selector
+    if (sel && goJson(sel.matchLabels || {}) !== goJson(live.spec.selector.matchLabels || {})) return { errs: [`spec.selector: Invalid value: ${goJson({ matchLabels: sel.matchLabels })}: field is immutable`] }
+  }
+  return null
 }
 function checkUpdate(kind, live, doc) {
-  if (kind === 'Pod') {
-    const merged = mergedFor(kind, live, doc)
-    const strip = (sp) => ({ ...sp, containers: sp.containers.map((x) => ({ ...x, image: '' })) })
-    if (!deepEq(strip(live.spec), strip(merged.spec)) || !deepEq(live.labels, merged.labels)) throw new Note(`Kubernetes only lets you change a running Pod's container images. Other changes to the Pod "${live.name}" are refused with a long message that isn't simulated, so nothing was applied. Delete the Pod first, or use a Deployment.`)
-  }
-  if (kind === 'Deployment' && !deepEq(mergedFor(kind, live, doc).spec.selector, live.spec.selector)) throw new Note('A Deployment\'s selector can\'t be changed after it\'s created. Kubernetes refuses with a message that isn\'t simulated, so nothing was applied. Delete the Deployment first.')
   if (kind === 'Service' && ((mergedFor(kind, live, doc).spec.type || 'ClusterIP') !== (live.spec.type || 'ClusterIP'))) throw new Note('Changing a Service\'s type isn\'t simulated, so nothing was applied. Delete the Service first.')
 }
 function updateObject(c, kind, live, doc) {
-  const last = live.applied
+  // apply checked the update with updateErrors() first: only allowed changes get here
   if (kind === 'Pod') {
-    const merged = threeWay({ spec: live.spec, labels: live.labels }, { spec: last?.spec, labels: last?.metadata?.labels }, { spec: doc.spec, labels: doc.metadata?.labels || {} })
+    const merged = mergedFor(kind, live, doc)
     const before = clone(live.spec)
     const after = merged.spec
-    const strip = (s) => ({ ...s, containers: s.containers.map((x) => ({ ...x, image: '' })) })
-    if (!deepEq(strip(before), strip(after)) || !deepEq(live.labels, merged.labels)) throw new Note(`Kubernetes only lets you change a running Pod's container images. Other changes to the Pod "${live.name}" are refused with a long message that isn't simulated. Delete the Pod first, or use a Deployment.`)
+    const metaChanged = !deepEq(live.labels, merged.labels) || !deepEq(live.annotations || {}, merged.annotations)
     live.applied = doc
-    if (deepEq(before, after)) return 'unchanged'
+    live.labels = merged.labels; live.annotations = merged.annotations
+    if (deepEq(before, after)) return metaChanged ? 'configured' : 'unchanged'
+    live.pullPolicies = pullPoliciesAfter(live, after)
     live.spec = after
     const img = after.containers[0].image
     if (img !== live.ct.image) {
@@ -2744,27 +2881,27 @@ function updateObject(c, kind, live, doc) {
     return 'configured'
   }
   if (kind === 'Deployment') {
-    const merged = threeWay({ spec: live.spec, labels: live.labels }, { spec: last?.spec, labels: last?.metadata?.labels }, { spec: doc.spec, labels: doc.metadata?.labels || {} })
-    if (!deepEq(merged.spec.selector, live.spec.selector)) throw new Note('A Deployment\'s selector can\'t be changed after it\'s created. Kubernetes refuses with a message that isn\'t simulated. Delete the Deployment first.')
+    const merged = mergedFor(kind, live, doc)
     merged.spec.replicas ??= 1
     live.applied = doc
-    const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels)
-    live.spec = merged.spec; live.labels = merged.labels
+    const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels) || !deepEq(merged.annotations, live.annotations || {})
+    live.spec = merged.spec; live.labels = merged.labels; live.annotations = merged.annotations
     return changed ? 'configured' : 'unchanged'
   }
   if (kind === 'Service') {
-    const merged = threeWay({ spec: live.spec, labels: live.labels }, { spec: last?.spec, labels: last?.metadata?.labels }, { spec: doc.spec, labels: doc.metadata?.labels || {} })
+    const merged = mergedFor(kind, live, doc)
     if ((merged.spec.type || 'ClusterIP') !== (live.spec.type || 'ClusterIP')) throw new Note('Changing a Service\'s type isn\'t simulated. Delete the Service first.')
     live.applied = doc
-    const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels)
+    const changed = !deepEq(merged.spec, live.spec) || !deepEq(merged.labels, live.labels) || !deepEq(merged.annotations, live.annotations || {})
+    live.annotations = merged.annotations
     for (const pt of merged.spec.ports) if (merged.spec.type === 'NodePort') pt.nodePortAlloc = pt.nodePort ?? live.spec.ports.find((q) => q.port === pt.port)?.nodePortAlloc ?? allocNodePort(c, merged.spec.ports)
     live.spec = merged.spec; live.labels = merged.labels
     return changed ? 'configured' : 'unchanged'
   }
   const next = specOf(kind, doc)
   live.applied = doc
-  const changed = !deepEq(next.data, live.data) || !deepEq(doc.metadata?.labels || {}, live.labels)
-  Object.assign(live, next); live.labels = clone(doc.metadata?.labels) || {}
+  const changed = !deepEq(next.data, live.data) || !deepEq(doc.metadata?.labels || {}, live.labels) || !deepEq(doc.metadata?.annotations || {}, live.annotations || {})
+  Object.assign(live, next); live.labels = clone(doc.metadata?.labels) || {}; live.annotations = clone(doc.metadata?.annotations) || {}
   return changed ? 'configured' : 'unchanged'
 }
 // ---------- kubectl delete
@@ -2826,7 +2963,7 @@ function kScale(c, p, o) {
   if (!/^-?\d+$/.test(v)) kErr(o, `error: invalid argument "${v}" for "--replicas" flag: strconv.ParseInt: parsing "${v}": invalid syntax\nSee 'kubectl scale --help' for usage.`)
   if (Number(v) < 0) kErr(o, 'error: The --replicas=COUNT flag is required, and COUNT must be greater than or equal to 0')
   const d = getDeployment(c, p, o, 'scale')
-  d.spec.replicas = Number(v)
+  if (d.spec.replicas !== Number(v)) { d.spec.replicas = Number(v); c.changed(d) }
   o.out(`deployment.apps/${d.name} scaled`)
 }
 function kSetImage(c, p, o) {
@@ -2847,7 +2984,7 @@ function kSetImage(c, p, o) {
   const tpl = clone(d.spec.template)
   for (const [targets, img] of updates) for (const t of targets) t.image = img
   // kubectl prints nothing when the image is already set
-  if (!deepEq(tpl, d.spec.template)) o.out(`deployment.apps/${d.name} image updated`)
+  if (!deepEq(tpl, d.spec.template)) { c.changed(d); o.out(`deployment.apps/${d.name} image updated`) }
 }
 function parseDur(v) {
   const m = /^(\d+)(s|m|h)?$/.exec(v) || /^(\d+)m(\d+)s$/.exec(v)
@@ -2887,7 +3024,7 @@ function kRolloutStatus(c, p, o, w) {
     }
     if (timeout && c.t - start >= timeout - 1e-9) kErr(o, 'error: timed out waiting for the condition')
     if (c.t - start >= 600) {
-      o.note('(The playground skipped ahead ten simulated minutes here, to the Deployment\'s progress deadline.)')
+      o.lines.push({ k: 'time', t: '(The playground skipped ahead ten simulated minutes here, to the Deployment\'s progress deadline.)' })
       kErr(o, `error: deployment "${d.name}" exceeded its progress deadline`)
     }
     w.advance(0.1)
@@ -2911,14 +3048,15 @@ function kRolloutUndo(c, p, o) {
   const target = want ? rss.find((r) => r.revision === want) : rss.find((r) => r.hash !== curHash && r.revision < Math.max(...rss.map((x) => x.revision))) || rss[1]
   if (!target) kErr(o, `error: unable to find specified revision ${want} in history`)
   if (target.hash === curHash) throw new Note('That revision is already the current one, and the playground doesn\'t model kubectl\'s message for that.')
-  d.spec.template = clone(target.template)
+  d.spec.template = clone(target.template); c.changed(d)
   o.out(`deployment.apps/${d.name} rolled back`)
 }
 function kRolloutRestart(c, p, o) {
   onlyFlags(p.flags, [], 'kubectl rollout restart')
   const d = getDeployment(c, p, o, 'rollout restart')
   d.spec.template.metadata ??= {}
-  d.spec.template.metadata.annotations = { ...d.spec.template.metadata.annotations, 'kubectl.kubernetes.io/restartedAt': new Date(BASE_DATE + Math.floor(c.t) * 1000).toISOString().replace('.000Z', 'Z') }
+  d.spec.template.metadata.annotations = { ...d.spec.template.metadata.annotations, 'kubectl.kubernetes.io/restartedAt': kubeTimestamp(c.t) }
+  c.changed(d)
   o.out(`deployment.apps/${d.name} restarted`)
 }
 // ---------- kubectl logs / exec
@@ -2954,8 +3092,10 @@ function kLogs(c, p, o) {
     if (ct.reason === 'ErrImagePull') waiting('image can\'t be pulled')
     if (ct.reason === 'ImagePullBackOff') waiting('trying and failing to pull image')
     if (ct.reason === 'InvalidImageName') waiting('InvalidImageName')
+    if (ct.reason === 'ErrImageNeverPull') waiting('ErrImageNeverPull')
     throw new Note(`The container in ${pod.name} hasn't started (${c.podStatus(pod)}), and the playground doesn't model kubectl's message for that.`)
   }
+  if (ct.replaced && ct.state !== 'running') throw new Note(`The container in ${pod.name} was stopped for the new image, and the new one hasn't started (${c.podStatus(pod)}). kubectl logs would show the old container's log, which the playground doesn't simulate.`)
   if (ct.restarts) throw new Note('This container has restarted, so kubectl logs shows the newest start. The playground only simulates the log of a container that started once.')
   o.out(nginxLogs(ct.started, ct.image).join('\n'))
 }
@@ -3176,7 +3316,7 @@ function buildPanel(c) {
       const state = (x) => x.state === 'running' ? { t: 'Running', cls: 'st-ok' } : x.state === 'restarting' ? { t: 'Restarting', cls: 'st-wait' } : x.state === 'exited' ? { t: `Stopped, exit code ${x.exitCode}`, cls: 'st-bad' } : { t: 'Created, not started', cls: 'st-wait' }
       const ports = (x) => (x.state === 'running' || x.state === 'restarting') && x.ports.some((q) => q.host != null) ? x.ports.filter((q) => q.host != null).map((q) => `${q.host} → ${q.cont}`).join(', ') : '–'
       const rows = [...list].sort((a, b) => (a.name < b.name ? -1 : 1)).map((x) => [x.name, state(x), x.image, ports(x), String(x.restartCount)])
-      p.append(region(`${c.info.label} containers`, tableEl(['Container', 'State', 'Image', 'Host port', 'Restarts'], rows)))
+      p.append(region(`${c.info.label} containers, lesson: ${c.lessonTitle}`, tableEl(['Container', 'State', 'Image', 'Host port', 'Restarts'], rows)))
     }
     if (others) p.append(el('p', '', `Plus ${plural(others, 'container')} started with plain docker run.`))
     return
@@ -3187,12 +3327,15 @@ function buildPanel(c) {
   const svcs = [...k.objs.Service.values()]
   if (!deps.length && !pods.length && !svcs.length && !k.objs.ConfigMap.size && !k.objs.Secret.size) { p.append(el('p', '', 'Nothing in the cluster yet.')); return }
   for (const d of deps) {
-    const s = k.depStatus(d)
-    p.append(el('p', 'facts-line', `Deployment <b>${esc(d.name)}</b> wants ${plural(s.want, 'Pod')} of ${esc(d.spec.template.spec.containers.map((x) => x.image).join(', '))}: ${s.ready} ready.`))
+    const image = d.spec.template.spec.containers[0].image
+    const ready = k.rsOf(d).flatMap((rs) => k.podsOf(rs)).filter((pod) => k.podReady(pod))
+    const onImage = ready.filter((pod) => pod.ct.image === image).length
+    const detail = onImage < ready.length ? ` (${onImage} on ${esc(image)})` : ''
+    p.append(el('p', 'facts-line', `Deployment <b>${esc(d.name)}</b> wants ${plural(d.spec.replicas ?? 1, 'Pod')} of ${esc(image)}: ${ready.length} ready${detail}.`))
   }
   if (pods.length) {
     const st = (x) => { const t = k.podStatus(x); return { t, cls: t === 'Running' ? 'st-ok' : t === 'Terminating' ? 'st-gone' : /Error|BackOff|ErrImage/.test(t) ? 'st-bad' : 'st-wait' } }
-    p.append(region('Kubernetes Pods', tableEl(['Pod', 'Status', 'Image', 'Restarts'], pods.map((x) => [x.name, st(x), x.ct.image, String(x.ct.restarts)]))))
+    p.append(region(`Kubernetes Pods, lesson: ${c.lessonTitle}`, tableEl(['Pod', 'Status', 'Image', 'Restarts'], pods.map((x) => [x.name, st(x), x.ct.image, String(x.ct.restarts)]))))
   } else p.append(el('p', '', 'No Pods.'))
   for (const s of svcs) p.append(el('p', 'facts-line', `Service <b>${esc(s.name)}</b> (${esc(s.clusterIP)}) sends traffic to ${plural(k.endpoints(s).length, 'ready Pod')}.`))
   const cfg = [...k.objs.ConfigMap.keys()].map((n) => `ConfigMap ${n}`).concat([...k.objs.Secret.keys()].map((n) => `Secret ${n}`))
@@ -3231,34 +3374,43 @@ function renderStrip(c) {
   box.append(lg)
 }
 // ---------- output
+// The playground's own notes go in the column's status line under the commands, one per line;
+// the transcript holds only what the tools print, plus events and simulated time passing.
+const typographic = (t) => t.replace(/(\w)'(\w)/g, '$1’$2')
+function addNote(c, t) { const d = el('div'); d.textContent = typographic(t); c.status.append(d) }
 function appendTranscript(c, lines) {
-  let inline = null
+  let inline = c.inline ?? null
   for (const l of lines) {
+    if (l.k === 'note') { addNote(c, l.t); continue }
     if (inline && l.k === 'cmd') { inline.append(el('span', 'inl', esc(l.t))); inline = null; continue }
     const d = el('div', 'ln ln-' + l.k)
-    d.textContent = l.t
+    // the playground's own words get typographic apostrophes; real tool output is left as printed
+    d.textContent = l.k === 'event' || l.k === 'time' ? typographic(l.t) : l.t
     c.out.append(d)
     inline = l.nonl ? d : null
   }
+  c.inline = inline
   c.out.scrollTop = c.out.scrollHeight
 }
+function clearOutput(c) { c.out.innerHTML = ''; c.status.innerHTML = ''; c.inline = null }
 // ---------- mounting a lesson
 let seedCounter = 1
 function mountCmp(root, lessonIndex) {
   const lesson = root.closest('.lesson')
+  const lessonTitle = lesson.querySelector('h2').textContent.replace(/^\d+\.\s*/, '')
   const hasStrip = lesson.hasAttribute('data-strip')
   const hasActions = lesson.hasAttribute('data-actions')
   const cols = $$(':scope > .col', root).map((node) => {
     const key = node.dataset.col
     const fileScript = node.querySelector('script[data-file]')
     return {
-      key, info: COL_INFO[key],
+      key, info: COL_INFO[key], lessonTitle,
       fileName: fileScript?.dataset.file || null,
       fileCode: fileScript ? dedent(fileScript.textContent) + '\n' : null,
       cmds: dedent(node.querySelector('script[data-cmds]').textContent),
     }
   })
-  const rows = 5 + (hasStrip ? 1 : 0)
+  const rows = 6 + (hasStrip ? 1 : 0)
   root.style.setProperty('--rows', rows)
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run all three')
@@ -3276,22 +3428,24 @@ function mountCmp(root, lessonIndex) {
   for (const c of cols) {
     const col = el('div', 'col'); col.style.setProperty('--c', `var(--${c.key})`)
     const head = el('div', 'col-head'); head.append(el('span', 'name', esc(c.info.label)))
-    const run = el('button', 'run', 'Run'); run.setAttribute('aria-label', `Run the ${c.info.label} script`); head.append(run)
+    const run = el('button', 'run', 'Run'); run.setAttribute('aria-label', `Run the ${c.info.label} script, lesson: ${lessonTitle}`); head.append(run)
     col.append(head)
     const files = el('div', 'slot files')
     if (c.fileName) {
       files.append(el('div', 'slot-label', `File <code>${esc(c.fileName)}</code>`))
-      c.fileEditor = makeEditor(c.fileCode, 'yaml', () => runCol(c), `${c.info.label}: ${c.fileName}`)
+      c.fileEditor = makeEditor(c.fileCode, 'yaml', () => runCol(c), `${c.info.label}: ${c.fileName}, lesson: ${lessonTitle}`)
       files.append(c.fileEditor.wrap)
     } else files.append(el('div', 'nofile', 'No file: plain Docker takes its settings as flags on each command.'))
     col.append(files)
     const cm = el('div', 'slot cmds')
     cm.append(el('div', 'slot-label', 'Commands'))
-    c.editor = makeEditor(c.cmds, 'sh', () => runCol(c), `${c.info.label} commands`)
+    c.editor = makeEditor(c.cmds, 'sh', () => runCol(c), `${c.info.label} commands, lesson: ${lessonTitle}`)
     cm.append(c.editor.wrap)
     col.append(cm)
+    c.status = el('div', 'status'); c.status.setAttribute('role', 'status'); c.status.setAttribute('aria-label', `${c.info.label} status, lesson: ${lessonTitle}`)
+    col.append(c.status)
     c.out = el('div', 'out'); c.out.setAttribute('aria-live', 'polite')
-    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.info.label} output`)
+    c.out.tabIndex = 0; c.out.setAttribute('role', 'region'); c.out.setAttribute('aria-label', `${c.info.label} output, lesson: ${lessonTitle}`)
     col.append(c.out)
     c.panel = el('div', 'panel'); c.panel.tabIndex = -1; col.append(c.panel)
     if (hasStrip) { c.strip = el('div', 'stripbox'); col.append(c.strip) }
@@ -3313,7 +3467,7 @@ function mountCmp(root, lessonIndex) {
     const files = c.fileName ? { [c.fileName]: c.fileEditor.value } : {}
     c.world = new World(c.info.kind, 1000 + lessonIndex * 97 + (seedCounter++) * 13, files)
     const r = runScript(c.world, c.editor.value, c.key)
-    c.out.innerHTML = ''
+    clearOutput(c)
     appendTranscript(c, r.transcript)
     if (c.world.edited) appendTranscript(c, [{ k: 'note', t: `${c.fileName} was changed by sed during this run. The editor still shows the version the run started from.` }])
     renderPanel(c); renderStrip(c)
@@ -3321,9 +3475,9 @@ function mountCmp(root, lessonIndex) {
   runAll.onclick = () => cols.forEach(runCol)
   reset.onclick = guard(() => cols.forEach((c) => {
     c.editor.set(c.cmds); if (c.fileEditor) c.fileEditor.set(c.fileCode)
-    c.world = null; c.out.innerHTML = ''; renderPanel(c); renderStrip(c)
+    c.world = null; clearOutput(c); renderPanel(c); renderStrip(c)
   }))
-  // ---------- lesson 1: things that happen to a running app
+  // ---------- "Keep it running": things that happen to a running app
   let busy = false
   const setBusy = (v) => { busy = v; for (const b of [...actionBtns, runAll, reset]) b.setAttribute('aria-disabled', String(v)) }
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -3379,7 +3533,7 @@ function mountCmp(root, lessonIndex) {
     animate(act === 'wait' ? 10 : 3, () => {
       for (const c of cols) {
         if (!c.world) continue
-        appendTranscript(c, [{ k: 'note', t: act === 'wait' ? 'Ten simulated seconds later:' : 'Three simulated seconds later:' }])
+        appendTranscript(c, [{ k: 'time', t: act === 'wait' ? 'Ten simulated seconds later:' : 'Three simulated seconds later:' }])
         appendTranscript(c, runScript(c.world, c.info.observe, c.key).transcript)
         renderPanel(c); renderStrip(c)
       }

@@ -9,14 +9,15 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --doc:#8a5a00; --py:#2f6fbf; --tla:#0f7b6c;
   --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328;
-  --sel:rgba(11,92,173,.2); --focus-ring:rgba(11,92,173,.35);
+  --sel:rgba(11,92,173,.2); --focus-ring:#0b5cad;
   --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#8250df;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -27,7 +28,7 @@
     --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
     --doc:#d4a72c; --py:#5d95f7; --tla:#3fbfa6;
     --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee;
-    --sel:rgba(106,168,236,.35); --focus-ring:rgba(106,168,236,.5);
+    --sel:rgba(106,168,236,.35); --focus-ring:#6aa8ec;
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-pre:#d2a8ff;
   }
 }
@@ -80,21 +81,20 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 /* ---------- comparison grid ---------- */
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
-.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
+.btn{min-height:32px;border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
-.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 
-.cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(3,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .cmp.one{max-width:880px}
-.col{display:grid;grid-row:span 3;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
 .col:first-child{border-left:0}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
 .col-head .name{font-weight:600}
 .col-head .file{font:12.5px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.col-head .run{margin-left:auto;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;white-space:nowrap}
 .col-head .run:hover{border-color:var(--faint)}
 .body{display:flex;flex-direction:column;border-top:1px solid var(--rule);background:var(--code)}
 .editor{background:var(--code);overflow-x:auto}
@@ -105,6 +105,14 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
 .editor textarea::selection{background:var(--sel);color:transparent}
 .editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+@media (forced-colors: active){
+  /* The highlighted copy under the textarea would double the text; show the textarea's own text instead. */
+  .editor pre{visibility:hidden}
+  .editor textarea{color:CanvasText}
+  .editor textarea::selection{color:HighlightText;background:Highlight}
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible{outline:2px solid Highlight}
+}
 .sublabel{font:12.5px/1.4 var(--mono);color:var(--muted);padding:8px 16px 0;border-top:1px dashed var(--rule)}
 .sublabel span{font-family:var(--sans)}
 .t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-num)}
@@ -122,6 +130,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .o-cmd{color:var(--muted)} .o-err{color:var(--bad)} .o-ok{color:var(--ok)}
 .o-info,.o-note{color:var(--muted);font-family:var(--sans);font-size:13.5px}
 .o-note{font-style:italic}
+/* the page's own status (loading, stops, failures, the checker's notes), one message per line, kept out of the transcript */
+.col-status{padding:0 16px;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
+.col-status:not(:empty){padding:8px 16px;border-top:1px solid var(--rule)}
+.col-status .bad{color:var(--bad)}
 
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}
@@ -129,6 +141,8 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-weight:600}
+/* row labels in the summary tables are headers for their row, but look like the other cells */
+th[scope="row"]{font-weight:inherit}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;padding-right:28px}
 .good{color:var(--ok)} .meh{color:var(--bad)}
 .narrow{max-width:640px}
@@ -155,9 +169,14 @@ footer p{margin:0 0 12px}
   .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
   .col:first-child{border-top:0}
 }
+@media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
+.skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
+main:focus{outline:none}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
   <p class="back"><a href="./">All explainers</a></p>
@@ -173,7 +192,7 @@ footer p{margin:0 0 12px}
 
   <nav class="toc" aria-label="Contents">
     <h2>Lessons</h2>
-    <ol start="0">
+    <ol>
       <li><a href="#l0">One design, three ways</a></li>
       <li><a href="#l1">Reading the error trace</a></li>
       <li><a href="#l2">Fixing the design</a></li>
@@ -191,7 +210,7 @@ footer p{margin:0 0 12px}
   </nav>
 </div></header>
 
-<main>
+<main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>The three columns</h2>
   <div class="prose">
@@ -200,11 +219,11 @@ footer p{margin:0 0 12px}
       <li><span class="lang l-py">Python</span>: the code and its unit tests, run with <code>python3 test_account.py</code>. Python really runs, in your browser.</li>
       <li><span class="lang l-tla">TLA+</span>: a <em>specification</em> in <code>Bank.tla</code>, and a model configuration in <code>Bank.cfg</code> that tells TLC which values to use and what to check. <em>Run TLC</em> shows what <code>java -jar tla2tools.jar Bank.tla</code> prints. On this page a small model checker written in JavaScript stands in for TLC: it handles the part of TLA+ this page uses and prints what TLC prints. It was checked against real TLC; see <a href="#checker">the checker on this page</a>.</li>
     </ul>
-    <p>Everything in the Python and TLA+ columns is editable. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. Python downloads about 10&nbsp;MB the first time.</p>
+    <p>Everything in the Python and TLA+ columns is editable. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its <em>Run</em> button becomes <em>Stop</em>. Python downloads about 10&nbsp;MB the first time, and a Python program still running after 10 s is stopped.</p>
   </div>
 
   <section class="lesson" id="l0">
-    <h3>0. One design, three ways</h3>
+    <h3>1. One design, three ways</h3>
     <div class="prose">
       <p>A shared bank account holds 100. Alice and Bob each ask to withdraw 60, at the same moment, from two phones. The server handles each request in two steps: check that the balance covers the amount, then take the money out. Run all three columns.</p>
     </div>
@@ -324,7 +343,7 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l1">
-    <h3>1. Reading the error trace</h3>
+    <h3>2. Reading the error trace</h3>
     <div class="prose">
       <p>TLC's error trace is a list of <em>states</em>. A state gives a value to every variable of the spec. Here there are two: <code>balance</code>, and <code>pc</code>, which says which step each person is at. (<code>pc</code> stands for "program counter".) Between two states is one step, and the line above each state names the step that led to it: <code>&lt;Check line 16, col 3 to line 20, col 22 of module Bank&gt;</code> means it was the <code>Check</code> step, defined at those lines.</p>
       <p>Read this way, TLC's trace says: Alice checks (the balance is 100), Bob checks (still 100), Alice takes 60 (40 left), Bob takes 60 (-20). Both checks happen before either debit. The Python column replays that order as a fourth test.</p>
@@ -443,7 +462,7 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l2">
-    <h3>2. Fixing the design</h3>
+    <h3>3. Fixing the design</h3>
     <div class="prose">
       <p>The bug is that the check and the debit are separate steps, and another withdrawal can run in between. The fix is to make the debit check again, in the same step as the subtraction. In SQL this is a conditional update, <code>UPDATE accounts SET balance = balance - 60 WHERE id = 1 AND balance &gt;= 60</code>, which the database runs as one step. In Python it is a lock. In TLA+, a single step can do as much as you like, so the fix is an <code>IF</code> inside <code>Debit</code>.</p>
     </div>
@@ -583,7 +602,7 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l3">
-    <h3>3. States and behaviours</h3>
+    <h3>4. States and behaviours</h3>
     <div class="prose">
       <p>TLA+ describes a system as a set of <em>behaviours</em>. A behaviour is a sequence of states, starting from an initial state, where each state comes from the one before by one step. The spec says two things:</p>
       <ul>
@@ -708,7 +727,7 @@ footer p{margin:0 0 12px}
         INVARIANT NoOverdraft
       </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in Python, change <code>yield (balance - AMOUNT, ...)</code> in the debit branch so it only subtracts when <code>balance &gt;= AMOUNT</code>, the fix from lesson 2. The explorer then finds no error, with 14 states generated and 9 distinct, as TLC did in lesson 2.</p>
+    <p class="try"><b>Try it:</b> in Python, change <code>yield (balance - AMOUNT, ...)</code> in the debit branch so it only subtracts when <code>balance &gt;= AMOUNT</code>, the fix from lesson 3. The explorer then finds no error, with 14 states generated and 9 distinct, as TLC did in lesson 3.</p>
     <ul class="takeaways">
       <li><span class="lang l-py">Python</span>: the search itself is short: a queue, a set of states already seen, and <code>next_states</code>. The work is in writing <code>next_states</code> correctly for every design, and keeping the states small enough to store.</li>
       <li><span class="lang l-tla">TLA+</span>: you write only the equivalent of <code>initial_state</code> and <code>next_states</code>, as formulas, and TLC does the rest. It remembers the states it has seen as 64-bit fingerprints, keeps the queue of states to explore on disk, and can use many cores, so it handles state spaces with many millions of states.</li>
@@ -717,7 +736,7 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l4">
-    <h3>4. Primed variables and UNCHANGED</h3>
+    <h3>5. Primed variables and UNCHANGED</h3>
     <div class="prose">
       <p>Inside a step, <code>balance</code> is the value in the current state and <code>balance'</code> (balance prime) is the value in the next state. <code>balance' = balance - Amount</code> is not an assignment. It is a condition on a pair of states, true when the new balance is the old one minus <code>Amount</code>. TLC uses conditions of the form <code>x' = ...</code> (or <code>x' \in S</code>) to work out the next state.</p>
       <p>Because a step is a formula, it says nothing about a variable it doesn't mention. In Python, a line that sets <code>self.balance</code> leaves everything else as it was. In TLA+, a step that doesn't mention <code>balance'</code> allows any new balance at all. So every step has to say what happens to every variable, and <code>UNCHANGED balance</code> is short for <code>balance' = balance</code>. Below, <code>Check</code> has lost its <code>UNCHANGED balance</code>.</p>
@@ -785,7 +804,7 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l5">
-    <h3>5. Invariants: nothing bad happens</h3>
+    <h3>6. Invariants: nothing bad happens</h3>
     <div class="prose">
       <p>An <em>invariant</em> is a formula about one state that must be true in every reachable state. TLC checks each invariant listed in the configuration on every state it finds. Invariants are how you write a design doc's guarantees in a form a tool can check. To state that money is never created or lost, this version adds a variable, <code>paid</code>: the set of people who got their money. It exists only so that the invariant can talk about it.</p>
     </div>
@@ -869,12 +888,12 @@ footer p{margin:0 0 12px}
     <ul class="takeaways">
       <li><span class="lang l-doc">Design doc</span>: guarantees in prose are easy to read and easy to get subtly wrong, and nothing tells you when the design stops meeting them.</li>
       <li><span class="lang l-tla">TLA+</span>: <code>TypeOK</code> is a common first invariant. TLA+ has no type declarations, so a spec states the types it expects as an invariant, and TLC catches a step that puts a wrong kind of value in a variable. <code>[People -&gt; {...}]</code> is the set of all functions from <code>People</code> to those three steps.</li>
-      <li><span class="lang l-tla">TLA+</span>: invariants describe <em>safety</em>: something bad never happens. If one fails, the counterexample is finite: TLC normally prints a trace from an initial state to the bad state, as in lesson 0. (In rare cases, such as an error while rebuilding the last step, it prints a shorter one.)</li>
+      <li><span class="lang l-tla">TLA+</span>: invariants describe <em>safety</em>: something bad never happens. If one fails, the counterexample is finite: TLC normally prints a trace from an initial state to the bad state, as in lesson 1. (In rare cases, such as an error while rebuilding the last step, it prints a shorter one.)</li>
     </ul>
   </section>
 
   <section class="lesson" id="l6">
-    <h3>6. Deadlock</h3>
+    <h3>7. Deadlock</h3>
     <div class="prose">
       <p>By default, TLC also reports a <em>deadlock</em>: a reachable state from which no step is possible. In a real system that is often a bug, for example two workers each waiting for a lock the other holds. In the bank spec, once both people are done, no <code>Check</code> or <code>Debit</code> step is possible any more. That is what the <code>Finished</code> step was for. Below, it has been removed.</p>
     </div>
@@ -925,13 +944,13 @@ footer p{margin:0 0 12px}
     </div>
     <p class="try"><b>Try it:</b> add the line <code>CHECK_DEADLOCK FALSE</code> to <code>Bank.cfg</code>. TLC then treats a state with no next step as the normal end of the system and finds no error.</p>
     <ul class="takeaways">
-      <li><span class="lang l-tla">TLA+</span>: the trace ends in the state where both people are done: Alice was paid and Bob's check was refused. As with a broken invariant, the breadth-first search with one worker makes a deadlock trace a shortest one. With several workers (<code>-workers 4</code>), TLC can report a longer trace it found first, and liveness counterexamples (lesson 8) don't have to be shortest at all.</li>
+      <li><span class="lang l-tla">TLA+</span>: the trace ends in the state where both people are done: Alice was paid and Bob's check was refused. As with a broken invariant, the breadth-first search with one worker makes a deadlock trace a shortest one. With several workers (<code>-workers 4</code>), TLC can report a longer trace it found first, and liveness counterexamples (lesson 9) don't have to be shortest at all.</li>
       <li><span class="lang l-tla">TLA+</span>: whether a stopped system is a bug depends on the design. A batch job should stop; a server should not. Either say "stopping here is fine" in the spec, as <code>Finished</code> does, or turn the check off in the configuration.</li>
     </ul>
   </section>
 
   <section class="lesson" id="l7">
-    <h3>7. Constants and the size of the model</h3>
+    <h3>8. Constants and the size of the model</h3>
     <div class="prose">
       <p><code>CONSTANTS People, Amount</code> are parameters. The spec is about any set of people and any amount; the configuration picks one <em>model</em> for TLC to check. TLC checks only that model, so "no error" means "no error with these values". Bigger models give more confidence and take longer, because the number of states grows quickly.</p>
     </div>
@@ -1003,13 +1022,13 @@ footer p{margin:0 0 12px}
     <p class="try"><b>Try it:</b> add people to <code>Bank.cfg</code>, such as <code>"dave"</code> and <code>"erin"</code>, and watch the counts follow the table. The checker on this page stops once it has found more than 200,000 distinct states, so that your browser doesn't hang, so it gives up on 12 people. Real TLC checks 12 people in a few seconds.</p>
     <ul class="takeaways">
       <li><span class="lang l-tla">TLA+</span>: this growth is called <em>state explosion</em>, and it is the main limit of model checking. Every independent part of a system multiplies the number of states.</li>
-      <li><span class="lang l-tla">TLA+</span>: the usual answer is a small model: two or three processes, small numbers, short queues. Many concurrency bugs, like the one in lesson 0, already show up with two processes. Constants let the same spec be checked small, then bigger.</li>
+      <li><span class="lang l-tla">TLA+</span>: the usual answer is a small model: two or three processes, small numbers, short queues. Many concurrency bugs, like the one in lesson 1, already show up with two processes. Constants let the same spec be checked small, then bigger.</li>
       <li><span class="lang l-py">Python</span>: unit tests don't grow this way, but they don't cover the orders either. A test suite checks the cases someone thought of; TLC checks every case in the model.</li>
     </ul>
   </section>
 
   <section class="lesson" id="l8">
-    <h3>8. Liveness: something good happens</h3>
+    <h3>9. Liveness: something good happens</h3>
     <div class="prose">
       <p>Invariants say that nothing bad happens. A system that never takes a step satisfies every invariant that its initial state satisfies. The other kind of property, <em>liveness</em>, says that something good eventually happens, such as "every withdrawal eventually gets an answer". In TLA+ that is <code>&lt;&gt;</code>, "eventually": <code>&lt;&gt;(pc[p] = "done")</code>. Liveness properties go under <code>PROPERTY</code> in the configuration.</p>
     </div>
@@ -1092,9 +1111,9 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l9">
-    <h3>9. PlusCal</h3>
+    <h3>10. PlusCal</h3>
     <div class="prose">
-      <p>Writing <code>pc</code> and its steps by hand gets tedious. <em>PlusCal</em> is an algorithm language that looks more like pseudocode and is translated into TLA+. You write it inside a comment in the <code>.tla</code> file, and the PlusCal translator (part of the TLA+ tools, run from the Toolbox or the VS Code extension) writes the TLA+ below it, between <code>\* BEGIN TRANSLATION</code> and <code>\* END TRANSLATION</code>. This page doesn't run the translator. Here is lesson 0's design in PlusCal:</p>
+      <p>Writing <code>pc</code> and its steps by hand gets tedious. <em>PlusCal</em> is an algorithm language that looks more like pseudocode and is translated into TLA+. You write it inside a comment in the <code>.tla</code> file, and the PlusCal translator (part of the TLA+ tools, run from the Toolbox or the VS Code extension) writes the TLA+ below it, between <code>\* BEGIN TRANSLATION</code> and <code>\* END TRANSLATION</code>. This page doesn't run the translator. Here is lesson 1's design in PlusCal:</p>
     </div>
 <pre class="static-code" data-hl="tla">(* --algorithm Bank
 variables balance = 100;
@@ -1111,7 +1130,7 @@ end algorithm; *)</pre>
     <ul class="takeaways">
       <li><span class="lang l-tla">PlusCal</span>: each label (<code>Check:</code>, <code>Debit:</code>) starts one atomic step. Everything from one label to the next happens in a single step, so the gap between the check and the debit is exactly where another process can run. Putting the subtraction under the <code>Check</code> label, with no <code>Debit</code> label, would be the fix.</li>
       <li><span class="lang l-tla">PlusCal</span>: the translation has the same shape as the spec on this page: a <code>pc</code> variable mapping each process to its current label (<code>"Done"</code> at the end), one action per label (<code>Check(self)</code> and <code>Debit(self)</code>), a <code>Terminating</code> action that does what <code>Finished</code> does, and <code>Spec == Init /\ [][Next]_vars</code>.</li>
-      <li><span class="lang l-tla">PlusCal</span>: the translator also writes a <code>Bank.cfg</code> that holds only <code>SPECIFICATION Spec</code>, so TLC checks nothing beyond deadlock and finds no error. To check the guarantee, add <code>NoOverdraft == balance &gt;= 0</code> to the module after <code>\* END TRANSLATION</code> and <code>INVARIANT NoOverdraft</code> to <code>Bank.cfg</code>. TLC then finds the same trace as in lesson 0, with the labels as steps: <code>pc</code> goes from <code>"Check"</code> to <code>"Debit"</code> to <code>"Done"</code>.</li>
+      <li><span class="lang l-tla">PlusCal</span>: the translator also writes a <code>Bank.cfg</code> that holds only <code>SPECIFICATION Spec</code>, so TLC checks nothing beyond deadlock and finds no error. To check the guarantee, add <code>NoOverdraft == balance &gt;= 0</code> to the module after <code>\* END TRANSLATION</code> and <code>INVARIANT NoOverdraft</code> to <code>Bank.cfg</code>. TLC then finds the same trace as in lesson 1, with the labels as steps: <code>pc</code> goes from <code>"Check"</code> to <code>"Debit"</code> to <code>"Done"</code>.</li>
     </ul>
   </section>
 </div></section>
@@ -1174,15 +1193,15 @@ end algorithm; *)</pre>
 <section class="part" id="summary"><div class="wrap">
   <h2>Summary</h2>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: design docs, Python unit tests and TLA+ compared"><table>
-    <tr><th></th><th><span class="lang l-doc">Design doc</span></th><th><span class="lang l-py">Python + unit tests</span></th><th><span class="lang l-tla">TLA+ and TLC</span></th></tr>
-    <tr><td>What it describes</td><td>The design, in words</td><td>The implementation</td><td>The design, as states and steps</td></tr>
-    <tr><td>What checks it</td><td class="meh">Reviewers</td><td>The tests you wrote</td><td class="good">TLC, over every reachable state of a model</td></tr>
-    <tr><td>Interleavings of concurrent steps</td><td class="meh">Left to the reader</td><td class="meh">Only the orders a test spells out</td><td class="good">All of them, within the model</td></tr>
-    <tr><td>"Never" guarantees</td><td>Stated</td><td>Asserted in the cases tested</td><td class="good">Invariants, checked in every state</td></tr>
-    <tr><td>"Eventually" guarantees</td><td>Stated</td><td class="meh">Hard to test; a test can only wait</td><td class="good">Liveness properties with fairness</td></tr>
-    <tr><td>When it fails</td><td class="meh">A reviewer has to spot the interleaving</td><td>A failing test</td><td class="good">A trace to the problem; for an invariant or a deadlock with one worker, a shortest one</td></tr>
-    <tr><td>Limits</td><td>Ambiguous, never checked</td><td>Only the cases someone thought of</td><td class="meh">Only the model's sizes; states grow fast; checks the design, not the code</td></tr>
-    <tr><td>Cost</td><td class="good">Cheap to write</td><td class="good">Part of normal work</td><td class="meh">A new language; worth it for concurrent and distributed designs</td></tr>
+    <tr><td></td><th><span class="lang l-doc">Design doc</span></th><th><span class="lang l-py">Python + unit tests</span></th><th><span class="lang l-tla">TLA+ and TLC</span></th></tr>
+    <tr><th scope="row">What it describes</th><td>The design, in words</td><td>The implementation</td><td>The design, as states and steps</td></tr>
+    <tr><th scope="row">What checks it</th><td class="meh">Reviewers</td><td>The tests you wrote</td><td class="good">TLC, over every reachable state of a model</td></tr>
+    <tr><th scope="row">Interleavings of concurrent steps</th><td class="meh">Left to the reader</td><td class="meh">Only the orders a test spells out</td><td class="good">All of them, within the model</td></tr>
+    <tr><th scope="row">"Never" guarantees</th><td>Stated</td><td>Asserted in the cases tested</td><td class="good">Invariants, checked in every state</td></tr>
+    <tr><th scope="row">"Eventually" guarantees</th><td>Stated</td><td class="meh">Hard to test; a test can only wait</td><td class="good">Liveness properties with fairness</td></tr>
+    <tr><th scope="row">When it fails</th><td class="meh">A reviewer has to spot the interleaving</td><td>A failing test</td><td class="good">A trace to the problem; for an invariant or a deadlock with one worker, a shortest one</td></tr>
+    <tr><th scope="row">Limits</th><td>Ambiguous, never checked</td><td>Only the cases someone thought of</td><td class="meh">Only the model's sizes; states grow fast; checks the design, not the code</td></tr>
+    <tr><th scope="row">Cost</th><td class="good">Cheap to write</td><td class="good">Part of normal work</td><td class="meh">A new language; worth it for concurrent and distributed designs</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Prose and unit tests are enough for</h3><ul><li>Sequential code where each test covers a case</li><li>Designs whose steps can't overlap</li><li>Explaining intent to people</li></ul></div>
@@ -1193,7 +1212,7 @@ end algorithm; *)</pre>
 </main>
 
 <footer><div class="wrap prose">
-  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run. It runs in a Web Worker and is stopped after 10 seconds. Standard output and standard error appear together, as in a terminal; <code>unittest</code> prints its report on standard error. The TLA+ columns run the JavaScript model checker described <a href="#checker">above</a>, in a Web Worker, on this page.</p>
+  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run. It runs in a Web Worker and is stopped after 10 seconds. Programs get no keyboard input: reading standard input sees end of input. Standard output and standard error appear together, as in a terminal; <code>unittest</code> prints its report on standard error. The TLA+ columns run the JavaScript model checker described <a href="#checker">above</a>, in a Web Worker, on this page.</p>
   <p><strong>Real TLC.</strong> To run these specs yourself, install Java 11 or later and download <code>tla2tools.jar</code> from the <a href="https://github.com/tlaplus/tlaplus/releases">tlaplus releases</a>, save the two files of a column as <code>Bank.tla</code> and <code>Bank.cfg</code>, and run <code>java -jar tla2tools.jar Bank.tla</code>. The TLA+ Toolbox and the TLA+ extension for VS Code do the same from an editor.</p>
 </div></footer>
 
@@ -1212,7 +1231,7 @@ class Stop extends Error {}             // model checking ended (output is alrea
 class TLCError extends Error {}         // an error TLC reports before or instead of checking; printed as "Error: ..."
 // TLC reports some errors (a bad .cfg file, a number too big for it) as an unexpected Java exception.
 const javaException = (cls, msg) => new TLCError(`TLC threw an unexpected exception.\nThis was probably caused by an error in the spec or model.\nSee the User Output or TLC Console for clues to what happened.\nThe exception was a ${cls}\n: ${msg}`)
-const refuse = (what, tlc) => { throw new Refusal(`This checker doesn't model ${what}. ${tlc}`) }
+const refuse = (what, tlc) => { throw new Refusal(`This checker doesn’t model ${what}. ${tlc}`) }
 
 // ================================================================ lexer
 const KEYWORDS = new Set(('MODULE EXTENDS CONSTANT CONSTANTS VARIABLE VARIABLES ASSUME ASSUMPTION AXIOM THEOREM LEMMA ' +
@@ -2098,7 +2117,7 @@ function check(tlaSrc, cfgSrc, opts = {}) {
     function asSet(v, what) {
       if (v.bad) refuse('using a set whose elements can\'t be compared with each other', 'Real TLC reports an error when it needs to sort the set.')
       if (kindOf(v) === 'set') return v
-      if (kindOf(v) === 'inf') refuse(`enumerating the infinite set ${v.name}`, `Real TLC can't enumerate it either, but it evaluates some expressions on infinite sets without enumerating them (such as 1 \\in Nat \\cup {-1}), which this checker can't.`)
+      if (kindOf(v) === 'inf') refuse(`enumerating the infinite set ${v.name}`, `Real TLC can’t enumerate it either, but it evaluates some expressions on infinite sets without enumerating them (such as 1 \\in Nat \\cup {-1}), which this checker can't.`)
       evalFail(`Attempted to ${what || 'enumerate'} a value that is not a set:\n${fmt(v)}`)
     }
     // x \in S, with TLC's errors when x can't be compared with the elements of S.
@@ -2118,7 +2137,32 @@ function check(tlaSrc, cfgSrc, opts = {}) {
       return false
     }
     const notMember = (x, name) => evalFailJ(`Attempted to check if the value:\n${fmt(x)}\nis an element of ${name}.`)
-    const int = (v, op) => { if (typeof v !== 'number') (['<', '>', '\\leq', '\\geq'].includes(op) ? evalFailJ : evalFail)(`The ${op} operator was applied to ${describe(v)}, which is not an integer.`); return v }
+    // TLC implements the integer operators in Java, in the class for Integers when the spec loads it, else Naturals.
+    // Their errors use TLC's own wording, from tlc2/module/Naturals.java and Integers.java.
+    const OV = parseOrder.includes('Integers') ? 'Integers' : 'Naturals'
+    // The Java class of a value, as named in the error TLC prints when a method expects an integer.
+    const javaClass = (v) => {
+      switch (kindOf(v)) {
+        case 'str': return 'StringValue'
+        case 'bool': return 'BoolValue'
+        case 'mv': return 'ModelValue'
+        case 'set': return v.interval ? 'IntervalValue' : 'SetEnumValue'
+        case 'fcn': return v.kind === 'tuple' ? 'TupleValue' : isRecord(v) ? 'RecordValue' : 'FcnRcdValue'
+        default: return 'UserValue'
+      }
+    }
+    // +, -, * and the rest are Java methods that take integers, so any other value fails the cast that calls them.
+    const JAVA_METHOD = { '+': 'Plus', '-': 'Minus', '*': 'Times', '^': 'Expt', '\\div': 'Divide', '%': 'Mod', '..': 'DotDot', '-.': 'Neg' }
+    const ints = (op, ...vs) => {
+      for (const v of vs) if (typeof v !== 'number') evalFailJ(`Attempted to apply the operator overridden by the Java method\npublic static tlc2.value.impl.${op === '..' ? 'IntervalValue' : 'IntValue'} tlc2.module.${OV}.${JAVA_METHOD[op]}(${vs.map(() => 'tlc2.value.impl.IntValue').join(',')}),\nbut it produced the following error:\nCannot cast tlc2.value.impl.${javaClass(v)} to tlc2.value.impl.IntValue`)
+      return vs[0]
+    }
+    // <, <=, > and >= check their arguments themselves. Naturals' \geq names itself ">", as TLC does.
+    const CMP_NAME = { '<': '<', '>': '>', '\\leq': '<=', '\\geq': OV === 'Integers' ? '>=' : '>' }
+    const cmpInts = (op, a, b) => {
+      if (typeof a !== 'number') evalFailJ(`The first argument of ${CMP_NAME[op]} should be an integer, but instead it is:\n${fmt(a)}`)
+      if (typeof b !== 'number') evalFailJ(`The second argument of ${CMP_NAME[op]} should be an integer, but instead it is:\n${fmt(b)}`)
+    }
     const bool = (v, what) => { if (typeof v !== 'boolean') evalFail(`A non-boolean expression (${KIND_NAME[kindOf(v)]}) was used as ${what}:\n${fmt(v)}`); return v }
     // TLC's integers are 32-bit; it stops with an error when a result doesn't fit.
     const checkInt = (n, what) => { if (n < INT_MIN || n > INT_MAX) evalFailJ(`Overflow when computing ${what}`); return n }
@@ -2516,9 +2560,15 @@ function check(tlaSrc, cfgSrc, opts = {}) {
         case 'Head': { const s = seq(args[0], 'Head'); if (!s.vals.length) evalFailJ('Attempted to apply Head to the empty sequence.'); return s.vals[0] }
         case 'Tail': { const s = seq(args[0], 'Tail'); if (!s.vals.length) evalFailJ('Attempted to apply Tail to the empty sequence.'); return tuple(s.vals.slice(1)) }
         case 'SubSeq': {
-          const s = seq(args[0], 'SubSeq'), m = int(args[1], 'SubSeq'), k = int(args[2], 'SubSeq')
+          // The checks and messages of SubSeq in tlc2/module/Sequences.java, in its order.
+          const s = args[0], m = args[1], k = args[2]
+          if (kindOf(s) === 'str') refuse('SubSeq on a string', 'Real TLC treats a string as a sequence of characters there.')
+          if (kindOf(s) !== 'fcn' || !s.isSeq()) evalFailJ(`The first argument of SubSeq should be a sequence, but instead it is:\n${fmt(s)}`)
+          if (typeof m !== 'number') evalFailJ(`The second argument of SubSeq should be a natural number, but instead it is:\n${fmt(m)}`)
+          if (typeof k !== 'number') evalFailJ(`The third argument of SubSeq should be a natural number, but instead it is:\n${fmt(k)}`)
           if (m > k) return tuple([])
-          if (m < 1 || k > s.vals.length) evalFailJ(`The second and third arguments of SubSeq must be in the domain of its first argument:\n${fmt(s)}, but instead they are ${m} and ${k}.`)
+          if (m < 1 || m > s.vals.length) evalFailJ(`The second argument of SubSeq must be in the domain of its first argument:\n${fmt(s)}\n, but instead it is\n${m}`)
+          if (k < 1 || k > s.vals.length) evalFailJ(`The third argument of SubSeq must be in the domain of its first argument:\n${fmt(s)}\n, but instead it is\n${k}`)
           return tuple(s.vals.slice(m - 1, k))
         }
         case 'Seq': {
@@ -2589,7 +2639,7 @@ function check(tlaSrc, cfgSrc, opts = {}) {
         case 'pre': {
           switch (n.op) {
             case '~': return !bool(ev(n.a, env, s0, s1), 'the argument of ~')
-            case '-': { const v = int(ev(n.a, env, s0, s1), '-'); return checkInt(-v, `-${v}`) }
+            case '-': { const v = ints('-.', ev(n.a, env, s0, s1)); return checkInt(-v, `-${v}`) }
             case 'SUBSET': {
               const S0 = ev(n.a, env, s0, s1)
               if (kindOf(S0) !== 'set' && kindOf(S0) !== 'inf') refuse('SUBSET of a value that is not a set', 'Real TLC reports an error when it first needs the elements.')
@@ -2768,22 +2818,22 @@ function check(tlaSrc, cfgSrc, opts = {}) {
         case '<=>': return bool(a, 'an operand of <=>') === bool(b, 'an operand of <=>')
         case '=': return eq(a, b)
         case '#': return !eq(a, b)
-        case '<': return int(a, '<') < int(b, '<')
-        case '>': return int(a, '>') > int(b, '>')
-        case '<=': return int(a, '\\leq') <= int(b, '\\leq')
-        case '>=': return int(a, '\\geq') >= int(b, '\\geq')
-        case '+': return checkInt(int(a, '+') + int(b, '+'), `${a}+${b}`)
-        case '-': return checkInt(int(a, '-') - int(b, '-'), `${a}-${b}`)
-        case '*': return checkInt(int(a, '*') * int(b, '*'), `${a}*${b}`)
+        case '<': cmpInts('<', a, b); return a < b
+        case '>': cmpInts('>', a, b); return a > b
+        case '<=': cmpInts('\\leq', a, b); return a <= b
+        case '>=': cmpInts('\\geq', a, b); return a >= b
+        case '+': ints('+', a, b); return checkInt(a + b, `${a}+${b}`)
+        case '-': ints('-', a, b); return checkInt(a - b, `${a}-${b}`)
+        case '*': ints('*', a, b); return checkInt(a * b, `${a}*${b}`)
         case '^': {
-          int(a, '^'); int(b, '^')
+          ints('^', a, b)
           if (b < 0) evalFailJ(`The second argument of ^ should be a natural number, but instead it is:\n${b}`)
           if (a === 0 && b === 0) evalFailJ('0^0 is undefined.')
           return checkInt(Math.pow(a, b), `${a}^${b}`)
         }
-        case '\\div': { int(a, '\\div'); int(b, '\\div'); if (b === 0) evalFailJ('The second argument of \\div is 0.'); return checkInt(Math.floor(a / b), `${a}\\div${b}`) }
-        case '%': { int(a, '%'); int(b, '%'); if (b <= 0) evalFailJ(`The second argument of % should be a positive number, but instead it is:\n${b}`); return ((a % b) + b) % b }
-        case '..': { int(a, '..'); int(b, '..'); return a > b ? new SetV([], [a, b]) : intervalSet(a, b) }
+        case '\\div': { ints('\\div', a, b); if (b === 0) evalFailJ('The second argument of \\div is 0.'); return checkInt(Math.floor(a / b), `${a}\\div${b}`) }
+        case '%': { ints('%', a, b); if (b <= 0) evalFailJ(`The second argument of % should be a positive number, but instead it is:\n${b}`); return ((a % b) + b) % b }
+        case '..': { ints('..', a, b); return a > b ? new SetV([], [a, b]) : intervalSet(a, b) }
         case '\\in': return member(a, b)
         case '\\notin': return !member(a, b)
         case '\\subseteq': { const A = asSet(a, 'check \\subseteq on'); return A.elems.every((x) => member(x, b)) }
@@ -2792,9 +2842,9 @@ function check(tlaSrc, cfgSrc, opts = {}) {
           { const U = mkSet([...a.elems, ...b.elems]); if (U.bad) refuse('\\cup of sets whose elements can\'t be compared with each other', 'Real TLC reports an error when it needs to compare or store the union.'); return U }
         case '\\cap': case '\\': {
           // As in TLC, A \cap B and A \ B go through the elements of A, so {} \cap 0 is {}.
-          if (kindOf(a) !== 'set') refuse(`${op} whose first operand isn't a finite set`, 'Real TLC reports an error or evaluates it lazily, depending on the operand.')
+          if (kindOf(a) !== 'set') refuse(`${op} whose first operand isn’t a finite set`, 'Real TLC reports an error or evaluates it lazily, depending on the operand.')
           if (!a.elems.length) return a
-          if (kindOf(b) !== 'set' && kindOf(b) !== 'inf') refuse(`${op} whose second operand isn't a set`, 'Real TLC reports an error.')
+          if (kindOf(b) !== 'set' && kindOf(b) !== 'inf') refuse(`${op} whose second operand isn’t a set`, 'Real TLC reports an error.')
           return new SetV(a.elems.filter((x) => member(x, b) === (op === '\\cap')))
         }
         case '\\o': {
@@ -3260,12 +3310,12 @@ function check(tlaSrc, cfgSrc, opts = {}) {
     }
     const capCheck = () => {
       if (seen.size > maxStates) {
-        say(`Stopped: this checker stops once it has found more than ${maxStates.toLocaleString('en-US')} distinct states, so that your browser doesn't hang. Real TLC would keep going; it keeps states on disk and can check far larger models.`)
+        say(`Stopped: this checker stops once it has found more than ${maxStates.toLocaleString('en-US')} distinct states, so that your browser doesn’t hang. Real TLC would keep going; it keeps states on disk and can check far larger models.`)
         stats(queue.length - qHead)
         throw new Stop('capped')
       }
       if (opts.timeLimitMs && Date.now() - started > opts.timeLimitMs) {
-        say(`Stopped: this checker gives up after ${opts.timeLimitMs / 1000} seconds, so that your browser doesn't hang. Real TLC would keep going.`)
+        say(`Stopped: this checker gives up after ${opts.timeLimitMs / 1000} seconds, so that your browser doesn’t hang. Real TLC would keep going.`)
         stats(queue.length - qHead)
         throw new Stop('capped')
       }
@@ -3744,10 +3794,9 @@ function makeEditor(code, hl, onRun) {
 // ================================================================ output pane
 class Term {
   constructor(node) { this.node = node; this.reset() }
-  reset() { this.node.textContent = ''; this.status = null; this.atLineStart = true; this.dec = { 1: new TextDecoder(), 2: new TextDecoder() } }
+  reset() { this.node.textContent = ''; this.atLineStart = true; this.dec = { 1: new TextDecoder(), 2: new TextDecoder() } }
   write(text, cls = '') {
     if (!text) return
-    this.clearStatus()
     const last = this.node.lastChild
     if (last && last.className === cls) last.append(text)
     else { const s = el('span', cls); s.textContent = text; this.node.append(s) }
@@ -3757,17 +3806,12 @@ class Term {
   newline() { if (!this.atLineStart) this.write('\n') }
   // One block per line, so that a long line that wraps continues indented (a hanging indent).
   line(text, cls) {
-    this.newline(); this.clearStatus()
+    this.newline()
     const s = el('span', cls ? 'ln ' + cls : 'ln'); s.textContent = text + '\n'
     this.node.append(s); this.atLineStart = true; this.scrolled()
   }
   stream(fd, bytes) { this.write(this.dec[fd].decode(bytes, { stream: true })) }
   endStreams() { this.write(this.dec[1].decode()); this.write(this.dec[2].decode()) }
-  setStatus(text) {
-    if (!this.status) { this.newline(); this.status = el('span', 'o-info status'); this.node.append(this.status) }
-    this.status.textContent = text
-  }
-  clearStatus() { if (this.status) { this.status.remove(); this.status = null } }
   scrolled() {
     // Scroll regions with nothing focusable inside get a tab stop once they actually scroll,
     // so keyboard users can scroll them.
@@ -3778,6 +3822,7 @@ class Term {
 
 // ================================================================ Python: Pyodide in a Web Worker
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/'
+const PY_LOAD_SECONDS = 60
 const PY_SRC = `
 let py = null
 self.onmessage = async ({ data: { code, file } }) => {
@@ -3785,6 +3830,8 @@ self.onmessage = async ({ data: { code, file } }) => {
     if (!py) {
       const { loadPyodide } = await import(${JSON.stringify(PYODIDE + 'pyodide.mjs')})
       py = await loadPyodide({ indexURL: ${JSON.stringify(PYODIDE)} })
+      // No keyboard: input() sees end of input, as with python3 main.py </dev/null.
+      py.setStdin({ stdin: () => null })
       py.runPython(\`
 import sys, traceback, types
 def _run_main(src, path):
@@ -3831,25 +3878,49 @@ def _run_main(src, path):
 }
 `
 let pyWorker = null, pyReady = false
-function runPython(code, file, onOutput, onLoaded) {
+const PY_HOST = new URL(PYODIDE).host, SLOW_SECONDS = 15
+// Stopping (signal) terminates the worker, so the next run loads Python again (from the browser's cache).
+function runPython(code, file, onOutput, { onLoaded, onSlow }, signal) {
+  if (signal.aborted) return Promise.resolve({ aborted: true })
   if (!pyWorker) pyWorker = new Worker(URL.createObjectURL(new Blob([PY_SRC], { type: 'text/javascript' })), { type: 'module' })
   const w = pyWorker
   return new Promise((resolve) => {
-    let timer = null
-    const finish = (r) => { clearTimeout(timer); w.onmessage = null; resolve(r) }
+    let timer = null, slow = null
+    const onAbort = () => { drop(); finish({ aborted: true }) }
+    const finish = (r) => { clearTimeout(timer); clearTimeout(slow); w.onmessage = null; w.onerror = null; signal.removeEventListener('abort', onAbort); resolve(r) }
+    const drop = () => { w.terminate(); if (pyWorker === w) { pyWorker = null; pyReady = false } }
+    signal.addEventListener('abort', onAbort, { once: true })
+    // Loading Pyodide from the CDN gets PY_LOAD_SECONDS; then the program gets RUN_SECONDS.
+    if (!pyReady) {
+      timer = setTimeout(() => { drop(); finish({ loadError: 'timeout' }) }, PY_LOAD_SECONDS * 1000)
+      slow = setTimeout(onSlow, SLOW_SECONDS * 1000)
+    }
     w.onmessage = ({ data }) => {
-      if (data.loaded) { pyReady = true; onLoaded(); timer = setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
+      if (data.loaded) {
+        clearTimeout(timer); clearTimeout(slow); pyReady = true; onLoaded()
+        timer = setTimeout(() => { drop(); finish({ timeout: true }) }, RUN_SECONDS * 1000)
+        return
+      }
       if ('fd' in data) { onOutput(data.fd, data.data); return }
-      if (data.loadError) { w.terminate(); pyWorker = null; finish(data); return }
+      if (data.loadError) { drop(); finish({ loadError: 'failed' }); return }
       finish(data)
     }
-    w.onerror = (e) => { e.preventDefault(); w.terminate(); pyWorker = null; pyReady = false; finish({ loadError: e.message || 'Python stopped unexpectedly' }) }
+    w.onerror = (e) => { e.preventDefault(); const loading = !pyReady; drop(); finish(loading ? { loadError: 'failed' } : { crash: e.message || 'Python stopped unexpectedly' }) }
     w.postMessage({ code, file })
   })
 }
-// One Python run at a time: they share the worker.
+// Resolves with { aborted: true } as soon as signal fires, even while the work itself is still queued.
+const abortable = (p, signal) => new Promise((resolve) => {
+  signal.addEventListener('abort', () => resolve({ aborted: true }), { once: true })
+  p.then(resolve)
+})
+// One Python run at a time: they share the worker. A run stopped while it waits is skipped.
 let pyQueue = Promise.resolve()
-const queuedPython = (...a) => { const p = pyQueue.then(() => runPython(...a)); pyQueue = p.catch(() => {}); return p }
+const queuedPython = (code, file, onOutput, hooks, signal) => {
+  const p = pyQueue.then(() => runPython(code, file, onOutput, hooks, signal))
+  pyQueue = p.catch(() => {})
+  return abortable(p, signal)
+}
 
 // ================================================================ TLC: the JavaScript checker in a Web Worker
 const TLC_SRC = document.getElementById('tlc-checker').textContent + `
@@ -3860,33 +3931,51 @@ self.onmessage = ({ data }) => {
   self.postMessage(r)
 }`
 let tlcWorker = null
-function runTLC(tla, cfg, module) {
+function runTLC(tla, cfg, module, signal) {
+  if (signal.aborted) return Promise.resolve({ aborted: true })
   if (!tlcWorker) tlcWorker = new Worker(URL.createObjectURL(new Blob([TLC_SRC], { type: 'text/javascript' })))
   const w = tlcWorker
   return new Promise((resolve) => {
+    const drop = () => { w.terminate(); if (tlcWorker === w) tlcWorker = null }
+    const onAbort = () => { drop(); finish({ aborted: true }) }
+    const finish = (r) => { clearTimeout(timer); w.onmessage = null; w.onerror = null; signal.removeEventListener('abort', onAbort); resolve(r) }
+    signal.addEventListener('abort', onAbort, { once: true })
     // The checker stops itself after TLC_SECONDS; this is a backstop for a single slow evaluation.
-    const timer = setTimeout(() => { w.terminate(); tlcWorker = null; resolve({ lines: [], status: 'timeout' }) }, (TLC_SECONDS + 5) * 1000)
-    w.onmessage = ({ data }) => { clearTimeout(timer); resolve(data) }
-    w.onerror = (e) => { e.preventDefault(); clearTimeout(timer); w.terminate(); tlcWorker = null; resolve({ lines: ['The checker on this page failed: ' + (e.message || 'unknown error')], status: 'crash' }) }
+    const timer = setTimeout(() => { drop(); finish({ lines: [], status: 'timeout' }) }, (TLC_SECONDS + 5) * 1000)
+    w.onmessage = ({ data }) => finish(data)
+    w.onerror = (e) => { e.preventDefault(); drop(); finish({ lines: ['The checker on this page failed: ' + (e.message || 'unknown error')], status: 'crash' }) }
     w.postMessage({ tla, cfg, module })
   })
 }
 let tlcQueue = Promise.resolve()
-const queuedTLC = (...a) => { const p = tlcQueue.then(() => runTLC(...a)); tlcQueue = p.catch(() => {}); return p }
+const queuedTLC = (tla, cfg, module, signal) => {
+  const p = tlcQueue.then(() => runTLC(tla, cfg, module, signal))
+  tlcQueue = p.catch(() => {})
+  return abortable(p, signal)
+}
 
 // ================================================================ lesson grids
 const LABEL = { doc: 'Design doc', py: 'Python', tla: 'TLA+' }
-const setBusy = (btn, busy, label) => {
-  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
-  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
-  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+// While a run is in progress its button reads "Stop"; pressing it again stops the run.
+const setRunning = (btn, running) => {
+  if (running) {
+    btn.dataset.idleText = btn.textContent
+    btn.dataset.idleLabel = btn.getAttribute('aria-label') || ''
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop')
+  } else if ('idleText' in btn.dataset) {
+    btn.textContent = btn.dataset.idleText
+    if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
+    delete btn.dataset.idleText; delete btn.dataset.idleLabel
+  }
 }
-const tlcClass = (line, status) => {
+const tlcClass = (line) => {
   if (/^Error:/.test(line) || /^\*\*\*/.test(line)) return 'o-err'
   if (/^Model checking completed\. No error has been found\.$/.test(line)) return 'o-ok'
-  if (/^This checker doesn't model|^Stopped: /.test(line)) return 'o-note'
   return ''
 }
+// The checker's own notes (what it doesn't model, why it stopped) go to the status line, not the transcript.
+const isCheckerNote = (line) => /^This checker doesn’t model|^Stopped: /.test(line)
+const TIMEOUT_NOTE = `Stopped after ${RUN_SECONDS} s: the program was still running. The page stopped it.`
 function mountCmp(root) {
   const cols = $$(':scope > .col', root).map((node) => {
     const c = { lang: node.dataset.lang, file: node.dataset.file, node }
@@ -3897,6 +3986,7 @@ function mountCmp(root) {
   })
   if (!root.style.getPropertyValue('--cols')) root.style.setProperty('--cols', cols.length)
   const runnable = cols.filter((c) => c.lang !== 'doc')
+  const title = root.closest('.lesson')?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '') || ''
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', runnable.length > 1 ? 'Run all' : runnable[0].lang === 'tla' ? 'Run TLC' : 'Run')
   const resetCode = el('button', 'btn', 'Reset code')
@@ -3916,10 +4006,11 @@ function mountCmp(root) {
       c.node.replaceWith(col)
       continue
     }
-    c.runBtn = el('button', 'run', c.lang === 'tla' ? 'Run TLC' : 'Run')
+    // With one runnable column, the Run button above the grid is its only Run button.
+    c.runBtn = runnable.length > 1 ? el('button', 'run', c.lang === 'tla' ? 'Run TLC' : 'Run') : runAll
     c.runBtn.setAttribute('aria-label', c.lang === 'tla' ? `Run TLC on ${c.file}` : `Run ${c.file}`)
-    c.runBtn.onclick = () => runCol(c)
-    head.append(c.runBtn)
+    c.runBtn.onclick = () => { if (c.ctl) stopCol(c, true); else runCol(c) }
+    if (runnable.length > 1) head.append(c.runBtn)
     const body = el('div', 'body')
     c.editor = makeEditor(c.original, c.lang === 'py' ? hlPy : hlTla, () => runCol(c))
     c.editor.label(`${LABEL[c.lang]} code, ${c.file}`)
@@ -3932,53 +4023,94 @@ function mountCmp(root) {
       body.append(c.cfgEditor.wrap)
     }
     const out = el('pre', 'out')
-    out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${LABEL[c.lang]} output`)
+    out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region')
+    out.setAttribute('aria-label', title ? `${LABEL[c.lang]} output, lesson: ${title}` : `${LABEL[c.lang]} output`)
     c.term = new Term(out)
-    col.append(body, out)
+    // The page's own messages, one per line: loading, stops and failures.
+    c.status = el('div', 'col-status'); c.status.setAttribute('role', 'status')
+    col.append(body, out, c.status)
     c.node.replaceWith(col)
   }
 
-  async function runCol(c) {
-    if (c.busy) return
-    c.busy = true; setBusy(c.runBtn, true, 'Running')
-    // Reset code bumps c.gen; output from a run started before that is dropped.
-    const gen = c.gen = (c.gen || 0) + 1
-    const live = new Term(c.term.node), dead = { line() {}, write() {}, stream() {}, endStreams() {}, setStatus() {}, clearStatus() {} }
-    const t = new Proxy({}, { get: (_, k) => { const target = c.gen === gen ? live : dead; const v = target[k]; return typeof v === 'function' ? v.bind(target) : v } })
+  // Status line: a line that changes while work goes on (progress), and lines that stay (notes).
+  const note = (c, text, cls) => { const d = el('div', cls || ''); d.textContent = text; c.status.append(d); return d }
+  const progress = (c, text) => {
+    if (text == null) { c.prog?.remove(); c.prog = null; return }
+    c.prog ||= note(c, '')
+    c.prog.textContent = text
+  }
+  const clearStatus = (c) => { c.status.textContent = ''; c.prog = null }
+
+  // Stops a column's run: its late output and messages are dropped. Stop says so; Reset code clears everything.
+  function stopCol(c, say) {
+    if (!c.ctl) return
+    c.ctl.abort(); c.ctl = null
+    setRunning(c.runBtn, false)
+    progress(c, null)
+    c.term.endStreams()
+    if (say) note(c, 'Stopped.')
+  }
+  function runCol(c) {
+    if (c.ctl) return c.done
+    return (c.done = doRun(c))
+  }
+  async function doRun(c) {
+    const ctl = c.ctl = new AbortController(), live = () => !ctl.signal.aborted
+    setRunning(c.runBtn, true)
+    const t = c.term
+    t.reset(); clearStatus(c)
+    const prog = (text) => { if (live()) progress(c, text) }
+    const say = (text, cls) => { if (live()) { progress(c, null); note(c, text, cls) } }
     try {
       if (c.lang === 'py') {
         t.line(`$ python3 ${c.file}`, 'o-cmd')
-        t.setStatus(pyReady ? 'Running…' : 'Loading Python (Pyodide) the first time…')
-        const r = await queuedPython(c.editor.value, c.file, (fd, data) => t.stream(fd, data), () => t.setStatus('Running…'))
-        t.clearStatus(); t.endStreams()
-        if (r.loadError) t.line(`Python couldn’t be loaded (${r.loadError}). Check your connection and press Run again.`, 'o-err')
-        else if (r.timeout) t.line(`Stopped after ${RUN_SECONDS} seconds.`, 'o-info')
-        else if (r.exit) t.line(`Exit status ${r.exit}`, 'o-info')
+        prog(pyReady ? 'Running…' : 'Loading Python (Pyodide)…')
+        const r = await queuedPython(c.editor.value, c.file, (fd, data) => { if (live()) t.stream(fd, data) }, {
+          onLoaded: () => prog('Running…'),
+          onSlow: () => prog(`Still loading Python (Pyodide) from ${PY_HOST}…`),
+        }, ctl.signal)
+        if (!live()) return
+        t.endStreams()
+        if (r.loadError) say(`Couldn’t load Python (Pyodide) from ${PY_HOST}: ${r.loadError === 'timeout' ? `no response after ${PY_LOAD_SECONDS} s` : 'the request failed'}. Check your connection, then press Run again.`, 'bad')
+        else if (r.crash) say(`Python stopped unexpectedly: ${r.crash}`, 'bad')
+        else if (r.timeout) say(TIMEOUT_NOTE)
+        else if (r.exit) say(`Exit status ${r.exit}.`)
         return
       }
       t.line(`$ java -jar tla2tools.jar ${c.file}`, 'o-cmd')
-      t.setStatus('Checking…')
-      const r = await queuedTLC(c.editor.value, c.cfgEditor.value, c.file.replace(/\.tla$/, ''))
-      t.clearStatus()
-      if (r.status === 'timeout') { t.line(`Stopped: the checker took longer than ${TLC_SECONDS + 5} seconds, so it was stopped. Real TLC would keep going.`, 'o-note'); return }
-      for (const ln of r.lines.join('\n').split('\n')) t.line(ln, tlcClass(ln, r.status))
+      prog('Checking…')
+      const r = await queuedTLC(c.editor.value, c.cfgEditor.value, c.file.replace(/\.tla$/, ''), ctl.signal)
+      if (!live()) return
+      progress(c, null)
+      if (r.status === 'timeout') { say(`Stopped: the checker took longer than ${TLC_SECONDS + 5} seconds, so it was stopped. Real TLC would keep going.`); return }
+      for (const ln of r.lines.join('\n').split('\n')) {
+        if (isCheckerNote(ln)) say(ln)
+        else t.line(ln, tlcClass(ln))
+      }
     } catch (e) {
-      t.clearStatus(); t.line(`Something went wrong on this page: ${e.message}`, 'o-err')
-    } finally { t.clearStatus(); c.busy = false; setBusy(c.runBtn, false) }
+      say(`Something went wrong on this page: ${e.message}`, 'bad')
+    } finally {
+      if (c.ctl === ctl) { c.ctl = null; setRunning(c.runBtn, false); progress(c, null) }
+    }
   }
-  let allBusy = false
-  runAll.onclick = async () => {
-    if (allBusy) return
-    allBusy = true; setBusy(runAll, true, 'Running')
-    try { await Promise.allSettled(runnable.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+  let allRun = null
+  const endAll = () => { allRun = null; setRunning(runAll, false) }
+  if (runnable.length > 1) runAll.onclick = async () => {
+    if (allRun) { endAll(); runnable.forEach((c) => stopCol(c, true)); return }
+    const me = allRun = {}
+    setRunning(runAll, true)
+    try { await Promise.allSettled(runnable.map(runCol)) } finally { if (allRun === me) endAll() }
   }
-  resetCode.onclick = () => runnable.forEach((c) => {
-    c.editor.set(c.original)
-    if (c.cfgEditor) c.cfgEditor.set(c.originalCfg)
-    // A run in progress keeps going (Python can't be interrupted), but its output is discarded.
-    c.gen = (c.gen || 0) + 1
-    c.term.reset()
-  })
+  // Reset code also stops any run in progress and throws away what it would still print.
+  resetCode.onclick = () => {
+    if (allRun) endAll()
+    for (const c of runnable) {
+      stopCol(c, false)
+      c.editor.set(c.original)
+      if (c.cfgEditor) c.cfgEditor.set(c.originalCfg)
+      c.term.reset(); clearStatus(c)
+    }
+  }
 }
 $$('.cmp').forEach(mountCmp)
 $$('pre.static-code[data-hl="tla"]').forEach((p) => { p.innerHTML = hlTla(p.textContent) })

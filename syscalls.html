@@ -9,13 +9,14 @@
 <meta name="description" content="What print, printf and friends ask the Linux kernel to do. Python, C and raw system calls side by side, with editable code and a simulated strace checked against real runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
   --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
   --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
   --py:#2f6fbf; --c:#5b6b82; --sys:#b45309;
-  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:rgba(11,92,173,.35); --code-ink:#1f2328;
+  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:#0b5cad; --code-ink:#1f2328;
   --sel:rgba(11,92,173,.2);
   --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#8250df;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -25,7 +26,7 @@
   :root{
     --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
     --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
-    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:rgba(106,168,236,.5); --code-ink:#e3e7ee;
+    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:#6aa8ec; --code-ink:#e3e7ee;
     --py:#5d95f7; --c:#7787a0; --sys:#e8913f;
     --sel:rgba(106,168,236,.35);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-pre:#d2a8ff;
@@ -40,6 +41,7 @@ a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px}
+kbd{font:500 .82em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 .3em;white-space:nowrap}
 .wrap{max-width:1500px;margin:0 auto;padding:0 32px}
 .prose{max-width:68ch}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
@@ -84,7 +86,6 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
-.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 .mode{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14.5px}
 .mode legend{float:left;padding:0;margin-right:4px;color:var(--muted)}
 .mode label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
@@ -97,7 +98,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
 .col-head .name{font-weight:600}
 .col-head .file{font:12.5px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
 .col-head .run:hover{border-color:var(--faint)}
 .editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
 .ed-inner{display:grid;min-width:100%;width:max-content}
@@ -116,6 +117,10 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .out:empty:before{content:"Press Run to see what the program prints.";display:block;color:var(--muted);font-family:var(--sans);font-size:13.5px}
 .o-cmd{color:var(--muted)} .o-err{color:var(--bad)}
 .o-info{color:var(--muted);font-family:var(--sans);font-size:13.5px}
+.run-note{padding:0 16px 10px;font:13.5px/1.5 var(--sans);color:var(--muted)}
+.run-note:empty{display:none}
+.run-note > div{margin:2px 0}
+.run-note .o-err{color:var(--bad)}
 .trace{padding:6px 0 12px;font:12px/1.55 var(--mono);min-height:52px;max-height:560px;overflow:auto;flex:1}
 .trace:empty:before{content:"Press Run to see the system calls.";display:block;padding:0 16px;color:var(--muted);font-family:var(--sans);font-size:13.5px}
 .tl{padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -128,7 +133,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .tl.stop{color:var(--bad);font-style:normal;font-weight:500;margin-top:8px}
 .hid{margin:2px 0}
 .hid .tl.note{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
-.hid button{border:0;background:none;padding:0;font:500 13px var(--sans);color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+.hid button{border:0;background:none;padding:0;min-height:24px;font:500 13px var(--sans);color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
 .hid-lines{border-left:2px solid var(--rule);margin-left:16px}
 .hid-lines .tl{padding-left:12px}
 .hid-lines[hidden]{display:none}
@@ -140,7 +145,7 @@ table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-weight:600}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
-.two h4{margin:18px 0 6px;font-size:17px}
+.two h3{margin:18px 0 6px;font-size:17px;letter-spacing:0}
 .two ul{margin:0;padding-left:20px}
 .steps{max-width:74ch;padding-left:22px}
 .steps li{margin:8px 0}
@@ -165,9 +170,22 @@ footer p{margin:0 0 12px}
   .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
   .col:first-child{border-top:0}
 }
+@media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
+.skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
+main:focus{outline:none}
+@media (forced-colors:active){
+  /* one visible text layer: the textarea's own text; the highlighted copy keeps only its size */
+  .editor pre{visibility:hidden}
+  .editor textarea{color:CanvasText;caret-color:CanvasText;forced-color-adjust:none;background:Canvas}
+  .editor textarea::selection{color:HighlightText;background:Highlight}
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px;box-shadow:none}
+  button:focus-visible,a:focus-visible,input:focus-visible,.out:focus-visible,.trace:focus-visible,.tablewrap:focus-visible{outline:2px solid Highlight}
+}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
   <p class="back"><a href="./">All explainers</a></p>
@@ -189,7 +207,7 @@ footer p{margin:0 0 12px}
 
   <nav class="toc" aria-label="Contents">
     <h2>Lessons</h2>
-    <ol start="0">
+    <ol>
       <li><a href="#l0">Print a line</a></li>
       <li><a href="#l1">Read a file</a></li>
       <li><a href="#l2">Print 1000 lines</a></li>
@@ -201,7 +219,7 @@ footer p{margin:0 0 12px}
   </nav>
 </div></header>
 
-<main>
+<main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Three ways to write it</h2>
   <div class="prose">
@@ -211,13 +229,13 @@ footer p{margin:0 0 12px}
       <li><span class="lang l-c">C</span>: C with the C standard library (<code>stdio.h</code>, <code>stdlib.h</code>). On Linux that library is usually glibc, which makes the system calls for you.</li>
       <li><span class="lang l-sys">System calls</span>: C that calls the kernel itself through the thin wrappers in <code>unistd.h</code> and similar headers, such as <code>write</code>, <code>open</code> and <code>fork</code>. Each wrapper makes one system call.</li>
     </ul>
-    <p>Under each program are two panes. <em>Output</em> is what the program prints. <em>System calls</em> is what <code>strace -f</code> shows on Linux: one line per system call, with its arguments and, after the <code>=</code>, what the kernel returned.</p>
-    <p>The Python column runs real Python in your browser (Pyodide), and the C column compiles your code with Clang to WebAssembly and runs it, the first time you press Run. Neither can show real Linux system calls: a browser has no Linux kernel. So the <em>System calls</em> panes are a simulation, a small model of what CPython, glibc and Linux do for this kind of program. It was checked against real <code>strace</code> runs (see the end of the page). If you write something it doesn't model, it says so and stops there instead of guessing. The <span class="lang l-sys">System calls</span> column is simulated completely, output included.</p>
-    <p>Each trace hides the calls that happen before your code starts, such as the dynamic loader loading the C library; press Show to see them for C. The switch above each lesson decides whether standard output is a terminal or a file in the traces, which matters in lesson 2. Addresses, process IDs and random bytes in the traces are those of one recorded run. On your machine they differ from run to run, because Linux places memory at random addresses.</p>
+    <p>Under each program are two panes. <em>Output</em> is what the program prints. <em>System calls</em> is what <code>strace -f</code> shows on Linux: one line per system call, with its arguments and, after the <code>=</code>, what the kernel returned. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its Run button becomes Stop, and every run stops after 10 s.</p>
+    <p>The Python column runs real Python in your browser (Pyodide), and the C column compiles your code with Clang to WebAssembly and runs it, the first time you press Run. Neither can show real Linux system calls: a browser has no Linux kernel. So the <em>System calls</em> panes are a simulation, a small model of what CPython, glibc and Linux do for this kind of program. It was checked against real <code>strace</code> runs of programs built with <code>gcc -std=gnu17 -O0</code>, without optimisation (see the end of the page). If you write something it doesn't model, it says so and stops there instead of guessing. If its output would differ from what your program printed in the browser, or the program didn't build, it shows no simulated trace. The <span class="lang l-sys">System calls</span> column is simulated completely, output included.</p>
+    <p>Each trace hides the calls that happen before your code starts, such as the dynamic loader loading the C library; press Show to see them for C. The switch above each lesson decides whether standard output is a terminal or a file in the traces, which matters in lesson 3. Addresses, process IDs and random bytes in the traces are those of one recorded run. On your machine they differ from run to run, because Linux places memory at random addresses.</p>
   </div>
 
   <section class="lesson" id="l0">
-    <h3>0. Print a line</h3>
+    <h3>1. Print a line</h3>
     <div class="prose"><p>Each version prints <code>hi</code>. Run them and compare the last pane of each: all three make the same <code>write</code>.</p></div>
     <div class="cmp">
       <div class="col" data-lang="py"><script type="text/plain">
@@ -242,13 +260,13 @@ footer p{margin:0 0 12px}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-py">Python</span>: <code>print</code> writes to <code>sys.stdout</code>, a Python object with a buffer. On a terminal it hands each finished line to the kernel with one <code>write</code>. Before your code runs, <code>python3</code> makes about 340 system calls to load itself; they are hidden.</li>
-      <li><span class="lang l-c">C</span>: <code>printf</code> formats the text into a buffer inside glibc. The first time standard output is used, glibc asks the kernel what it is with <code>fstat</code>, and its first <code>malloc</code>, for that buffer, gets memory with <code>getrandom</code> and <code>brk</code> (lesson 4). At the end of the line it calls <code>write</code>.</li>
+      <li><span class="lang l-c">C</span>: <code>printf</code> formats the text into a buffer inside glibc. The first time standard output is used, glibc asks the kernel what it is with <code>fstat</code>, and its first <code>malloc</code>, for that buffer, gets memory with <code>getrandom</code> and <code>brk</code> (lesson 5). At the end of the line it calls <code>write</code>.</li>
       <li><span class="lang l-sys">System calls</span>: <code>write(1, "hi\n", 3)</code> goes straight to the kernel: write 3 bytes to file descriptor 1. It returns the number of bytes written. Returning from <code>main</code> ends the process with <code>exit_group(0)</code>, which never returns, so strace shows <code>= ?</code>. The <code>+++ exited with 0 +++</code> line is strace's own note.</li>
     </ul>
   </section>
 
   <section class="lesson" id="l1">
-    <h3>1. Read a file</h3>
+    <h3>2. Read a file</h3>
     <div class="prose"><p>The current directory has a file <code>notes.txt</code> with two lines. Each version opens it, reads it and prints it. Then change <code>notes.txt</code> to <code>missing.txt</code> in all three and run again.</p></div>
     <div class="cmp">
       <div class="col" data-lang="py"><script type="text/plain">
@@ -301,7 +319,7 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l2">
-    <h3>2. Print 1000 lines</h3>
+    <h3>3. Print 1000 lines</h3>
     <div class="prose"><p>Each version prints 1000 short lines. Run them with standard output on a terminal, then switch to a file and run again. Then add a flush inside the loop: <code>sys.stdout.flush()</code> after <code>import sys</code> in Python, or <code>fflush(stdout);</code> in C.</p></div>
     <div class="cmp">
       <div class="col" data-lang="py"><script type="text/plain">
@@ -340,7 +358,7 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l3">
-    <h3>3. Run another program</h3>
+    <h3>4. Run another program</h3>
     <div class="prose"><p>Each version runs <code>echo hello</code>, waits for it to finish and prints its exit status. A browser can't start processes, so in this lesson the output is simulated too. Lines from two processes are marked <code>[pid N]</code>; press Show to see the new program start up.</p></div>
     <div class="cmp">
       <div class="col" data-lang="py"><script type="text/plain">
@@ -389,7 +407,7 @@ footer p{margin:0 0 12px}
   </section>
 
   <section class="lesson" id="l4">
-    <h3>4. Ask for memory</h3>
+    <h3>5. Ask for memory</h3>
     <div class="prose"><p>Each version takes a small block of memory and a 10 MB one, then gives the big one back. Try other sizes, such as 200000 or 100000, or take the big block first.</p></div>
     <div class="cmp">
       <div class="col" data-lang="py"><script type="text/plain">
@@ -427,7 +445,7 @@ footer p{margin:0 0 12px}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-py">Python</span>: objects of 512 bytes or less come from Python's own allocator, which takes memory from the kernel in large pieces. Bigger ones, like <code>bytearray(1000)</code>, come from glibc's <code>malloc</code>. The 10 MB bytearray gets its own <code>mmap</code>, and <code>del big</code> frees it at once, because nothing else refers to it: that's the <code>munmap</code>. Python's own <code>brk</code> calls are hidden; they depend on everything the interpreter allocated before your code ran.</li>
-      <li><span class="lang l-c">C</span>: the first <code>malloc</code> grows the <em>heap</em>, the memory just after the program's data, by 132 KiB with <code>brk</code>, so later small requests need no system call. A request of 128 KiB or more gets its own <code>mmap</code>, rounded up to whole 4096-byte pages, and <code>free</code> returns it with <code>munmap</code>. A small <code>free</code> keeps the memory for reuse; when more than 128 KiB is free at the end of the heap, glibc shrinks the heap with <code>brk</code>. Freeing an mmapped block raises the 128 KiB limit to that block's size (up to 32 MiB), so the next block that size comes from the heap.</li>
+      <li><span class="lang l-c">C</span>: the first <code>malloc</code> grows the <em>heap</em>, the memory just after the program's data, by 132 KiB with <code>brk</code>, so later small requests need no system call. A request of 128 KiB or more gets its own <code>mmap</code>, rounded up to whole 4096-byte pages, and <code>free</code> returns it with <code>munmap</code>. A small <code>free</code> keeps the memory for reuse; when more than 128 KiB is free at the end of the heap, glibc shrinks the heap with <code>brk</code>. Freeing an mmapped block raises the 128 KiB limit to that block's size (up to 32 MiB), so the next block that size comes from the heap. The page builds C with <code>-O0</code>. With <code>-O2</code>, GCC and Clang see that this program never uses the memory and leave out both <code>malloc</code> calls and both <code>free</code> calls, so the <code>mmap</code> and <code>munmap</code> disappear.</li>
       <li><span class="lang l-sys">System calls</span>: <code>brk</code> moves the end of the heap. <code>sbrk</code> is the C library's wrapper: it adds to the end and returns the old end, and the first call asks the kernel where the end is with <code>brk(NULL)</code>. <code>mmap</code> with <code>MAP_ANONYMOUS</code> asks for new memory, filled with zeros, anywhere in the address space; <code>munmap</code> gives it back. <code>malloc</code> is built on these two calls.</li>
     </ul>
   </section>
@@ -468,24 +486,24 @@ footer p{margin:0 0 12px}
 <section class="part" id="summary"><div class="wrap">
   <h2>Summary</h2>
   <div class="tablewrap" role="region" aria-label="Summary table" tabindex="0"><table>
-    <tr><th></th><th><span class="lang l-py">Python</span></th><th><span class="lang l-c">C library</span></th><th><span class="lang l-sys">System calls</span></th></tr>
+    <tr><td></td><th><span class="lang l-py">Python</span></th><th><span class="lang l-c">C library</span></th><th><span class="lang l-sys">System calls</span></th></tr>
     <tr><td>Print</td><td><code>print()</code></td><td><code>printf()</code></td><td><code>write(1, …)</code></td></tr>
     <tr><td>Buffering</td><td>8192 bytes; by line on a terminal</td><td>4096 bytes; by line on a terminal</td><td>None</td></tr>
     <tr><td>Open a file</td><td><code>open()</code>, a file object</td><td><code>fopen()</code>, a <code>FILE *</code></td><td><code>openat</code>, a number</td></tr>
-    <tr><td>Errors</td><td>An exception</td><td><code>NULL</code> or -1, and <code>errno</code></td><td>-1 and <code>errno</code></td></tr>
+    <tr><td>Errors</td><td>An exception</td><td><code>NULL</code> or -1, and <code>errno</code></td><td>The kernel returns the error number negated (-2 for <code>ENOENT</code>); the C wrapper returns -1 and sets <code>errno</code></td></tr>
     <tr><td>Run a program</td><td><code>subprocess.run</code></td><td><code>system()</code></td><td><code>fork</code>, <code>execve</code>, <code>waitpid</code></td></tr>
     <tr><td>Memory</td><td>Automatic</td><td><code>malloc</code>, <code>free</code></td><td><code>brk</code>, <code>mmap</code>, <code>munmap</code></td></tr>
   </table></div>
   <div class="two">
-    <div><h4>Use the library when</h4><ul><li>You print text or read files: buffering saves system calls for you</li><li>You want errors as exceptions, or as messages instead of numbers</li><li>The code should also run on Windows or macOS, where the system calls are different</li></ul></div>
-    <div><h4>Make the system call yourself when</h4><ul><li>You need something the library doesn't offer, such as <code>fork</code> on its own or a particular <code>open</code> flag</li><li>You need to know exactly when data reaches the kernel, as with a log written before a crash</li><li>You are debugging: <code>strace</code> shows what any program really asks the kernel, whatever language it is in</li></ul></div>
+    <div><h3>Use the library when</h3><ul><li>You print text or read files: buffering saves system calls for you</li><li>You want errors as exceptions, or as messages instead of numbers</li><li>The code should also run on Windows or macOS, where the system calls are different</li></ul></div>
+    <div><h3>Make the system call yourself when</h3><ul><li>You need something the library doesn't offer, such as <code>fork</code> on its own or a particular <code>open</code> flag</li><li>You need to know exactly when data reaches the kernel, as with a log written before a crash</li><li>You are debugging: <code>strace</code> shows what any program really asks the kernel, whatever language it is in</li></ul></div>
   </div>
 </div></section>
 </main>
 
 <footer><div class="wrap prose">
-  <p><strong>How the simulated traces were checked.</strong> Each program on this page, plus variations of them (missing files, other sizes, flushes, more arguments, both terminal and file output), was run under <code>strace -f</code> in a Docker container: Ubuntu 24.04 with glibc 2.39, Python 3.12.3, GCC 13.3 and strace 6.8, on Linux 7.3.6, with address randomisation turned off (<code>setarch -R</code>) and no <code>LANG</code> set. Of 61 such programs, the simulator matched the real traces line for line for 57, with standard output both a terminal and a file. For 3 it says what it doesn't model (a float, and two sizes just above glibc's mmap threshold). In the last one, lesson 3's system call version with a longer argument list, everything matched except one pointer: the address of <code>envp</code> passed to <code>execve</code> depends on how the compiler laid out <code>main</code>, so after you edit that program it can differ from a real run. Only process IDs and random bytes were left out of the comparison. With two processes, each process's own lines were compared, since the way they mix varies from run to run.</p>
-  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; it runs in a Web Worker and is stopped after 10 seconds. C is compiled by Clang 22.1.6 for <code>wasm32-wasip1</code> from the <a href="https://yowasp.org/">YoWASP</a> project's <code>@yowasp/clang</code> package (about 23 MB the first time) and run with a small WASI layer on this page, which provides standard output and error and a read-only <code>notes.txt</code>. The system call simulator is plain JavaScript on this page.</p>
+  <p><strong>How the simulated traces were checked.</strong> Each program on this page, plus variations of them (missing files, other sizes, flushes, more arguments, both terminal and file output), was run under <code>strace -f</code> in a Docker container: Ubuntu 24.04 with glibc 2.39, Python 3.12.3, GCC 13.3 (<code>gcc -std=gnu17 -O0 -Wall main.c -o main</code>) and strace 6.8, on Linux 7.3.6, with address randomisation turned off (<code>setarch -R</code>) and no <code>LANG</code> set. Of 61 such programs, the simulator matched the real traces line for line for 57, with standard output both a terminal and a file. For 3 it says what it doesn't model (a float, and two sizes just above glibc's mmap threshold). In the last one, lesson 4's system call version with a longer argument list, everything matched except one pointer: the address of <code>envp</code> passed to <code>execve</code> depends on how the compiler laid out <code>main</code>, so after you edit that program it can differ from a real run. Only process IDs and random bytes were left out of the comparison. With two processes, each process's own lines were compared, since the way they mix varies from run to run. Later, 52 programs (the 15 on this page and 37 edited ones, among them long <code>printf</code> lines, <code>memset</code> and <code>strcpy</code>, loops that never end and Python errors) were checked the same way in the same image on another machine. There every mapped address came out one page (4096 bytes) lower and the programs ran in other directories, so addresses and the details of the current directory were left out of that comparison; all other lines matched, for 12 runs up to the point where the simulator stops with a note.</p>
+  <p><strong>What runs where.</strong> Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run; it runs in a Web Worker and is stopped after 10 s. C is compiled with <code>clang -std=gnu17 -O0 -Wall</code> by Clang 22.1.6 for <code>wasm32-wasip1</code> from the <a href="https://yowasp.org/">YoWASP</a> project's <code>@yowasp/clang</code> package (about 23 MB the first time) and run with a small WASI layer on this page, which provides standard output and error and a read-only <code>notes.txt</code>; it is stopped after 10 s too. The system call simulator is plain JavaScript on this page, run in a Web Worker. It shows at most 2,000 system calls per trace. Programs get no keyboard input: reading standard input sees end of input.</p>
 </div></footer>
 
 <script type="module">
@@ -562,17 +580,19 @@ function makeEditor(code, hl, onRun) {
 }
 
 // ================================================================ program output pane
+// node holds what a terminal would show; noteNode, below it, holds the page's own messages
+// (loading, compiling, exit status, timeouts), so they never mix with the program's output.
 class Term {
-  constructor(node) { this.node = node; this.reset() }
+  constructor(node, noteNode) { this.node = node; this.noteNode = noteNode; this.reset() }
   reset() {
     this.node.textContent = ''
+    this.noteNode.textContent = ''
     this.status = null
     this.atLineStart = true
     this.dec = { 1: new TextDecoder(), 2: new TextDecoder() }
   }
   write(text, cls = '') {
     if (!text) return
-    this.clearStatus()
     const last = this.node.lastChild
     if (last && last.className === cls) last.append(text)
     else { const s = el('span', cls); s.textContent = text; this.node.append(s) }
@@ -583,10 +603,11 @@ class Term {
   stream(fd, bytes) { this.write(this.dec[fd].decode(bytes, { stream: true }), fd === 2 ? 'o-err' : '') }
   endStreams() { this.write(this.dec[1].decode()); this.write(this.dec[2].decode(), 'o-err') }
   setStatus(text) {
-    if (!this.status) { this.newline(); this.status = el('span', 'o-info status'); this.node.append(this.status) }
+    if (!this.status) { this.status = el('div', 'status'); this.noteNode.append(this.status) }
     this.status.textContent = text
   }
   clearStatus() { if (this.status) { this.status.remove(); this.status = null } }
+  note(text, cls = '') { const d = el('div', cls); d.textContent = text; this.noteNode.append(d) }
 }
 
 // ================================================================ system call simulator
@@ -596,6 +617,9 @@ class Term {
 
 class NotModelled extends Error {}
 const nm = (msg) => { throw new NotModelled(msg) }
+// The trace stops after TRACE_MAX system calls, so a program that loops forever ends quickly.
+const TRACE_MAX = 2000
+class TraceFull extends NotModelled {}
 
 // ---------------------------------------------------------------- strace formatting
 const ACOL = 40
@@ -692,7 +716,7 @@ class Proc {
     this.curbrk = opts.brk ?? 0x555555559000
     this.brkKnown = false
   }
-  call(c, r) { this.ev.push({ k: 'call', c, r: String(r) }) }
+  call(c, r) { this.sim.count(); this.ev.push({ k: 'call', c, r: String(r) }) }
   hide(label, calls) { this.ev.push({ k: 'hide', label, calls }) }
   note(text) { this.ev.push({ k: 'note', text }) }
   lowestFd() { let fd = 0; while (this.fds.has(fd)) fd++; return fd }
@@ -724,7 +748,7 @@ class Proc {
     const c = `write(${fd}, ${qstr(bytes.subarray(0, n))}, ${n})`
     if (!f || f.kind === 'file') { this.call(c, '-1 EBADF (Bad file descriptor)'); return -1 }
     if (f.kind === 'tty' && fd === 0) nm('writing to standard input isn\'t modelled.')
-    if (f.kind === 'err') this.ev.push({ k: 'call', c, r: String(n), err: new TextDecoder().decode(bytes.subarray(0, n)) })
+    if (f.kind === 'err') { this.sim.count(); this.ev.push({ k: 'call', c, r: String(n), err: new TextDecoder().decode(bytes.subarray(0, n)) }) }
     else this.call(c, n)
     this.sim.output(f.kind === 'err' ? 2 : 1, bytes.subarray(0, n), f)
     return n
@@ -743,11 +767,13 @@ const NOTES = 'buy milk\nwalk the dog\n'
 class Sim {
   constructor(opts = {}) {
     this.toFile = opts.stdout === 'file'
+    this.wasm = !!opts.wasm  // the C column also runs this program as wasm32 (see WASM_NOTE)
     this.stdout = []; this.stderr = []; this.outSize = 0; this.log = []
     this.nextPid = PID0
     this.files = { 'notes.txt': toBytes(NOTES) }
-    this.steps = 0
+    this.steps = 0; this.calls = opts.calls || 0
   }
+  count() { if (++this.calls > TRACE_MAX) throw new TraceFull(`The trace stops here, after ${TRACE_MAX.toLocaleString('en')} system calls; the simulator shows no more. A real trace would go on.`) }
   stdoutTarget() { return this.toFile ? { kind: 'out' } : { kind: 'tty' } }
   output(fd, bytes, f) {
     if (fd === 1 && f.kind === 'out') this.outSize += bytes.length
@@ -952,11 +978,12 @@ class Libc {
     this.errno = 0
     this.sigintRestorer = false  // whether system() has already set SIGINT once
   }
+  // exit_group gets the whole int; the exit status anyone sees is its low 8 bits.
   exit(code, flush = true) {
     if (flush) this.stdout.flush()
     this.p.call(`exit_group(${code})`, '?')
-    this.p.ev.push({ k: 'exited', code })
-    throw new ProcExit(code)
+    this.p.ev.push({ k: 'exited', code: code & 255 })
+    throw new ProcExit(code & 255)
   }
 }
 class ProcExit { constructor(code) { this.code = code } }
@@ -1093,22 +1120,91 @@ class Trace {
 // ---------------------------------------------------------------- C: a small interpreter
 const C_KEYWORDS = new Set(['int', 'char', 'long', 'unsigned', 'signed', 'short', 'void', 'size_t', 'ssize_t', 'pid_t', 'FILE', 'const', 'static', 'if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'sizeof', 'struct', 'switch', 'case', 'default', 'goto', 'double', 'float', 'typedef', 'enum', 'union'])
 const TYPE_WORDS = new Set(['int', 'char', 'long', 'unsigned', 'signed', 'short', 'void', 'size_t', 'ssize_t', 'pid_t', 'FILE', 'const', 'static', 'off_t'])
+
+// C integer types on x86-64 Linux (LP64): char is signed, long is 64 bits. Values are JS numbers,
+// or BigInts when they don't fit in a double exactly. PTR stands for every pointer type.
+const CT = {
+  char: { bits: 8, signed: true, rank: 1 }, 'signed char': { bits: 8, signed: true, rank: 1 }, 'unsigned char': { bits: 8, signed: false, rank: 1 },
+  short: { bits: 16, signed: true, rank: 2 }, 'unsigned short': { bits: 16, signed: false, rank: 2 },
+  int: { bits: 32, signed: true, rank: 3 }, 'unsigned int': { bits: 32, signed: false, rank: 3 },
+  long: { bits: 64, signed: true, rank: 4 }, 'unsigned long': { bits: 64, signed: false, rank: 4 },
+  'long long': { bits: 64, signed: true, rank: 5 }, 'unsigned long long': { bits: 64, signed: false, rank: 5 },
+}
+const PTR = 'ptr'
+const BIG_SAFE = BigInt(Number.MAX_SAFE_INTEGER)
+const normBig = (x) => (typeof x === 'bigint' && x >= -BIG_SAFE && x <= BIG_SAFE ? Number(x) : x)
+const isNum = (v) => typeof v === 'number' || typeof v === 'bigint'
+const typeMin = (t) => (CT[t].signed ? -(1n << BigInt(CT[t].bits - 1)) : 0n)
+const typeMax = (t) => (CT[t].signed ? (1n << BigInt(CT[t].bits - 1)) - 1n : (1n << BigInt(CT[t].bits)) - 1n)
+const fitsType = (v, t) => { const b = BigInt(v); return b >= typeMin(t) && b <= typeMax(t) }
+// Conversion to an integer type keeps the low bits (GCC's rule for signed types too).
+function wrapTo(v, t) {
+  const { bits, signed } = CT[t]
+  if (typeof v === 'number' && bits === 32) return signed ? v | 0 : v >>> 0
+  if (typeof v === 'number' && bits === 64 && Number.isSafeInteger(v) && (signed || v >= 0)) return v
+  const b = BigInt(v)
+  return normBig(signed ? BigInt.asIntN(bits, b) : BigInt.asUintN(bits, b))
+}
+const promote = (t) => (t in CT && CT[t].rank < 3 ? 'int' : t)
+const unsignedOf = (t) => (t.startsWith('unsigned') ? t : 'unsigned ' + t)
+// The type of an integer constant (C17 6.4.4.1): the first in its list that can hold the value.
+function literalType(v, suffix, octHex) {
+  const lists = {
+    '': octHex ? ['int', 'unsigned int', 'long', 'unsigned long', 'long long', 'unsigned long long'] : ['int', 'long', 'long long'],
+    u: ['unsigned int', 'unsigned long', 'unsigned long long'],
+    l: octHex ? ['long', 'unsigned long', 'long long', 'unsigned long long'] : ['long', 'long long'],
+    ul: ['unsigned long', 'unsigned long long'], lu: ['unsigned long', 'unsigned long long'],
+    ll: octHex ? ['long long', 'unsigned long long'] : ['long long'],
+    ull: ['unsigned long long'], llu: ['unsigned long long'],
+  }
+  if (!lists[suffix]) nm(`the integer suffix "${suffix}" isn't modelled.`)
+  return lists[suffix].find((t) => fitsType(v, t))
+}
+// "unsigned long int", "long unsigned", "size_t", … to one name from CT, or 'void' or 'FILE'.
+function normType(words, line) {
+  const n = (w) => words.filter((x) => x === w).length
+  const typedef = { size_t: 'unsigned long', ssize_t: 'long', off_t: 'long', pid_t: 'int', void: 'void', FILE: 'FILE' }
+  const named = words.filter((w) => w in typedef)
+  if (named.length) { if (words.length > 1) nm(`line ${line}: the type "${words.join(' ')}" isn't modelled.`); return typedef[named[0]] }
+  const uns = n('unsigned') > 0
+  if (uns && n('signed')) nm(`line ${line}: "signed unsigned" isn't a C type.`)
+  if (n('char')) return words.length > 2 || n('short') || n('long') || n('int') ? nm(`line ${line}: the type "${words.join(' ')}" isn't modelled.`) : uns ? 'unsigned char' : n('signed') ? 'signed char' : 'char'
+  if (n('short')) return uns ? 'unsigned short' : 'short'
+  if (n('long') === 1) return uns ? 'unsigned long' : 'long'
+  if (n('long') === 2) return uns ? 'unsigned long long' : 'long long'
+  if (n('long') > 2) nm(`line ${line}: "long long long" is too long for C.`)
+  return uns ? 'unsigned int' : 'int'
+}
 function cLex(src) {
-  const toks = []
+  const toks = [], includes = []
+  toks.includes = includes
   let i = 0, line = 1
-  const push = (t, v) => toks.push({ t, v, line })
+  const push = (t, v, ty) => toks.push({ t, v, line, ty })
   while (i < src.length) {
     const c = src[i]
     if (c === '\n') { line++; i++; continue }
     if (/\s/.test(c)) { i++; continue }
     if (src.startsWith('//', i)) { while (i < src.length && src[i] !== '\n') i++; continue }
     if (src.startsWith('/*', i)) { const e = src.indexOf('*/', i + 2); if (e < 0) nm('a comment that never ends.'); for (let k = i; k < e; k++) if (src[k] === '\n') line++; i = e + 2; continue }
-    if (c === '#') { while (i < src.length && src[i] !== '\n') i++; continue }
+    if (c === '#') {
+      let j = i; while (j < src.length && src[j] !== '\n') j++
+      const d = src.slice(i, j).replace(/\/\/.*$/, '').trim()
+      const m = /^#\s*include\s*<([^<>\s]+)>$/.exec(d)
+      if (m) includes.push(m[1])
+      else if (/^#\s*include\b/.test(d)) nm(`line ${line}: ${d} isn't modelled; only #include <…> of the system headers is.`)
+      else nm(`line ${line}: the preprocessor directive ${JSON.stringify(d.split(/\s+/)[0])} isn't modelled.`)
+      i = j; continue
+    }
     if (/[A-Za-z_]/.test(c)) { let j = i; while (j < src.length && /\w/.test(src[j])) j++; push('id', src.slice(i, j)); i = j; continue }
     if (/\d/.test(c)) {
-      const m = /^(0[xX][0-9a-fA-F]+|\d+)([uUlL]*)/.exec(src.slice(i))
-      if (/^[.eE]/.test(src.slice(i + m[0].length))) nm(`line ${line}: floating-point numbers aren't modelled.`)
-      push('num', Number(m[1])); i += m[0].length; continue
+      const m = /^(0[xX][0-9a-fA-F]+|0[0-7]*|[1-9]\d*)([uUlL]*)/.exec(src.slice(i))
+      const after = src.slice(i + m[0].length)
+      if (/^[.eEpP]/.test(after) || (/^0[xX]/.test(m[1]) && /^[.pP]/.test(after))) nm(`line ${line}: floating-point numbers aren't modelled.`)
+      if (/^\w/.test(after)) nm(`line ${line}: the number ${JSON.stringify(m[0] + /^\w*/.exec(after)[0])} isn't modelled.`)
+      const big = /^0[xX]/.test(m[1]) ? BigInt(m[1]) : m[1].length > 1 && m[1][0] === '0' ? BigInt('0o' + m[1].slice(1)) : BigInt(m[1])
+      const ty = literalType(big, m[2].toLowerCase(), /^0./.test(m[1]))
+      if (!ty) nm(`line ${line}: the number ${m[0]} is too large for any C integer type.`)
+      push('num', normBig(big), ty); i += m[0].length; continue
     }
     if (c === '"' || c === "'") {
       let j = i + 1; const bytes = []
@@ -1122,7 +1218,8 @@ function cLex(src) {
           else nm(`line ${line}: the escape \\${e} isn't modelled.`)
         } else { const cp = src.codePointAt(j); const b = toBytes(String.fromCodePoint(cp)); bytes.push(...b); j += cp > 0xffff ? 2 : 1 }
       }
-      if (c === "'") { push('num', bytes[0] ?? 0) }
+      // A character constant has type int; char is signed on x86-64, so '\xff' is -1.
+      if (c === "'") { if (bytes.length !== 1) nm(`line ${line}: character constants that aren't exactly one byte aren't modelled.`); push('num', bytes[0] << 24 >> 24, 'int') }
       else {
         // adjacent string literals join
         const last = toks[toks.length - 1]
@@ -1141,12 +1238,12 @@ function cLex(src) {
   return toks
 }
 class CParser {
-  constructor(toks) { this.t = toks; this.i = 0 }
+  constructor(toks) { this.t = toks; this.i = 0; this.typesUsed = [] }
   peek(k = 0) { return this.t[this.i + k] }
   next() { return this.t[this.i++] }
   is(v, k = 0) { const t = this.peek(k); return t && t.t !== 'str' && t.v === v }
   eat(v) { if (!this.is(v)) this.fail(`expected "${v}"`); return this.next() }
-  fail(msg) { const t = this.peek(); nm(`line ${t.line}: ${msg}, near "${t.t === 'str' ? 'a string' : t.v ?? 'the end'}". The simulator understands a small part of C.`) }
+  fail(msg) { const t = this.peek(); nm(`line ${t.line}: ${msg}, near "${t.t === 'str' ? 'a string' : t.v ?? 'the end'}". If that is a mistake in the code, a real compiler rejects it too and nothing runs; if not, it is C the simulator doesn't understand.`) }
   isType() { const t = this.peek(); return t.t === 'id' && TYPE_WORDS.has(t.v) }
   program() {
     let main = null
@@ -1167,10 +1264,10 @@ class CParser {
     return main
   }
   typeName() {
-    const words = []
-    while (this.isType()) words.push(this.next().v)
+    const words = [], line = this.peek().line
+    while (this.isType()) { const w = this.next(); words.push(w.v); this.typesUsed.push({ v: w.v, line: w.line }) }
     if (this.is('struct')) nm(`line ${this.peek().line}: structs aren't modelled.`)
-    return words.filter((w) => w !== 'const' && w !== 'static').join(' ')
+    return normType(words.filter((w) => w !== 'const' && w !== 'static'), line)
   }
   block() {
     this.eat('{')
@@ -1201,7 +1298,11 @@ class CParser {
     }
     return this.exprStmt()
   }
-  exprStmt() { const line = this.peek().line; const e = this.expr(); this.eat(';'); return { k: 'expr', e, line } }
+  exprStmt() {
+    const line = this.peek().line; const e = this.expr(); this.eat(';')
+    if (e.k === 'call') e.unused = true  // GCC may rewrite printf calls whose result isn't used
+    return { k: 'expr', e, line }
+  }
   decl() {
     const line = this.peek().line
     const base = this.typeName()
@@ -1273,7 +1374,7 @@ class CParser {
   }
   primary() {
     const t = this.next()
-    if (t.t === 'num') return { k: 'num', v: t.v }
+    if (t.t === 'num') return { k: 'num', v: t.v, ty: t.ty }
     if (t.t === 'str') return { k: 'str', v: t.v }
     if (t.t === 'id') return { k: 'id', v: t.v, line: t.line }
     if (t.t === 'op' && t.v === '(') { const e = this.expr(); this.eat(')'); return e }
@@ -1284,7 +1385,7 @@ class CParser {
 const C_CONST = {
   NULL: 0, EOF: -1, O_RDONLY: 0, O_WRONLY: 1, O_RDWR: 2, O_CREAT: 64, O_TRUNC: 512, O_APPEND: 1024,
   PROT_READ: 1, PROT_WRITE: 2, PROT_EXEC: 4, PROT_NONE: 0, MAP_PRIVATE: 2, MAP_SHARED: 1, MAP_ANONYMOUS: 32, MAP_ANON: 32,
-  STDIN_FILENO: 0, STDOUT_FILENO: 1, STDERR_FILENO: 2, EXIT_SUCCESS: 0, EXIT_FAILURE: 1, ENOENT: 2, BUFSIZ: 8192,
+  STDIN_FILENO: 0, STDOUT_FILENO: 1, STDERR_FILENO: 2, EXIT_SUCCESS: 0, EXIT_FAILURE: 1, ENOENT: 2, EBADF: 9, BUFSIZ: 8192,
 }
 const ERRNO_TEXT = { 2: 'No such file or directory', 9: 'Bad file descriptor', 14: 'Bad address', 22: 'Invalid argument' }
 const ERRNO_NAME = { 2: 'ENOENT', 9: 'EBADF', 22: 'EINVAL' }
@@ -1292,39 +1393,58 @@ class Brk { } class Cont { }
 class Ret { constructor(v) { this.v = v } }
 
 // C values: numbers, or objects for strings, buffers and pointers
-const mkBuf = (n) => ({ t: 'buf', b: new Uint8Array(n), off: 0 })
+const mkBuf = (n, elemT = 'char') => ({ t: 'buf', b: new Uint8Array(n), off: 0, elemT })
 const strOf = (v) => {
   if (v && v.t === 'buf') { const b = v.b.subarray(v.off); const z = b.indexOf(0); return z < 0 ? b : b.subarray(0, z) }
   nm('a string argument the simulator can\'t follow (only string literals and char arrays are modelled).')
 }
-function cFormat(fmt, args) {
+// The text printf would produce. types are the C types of args; on x86-64 every integer argument
+// gets its own 8-byte slot, so %d of a long reads its low 32 bits, but %ld of an int reads bits
+// nobody set. wasm: the program also runs as wasm32 (where long is 32 bits), so refuse anything
+// that would come out differently there.
+const WASM_NOTE = 'on Linux long, size_t and pointers are 64 bits, but the Output above comes from Clang for wasm32, where they are 32 bits, so the two would differ.'
+function cFormat(fmt, args, types, wasm = false) {
   const out = []
   let ai = 0
-  const nextArg = () => { if (ai >= args.length) nm('printf has fewer arguments than its format needs: undefined behaviour, not modelled.'); return args[ai++] }
+  const nextArg = () => { if (ai >= args.length) nm('printf has fewer arguments than its format needs: undefined behaviour, not modelled.'); return [args[ai], promote(types[ai++] ?? 'int')] }
+  const intArg = (what) => { const [v, t] = nextArg(); if (t !== 'int' || !isNum(v)) nm(`printf: the ${what} given with * must be an int.`); return v }
   for (let i = 0; i < fmt.length; i++) {
     const c = fmt[i]
     if (c !== 37) { out.push(c); continue }
     const m = /^([-+ 0#]*)(\*|\d*)(?:\.(\*|\d*))?(hh|h|ll|l|z|j|t)?([diouxXcsp%])/.exec(new TextDecoder('latin1').decode(fmt.subarray(i + 1, i + 30)))
     if (!m) nm('a printf format the simulator doesn\'t model.')
     i += m[0].length
-    const [, flags, w, prec, , conv] = m
-    if (conv === '%') { out.push(37); continue }
+    let [, flags, w, prec, len, conv] = m
+    if (conv === '%') { if (m[0] !== '%') nm('a printf format the simulator doesn\'t model.'); out.push(37); continue }
     if (conv === 'p') nm('printing pointers with %p isn\'t modelled: real addresses vary from run to run.')
-    let width = w === '*' ? nextArg() : w ? Number(w) : 0
-    let precision = prec === undefined ? null : prec === '*' ? nextArg() : Number(prec || 0)
+    if (flags.includes('#')) nm('the # flag in printf formats isn\'t modelled.')
+    let width = w === '*' ? intArg('width') : w ? Number(w) : 0
+    if (width < 0) { flags += '-'; width = -width }
+    let precision = prec === undefined ? null : prec === '*' ? intArg('precision') : Number(prec || 0)
+    if (precision != null && precision < 0) precision = null
     let body
-    const v = nextArg()
-    if (conv === 's') { let b = strOf(v); if (precision != null) b = b.subarray(0, precision); body = Array.from(b) }
-    else if (conv === 'c') body = [Number(v) & 255]
-    else {
-      if (typeof v !== 'number') nm('printing a pointer as a number isn\'t modelled.')
-      let n = Math.trunc(v), s
-      if (conv === 'u' && n < 0) n += 2 ** 32
-      if (conv === 'x' || conv === 'X') { s = (n < 0 ? n + 2 ** 32 : n).toString(16); if (conv === 'X') s = s.toUpperCase() }
-      else if (conv === 'o') s = n.toString(8)
-      else s = Math.abs(n).toString()
+    const [v, t] = nextArg()
+    if (conv === 's' || conv === 'c') {
+      if (len) nm(`%${len}${conv} (wide characters) isn't modelled.`)
+      if (conv === 's') { let b = strOf(v); if (precision != null) b = b.subarray(0, precision); body = Array.from(b) }
+      else { if (t === PTR || !isNum(v)) nm('printing a pointer with %c isn\'t modelled.'); body = [Number(wrapTo(v, 'unsigned char'))] }
+    } else {
+      if (t === PTR || !isNum(v)) nm('printing a pointer as a number isn\'t modelled.')
+      const signed = 'di'.includes(conv)
+      const specBits = { hh: 8, h: 16, l: 64, ll: 64, z: 64, j: 64, t: 64 }[len] ?? 32
+      if (wasm) {
+        const wb = (x) => (x === 'long' || x === 'unsigned long' ? 32 : CT[x].bits)
+        const specWasm = { hh: 8, h: 16, ll: 64, j: 64 }[len] ?? 32
+        if (Math.max(32, specWasm) !== wb(t)) nm(`printf: %${len ?? ''}${conv} with an argument of type ${t}: ${WASM_NOTE}`)
+      }
+      if (specBits === 64 && CT[t].bits < 64) nm(`printf: %${len}${conv} needs a 64-bit argument, but this one is ${t === 'int' ? 'an int' : 'a ' + t}: undefined behaviour, not modelled.`)
+      const st = { 8: 'char', 16: 'short', 32: 'int', 64: 'long' }[specBits]
+      const n = BigInt(wrapTo(v, signed ? (st === 'char' ? 'signed char' : st) : unsignedOf(st)))
+      let s = (n < 0n ? -n : n).toString(conv === 'o' ? 8 : conv === 'x' || conv === 'X' ? 16 : 10)
+      if (conv === 'X') s = s.toUpperCase()
+      if (precision === 0 && n === 0n) s = ''
       if (precision != null) s = s.padStart(precision, '0')
-      const sign = n < 0 && 'di'.includes(conv) ? '-' : flags.includes('+') && 'di'.includes(conv) ? '+' : flags.includes(' ') && 'di'.includes(conv) ? ' ' : ''
+      const sign = !signed ? '' : n < 0n ? '-' : flags.includes('+') ? '+' : flags.includes(' ') ? ' ' : ''
       if (flags.includes('0') && !flags.includes('-') && precision == null) s = s.padStart(width - sign.length, '0')
       body = Array.from(toBytes(sign + s))
     }
@@ -1337,8 +1457,54 @@ function cFormat(fmt, args) {
   return new Uint8Array(out)
 }
 
+// Which glibc 2.39 header declares each name the simulator knows, with gcc -std=gnu17. Found by
+// compiling a use of every name with every header, one pair at a time.
+const DECLARED_IN = {
+  'stdio.h': 'printf fprintf snprintf sprintf puts putchar fputs fputc putc fwrite fflush perror fopen fread fgets fclose EOF BUFSIZ stdout stderr FILE NULL size_t ssize_t off_t',
+  'stdlib.h': 'malloc free system exit _Exit abort EXIT_SUCCESS EXIT_FAILURE WEXITSTATUS WIFEXITED NULL size_t ssize_t pid_t off_t',
+  'string.h': 'strerror strlen memset memcpy memmove strcpy strcat NULL size_t',
+  'strings.h': 'size_t',
+  'unistd.h': 'write read close sbrk brk getpid fork execve execv _exit sleep STDIN_FILENO STDOUT_FILENO STDERR_FILENO NULL size_t ssize_t pid_t off_t',
+  'fcntl.h': 'open O_RDONLY O_WRONLY O_RDWR O_CREAT O_TRUNC O_APPEND pid_t off_t',
+  'sys/mman.h': 'mmap munmap PROT_READ PROT_WRITE PROT_EXEC PROT_NONE MAP_PRIVATE MAP_SHARED MAP_ANONYMOUS MAP_ANON size_t off_t',
+  'sys/wait.h': 'waitpid wait WEXITSTATUS WIFEXITED size_t pid_t',
+  'sys/types.h': 'size_t ssize_t pid_t off_t',
+  'sys/stat.h': 'off_t',
+  'errno.h': 'ENOENT EBADF errno',
+  'stddef.h': 'NULL size_t',
+  'signal.h': 'size_t pid_t',
+  'stdint.h': '',
+}
+const HEADER_OF = {}
+for (const [h, names] of Object.entries(DECLARED_IN)) for (const n of names.split(' ').filter(Boolean)) (HEADER_OF[n] ||= []).push(h)
+// A program that wouldn't compile: the trace is then strace failing to find ./main.
+class BuildError { constructor(msg) { this.message = msg } }
+function checkDeclared(ast, includes, typesUsed) {
+  const uses = [...typesUsed.map((t) => ({ ...t, call: false }))], declared = new Set()
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return
+    if (Array.isArray(n)) { n.forEach(walk); return }
+    if (n.k === 'decl') for (const v of n.vars) declared.add(v.name)
+    if (n.k === 'call' && n.f.k === 'id') uses.push({ v: n.f.v, line: n.f.line, call: true })
+    else if (n.k === 'id') uses.push({ v: n.v, line: n.line, call: false })
+    for (const [key, x] of Object.entries(n)) if (key !== 'f' || n.k !== 'call' || n.f.k !== 'id') walk(x)
+  }
+  walk(ast)
+  const unknown = includes.filter((h) => !(h in DECLARED_IN))
+  for (const u of uses.sort((a, b) => a.line - b.line)) {
+    const hs = HEADER_OF[u.v]
+    if (!hs || declared.has(u.v) || hs.some((h) => includes.includes(h))) continue
+    if (unknown.length) nm(`the header <${unknown[0]}> isn't modelled, so the simulator can't tell whether it declares ${u.v}.`)
+    const where = `It is declared in <${hs[0]}>, which the program doesn't include`
+    if (u.call) throw new BuildError(`line ${u.line}: ${u.v}() is called, but nothing declares it. ${where}. ${u.v === '_Exit' ? 'Clang stops' : 'Clang 16 and later and GCC 14 and later stop'} with an error when a C program calls a function it hasn't declared, so ./main isn't built.`)
+    throw new BuildError(`line ${u.line}: nothing declares ${u.v}. ${where}. The compiler stops with an error, so ./main isn't built.`)
+  }
+}
+
 function runC(sim, src) {
-  const ast = new CParser(cLex(src)).program()
+  const toks = cLex(src), parser = new CParser(toks)
+  const ast = parser.program()
+  checkDeclared(ast, toks.includes, parser.typesUsed)
   const proc = new Proc(sim, sim.newPid())
   proc.hide('Startup: the kernel starts ./main and the dynamic loader loads the C library.', [
     ['execve("./main", ["./main"], 0x7fffffffed78 /* 7 vars */)', '0'], ...loaderLines(proc.pid, 0x555555559000, 0x555555557000, 4096)])
@@ -1349,83 +1515,204 @@ function runC(sim, src) {
     const getVar = (node) => {
       const v = lookup(node.v)
       if (v) return v
-      if (node.v in C_CONST) return { val: C_CONST[node.v], konst: true }
-      if (node.v === 'stdout') return { val: { t: 'file', f: libc.stdout }, konst: true }
-      if (node.v === 'stderr') return { val: { t: 'file', f: libc.stderr }, konst: true }
-      if (node.v === 'errno') return { get val() { return libc.errno }, set val(x) { libc.errno = x } }
+      if (node.v in C_CONST) return { val: C_CONST[node.v], konst: true, t: node.v === 'NULL' ? PTR : 'int' }
+      if (node.v === 'stdout') return { val: { t: 'file', f: libc.stdout }, konst: true, t: PTR }
+      if (node.v === 'stderr') return { val: { t: 'file', f: libc.stderr }, konst: true, t: PTR }
+      if (node.v === 'errno') return { get val() { return libc.errno }, set val(x) { libc.errno = x }, t: 'int' }
       nm(`line ${node.line}: "${node.v}" isn't modelled.`)
     }
-    const num = (v, what = 'a number') => { if (typeof v !== 'number') nm(`expected ${what} here; pointer arithmetic isn't modelled.`); return v }
-    const truthy = (v) => (typeof v === 'number' ? v !== 0 : true)
+    const num = (v, what = 'a number') => {
+      if (typeof v === 'bigint') nm('a value this large where the simulator needs a size, count or file descriptor isn\'t modelled.')
+      if (typeof v !== 'number') nm(`expected ${what} here; pointer arithmetic isn't modelled.`)
+      return v
+    }
+    const truthy = (v) => (typeof v === 'number' ? v !== 0 : typeof v === 'bigint' ? v !== 0n : true)
+    // In the browser the C column also runs as wasm32, where long is 32 bits: refuse values
+    // that need the 64 bits of a Linux long, since that output would differ from this trace.
+    const wasmCheck = (v, t) => {
+      if (sim.wasm && (t === 'long' || t === 'unsigned long') && !fitsType(v, t === 'long' ? 'int' : 'unsigned int')) nm(`a ${t} value of ${v}: ${WASM_NOTE}`)
+      return v
+    }
+    const conv = (v, t) => (t in CT ? wasmCheck(wrapTo(v, t), t) : v)
+    // The usual arithmetic conversions (C17 6.3.1.8).
+    const usual = (a, b) => {
+      a = promote(a); b = promote(b)
+      if (a === PTR || b === PTR) return PTR
+      if (!(a in CT) || !(b in CT)) nm(`arithmetic on ${a in CT ? b : a} isn't modelled.`)
+      if (a === b) return a
+      const A = CT[a], B = CT[b]
+      if (A.signed === B.signed) return A.rank >= B.rank ? a : b
+      const [u, s] = A.signed ? [b, a] : [a, b]
+      if (CT[u].rank >= CT[s].rank) return u
+      const wider = CT[s].bits > CT[u].bits
+      // e.g. long with unsigned int: long wins on Linux, where it is wider; on wasm32 it isn't.
+      if (sim.wasm) { const b32 = (x) => (x === 'long' || x === 'unsigned long' ? 32 : CT[x].bits); if ((b32(s) > b32(u)) !== wider) nm(`mixing ${s} and ${u}: ${WASM_NOTE}`) }
+      return wider ? s : unsignedOf(s)
+    }
+    const RET = {
+      strlen: 'unsigned long', fread: 'unsigned long', fwrite: 'unsigned long', write: 'long', read: 'long',
+      malloc: PTR, fopen: PTR, strerror: PTR, sbrk: PTR, mmap: PTR, memset: PTR, memcpy: PTR, memmove: PTR, strcpy: PTR, strcat: PTR,
+    }
+    // The C type of an expression, worked out from the declarations; it never changes for a node.
+    const ty = (e) => e._t ??= tyOf(e)
+    const tyOf = (e) => {
+      switch (e.k) {
+        case 'num': return e.ty
+        case 'str': return PTR
+        case 'id': { const v = lookup(e.v); if (v) return v.t; if (e.v === 'NULL' || e.v === 'stdout' || e.v === 'stderr') return PTR; return 'int' }
+        case 'comma': return ty(e.b)
+        case 'cond': return usual(ty(e.a), ty(e.b))
+        case 'cast': return e.ptr ? PTR : e.ty
+        case 'sizeof': case 'sizeoft': return 'unsigned long'
+        case 'index': {
+          if (e.e.k === 'id') { const v = lookup(e.e.v); if (v && v.elemT) return v.elemT }
+          return 'char'
+        }
+        case 'unary': return e.op === '&' ? PTR : e.op === '!' || e.op === '*' ? 'int' : e.op === '++' || e.op === '--' ? ty(e.e) : promote(ty(e.e))
+        case 'post': return ty(e.e)
+        case 'assign': return ty(e.left)
+        case 'bin':
+          if (['&&', '||', '==', '!=', '<', '>', '<=', '>='].includes(e.op)) return 'int'
+          if (e.op === '<<' || e.op === '>>') return promote(ty(e.a))
+          return usual(ty(e.a), ty(e.b))
+        case 'call': return e.f.k === 'id' ? RET[e.f.v] ?? 'int' : 'int'
+      }
+      return 'int'
+    }
+    const sizeOfType = (t, ptr) => {
+      if (ptr || t === PTR) { if (sim.wasm) nm(`sizeof a pointer: ${WASM_NOTE}`); return 8 }
+      if (!(t in CT)) nm(`sizeof ${t} isn't modelled.`)
+      if (sim.wasm && (t === 'long' || t === 'unsigned long')) nm(`sizeof ${t}: ${WASM_NOTE}`)
+      return CT[t].bits / 8
+    }
+    // A value stored into an integer variable or passed where C converts it.
+    const intFrom = (v, from, to) => {
+      if (v === undefined) nm('a value that was never set: undefined behaviour, not modelled.')
+      if (from === PTR || !isNum(v)) nm('converting a pointer to an integer isn\'t modelled.')
+      return conv(v, to)
+    }
+    const ptrFrom = (v, from) => {
+      if (isNum(v) && (from !== PTR && v !== 0)) nm('converting an integer to a pointer isn\'t modelled.')
+      return v
+    }
     const evalE = (e) => {
       sim.tick()
       switch (e.k) {
         case 'num': return e.v
-        case 'str': { const b = new Uint8Array(e.v.length + 1); b.set(e.v); return { t: 'buf', b, off: 0, lit: true } }
-        case 'id': return getVar(e).val
+        case 'str': { const b = new Uint8Array(e.v.length + 1); b.set(e.v); return { t: 'buf', b, off: 0, lit: true, elemT: 'char' } }
+        case 'id': {
+          const v = getVar(e).val
+          if (v === undefined) nm(`line ${e.line}: "${e.v}" is read before it is given a value: undefined behaviour, not modelled.`)
+          return v
+        }
         case 'comma': evalE(e.a); return evalE(e.b)
-        case 'cond': return truthy(evalE(e.c)) ? evalE(e.a) : evalE(e.b)
-        case 'cast': return evalE(e.e)
-        case 'sizeoft': return e.ptr ? 8 : ({ char: 1, int: 4, long: 8, 'unsigned int': 4, 'size_t': 8, 'unsigned long': 8, short: 2 }[e.ty] ?? nm('sizeof of this type isn\'t modelled.'))
+        case 'cond': {
+          const pick = truthy(evalE(e.c)) ? e.a : e.b
+          const v = evalE(pick), t = ty(e)
+          return t === PTR ? v : intFrom(v, ty(pick), t)
+        }
+        case 'cast': {
+          const v = evalE(e.e)
+          if (e.ptr) return ptrFrom(v, ty(e.e))
+          if (e.ty === 'void') return 0
+          if (!(e.ty in CT)) nm(`a cast to ${e.ty} isn't modelled.`)
+          return intFrom(v, ty(e.e), e.ty)
+        }
+        case 'sizeoft': return sizeOfType(e.ty, e.ptr)
         case 'sizeof': {
-          if (e.e.k === 'id') { const v = lookup(e.e.v); if (v && v.size != null) return v.size; if (v && v.ptr) return 8; if (v) return v.elt ?? 4 }
+          if (e.e.k === 'id') { const v = lookup(e.e.v); if (v && v.size != null) return v.size; if (v) return sizeOfType(v.t) }
           if (e.e.k === 'str') return e.e.v.length + 1
           nm('this sizeof isn\'t modelled.')
         }
         case 'index': {
           const a = evalE(e.e), ix = num(evalE(e.ix))
-          if (a && a.t === 'buf') { if (ix < 0 || a.off + ix >= a.b.length) nm('reading past the end of an array: undefined behaviour, not modelled.'); return a.b[a.off + ix] }
-          if (a && a.t === 'ptrs') return a.items[ix]
+          if (a && a.t === 'buf') { if (ix < 0 || a.off + ix >= a.b.length) nm('reading past the end of an array: undefined behaviour, not modelled.'); return wrapTo(a.b[a.off + ix], a.elemT || 'char') }
+          if (a && a.t === 'ptrs') { if (ix < 0 || ix >= a.items.length) nm('reading past the end of an array: undefined behaviour, not modelled.'); return a.items[ix] }
           nm('indexing this value isn\'t modelled.')
         }
         case 'unary': {
           if (e.op === '&') { if (e.e.k !== 'id') nm('taking this address isn\'t modelled.'); const v = getVar(e.e); return { t: 'ref', v, name: e.e.v } }
           if (e.op === '*') nm('dereferencing pointers isn\'t modelled.')
-          if (e.op === '++' || e.op === '--') { const v = getVar(e.e); v.val = num(v.val) + (e.op === '++' ? 1 : -1); return v.val }
+          if (e.op === '++' || e.op === '--') return step(e.e, e.op, false)
           const x = evalE(e.e)
           if (e.op === '!') return truthy(x) ? 0 : 1
-          if (e.op === '-') return -num(x)
-          if (e.op === '+') return num(x)
-          return ~num(x)
+          const t = ty(e)
+          if (t === PTR || !isNum(x)) nm(`"${e.op}" on a pointer isn't modelled.`)
+          const X = BigInt(conv(x, t))
+          return fit(e.op === '-' ? -X : e.op === '~' ? ~X : X, t)
         }
-        case 'post': { const v = getVar(e.e); const old = num(v.val); v.val = old + (e.op === '++' ? 1 : -1); return old }
+        case 'post': return step(e.e, e.op, true)
         case 'assign': {
           if (e.left.k === 'index') {
             const a = evalE(e.left.e), ix = num(evalE(e.left.ix))
             if (!(a && a.t === 'buf') || ix < 0 || a.off + ix >= a.b.length) nm('this assignment isn\'t modelled.')
             if (a.lit) nm('writing into a string literal: undefined behaviour.')
-            return (a.b[a.off + ix] = num(evalE(e.right)) & 255)
+            const et = a.elemT || 'char', cur = wrapTo(a.b[a.off + ix], et)
+            const r = evalE(e.right)
+            const v = e.op === '=' ? intFrom(r, ty(e.right), et) : conv(arith(e.op[0], cur, r, et, ty(e.right)), et)
+            a.b[a.off + ix] = Number(wrapTo(v, 'unsigned char'))
+            return v
           }
           if (e.left.k !== 'id') nm('this assignment isn\'t modelled.')
           const v = getVar(e.left)
           if (v.konst) nm(`assigning to ${e.left.v} isn't modelled.`)
           if (v.size != null) nm('assigning to an array isn\'t allowed in C.')
           const r = evalE(e.right)
-          if (e.op === '=') v.val = r
-          else v.val = arith(e.op[0], num(v.val), num(r))
+          if (v.t === PTR) { if (e.op !== '=') nm('pointer arithmetic isn\'t modelled.'); v.val = ptrFrom(r, ty(e.right)) }
+          else if (e.op === '=') v.val = intFrom(r, ty(e.right), v.t)
+          else { if (v.val === undefined) nm(`"${e.left.v}" is read before it is given a value: undefined behaviour, not modelled.`); v.val = conv(arith(e.op[0], v.val, r, v.t, ty(e.right)), v.t) }
           return v.val
         }
         case 'bin': {
           if (e.op === '&&') return truthy(evalE(e.a)) && truthy(evalE(e.b)) ? 1 : 0
           if (e.op === '||') return truthy(evalE(e.a)) || truthy(evalE(e.b)) ? 1 : 0
           const a = evalE(e.a), b = evalE(e.b)
-          if (e.op === '==' || e.op === '!=') {
-            const same = typeof a === 'number' && typeof b === 'number' ? a === b : a === b || (a && b && a.t === b.t && a.addr != null && a.addr === b.addr)
+          if ((e.op === '==' || e.op === '!=') && (ty(e.a) === PTR || ty(e.b) === PTR || !isNum(a) || !isNum(b))) {
+            const same = isNum(a) && isNum(b) ? a === b : a === b || (a && b && a.t === b.t && a.addr != null && a.addr === b.addr)
             return (e.op === '==') === !!same ? 1 : 0
           }
-          return arith(e.op, num(a), num(b))
+          return arith(e.op, a, b, ty(e.a), ty(e.b))
         }
         case 'call': return callFn(e)
       }
       nm('an expression the simulator doesn\'t model.')
     }
-    const arith = (op, a, b) => {
+    // A result computed exactly, as type t: unsigned types wrap; signed overflow is undefined.
+    const fit = (X, t) => {
+      if (CT[t].signed && !fitsType(X, t)) nm(`signed integer overflow (the result doesn't fit in ${t === 'int' ? 'an int' : 'a ' + t}): undefined behaviour, not modelled.`)
+      return conv(X, t)
+    }
+    // ++ and --: x = x ± 1, computed in the promoted type, then stored back as x's own type.
+    const step = (node, op, post) => {
+      if (node.k !== 'id') nm(`${op} on this isn't modelled.`)
+      const v = getVar(node)
+      if (v.konst) nm(`changing ${node.v} isn't modelled.`)
+      if (v.t === PTR || v.size != null) nm('pointer arithmetic isn\'t modelled.')
+      if (v.val === undefined) nm(`"${node.v}" is read before it is given a value: undefined behaviour, not modelled.`)
+      const old = v.val
+      v.val = conv(arith(op[0], old, 1, v.t, 'int'), v.t)
+      return post ? old : v.val
+    }
+    const arith = (op, a, b, ta, tb) => {
+      num(isNum(a) ? 0 : a); num(isNum(b) ? 0 : b)
+      if (op === '<<' || op === '>>') {
+        const t = promote(ta), n = BigInt(conv(b, promote(tb)))
+        if (n < 0n || n >= BigInt(CT[t].bits)) nm(`shifting by ${n}, with the value ${CT[t].bits} bits wide: undefined behaviour, not modelled.`)
+        const X = BigInt(conv(a, t))
+        if (op === '>>') return conv(X >> n, t)
+        if (CT[t].signed && X < 0n) nm('shifting a negative number left: undefined behaviour, not modelled.')
+        return fit(X << n, t)
+      }
+      const t = usual(ta, tb)
+      if (t === PTR) nm('pointer arithmetic isn\'t modelled.')
+      const X = BigInt(conv(a, t)), Y = BigInt(conv(b, t))
       switch (op) {
-        case '+': return a + b; case '-': return a - b; case '*': return a * b
-        case '/': if (!b) nm('division by zero.'); return Math.trunc(a / b)
-        case '%': if (!b) nm('division by zero.'); return a % b
-        case '<': return a < b ? 1 : 0; case '>': return a > b ? 1 : 0; case '<=': return a <= b ? 1 : 0; case '>=': return a >= b ? 1 : 0
-        case '&': return a & b; case '|': return a | b; case '^': return a ^ b; case '<<': return a << b; case '>>': return a >> b
+        case '<': return X < Y ? 1 : 0; case '>': return X > Y ? 1 : 0; case '<=': return X <= Y ? 1 : 0; case '>=': return X >= Y ? 1 : 0
+        case '==': return X === Y ? 1 : 0; case '!=': return X !== Y ? 1 : 0
+        case '+': return fit(X + Y, t); case '-': return fit(X - Y, t); case '*': return fit(X * Y, t)
+        case '/': if (!Y) nm('division by zero: undefined behaviour, not modelled.'); return fit(X / Y, t)
+        case '%': if (!Y) nm('division by zero: undefined behaviour, not modelled.'); if (CT[t].signed && !fitsType(X / Y, t)) fit(X / Y, t); return fit(X % Y, t)
+        case '&': return conv(X & Y, t); case '|': return conv(X | Y, t); case '^': return conv(X ^ Y, t)
       }
       nm(`the operator ${op} isn't modelled.`)
     }
@@ -1439,25 +1726,63 @@ function runC(sim, src) {
       if (e.f.k !== 'id') nm('calling through a pointer isn\'t modelled.')
       const name = e.f.v
       const args = e.args.map(evalE)
-      const n = args.length
+      const types = e.args.map(ty)
+      const fmt = (i) => cFormat(strOf(args[i]), args.slice(i + 1), types.slice(i + 1), sim.wasm)
       const out = (f, bytes, how) => { if (f.mode === 'in') nm('writing to a file opened for reading isn\'t modelled.'); how === 'chars' ? f.putChars(bytes) : f.xsputn(bytes) }
+      // glibc 2.39's printf collects its text in a 128-byte staging buffer and passes each full
+      // piece to the stream like fwrite does. Into an unallocated or full buffer that goes on one
+      // character at a time; on stderr each piece is one write.
+      const printfOut = (f, b) => {
+        if (f.mode === 'in') nm('writing to a file opened for reading isn\'t modelled.')
+        if (f.mode === 'full') { f.putChars(b); return }
+        for (let i = 0; i < b.length; i += 128) f.mode === 'unbuf' ? f.rawWrite(Array.from(b.subarray(i, i + 128))) : f.xsputn(b.subarray(i, i + 128))
+      }
+      // GCC rewrites printf and fprintf calls whose result isn't used, even at -O0: a format
+      // without % becomes puts, putchar or fwrite; "%s\n" becomes puts; "%s" fputs; "%c" putchar.
+      const fold = (fi) => {
+        if (!e.unused || e.args[fi]?.k !== 'str') return null
+        const lit = e.args[fi].v, rest = e.args.length - fi - 1
+        if (!lit.includes(37)) return rest ? null : { lit }
+        const f = new TextDecoder('latin1').decode(lit)
+        if (rest !== 1) return null
+        if (f === '%s\n' && fi === 0) return { puts: true }
+        if (f === '%s') return e.args[fi + 1].k === 'str' && !e.args[fi + 1].v.includes(37) ? { lit: e.args[fi + 1].v } : fi === 1 ? { fputs: true } : null
+        if (f === '%c') return { putc: true }
+        return null
+      }
+      // printf and friends return the number of bytes they produced.
       switch (name) {
-        case 'printf': out(libc.stdout, cFormat(strOf(args[0]), args.slice(1)), 'chars'); return 0
-        case 'fprintf': { const f = fileArg(args[0], name); const b = cFormat(strOf(args[1]), args.slice(2)); f.mode === 'unbuf' ? f.rawWrite(Array.from(b)) : out(f, b, 'chars'); return b.length }
+        case 'printf': {
+          const g = fold(0), so = libc.stdout
+          if (g?.lit && g.lit.length === 0) return 0
+          if (g?.lit && g.lit.length === 1) { so.putc(g.lit[0]); return 1 }
+          if (g?.lit && g.lit[g.lit.length - 1] === 10) { so.xsputn(g.lit.subarray(0, -1)); so.putc(10); return g.lit.length }
+          if (g?.puts) { const s = strOf(args[1]); so.xsputn(s); so.putc(10); return s.length + 1 }
+          if (g?.putc) { so.putc(intFrom(args[1], types[1], 'unsigned char')); return 1 }
+          const b = g?.lit || fmt(0); printfOut(so, b); return b.length
+        }
+        case 'fprintf': {
+          const f = fileArg(args[0], name), g = fold(1)
+          if (g?.lit || g?.fputs) { const b = g.lit || strOf(args[2]); if (b.length) out(f, b); return b.length }
+          if (g?.putc) { const ch = intFrom(args[2], types[2], 'unsigned char'); f.mode === 'unbuf' ? f.rawWrite([ch]) : f.putc(ch); return 1 }
+          const b = fmt(1); printfOut(f, b); return b.length
+        }
         case 'snprintf': case 'sprintf': {
           const fmtI = name === 'snprintf' ? 2 : 1
-          const b = cFormat(strOf(args[fmtI]), args.slice(fmtI + 1))
+          const b = fmt(fmtI)
           const cap = name === 'snprintf' ? num(args[1]) : b.length + 1
           const dst = bufArg(args[0], Math.min(cap, b.length + 1), name)
           if (cap > 0) { const k = Math.min(cap - 1, b.length); dst.b.set(b.subarray(0, k), dst.off); dst.b[dst.off + k] = 0 }
           return b.length
         }
-        case 'puts': { libc.stdout.xsputn(strOf(args[0])); libc.stdout.putc(10); return 1 }
-        case 'putchar': libc.stdout.putc(num(args[0]) & 255); return args[0]
+        // glibc: puts returns the length plus 1 for the newline, fputs returns 1.
+        case 'puts': { const s = strOf(args[0]); libc.stdout.xsputn(s); libc.stdout.putc(10); return s.length + 1 }
+        case 'putchar': { const ch = intFrom(args[0], types[0], 'unsigned char'); libc.stdout.putc(ch); return ch }
         case 'fputs': { const f = fileArg(args[1], name); out(f, strOf(args[0])); return 1 }
-        case 'fputc': case 'putc': { const f = fileArg(args[1], name); f.mode === 'unbuf' ? f.rawWrite([num(args[0]) & 255]) : f.putc(num(args[0]) & 255); return args[0] }
+        case 'fputc': case 'putc': { const f = fileArg(args[1], name); const ch = intFrom(args[0], types[0], 'unsigned char'); f.mode === 'unbuf' ? f.rawWrite([ch]) : f.putc(ch); return ch }
         case 'fwrite': {
           const f = fileArg(args[3], name); const len = num(args[1]) * num(args[2])
+          if (len === 0) return 0
           const src = bufArg(args[0], len, name)
           out(f, src.b.subarray(src.off, src.off + len)); return num(args[2])
         }
@@ -1531,11 +1856,35 @@ function runC(sim, src) {
         }
         case 'malloc': return libc.heap.malloc(num(args[0]))
         case 'free': { const a = args[0]; if (a !== 0 && typeof a !== 'number') nm('free() of something malloc did not return: undefined behaviour.'); libc.heap.free(a); return 0 }
-        case 'memset': return args[0]
+        // The string.h functions that write into a buffer: the bytes change, but no system call.
+        case 'memset': {
+          const len = num(args[2]), dst = bufArg(args[0], len, name)
+          if (dst.lit) nm('writing into a string literal: undefined behaviour.')
+          dst.b.fill(Number(intFrom(args[1], types[1], 'unsigned char')), dst.off, dst.off + len)
+          return args[0]
+        }
+        case 'memcpy': case 'memmove': {
+          const len = num(args[2]), dst = bufArg(args[0], len, name), src = bufArg(args[1], len, name)
+          if (dst.lit) nm('writing into a string literal: undefined behaviour.')
+          if (name === 'memcpy' && dst.b === src.b && Math.abs(dst.off - src.off) < len) nm('memcpy between overlapping bytes: undefined behaviour, not modelled.')
+          dst.b.set(src.b.slice(src.off, src.off + len), dst.off)
+          return args[0]
+        }
+        case 'strcpy': case 'strcat': {
+          const s = strOf(args[1]).slice()
+          const at = name === 'strcat' ? strOf(args[0]).length : 0
+          const dst = bufArg(args[0], at + s.length + 1, name)
+          if (dst.lit) nm('writing into a string literal: undefined behaviour.')
+          if (dst.b === args[1].b) nm(`${name} from a buffer into itself: undefined behaviour, not modelled.`)
+          dst.b.set(s, dst.off + at); dst.b[dst.off + at + s.length] = 0
+          return args[0]
+        }
         case 'write': {
           const fd = num(args[0]), len = num(args[2])
           const src = bufArg(args[1], len, name)
-          return proc.writeFd(fd, src.b.subarray(src.off, src.off + len))
+          const wrote = proc.writeFd(fd, src.b.subarray(src.off, src.off + len))
+          if (wrote < 0) libc.errno = 9
+          return wrote
         }
         case 'read': {
           const fd = num(args[0]), len = num(args[2])
@@ -1628,8 +1977,8 @@ function runC(sim, src) {
         case 'WEXITSTATUS': return (num(args[0]) >> 8) & 255
         case 'WIFEXITED': return (num(args[0]) & 0x7f) === 0 ? 1 : 0
         case 'system': return doSystem(new TextDecoder().decode(strOf(args[0])))
-        case 'exit': libc.exit(num(args[0]) & 255)
-        case '_exit': case '_Exit': libc.exit(num(args[0]) & 255, false)
+        case 'exit': libc.exit(intFrom(args[0], types[0], 'int'))
+        case '_exit': case '_Exit': libc.exit(intFrom(args[0], types[0], 'int'), false)
         case 'abort': nm('abort() isn\'t modelled.')
         case 'sleep': nm('sleep() isn\'t modelled.')
       }
@@ -1685,7 +2034,7 @@ function runC(sim, src) {
       const sub = new Sim({ stdout: sim.toFile ? 'file' : 'tty' })
       sub.role = 'child'; sub.childPid = cpid; sub.nextPid = proc.pid; sub.children = []
       const r = runC(sub, src)
-      if (r.stop) nm(r.stop)
+      if (r.stop) throw r.full ? new TraceFull(r.stop) : new NotModelled(r.stop)
       const childProc = { pid: cpid, ev: r.proc.ev.slice(sub.childStart) }
       const ex = childProc.ev.find((x) => x.k === 'exited')
       sim.children.push({ pid: cpid, code: ex ? ex.code : 0 })
@@ -1702,25 +2051,28 @@ function runC(sim, src) {
         case 'expr': evalE(s.e); return
         case 'decl':
           for (const v of s.vars) {
-            const rec = { ptr: v.ptr > 0 }
+            // t: the variable's type; elemT: the type of p[i] for char arrays and char pointers.
+            const rec = { ptr: v.ptr > 0, t: v.ptr || v.arr != null ? PTR : s.base }
+            if (v.arr != null) rec.elemT = v.ptr ? PTR : s.base
+            else if (v.ptr === 1 && s.base in CT) rec.elemT = s.base
+            if (!v.ptr && !(s.base in CT)) nm(`line ${s.line}: a variable of type ${s.base} isn't modelled.`)
             if (v.arr != null) {
               if (v.ptr) {
                 if (!v.init || v.init.k !== 'list') nm(`line ${s.line}: arrays of pointers need a { … } initializer.`)
                 rec.val = { t: 'ptrs', items: v.init.items.map(evalE) }
                 rec.size = 8 * rec.val.items.length
+                if (sim.wasm) nm(`line ${s.line}: an array of pointers: ${WASM_NOTE}`)
               } else {
-                if (s.base !== 'char' && s.base !== 'unsigned char') nm(`line ${s.line}: only char arrays are modelled.`)
+                if (CT[s.base].bits !== 8) nm(`line ${s.line}: only char arrays are modelled.`)
                 let size
                 if (v.arr === -1) { if (!v.init || v.init.k !== 'str') nm(`line ${s.line}: this array needs a size.`); size = v.init.v.length + 1 }
                 else size = num(evalE(v.arr))
                 if (size <= 0 || size > 1e7) nm(`line ${s.line}: an array of ${size} bytes isn't modelled.`)
-                rec.val = mkBuf(size); rec.size = size
+                rec.val = mkBuf(size, s.base); rec.size = size
                 if (v.init) { if (v.init.k !== 'str') nm(`line ${s.line}: this initializer isn't modelled.`); rec.val.b.set(v.init.v.subarray(0, size)) }
               }
-            } else {
-              rec.elt = v.ptr ? 8 : ({ char: 1, int: 4, long: 8, size_t: 8, ssize_t: 8, pid_t: 4 }[s.base] ?? 4)
-              rec.val = v.init ? (v.init.k === 'list' ? nm(`line ${s.line}: this initializer isn't modelled.`) : evalE(v.init)) : undefined
-            }
+            } else if (v.init && v.init.k === 'list') nm(`line ${s.line}: this initializer isn't modelled.`)
+            else if (v.init) { const x = evalE(v.init); rec.val = rec.t === PTR ? ptrFrom(x, ty(v.init)) : intFrom(x, ty(v.init), rec.t) }
             scopes[scopes.length - 1].set(v.name, rec)
           }
           return
@@ -1735,21 +2087,21 @@ function runC(sim, src) {
             }
           } finally { scopes.pop() }
           return
-        case 'return': throw new Ret(s.e ? num(evalE(s.e)) : 0)
+        case 'return': throw new Ret(s.e ? intFrom(evalE(s.e), ty(s.e), 'int') : 0)
         case 'break': throw new Brk()
         case 'continue': throw new Cont()
       }
     }
     try { run(ast); libc.exit(0) }
     catch (x) {
-      if (x instanceof Ret) libc.exit(x.v & 255)
+      if (x instanceof Ret) libc.exit(x.v)
       else throw x
     }
   }
   try { exec(proc, libc) }
   catch (x) {
     if (x instanceof ProcExit) return { proc }
-    if (x instanceof NotModelled) return { proc, stop: x.message }
+    if (x instanceof NotModelled) return { proc, stop: x.message, full: x instanceof TraceFull }
     throw x
   }
   return { proc }
@@ -1802,11 +2154,12 @@ function pyLex(src) {
       }
       if (/[A-Za-z_]/.test(c)) { let j = i; while (j < s.length && /\w/.test(s[j])) j++; toks.push({ t: 'id', v: s.slice(i, j), line: ln + 1 }); i = j; continue }
       if (/\d/.test(c)) {
-        const m = /^(0[xX][0-9a-fA-F_]+|[\d_]+)(\.\d*)?([eE][+-]?\d+)?/.exec(s.slice(i))
-        if (m[2] || m[3]) nm(`line ${ln + 1}: floating-point numbers aren't modelled.`)
-        const n = Number(m[1].replace(/_/g, ''))
-        if (!Number.isSafeInteger(n)) nm(`line ${ln + 1}: numbers this large aren't modelled.`)
-        toks.push({ t: 'num', v: n, line: ln + 1 }); i += m[0].length; continue
+        const m = /^(?:0[xX](?:_?[0-9a-fA-F])+|0[oO](?:_?[0-7])+|0[bB](?:_?[01])+|[1-9](?:_?\d)*|0+(?:_?0)*)/.exec(s.slice(i))
+        const after = s.slice(i + (m ? m[0].length : 0))
+        if (m && /^[.eEjJ]/.test(after) && !/^\.\.\./.test(after)) nm(`line ${ln + 1}: floating-point and complex numbers aren't modelled.`)
+        if (!m || /^\w/.test(after)) nm(`line ${ln + 1}: ${JSON.stringify(/^\w+/.exec(s.slice(i))[0])} isn't a valid number in Python (SyntaxError).`)
+        // ints are exact: JS numbers while they fit in a double exactly, BigInts beyond that
+        toks.push({ t: 'num', v: normBig(BigInt(m[0].replace(/_/g, ''))), line: ln + 1 }); i += m[0].length; continue
       }
       const ops = ['**=', '//=', '->', '**', '//', '==', '!=', '<=', '>=', '+=', '-=', '*=', '%=', '<<', '>>']
       const op = ops.find((o) => s.startsWith(o, i))
@@ -2022,6 +2375,8 @@ function pyStr(v) {
   if (v === true) return 'True'
   if (v === false) return 'False'
   if (typeof v === 'number') return String(v)
+  // CPython refuses to turn ints of more than 4300 digits into text (sys.set_int_max_str_digits).
+  if (typeof v === 'bigint') { const s = String(v); if (s.replace('-', '').length > 4300) nm('printing an int with more than 4300 digits: Python raises ValueError (the int_max_str_digits limit); that isn\'t modelled.'); return s }
   if (typeof v === 'string') return v
   if (Array.isArray(v)) return '[' + v.map(pyRepr).join(', ') + ']'
   if (v && v.t === 'exc') return v.msg
@@ -2030,6 +2385,29 @@ function pyStr(v) {
   nm('printing this kind of value isn\'t modelled.')
 }
 class PyErr { constructor(type, msg) { this.type = type; this.msg = msg } }
+// int(text, base) as CPython parses it: spaces around, a sign, a 0x/0o/0b prefix that matches the
+// base (base 0 takes it from the prefix), and single underscores between digits.
+function pyParseInt(text, base) {
+  const asked = base
+  const bad = () => { throw new PyErr('ValueError', `invalid literal for int() with base ${asked}: ${[...pyRepr(text)].slice(0, 200).join('')}`) }
+  if (/[^\x00-\x7f]/.test(text)) nm('int() of text with non-ASCII characters isn\'t modelled.')
+  let s = text.replace(/^[ \t\n\v\f\r\x1c-\x1f]+|[ \t\n\v\f\r\x1c-\x1f]+$/g, '')
+  let neg = false
+  if (s[0] === '+' || s[0] === '-') { neg = s[0] === '-'; s = s.slice(1) }
+  const pre = /^0([xXoObB])/.exec(s), want = { x: 16, o: 8, b: 2 }
+  if (pre && (base === 0 || base === want[pre[1].toLowerCase()])) { base ||= want[pre[1].toLowerCase()]; s = s.slice(2); if (s[0] === '_') s = s.slice(1) }
+  if (!base) { base = 10; if (/^0/.test(s) && !/^0+(_0+)*$/.test(s)) bad() }
+  if (!/^[0-9a-zA-Z]+(_[0-9a-zA-Z]+)*$/.test(s)) bad()
+  const digits = s.replace(/_/g, '')
+  if (digits.length > 4300 && (base & (base - 1))) nm('int() of more than 4300 digits: Python raises ValueError (the int_max_str_digits limit); that isn\'t modelled.')
+  let v = 0n
+  for (const ch of digits.toLowerCase()) {
+    const d = parseInt(ch, 36)
+    if (d >= base) bad()
+    v = v * BigInt(base) + BigInt(d)
+  }
+  return normBig(neg ? -v : v)
+}
 class PyBreak { } class PyCont { }
 
 // CPython's sys.stdout is a TextIOWrapper over a BufferedWriter over fd 1. The text layer keeps
@@ -2073,7 +2451,7 @@ const concat = (parts) => {
   for (const b of parts) { all.set(b, at); at += b.length }
   return all
 }
-const pyType = (v) => v === null ? 'NoneType' : typeof v === 'number' ? 'int' : typeof v === 'boolean' ? 'bool' : typeof v === 'string' ? 'str' : Array.isArray(v) ? 'list' : v.t || 'object'
+const pyType = (v) => v === null ? 'NoneType' : typeof v === 'number' || typeof v === 'bigint' ? 'int' : typeof v === 'boolean' ? 'bool' : typeof v === 'string' ? 'str' : Array.isArray(v) ? 'list' : v.t || 'object'
 
 const PY_SIGNALS = ['SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGILL', 'SIGTRAP', 'SIGABRT', 'SIGBUS', 'SIGFPE', 'SIGUSR1', 'SIGSEGV', 'SIGUSR2', 'SIGPIPE', 'SIGALRM', 'SIGTERM', 'SIGSTKFLT', 'SIGCHLD', 'SIGCONT', 'SIGTSTP', 'SIGTTIN', 'SIGTTOU', 'SIGURG', 'SIGXCPU', 'SIGXFSZ', 'SIGVTALRM', 'SIGPROF', 'SIGWINCH', 'SIGIO', 'SIGPWR', 'SIGSYS']
 for (let i = 2; i <= 32; i++) PY_SIGNALS.push('SIGRT_' + i)
@@ -2121,6 +2499,7 @@ function runPy(sim, src) {
         if (e.v === 'sys' && imported.has('sys')) return SYS
         if (e.v === 'subprocess' && imported.has('subprocess')) return SUBPROCESS
         if (['print', 'len', 'range', 'str', 'int', 'bytearray', 'open', 'repr'].includes(e.v)) return { t: 'builtin', name: e.v }
+        if (e.v === 'input') nm('input() reads standard input. Programs on this page get no keyboard input, so it sees end of input and raises EOFError; its calls aren\'t modelled.')
         throw new PyErr('NameError', `name '${e.v}' is not defined`)
       }
       case 'attr': {
@@ -2141,7 +2520,7 @@ function runPy(sim, src) {
         }
         nm('this kind of indexing isn\'t modelled.')
       }
-      case 'neg': { const v = evalE(e.e); if (typeof v !== 'number') nm('"-" on this value isn\'t modelled.'); return -v }
+      case 'neg': { const v = evalE(e.e); if (typeof v !== 'number' && typeof v !== 'bigint') nm('"-" on this value isn\'t modelled.'); return v === 0 ? 0 : normBig(-BigInt(v)) }
       case 'not': return !truthy(evalE(e.e))
       case 'and': { const a = evalE(e.a); return truthy(a) ? evalE(e.b) : a }
       case 'or': { const a = evalE(e.a); return truthy(a) ? a : evalE(e.b) }
@@ -2152,36 +2531,79 @@ function runPy(sim, src) {
   }
   // CPython gets memory for big strings from glibc, which may call mmap; that isn't modelled.
   const longStr = (str) => { if (str.length > 50000) nm('strings longer than 50,000 characters aren\'t modelled: CPython may get memory for them from mmap.'); return str }
-  const truthy = (v) => !(v === null || v === false || v === 0 || v === '' || (Array.isArray(v) && !v.length))
+  const rangeLen = (r) => Math.max(0, Math.ceil((r.b - r.a) / r.s))
+  // Python's truth test: None, False, 0 and empty containers are false; the other values here are true.
+  const truthy = (v) => {
+    if (v === null || v === false) return false
+    if (v === true) return true
+    if (typeof v === 'number') return v !== 0
+    if (typeof v === 'bigint') return v !== 0n
+    if (typeof v === 'string' || Array.isArray(v)) return v.length > 0
+    if (v.t === 'bytearray') return v.len > 0
+    if (v.t === 'range') return rangeLen(v) > 0
+    if (['file', 'completed', 'exc', 'module', 'builtin', 'method', 'stdout'].includes(v.t)) return true
+    nm('the truth value of this kind of value isn\'t modelled.')
+  }
   const num = (v) => (typeof v === 'boolean' ? +v : v)
+  const isInt = (x) => typeof x === 'number' || typeof x === 'bigint' || typeof x === 'boolean'
+  // Python's ==: ints and bools by value, lists item by item, everything else by identity.
+  const pyEq = (a, b) => {
+    if (isInt(a) && isInt(b)) return num(a) === num(b)
+    if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => pyEq(x, b[i]))
+    if (a !== b && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b) && a.t === b.t && ['range', 'bytearray', 'completed', 'exc'].includes(a.t)) nm(`comparing two ${a.t} values with == isn't modelled.`)
+    return a === b
+  }
+  // str comparison goes by code point (JS compares UTF-16 units, which differs above U+FFFF).
+  const strCmp = (a, b) => { const x = [...a].map((c) => c.codePointAt(0)), y = [...b].map((c) => c.codePointAt(0)); for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i]; return x.length - y.length }
   const binop = (op, a, b) => {
-    const isNum = (x) => typeof x === 'number' || typeof x === 'boolean'
-    if (op === '==') return a === b || (isNum(a) && isNum(b) && num(a) === num(b))
-    if (op === '!=') return !(a === b || (isNum(a) && isNum(b) && num(a) === num(b)))
-    if (isNum(a) && isNum(b)) {
+    if (op === '==') return pyEq(a, b)
+    if (op === '!=') return !pyEq(a, b)
+    if (isInt(a) && isInt(b)) {
+      // exact integer arithmetic: BigInt whenever a double could round
       a = num(a); b = num(b)
+      const A = BigInt(a), B = BigInt(b)
       let r
       switch (op) {
-        case '+': r = a + b; break; case '-': r = a - b; break; case '*': r = a * b; break
-        case '//': if (!b) throw new PyErr('ZeroDivisionError', 'integer division or modulo by zero'); r = Math.floor(a / b); break
-        case '%': if (!b) throw new PyErr('ZeroDivisionError', 'integer modulo by zero'); r = ((a % b) + b) % b; break
-        case '**': if (b < 0) nm('negative powers give floats, which aren\'t modelled.'); r = a ** b; break
-        case '<': return a < b; case '>': return a > b; case '<=': return a <= b; case '>=': return a >= b
+        case '+': r = A + B; break; case '-': r = A - B; break; case '*': r = A * B; break
+        case '//': case '%': {
+          if (!B) throw new PyErr('ZeroDivisionError', op === '//' ? 'integer division or modulo by zero' : 'integer modulo by zero')
+          let q = A / B, m = A % B
+          if (m && (m < 0n) !== (B < 0n)) { q -= 1n; m += B }  // Python rounds down, not toward zero
+          r = op === '//' ? q : m; break
+        }
+        case '**':
+          if (B < 0n) nm('negative powers give floats, which aren\'t modelled.')
+          if (A !== 0n && A !== 1n && A !== -1n && B * BigInt(A.toString(2).length) > 200000n) nm('a power this large isn\'t modelled.')
+          r = A ** B; break
+        case '<': return A < B; case '>': return A > B; case '<=': return A <= B; case '>=': return A >= B
+        default: nm(`the operator ${op} isn't modelled.`)
       }
-      if (!Number.isSafeInteger(r)) nm('numbers this large aren\'t modelled.')
-      return r
+      return normBig(r)
     }
     if (typeof a === 'string' && typeof b === 'string') {
       if (op === '+') return longStr(a + b)
-      if (['<', '>', '<=', '>='].includes(op)) return op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b
+      if (['<', '>', '<=', '>='].includes(op)) { const c = strCmp(a, b); return op === '<' ? c < 0 : op === '>' ? c > 0 : op === '<=' ? c <= 0 : c >= 0 }
     }
-    if (op === '*' && typeof a === 'string' && isNum(b)) return longStr(a.repeat(Math.max(0, Math.min(num(b), 1e6))))
-    if (op === '*' && isNum(a) && typeof b === 'string') return binop('*', b, a)
+    if (op === '*' && typeof a === 'string' && isInt(b)) {
+      const n = num(b)
+      if (typeof n === 'bigint' && a) nm('repeating a string this many times isn\'t modelled.')
+      return n <= 0 || !a ? '' : longStr(a.length * Number(n) > 1e6 ? nm('strings longer than 50,000 characters aren\'t modelled: CPython may get memory for them from mmap.') : a.repeat(Number(n)))
+    }
+    if (op === '*' && isInt(a) && typeof b === 'string') return binop('*', b, a)
     if (op === '+' && Array.isArray(a) && Array.isArray(b)) {
       if (a.length + b.length > 1000) nm('lists longer than 1000 items aren\'t modelled: CPython may get memory for them from mmap.')
       return a.concat(b)
     }
-    throw new PyErr('TypeError', `unsupported operand type(s) for ${op}`)
+    if (op === '*' && (Array.isArray(a) || Array.isArray(b))) nm('repeating a list with * isn\'t modelled.')
+    if (op === '%' && typeof a === 'string') nm('printf-style formatting with % isn\'t modelled; use an f-string.')
+    if (Array.isArray(a) && Array.isArray(b)) nm(`comparing lists with ${op} isn't modelled.`)
+    // CPython's own messages for the common mistakes
+    if (op === '+' && (typeof a === 'string' || Array.isArray(a))) throw new PyErr('TypeError', `can only concatenate ${pyType(a)} (not "${pyType(b)}") to ${pyType(a)}`)
+    if (op === '*' && (typeof a === 'string' || typeof b === 'string')) throw new PyErr('TypeError', `can't multiply sequence by non-int of type '${pyType(typeof a === 'string' ? b : a)}'`)
+    if (['<', '>', '<=', '>='].includes(op)) throw new PyErr('TypeError', `'${op}' not supported between instances of '${pyType(a)}' and '${pyType(b)}'`)
+    if (!['+', '-', '*', '//', '%', '**'].includes(op)) nm(`the operator ${op} isn't modelled.`)
+    if (!['NoneType', 'int', 'bool', 'str', 'list'].includes(pyType(a)) || !['NoneType', 'int', 'bool', 'str', 'list'].includes(pyType(b))) nm(`${op} on these values isn't modelled.`)
+    throw new PyErr('TypeError', `unsupported operand type(s) for ${op === '**' ? '** or pow()' : op}: '${pyType(a)}' and '${pyType(b)}'`)
   }
   const call = (e) => {
     const f = evalE(e.f)
@@ -2189,6 +2611,15 @@ function runPy(sim, src) {
     const kw = Object.fromEntries(Object.entries(e.kw).map(([k, v]) => [k, evalE(v)]))
     const noKw = (name) => { if (Object.keys(kw).length) nm(`keyword arguments to ${name} aren't modelled.`) }
     if (f && f.t === 'builtin') {
+      // CPython's checks of how many arguments a builtin gets, with its messages.
+      const n = args.length, exactlyOne = { len: 'len', repr: 'repr' }[f.name]
+      if (exactlyOne && n !== 1) throw new PyErr('TypeError', `${exactlyOne}() takes exactly one argument (${n} given)`)
+      if (f.name === 'range' && n < 1) throw new PyErr('TypeError', `range expected at least 1 argument, got ${n}`)
+      if (f.name === 'range' && n > 3) throw new PyErr('TypeError', `range expected at most 3 arguments, got ${n}`)
+      if (f.name === 'int' && n > 2) throw new PyErr('TypeError', `int() takes at most 2 arguments (${n} given)`)
+      if (f.name === 'str' && n > 1) nm('str() with an encoding isn\'t modelled.')
+      if (f.name === 'open' && n < 1 && !('file' in kw)) throw new PyErr('TypeError', 'open() missing required argument \'file\' (pos 1)')
+      if (f.name === 'open' && n > 2) nm('open() with more than two arguments isn\'t modelled.')
       switch (f.name) {
         case 'print': {
           for (const k of Object.keys(kw)) if (!['sep', 'end', 'flush', 'file'].includes(k)) throw new PyErr('TypeError', `'${k}' is an invalid keyword argument for print()`)
@@ -2205,15 +2636,27 @@ function runPy(sim, src) {
           if (typeof v === 'string') return [...v].length
           if (Array.isArray(v)) return v.length
           if (v && v.t === 'bytearray') return v.len
-          throw new PyErr('TypeError', 'object has no len()')
+          if (v && v.t === 'range') return rangeLen(v)
+          if (v === null || typeof v !== 'object' || ['file', 'completed', 'builtin', 'method', 'module'].includes(v.t)) throw new PyErr('TypeError', `object of type '${{ file: 'TextIOWrapper', completed: 'CompletedProcess', builtin: 'builtin_function_or_method', method: 'builtin_function_or_method', module: 'module' }[v && v.t] ?? pyType(v)}' has no len()`)
+          nm('len() of this kind of value isn\'t modelled.')
         }
         case 'str': noKw('str'); return args.length ? pyStr(args[0]) : ''
         case 'repr': noKw('repr'); return pyRepr(args[0])
         case 'int': {
-          noKw('int'); const v = args[0]
-          if (typeof v === 'number') return v
-          if (typeof v === 'string' && /^\s*[+-]?\d+\s*$/.test(v)) return Number(v)
-          throw new PyErr('ValueError', `invalid literal for int() with base 10: ${pyRepr(v)}`)
+          if (Object.keys(kw).some((k) => k !== 'base')) nm('int() with these keyword arguments isn\'t modelled.')
+          if (args.length > 2 || (args.length === 2 && 'base' in kw)) nm('int() with these arguments isn\'t modelled.')
+          if (!args.length) { if ('base' in kw) throw new PyErr('TypeError', 'int() missing string argument'); return 0 }
+          const v = args[0], hasBase = args.length === 2 || 'base' in kw
+          if (!hasBase) {
+            if (isInt(v)) return num(v)
+            if (typeof v !== 'string') nm(`int() of a ${pyType(v)} isn't modelled.`)
+          }
+          let base = hasBase ? (args.length === 2 ? args[1] : kw.base) : 10
+          if (!isInt(base)) nm('int() with this base isn\'t modelled.')
+          base = num(base)
+          if (typeof v !== 'string') { if (isInt(v) || v === null || Array.isArray(v)) throw new PyErr('TypeError', 'int() can\'t convert non-string with explicit base'); nm(`int() of a ${pyType(v)} isn't modelled.`) }
+          if (base !== 0 && (base < 2 || base > 36)) throw new PyErr('ValueError', 'int() base must be >= 2 and <= 36, or 0')
+          return pyParseInt(v, Number(base))
         }
         case 'range': {
           noKw('range')
@@ -2409,9 +2852,9 @@ function runPy(sim, src) {
     run(ast)
   } catch (x) {
     if (x instanceof PyErr) {
-      return { proc, stop: `Uncaught ${x.type}: ${x.msg}. Python would now print a traceback to standard error (reading main.py to show the line); those calls aren't modelled.`, out }
+      return { proc, stop: `Uncaught ${x.type}: ${x.msg}. Python would now print a traceback to standard error (reading main.py to show the line); those calls aren't modelled.`, out, pyErr: x.type }
     }
-    if (x instanceof NotModelled) return { proc, stop: x.message }
+    if (x instanceof NotModelled) return { proc, stop: x.message, full: x instanceof TraceFull }
     throw x
   }
   // shutdown: flush stdout, restore SIGINT, free what's left, exit
@@ -2434,13 +2877,18 @@ function simulate(lang, code, opts = {}) {
   sim.children = []
   let r
   try { r = lang === 'py' ? runPy(sim, code) : runC(sim, code) }
-  catch (x) { if (x instanceof NotModelled) return { items: [], stop: x.message, stdout: '', stderr: '', log: [] }; throw x }
+  catch (x) {
+    if (x instanceof NotModelled) return { items: [], stop: x.message, stdout: '', stderr: '', log: [] }
+    if (x instanceof BuildError) return { items: [], buildError: x.message, stdout: '', stderr: '', log: [] }
+    throw x
+  }
   const tr = new Trace()
-  let stop = r.stop || null
+  let stop = r.stop || null, full = !!r.full
   try { tr.run(r.proc.pid, r.proc.ev) }
-  catch (x) { if (x instanceof NotModelled) stop = x.message; else throw x }
+  catch (x) { if (x instanceof NotModelled) { stop = x.message; full = x instanceof TraceFull } else throw x }
   const dec = (parts) => new TextDecoder().decode(new Uint8Array(parts.flatMap((p) => Array.from(p))))
-  return { items: tr.items, stop, stdout: dec(sim.stdout), stderr: dec(sim.stderr), log: sim.log }
+  const ex = r.proc.ev.findLast((e) => e.k === 'exited')
+  return { items: tr.items, stop, full, pyErr: r.pyErr || null, exit: stop || !ex ? null : ex.code, stdout: dec(sim.stdout), stderr: dec(sim.stderr), log: sim.log }
 }
 
 
@@ -2461,9 +2909,9 @@ function traceLine(text) {
   else d.append(rest)
   return d
 }
-function showTrace(box, r, command) {
+function showTrace(box, r, commands) {
   box.textContent = ''
-  box.append(Object.assign(el('div', 'tl cmd'), { textContent: '$ ' + command }))
+  for (const cmd of commands) box.append(Object.assign(el('div', 'tl cmd'), { textContent: '$ ' + cmd }))
   for (const it of r.items) {
     if (it.hidden) {
       const g = el('div', 'hid'), head = el('div', 'tl note'), lines = el('div', 'hid-lines')
@@ -2490,13 +2938,18 @@ function showTrace(box, r, command) {
       box.append(d)
     } else box.append(traceLine(it.text))
   }
-  if (r.stop) box.append(Object.assign(el('div', 'tl stop'), { textContent: `Not modelled: ${r.stop} The simulation stops here; a real trace would go on.` }))
+  if (r.stopText) box.append(Object.assign(el('div', 'tl stop'), { textContent: r.stopText }))
+  else if (r.full) box.append(Object.assign(el('div', 'tl stop'), { textContent: r.stop }))
+  else if (r.stop) box.append(Object.assign(el('div', 'tl stop'), { textContent: `Not modelled: ${r.stop} The simulation stops here; a real trace would go on.` }))
   box.scrollTop = 0
 }
 
 // ================================================================ C: Clang in a Web Worker
 const CLANG = 'https://cdn.jsdelivr.net/npm/@yowasp/clang@22.0.0-git20695-13/gen/bundle.js'
-const C_ARGS = ['clang', '-std=c17', '-O2', '-Wall']
+// -O0 everywhere: the traces were checked against GCC with the same flags. At -O2 GCC and Clang
+// can remove work whose result is never used, such as lesson 5's malloc, and its system calls.
+const C_ARGS = ['clang', '-std=gnu17', '-O0', '-Wall']
+const TRACE_BUILD = 'gcc -std=gnu17 -O0 -Wall main.c -o main'
 const COMPILER_SRC = `
 let clang = null, loading = null
 function load(onProgress) {
@@ -2512,6 +2965,7 @@ function load(onProgress) {
 self.onmessage = async ({ data: { id, args, files } }) => {
   try { await load((p) => self.postMessage({ id, progress: p })) }
   catch (e) { self.postMessage({ id, loadError: String((e && e.message) || e) }); return }
+  self.postMessage({ id, loaded: true })
   const dec = new TextDecoder()
   let diag = ''
   const collect = (b) => { if (b) diag += dec.decode(b, { stream: true }) }
@@ -2524,10 +2978,13 @@ self.onmessage = async ({ data: { id, args, files } }) => {
   }
 }
 `
+// Loading gives up after LOAD_STALL seconds without any progress from the CDN.
+const LOAD_STALL = 60
+const loadFailure = (thing, url, r, seconds) => `Couldn’t load ${thing} from ${new URL(url).host}: ${r.timedOut ? `no response after ${seconds} s` : 'the request failed'}. Check your connection, then press Run again.`
 let compilerWorker = null, clangReady = false, jobSeq = 0, queue = Promise.resolve()
 const jobs = new Map()
-function compilerFailed(message) {
-  for (const j of jobs.values()) j.resolve({ loadError: message })
+function compilerFailed(result) {
+  for (const j of jobs.values()) { clearTimeout(j.stall); j.resolve(result) }
   jobs.clear()
   compilerWorker?.terminate(); compilerWorker = null; clangReady = false
 }
@@ -2538,17 +2995,30 @@ function getCompiler() {
   compilerWorker.onmessage = ({ data }) => {
     const j = jobs.get(data.id)
     if (!j) return
-    if ('progress' in data) { j.onProgress(data.progress); return }
-    jobs.delete(data.id); j.resolve(data)
+    if ('progress' in data) { j.arm(); j.onProgress(data.progress); return }
+    if (data.loaded) { clangReady = true; clearTimeout(j.stall); j.onLoaded(); return }
+    clearTimeout(j.stall); jobs.delete(data.id)
+    if (data.loadError) compilerFailed({ loadError: true })
+    j.resolve(data)
   }
-  compilerWorker.onerror = (e) => { e.preventDefault?.(); compilerFailed(e.message || 'the compiler stopped unexpectedly') }
+  compilerWorker.onerror = (e) => {
+    e.preventDefault?.()
+    compilerFailed(clangReady ? { crash: e.message || 'the compiler stopped unexpectedly' } : { loadError: true })
+  }
   return compilerWorker
 }
-function compile(source, onStart, onProgress) {
-  const job = queue.then(() => new Promise((resolve) => {
+const STILL = 15
+function compile(source, { onStart, onProgress, onLoaded, onStill }) {
+  const job = queue.then(() => new Promise((res) => {
     onStart()
     const id = ++jobSeq
-    jobs.set(id, { resolve, onProgress })
+    const still = clangReady ? null : setTimeout(onStill, STILL * 1000)
+    const resolve = (r) => { clearTimeout(still); res(r) }
+    const j = { resolve, onProgress, onLoaded: () => { clearTimeout(still); onLoaded() }, stall: null }
+    // Until Clang has loaded, each progress report restarts the clock.
+    j.arm = () => { clearTimeout(j.stall); if (!clangReady) j.stall = setTimeout(() => compilerFailed({ loadError: true, timedOut: true }), LOAD_STALL * 1000) }
+    jobs.set(id, j)
+    j.arm()
     getCompiler().postMessage({ id, args: [...C_ARGS, 'main.c', '-o', 'main'], files: { 'main.c': source } })
   }))
   queue = job.catch(() => {})
@@ -2566,7 +3036,7 @@ class Stop { constructor(msg) { this.msg = msg } }
 self.onmessage = ({ data: { wasm } }) => {
   let mod, mem, sent = 0
   try { mod = new WebAssembly.Module(wasm) }
-  catch (e) { self.postMessage({ note: 'the compiled program could not be loaded: ' + e.message }); return }
+  catch (e) { self.postMessage({ note: 'The compiled program could not be loaded: ' + e.message }); return }
   const view = () => new DataView(mem.buffer)
   const bytes = () => new Uint8Array(mem.buffer)
   const argv = ['main']
@@ -2588,7 +3058,7 @@ self.onmessage = ({ data: { wasm } }) => {
       for (const part of parts) { data.set(part, at); at += part.length }
       if (total) self.postMessage({ fd, data }, [data.buffer])
       sent += total
-      if (sent > LIMIT) throw new Stop('the program wrote more than 200 kB of output, so it was stopped.')
+      if (sent > LIMIT) throw new Stop('The program wrote more than 200 kB of output, so it was stopped.')
       view().setUint32(pnw, total, true)
       return 0
     },
@@ -2616,11 +3086,14 @@ self.onmessage = ({ data: { wasm } }) => {
     },
     fd_fdstat_get(fd, p) {
       const v = view()
-      // 2: character device (a terminal: stdout is line-buffered), 3: directory, 4: regular file
+      // 2: character device, 3: directory, 4: regular file
       const type = fd <= 2 ? 2 : fd === 3 ? 3 : open.has(fd) ? 4 : 0
       if (!type) return EBADF
+      // wasi-libc's isatty() wants a character device without the FD_SEEK (1 << 2) and FD_TELL
+      // (1 << 5) rights. Then fds 0-2 look like a terminal and stdout is line-buffered, as on Linux.
+      const rights = fd <= 2 ? ALL & ~(4n | 32n) : ALL
       v.setUint8(p, type); v.setUint16(p + 2, 0, true)
-      v.setBigUint64(p + 8, ALL, true); v.setBigUint64(p + 16, ALL, true)
+      v.setBigUint64(p + 8, rights, true); v.setBigUint64(p + 16, rights, true)
       return 0
     },
     fd_filestat_get(fd, p) {
@@ -2643,7 +3116,8 @@ self.onmessage = ({ data: { wasm } }) => {
       view().setUint32(pfd, fd, true)
       return 0
     },
-    proc_exit(code) { throw new Exit(code) },
+    // As on Linux, the exit status anyone sees is the low 8 bits of what the program passed.
+    proc_exit(code) { throw new Exit(code & 255) },
     clock_time_get(id, precision, p) {
       const ns = id === 0 ? BigInt(Date.now()) * 1000000n : BigInt(Math.round(performance.now() * 1e6))
       view().setBigUint64(p, ns, true); return 0
@@ -2659,7 +3133,7 @@ self.onmessage = ({ data: { wasm } }) => {
   const imports = {}
   for (const im of WebAssembly.Module.imports(mod)) {
     if (im.kind !== 'function' || (im.module === 'wasi_snapshot_preview1' && wasi[im.name])) continue
-    ;(imports[im.module] ||= {})[im.name] = () => { throw new Stop('the program called ' + im.name + ', which this page does not provide.') }
+    ;(imports[im.module] ||= {})[im.name] = () => { throw new Stop('The program called ' + im.name + ', which this page does not provide.') }
   }
   imports.wasi_snapshot_preview1 = { ...imports.wasi_snapshot_preview1, ...wasi }
   try {
@@ -2676,14 +3150,16 @@ self.onmessage = ({ data: { wasm } }) => {
 `
 let runnerUrl = null
 const RUN_SECONDS = 10
-function runWasm(wasm, onOutput) {
+function runWasm(wasm, onOutput, run) {
   runnerUrl ||= URL.createObjectURL(new Blob([RUNNER_SRC], { type: 'text/javascript' }))
   return new Promise((resolve) => {
     const w = new Worker(runnerUrl)
-    const finish = (r) => { clearTimeout(timer); w.terminate(); resolve(r) }
+    let done = false
+    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); w.terminate(); resolve(r) }
     const timer = setTimeout(() => finish({ timeout: true }), RUN_SECONDS * 1000)
+    run.onStop(() => finish({ stopped: true }))
     w.onmessage = ({ data }) => { if ('fd' in data) onOutput(data.fd, data.data); else finish(data) }
-    w.onerror = (e) => { e.preventDefault(); finish({ note: e.message || 'the program stopped unexpectedly.' }) }
+    w.onerror = (e) => { e.preventDefault(); finish({ note: e.message || 'The program stopped unexpectedly.' }) }
     w.postMessage({ wasm }, [wasm.buffer])
   })
 }
@@ -2702,6 +3178,8 @@ self.onmessage = async ({ data: { code } }) => {
   self.postMessage({ loaded: true })
   const send = (fd) => ({ write: (b) => { self.postMessage({ fd, data: b.slice() }); return b.length } })
   py.setStdout(send(1)); py.setStderr(send(2))
+  // No keyboard: standard input is at end of input, as in python3 main.py </dev/null.
+  py.setStdin({ stdin: () => null })
   const dir = '/home/pyodide'
   py.FS.writeFile(dir + '/notes.txt', ${JSON.stringify(NOTES)})
   py.FS.writeFile(dir + '/main.py', code)
@@ -2728,22 +3206,28 @@ self.onmessage = async ({ data: { code } }) => {
 }
 `
 let pyWorker = null, pyReady = false
-function runPython(code, onOutput, onLoaded) {
+const PY_LOAD = 60
+function runPython(code, { onOutput, onLoaded, onStill, run }) {
+  if (run.stopped) return { stopped: true }
   if (!pyWorker) {
     const url = URL.createObjectURL(new Blob([PY_SRC], { type: 'text/javascript' }))
     pyWorker = new Worker(url, { type: 'module' })
   }
   const w = pyWorker
   return new Promise((resolve) => {
-    let timer = null
-    const finish = (r) => { clearTimeout(timer); w.onmessage = null; resolve(r) }
+    let timer = null, still = null, loaded = pyReady, done = false
+    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(still); w.onmessage = null; resolve(r) }
+    const kill = (r) => { if (done) return; w.terminate(); pyWorker = null; pyReady = false; finish(r) }
+    run.onStop(() => kill({ stopped: true }))
+    // Pyodide reports no progress while it loads, so the whole load gets PY_LOAD seconds.
+    if (!loaded) { timer = setTimeout(() => kill({ loadError: true, timedOut: true }), PY_LOAD * 1000); still = setTimeout(onStill, STILL * 1000) }
     w.onmessage = ({ data }) => {
-      if (data.loaded) { pyReady = true; onLoaded(); timer = setTimeout(() => { w.terminate(); pyWorker = null; pyReady = false; finish({ timeout: true }) }, RUN_SECONDS * 1000); return }
+      if (data.loaded) { loaded = pyReady = true; onLoaded(); clearTimeout(timer); clearTimeout(still); timer = setTimeout(() => kill({ timeout: true }), RUN_SECONDS * 1000); return }
       if ('fd' in data) { onOutput(data.fd, data.data); return }
-      if (data.loadError) { w.terminate(); pyWorker = null; finish(data); return }
+      if (data.loadError) { kill({ loadError: true }); return }
       finish(data)
     }
-    w.onerror = (e) => { e.preventDefault(); w.terminate(); pyWorker = null; pyReady = false; finish({ loadError: e.message || 'Python stopped unexpectedly' }) }
+    w.onerror = (e) => { e.preventDefault(); kill(loaded ? { crash: e.message || 'Python stopped unexpectedly' } : { loadError: true }) }
     w.postMessage({ code })
   })
 }
@@ -2751,20 +3235,78 @@ function runPython(code, onOutput, onLoaded) {
 let pyQueue = Promise.resolve()
 const queuedPython = (...a) => { const p = pyQueue.then(() => runPython(...a)); pyQueue = p.catch(() => {}); return p }
 
+// ================================================================ the simulator in a worker
+// The simulator runs in a worker too, so a long simulation can't freeze the page and Stop ends it.
+// The worker gets the simulator's own source, cut out of this script.
+const SIM_SRC = (() => {
+  const all = document.querySelector('script[type="module"]').textContent
+  return all.slice(all.indexOf('class NotModelled'), all.indexOf('// ================================================================ the trace pane')) +
+    '\nself.onmessage = ({ data }) => self.postMessage(data.map((j) => simulate(j.lang, j.code, j.opts)))\n'
+})()
+let simUrl = null
+function simulateInWorker(jobs, run) {
+  simUrl ||= URL.createObjectURL(new Blob([SIM_SRC], { type: 'text/javascript' }))
+  return new Promise((resolve) => {
+    const w = new Worker(simUrl)
+    let done = false
+    const finish = (r) => { if (done) return; done = true; clearTimeout(timer); w.terminate(); resolve(r) }
+    const timer = setTimeout(() => finish({ timeout: true }), RUN_SECONDS * 1000)
+    run.onStop(() => finish({ stopped: true }))
+    w.onmessage = ({ data }) => finish({ results: data })
+    w.onerror = (e) => { e.preventDefault(); finish({ error: e.message || 'the simulator stopped unexpectedly' }) }
+    w.postMessage(jobs)
+  })
+}
+
 // ================================================================ lesson grids
 const LABEL = { py: 'Python', c: 'C', sys: 'System calls' }
 const FILE = { py: 'main.py', c: 'main.c', sys: 'main.c' }
-const setBusy = (btn, busy, label) => {
-  // aria-disabled instead of disabled, so a focused button keeps focus while it runs.
-  if (busy) { btn.setAttribute('aria-disabled', 'true'); btn.dataset.idle = btn.textContent; btn.textContent = label }
-  else { btn.removeAttribute('aria-disabled'); btn.textContent = btn.dataset.idle || btn.textContent }
+const STOPPED_10S = `Stopped after ${RUN_SECONDS} s: the program was still running. The page stopped it.`
+// One run of a column. Stop ends it: each piece of work it started registers how to end itself.
+function newRun() {
+  const stops = []
+  return {
+    stopped: false,
+    onStop(f) { if (this.stopped) f(); else stops.push(f) },
+    stop() { if (this.stopped) return; this.stopped = true; stops.splice(0).forEach((f) => f()) },
+  }
 }
-// Programs that start processes can't run in a browser.
-const needsProcesses = (lang, code) => lang === 'py' ? /\bsubprocess\b/.test(code) : /\b(?:system|fork|execve?|execvp|waitpid|wait)\s*\(/.test(code)
+const untilStopped = (p, run) => Promise.race([p, new Promise((r) => run.onStop(() => r({ stopped: true })))])
+// While a run is going, its button reads Stop.
+const setBusy = (btn, busy) => {
+  if (busy) {
+    btn.dataset.idle ??= btn.textContent; btn.dataset.idleLabel ??= btn.getAttribute('aria-label') || ''
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop')
+  } else if (btn.dataset.idle != null) {
+    btn.textContent = btn.dataset.idle
+    if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
+  }
+}
+// Programs that start processes or open network connections can't run in a browser. Comments
+// and strings are removed first, so a word inside them doesn't count.
+const stripC = (code) => code.replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, ' ')
+const stripPy = (code) => code.replace(/[rRbBuUfF]{0,2}(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|#[^\n]*/g, ' ')
+const needsProcesses = (lang, code) => lang === 'py'
+  ? /^[ \t]*(?:import[ \t]+[\w., \t]*\b(?:subprocess|multiprocessing|socket)\b|from[ \t]+(?:subprocess|multiprocessing|socket)\b)|\bos[ \t]*\.[ \t]*(?:system|fork|forkpty|popen|exec\w*|spawn\w*|posix_spawn\w*|wait\w*|kill)\b/m.test(stripPy(code))
+  : /\b(?:system|fork|vfork|clone|execve?|execvp|execl[pe]?|posix_spawnp?|waitpid|wait|popen|socket|connect)\s*\(/.test(stripC(code))
+const isSyntaxError = (real) => real.exit === 1 && !real.stdout && /^(?:SyntaxError|IndentationError|TabError): /m.test(real.stderr)
+// The simulation must print what the real run printed (and end with the same exit status).
+function disagrees(lang, r, real) {
+  if (!real) return false
+  // Pyodide runs on Emscripten, which numbers ENOENT 44; on Linux it is 2 (see lesson 2).
+  const so = r.stdout, ro = lang === 'py' ? real.stdout.replace(/\[Errno 44\]/g, '[Errno 2]') : real.stdout
+  if (real.cut) return !(ro.startsWith(so) || so.startsWith(ro))
+  if (r.stop && !r.pyErr) return !ro.startsWith(so) || (lang === 'c' && !real.stderr.startsWith(r.stderr))
+  if (so !== ro || (lang === 'c' && r.stderr !== real.stderr)) return true
+  return (r.pyErr ? 1 : r.exit) !== real.exit
+}
+const DISAGREE = 'No trace: the simulation printed something different from what the program printed when it ran in your browser, so the simulator gets this program wrong somewhere. Rather than show a wrong trace, the page shows none.'
+const NO_MAIN = "strace: Cannot stat './main': No such file or directory"
 let lessonSeq = 0
 function mountCmp(root) {
   const lesson = ++lessonSeq
-  const cols = $$(':scope > .col', root).map((node) => ({ lang: node.dataset.lang, original: dedent(node.querySelector('script').textContent) }))
+  const title = root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')
+  const cols = $$(':scope > .col', root).map((node) => ({ lang: node.dataset.lang, original: dedent(node.querySelector('script').textContent), renderSeq: 0 }))
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run all three')
   const resetCode = el('button', 'btn', 'Reset code')
@@ -2783,89 +3325,178 @@ function mountCmp(root) {
     const head = el('div', 'col-head')
     head.append(el('span', 'name', esc(label)), el('span', 'file', esc(FILE[c.lang])))
     c.runBtn = el('button', 'run', 'Run')
-    c.runBtn.setAttribute('aria-label', `Run ${label}`)
-    c.runBtn.onclick = () => runCol(c)
+    c.runBtn.setAttribute('aria-label', `Run ${label}, lesson: ${title}`)
+    c.runBtn.onclick = () => (c.run ? stopCol(c) : runCol(c))
     head.append(c.runBtn)
-    c.editor = makeEditor(c.original, c.lang === 'py' ? hlPy : hlC, () => runCol(c))
-    c.editor.label(`${label} code`)
+    c.editor = makeEditor(c.original, c.lang === 'py' ? hlPy : hlC, () => { if (!c.run) runCol(c) })
+    c.editor.label(`${label} code, lesson: ${title}`)
     const outPane = el('div', 'pane'), out = el('pre', 'out')
     outPane.append(el('div', 'pane-label', c.lang === 'sys' ? 'Output, simulated' : 'Output'), out)
-    out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${label} output`); out.tabIndex = 0
-    c.term = new Term(out)
+    out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region'); out.setAttribute('aria-label', `${label} output, lesson: ${title}`); out.tabIndex = 0
+    const note = el('div', 'run-note')
+    note.setAttribute('role', 'status')
+    outPane.append(note)
+    c.term = new Term(out, note)
     const trPane = el('div', 'pane')
     c.trace = el('div', 'trace')
-    c.trace.setAttribute('role', 'region'); c.trace.setAttribute('aria-label', `${label} system calls`); c.trace.tabIndex = 0
+    c.trace.setAttribute('role', 'region'); c.trace.setAttribute('aria-label', `System calls of the ${label} version, lesson: ${title}`); c.trace.tabIndex = 0
     trPane.append(el('div', 'pane-label', 'System calls, simulated'), c.trace)
     col.append(head, c.editor.wrap, outPane, trPane)
     root.append(col)
   }
 
-  function renderTrace(c) {
-    const lang = c.lang === 'py' ? 'py' : 'c'
-    const m = stdoutMode()
-    const r = simulate(lang, c.code, { stdout: m })
-    showTrace(c.trace, r, `strace -f ${lang === 'py' ? 'python3 main.py' : './main'}${m === 'file' ? ' > out.txt' : ''} 2> trace.txt`)
+  const straceCmd = (c, m) => `strace -f ${c.lang === 'py' ? 'python3 main.py' : './main'}${m === 'file' ? ' > out.txt' : ''} 2> trace.txt`
+  const traceNote = (c, text) => { c.trace.textContent = ''; c.trace.append(Object.assign(el('div', 'tl note'), { textContent: text })) }
+  // c.last says what the trace pane shows for the latest run: no trace (noRun), strace failing
+  // to find ./main (buildFailed), or the simulation, checked against the real run if there was one.
+  async function renderTrace(c, run) {
+    const L = c.last, m = stdoutMode(), seq = ++c.renderSeq
+    if (L.noRun) { traceNote(c, L.noRun); return }
+    if (L.buildFailed) { showTrace(c.trace, { items: [{ text: NO_MAIN }], stopText: L.buildFailed }, [straceCmd(c, m)]); return }
+    let r = L.sims[m]
+    if (!r) {
+      const res = await simulateInWorker([{ lang: c.lang === 'py' ? 'py' : 'c', code: L.code, opts: { stdout: m, wasm: L.wasm } }], run || newRun())
+      if (seq !== c.renderSeq || res.stopped) return
+      if (!res.results) { traceNote(c, res.timeout ? 'No trace: the simulator didn’t finish within 10 s.' : `No trace: ${res.error}.`); return }
+      r = L.sims[m] = res.results[0]
+    }
+    const build = c.lang === 'py' ? [] : [TRACE_BUILD]
+    if (r.buildError) {
+      if (L.real) showTrace(c.trace, { items: [], stopText: `Not modelled: on Linux this program wouldn’t build. ${r.buildError} (WebAssembly’s C library declares it, which is why it built here.)` }, [...build, straceCmd(c, m)])
+      else showTrace(c.trace, { items: [{ text: NO_MAIN }], stopText: `No ./main: ${r.buildError}` }, [straceCmd(c, m)])
+      return
+    }
+    if (c.lang === 'py' && L.real && isSyntaxError(L.real) && r.stop && !r.pyErr) {
+      showTrace(c.trace, { items: [], stopText: 'Python found a syntax error in main.py, so none of the program ran. After its usual startup, python3 writes the error to standard error and exits with status 1; those calls aren’t modelled.' }, [straceCmd(c, m)])
+      return
+    }
+    if (disagrees(c.lang === 'py' ? 'py' : 'c', r, L.real)) { showTrace(c.trace, { items: [], stopText: DISAGREE }, [...build, straceCmd(c, m)]); return }
+    showTrace(c.trace, r, [...build, straceCmd(c, m)])
   }
-  function showSimOutput(c, t) {
-    const r = simulate(c.lang === 'py' ? 'py' : 'c', c.code, { stdout: 'tty' })
-    for (const { fd, bytes } of r.log) t.stream(fd, bytes)
-    t.endStreams()
-    if (r.stop) t.line('The simulation stopped at something it doesn’t model; see the system calls below.', 'o-info')
+  function stopCol(c) {
+    if (!c.run) return
+    c.run.stop(); c.run = null
+    c.term.clearStatus(); c.term.note('Stopped.')
+    setBusy(c.runBtn, false)
   }
   async function runCol(c) {
-    if (c.busy) return
-    c.busy = true; setBusy(c.runBtn, true, 'Running')
-    c.code = c.editor.value
+    if (c.run) return
+    const run = c.run = newRun()
+    c.renderSeq++
+    setBusy(c.runBtn, true)
+    const code = c.code = c.editor.value
     const t = c.term
-    t.reset()
+    t.reset(); c.trace.textContent = ''; c.last = null
+    const live = (f) => (...a) => { if (!run.stopped) f(...a) }
+    // What the program really printed, to check the simulation against.
+    const real = { stdout: '', stderr: '', exit: null, cut: false }, decs = { 1: new TextDecoder(), 2: new TextDecoder() }
+    const onOutput = live((fd, data) => { t.stream(fd, data); real[fd === 1 ? 'stdout' : 'stderr'] += decs[fd].decode(data, { stream: true }) })
+    const endReal = () => { real.stdout += decs[1].decode(); real.stderr += decs[2].decode(); t.endStreams() }
     try {
-      renderTrace(c)
-      if (c.lang === 'sys' || needsProcesses(c.lang, c.code)) {
-        t.line(c.lang === 'py' ? '$ python3 main.py' : '$ ./main', 'o-cmd')
-        if (c.lang !== 'sys') t.line('A browser can’t start other programs, so this one doesn’t run here. Simulated output:', 'o-info')
-        showSimOutput(c, t)
+      if (c.lang === 'sys' || needsProcesses(c.lang, code)) {
+        // Simulated completely: the output comes from the simulator too.
+        t.line(c.lang === 'py' ? '$ python3 main.py' : `$ ${TRACE_BUILD} && ./main`, 'o-cmd')
+        if (c.lang !== 'sys') t.note('A browser can’t start other programs or open network connections, so this one doesn’t run here. The output above is simulated.')
+        const m = stdoutMode(), lang = c.lang === 'py' ? 'py' : 'c'
+        const jobs = [{ lang, code, opts: { stdout: 'tty' } }]
+        if (m !== 'tty') jobs.push({ lang, code, opts: { stdout: m } })
+        t.setStatus('Simulating…')
+        const res = await simulateInWorker(jobs, run)
+        if (run.stopped) return
+        t.clearStatus()
+        if (res.timeout) { t.note(STOPPED_10S); c.last = { noRun: 'No trace: the simulator didn’t finish within 10 s.' }; await renderTrace(c, run); return }
+        if (res.error) throw new Error(res.error)
+        const [rt, rm = rt] = res.results
+        if (rt.buildError) t.note(`${rt.buildError} (Simulated: this column isn’t compiled.)`, 'o-err')
+        else {
+          for (const { fd, bytes } of rt.log) t.stream(fd, bytes)
+          t.endStreams()
+          if (rt.full) t.note(`The simulation stopped after ${TRACE_MAX.toLocaleString('en')} system calls; the real program would go on.`)
+          else if (rt.stop) t.note('The simulation stopped at something it doesn’t model; see the system calls below.')
+          else if (rt.exit) t.note(`Exit status ${rt.exit}`)
+        }
+        c.last = { code, wasm: false, real: null, sims: { tty: rt, [m]: rm } }
+        await renderTrace(c, run)
         return
       }
       if (c.lang === 'py') {
         t.line('$ python3 main.py', 'o-cmd')
         t.setStatus(pyReady ? 'Running…' : 'Loading Python (Pyodide) the first time…')
-        const r = await queuedPython(c.code, (fd, data) => t.stream(fd, data), () => t.setStatus('Running…'))
-        t.clearStatus(); t.endStreams()
-        if (r.loadError) t.line(`Python couldn’t be loaded (${r.loadError}). Check your connection and press Run again.`, 'o-err')
-        else if (r.timeout) t.line(`Stopped after ${RUN_SECONDS} seconds.`, 'o-info')
-        else if (r.exit) t.line(`Exit status ${r.exit}`, 'o-info')
+        const r = await untilStopped(queuedPython(code, {
+          onOutput, run,
+          onLoaded: live(() => t.setStatus('Running…')),
+          onStill: live(() => t.setStatus(`Still loading Python (Pyodide) from ${new URL(PYODIDE).host}…`)),
+        }), run)
+        if (run.stopped) return
+        t.clearStatus(); endReal()
+        if (r.loadError) { t.note(loadFailure('Python (Pyodide)', PYODIDE, r, PY_LOAD), 'o-err'); c.last = { noRun: 'No trace: Python didn’t load, so the program didn’t run.' } }
+        else if (r.crash) { t.note(`Python stopped unexpectedly: ${r.crash}`, 'o-err'); c.last = { noRun: 'No trace: Python stopped unexpectedly, so the run can’t be checked against the simulation.' } }
+        else {
+          if (r.timeout) { t.note(STOPPED_10S); real.cut = true }
+          else { real.exit = r.exit; if (r.exit) t.note(`Exit status ${r.exit}`) }
+          c.last = { code, wasm: false, real, sims: {} }
+        }
+        await renderTrace(c, run)
         return
       }
       t.line(`$ ${C_ARGS.join(' ')} main.c -o main && ./main`, 'o-cmd')
       t.setStatus('Waiting for the compiler…')
       const LOADING = 'Loading Clang, about 23 MB the first time'
-      const res = await compile(c.code,
-        () => t.setStatus(clangReady ? 'Compiling…' : `${LOADING}…`),
-        (p) => t.setStatus(p < 100 ? `${LOADING}: ${p}%` : 'Compiling…'))
+      let still = false, pct = null
+      const loadStatus = () => t.setStatus(still ? `Still loading Clang from ${new URL(CLANG).host}…${pct != null ? ` ${pct}%` : ''}` : pct != null ? `${LOADING}: ${pct}%` : `${LOADING}…`)
+      const res = await untilStopped(compile(code, {
+        onStart: live(() => (clangReady ? t.setStatus('Compiling…') : loadStatus())),
+        onProgress: live((p) => { pct = p; if (p < 100) loadStatus(); else t.setStatus('Starting Clang…') }),
+        onLoaded: live(() => t.setStatus('Compiling…')),
+        onStill: live(() => { still = true; if (pct == null || pct < 100) loadStatus() }),
+      }), run)
+      if (run.stopped) return
       t.clearStatus()
-      if (res.loadError) { t.line(`Clang couldn’t be loaded (${res.loadError}). Check your connection and press Run again.`, 'o-err'); return }
-      clangReady = true
+      if (res.loadError || res.crash) {
+        t.note(res.loadError ? loadFailure('Clang', CLANG, res, LOAD_STALL) : `Clang stopped unexpectedly: ${res.crash}`, 'o-err')
+        c.last = { noRun: `No trace: ${res.loadError ? 'Clang didn’t load' : 'Clang stopped unexpectedly'}, so the program wasn’t built and didn’t run.` }
+        await renderTrace(c, run); return
+      }
       if (res.diag) for (const ln of res.diag.split(/(?<=\n)/)) t.write(ln, /\berror:/.test(ln) ? 'o-err' : '')
-      if (!res.ok) { t.line(res.status != null ? `clang exited with status ${res.status}, so ./main didn’t run.` : res.error, 'o-info'); return }
+      if (!res.ok) {
+        t.note(res.status != null ? `clang exited with status ${res.status}, so ./main didn’t run.` : res.error)
+        c.last = { buildFailed: 'No ./main: Clang couldn’t build the program (see Output), so strace has nothing to run.' }
+        await renderTrace(c, run); return
+      }
       t.setStatus('Running…')
-      const r = await runWasm(res.wasm, (fd, data) => t.stream(fd, data))
-      t.clearStatus(); t.endStreams()
-      if (r.timeout) t.line(`Stopped after ${RUN_SECONDS} seconds.`, 'o-info')
-      else if (r.trap) t.line(`The program was stopped by a WebAssembly trap: ${r.trap}.`, 'o-err')
-      else if (r.note) t.line(r.note, 'o-err')
-      else if (r.exit) t.line(`Exit status ${r.exit}`, 'o-info')
+      const r = await runWasm(res.wasm, onOutput, run)
+      if (run.stopped) return
+      t.clearStatus(); endReal()
+      if (r.timeout) { t.note(STOPPED_10S); real.cut = true }
+      else if (r.trap) { t.note(`The program was stopped by a WebAssembly trap: ${r.trap}.`, 'o-err'); real.cut = true }
+      else if (r.note) { t.note(r.note, 'o-err'); real.cut = true }
+      else { real.exit = r.exit; if (r.exit) t.note(`Exit status ${r.exit}`) }
+      // The C column's own output comes from wasm32, so its trace refuses what differs there.
+      c.last = { code, wasm: true, real, sims: {} }
+      await renderTrace(c, run)
     } catch (e) {
-      t.clearStatus(); t.line(`Something went wrong on this page: ${e.message}`, 'o-err')
-    } finally { t.clearStatus(); c.busy = false; setBusy(c.runBtn, false) }
+      if (!run.stopped) { t.clearStatus(); t.note(`Something went wrong on this page: ${e.message}`, 'o-err') }
+    } finally {
+      if (c.run === run) { t.clearStatus(); c.run = null; setBusy(c.runBtn, false) }
+    }
   }
-  mode.addEventListener('change', () => { for (const c of cols) if (c.code != null) renderTrace(c) })
-  let allBusy = false
+  mode.addEventListener('change', () => { for (const c of cols) if (c.last && !c.run) renderTrace(c) })
+  let allRun = null
   runAll.onclick = async () => {
-    if (allBusy) return
-    allBusy = true; setBusy(runAll, true, 'Running all three')
-    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setBusy(runAll, false) }
+    if (allRun) { allRun.stop(); return }
+    const run = allRun = newRun()
+    run.onStop(() => cols.forEach(stopCol))
+    setBusy(runAll, true)
+    try { await Promise.allSettled(cols.map(runCol)) } finally { if (allRun === run) { allRun = null; setBusy(runAll, false) } }
   }
-  resetCode.onclick = () => cols.forEach((c) => { c.editor.set(c.original); if (!c.busy) { c.term.reset(); c.trace.textContent = ''; c.code = null } })
+  resetCode.onclick = () => {
+    if (allRun) { allRun = null; setBusy(runAll, false) }
+    cols.forEach((c) => {
+      if (c.run) { c.run.stop(); c.run = null; setBusy(c.runBtn, false) }
+      c.renderSeq++
+      c.editor.set(c.original); c.term.reset(); c.trace.textContent = ''; c.code = null; c.last = null
+    })
+  }
 }
 $$('.cmp').forEach(mountCmp)
 </script>
