@@ -234,7 +234,7 @@ main:focus{outline:none}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-deb">apt</span> needs <code>sudo</code>, because it writes into folders the whole system shares: <code>/usr/bin</code>, <code>/usr/share</code>, and the libraries jq needs (<code>libjq1</code>, <code>libonig5</code>) into <code>/usr/lib</code>. There is one jq for everyone. Homebrew on a Mac works the same way: <code>brew install jq</code> puts one jq into its shared folders.</li>
-      <li><span class="lang l-nix">Nix</span> puts jq in its own folder in <code>/nix/store</code>, and its libraries in theirs. Your <em>profile</em> is a set of links to the programs you chose; <code>~/.nix-profile/bin</code> is on your <code>PATH</code>. No <code>sudo</code>: another user’s profile, or another version, doesn’t get in the way. <code>nixpkgs#jq</code> means “the package <code>jq</code> from nixpkgs”, the big collection of Nix packages. (Before Nix 2.27 the command was called <code>nix profile install</code>; it still works, with a warning.)</li>
+      <li><span class="lang l-nix">Nix</span> puts jq in its own folder in <code>/nix/store</code>, and its libraries in theirs. Your <em>profile</em> is a set of links to the programs you chose; <code>~/.nix-profile/bin</code> is on your <code>PATH</code>. No <code>sudo</code>: another user’s profile, or another version, doesn’t get in the way. <code>nixpkgs#jq</code> means “the package <code>jq</code> from nixpkgs”, the big collection of Nix packages. (Before Nix 2.30 the command was called <code>nix profile install</code>; it still works, with a warning.)</li>
     </ul>
     <p class="try"><b>Try it:</b> add <code>nixpkgs#ripgrep</code> too (<code>nix profile add nixpkgs#ripgrep</code>, then <code>rg --version</code>), or run <code>nix profile add nixpkgs#jq</code> a second time.</p>
   </section>
@@ -409,10 +409,10 @@ main:focus{outline:none}
       </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">Docker</span>: each build makes a new image with a new ID, even from the same Dockerfile, because the image records when it was built. The tag <code>greeting</code> simply moves to the newest one. (The image IDs on this page are made up; real ones differ from build to build too.)</li>
+      <li><span class="lang l-deb">Docker</span>: by default each build gets a new image ID, even from the same Dockerfile, because Docker attaches a record of when it ran (its provenance). With <code>--provenance=false</code>, a rebuild that comes from Docker’s cache keeps the ID, but <code>--no-cache</code> runs the steps again, and the files they write get new timestamps, so a new ID. The tag <code>greeting</code> simply moves to the newest image. (The image IDs on this page are made up, but change when real ones would.)</li>
       <li><span class="lang l-nix">Nix</span>: the output path is a hash of the recipe and all its inputs, so it’s known before building, and the same recipe always gives the same path. If that path is already in the store, or on a binary cache like cache.nixos.org, Nix doesn’t build it again. Builds run in a sandbox with no network and only the declared inputs; even <code>cat</code> isn’t there unless the recipe asks for it. <code>result</code> is a link to the output.</li>
     </ul>
-    <p class="try"><b>Try it:</b> change <code>hello</code> to <code>hi</code> and run again: a new recipe gets a new path. Use <code>cat</code> in the build script to see the sandbox, or make it fail with <code>exit 3</code>. Real packages use helpers like <code>stdenv.mkDerivation</code>, which give the build a compiler, coreutils and the usual configure-and-make steps.</p>
+    <p class="try"><b>Try it:</b> change <code>hello</code> to <code>hi</code> and run again: a new recipe gets a new path. Add <code>; cat $out</code> to the end of the build script to see the sandbox, or make it fail with <code>exit 3</code>. Real packages use helpers like <code>stdenv.mkDerivation</code>, which give the build a compiler, coreutils and the usual configure-and-make steps.</p>
   </section>
 
   <section class="lesson" id="l7">
@@ -459,7 +459,7 @@ main:focus{outline:none}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-deb">venv and pip</span>: a venv isolates Python packages, but only those. Python itself comes from the system, and tools like jq still need apt or brew, separately, on every machine.</li>
-      <li><span class="lang l-nix">Nix</span>: <code>nix develop</code> enters the shell the flake describes, with Python, its packages and jq together; without <code>-c</code> it opens a shell you can work in. Anyone with the same <code>flake.nix</code> and <code>flake.lock</code> gets the same versions of all of it. The first run created <code>flake.lock</code>, which the next lesson is about.</li>
+      <li><span class="lang l-nix">Nix</span>: <code>nix develop</code> enters the shell the flake describes, with Python, its packages and jq together; without <code>-c</code> it opens a shell you can work in. It adds to your environment rather than isolating you: unlike a container, your own files and programs are still there. Anyone with the same <code>flake.nix</code> and <code>flake.lock</code> gets the same versions of all of it. The first run created <code>flake.lock</code>, which the next lesson is about.</li>
     </ul>
     <p class="try"><b>Try it:</b> add <code>ps.rich</code> next to <code>ps.requests</code>, or <code>pkgs.nodejs</code> to the list, then <code>nix develop -c node --version</code>. Add <code>shellHook = "echo Welcome";</code> to <code>mkShell</code>. Tools like direnv can enter the shell for you when you <code>cd</code> into the folder.</p>
   </section>
@@ -471,11 +471,11 @@ main:focus{outline:none}
       <div class="col" data-tool="deb" data-label="venv and pip">
         <script type="text/plain" data-seed>
           cat > requirements.txt <<'END'
-          certifi==2026.11.20
-          charset-normalizer==3.5.3
-          idna==3.21
-          requests==2.32.5
-          urllib3==2.8.0
+          certifi==2026.7.22
+          charset-normalizer==3.5.1
+          idna==3.19
+          requests==2.34.2
+          urllib3==2.7.0
           END
         </script>
         <script type="text/plain">
@@ -547,8 +547,8 @@ main:focus{outline:none}
       </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">venv and pip</span>: the pins cover Python packages only. Python is whatever the machine has (3.13.5 here, but 3.11 on Debian 12 and something else on a Mac), and so are the C libraries those packages use.</li>
-      <li><span class="lang l-nix">Nix</span>: <code>flake.lock</code> pins one revision of nixpkgs, and with it every package: Python 3.13.15 stays 3.13.15 until you run <code>nix flake update</code>, on any machine. Updating is one command, and the change is a diff to <code>flake.lock</code> you can review and commit, or revert.</li>
+      <li><span class="lang l-deb">venv and pip</span>: the pins cover Python packages only (pip can also check each file’s hash, with <code>--require-hashes</code>). Python is whatever the machine has (3.13.5 here, but 3.11 on Debian 12 and something else on a Mac), and so are the C libraries those packages use.</li>
+      <li><span class="lang l-nix">Nix</span>: <code>flake.lock</code> pins one revision of nixpkgs, and with it every package: Python 3.13.15 stays 3.13.15 until you run <code>nix flake update</code>, on every machine the flake is written for. This one only describes <code>x86_64-linux</code>; real flakes usually repeat their outputs for each system they support (<code>aarch64-darwin</code> for Apple silicon Macs, for example), often with a small helper function. Updating is one command, and the change is a diff to <code>flake.lock</code> you can review and commit, or revert.</li>
     </ul>
     <p class="try"><b>Try it:</b> run <code>nix flake update</code> twice: the second time there’s nothing newer. Or <code>rm flake.lock</code> first and watch <code>nix develop</code> create a new one.</p>
   </section>
@@ -557,8 +557,7 @@ main:focus{outline:none}
 <section class="part" id="experimental"><div class="wrap">
   <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">What’s experimental</h2>
   <ul class="facts">
-    <li>The <code>nix</code> command used on this page (<code>nix profile</code>, <code>nix shell</code>, <code>nix run</code>, <code>nix eval</code>, <code>nix build</code>, <code>nix develop</code>) is still marked experimental in Nix 2.36, as the <code>nix-command</code> feature, and flakes are the <code>flakes</code> feature. Without them, Nix stops with <code>error: experimental Nix feature 'nix-command' is disabled; add '--extra-experimental-features nix-command' to enable it</code>
-. Turn them on with this line in <code>~/.config/nix/nix.conf</code> or <code>/etc/nix/nix.conf</code>: <code>experimental-features = nix-command flakes</code>. Some installers, such as Determinate Systems’, turn them on for you.</li>
+    <li>The <code>nix</code> command used on this page (<code>nix profile</code>, <code>nix shell</code>, <code>nix run</code>, <code>nix eval</code>, <code>nix build</code>, <code>nix develop</code>) is still marked experimental in Nix 2.36, as the <code>nix-command</code> feature, and flakes are the <code>flakes</code> feature. Without them, Nix stops with <code>error: experimental Nix feature 'nix-command' is disabled; add '--extra-experimental-features nix-command' to enable it</code>. Turn them on with this line in <code>~/.config/nix/nix.conf</code> or <code>/etc/nix/nix.conf</code>: <code>experimental-features = nix-command flakes</code>. Some installers, such as Determinate Systems’, turn them on for you.</li>
     <li>Both are widely used, but their interfaces can still change between releases: <code>nix profile install</code> was renamed <code>nix profile add</code>, for example.</li>
     <li>The older commands aren’t experimental: <code>nix-env -iA</code> instead of <code>nix profile add</code>, <code>nix-shell -p</code> instead of <code>nix shell</code>, <code>nix-build</code> instead of <code>nix build</code>, with <em>channels</em> instead of flake inputs for choosing the nixpkgs revision. You’ll see them in older guides.</li>
     <li>Nix runs on Linux and macOS (and on Windows through WSL). NixOS is a Linux distribution whose whole system configuration is written in Nix; you don’t need it to use anything on this page.</li>
@@ -575,7 +574,7 @@ main:focus{outline:none}
     <tr><td>Undo</td><td>Remove or reinstall by hand</td><td><code>nix profile rollback</code> to any earlier version</td></tr>
     <tr><td>Several versions</td><td>Not from one apt; other tools or containers</td><td>Side by side in the store</td></tr>
     <tr><td>Describing a build</td><td>A Dockerfile: steps run in order</td><td>A derivation: a recipe in the Nix language</td></tr>
-    <tr><td>Same input, same output</td><td>Each image build gets a new ID</td><td>The output path depends only on the inputs</td></tr>
+    <tr><td>Same input, same output</td><td>Rebuilding usually gives a new image ID</td><td>The output path depends only on the inputs</td></tr>
     <tr><td>Project environment</td><td>A venv for Python packages; system tools separately</td><td><code>nix develop</code> with everything in one <code>flake.nix</code></td></tr>
     <tr><td>Pinning</td><td><code>requirements.txt</code> pins Python packages</td><td><code>flake.lock</code> pins everything, Python included</td></tr>
     <tr><td>Learning curve</td><td>Familiar, well documented</td><td>A new language, and docs spread over old and new commands</td></tr>
@@ -588,7 +587,7 @@ main:focus{outline:none}
 </main>
 
 <footer><div class="wrap prose">
-  <p>Everything on this page is a simulation that runs in your browser; nothing is installed or downloaded. The Nix column models Nix 2.36.0: its language is evaluated by a small Nix evaluator written in JavaScript, which prints values and errors the way <code>nix eval</code> does, and computes store paths the way Nix does, so derivations you write get their real paths. Packages come from two real revisions of nixpkgs: <code>nixpkgs#…</code> is nixpkgs-unstable as of early December 2026, and the flakes use nixos-26.05 as of August 31 and December 5, 2026. Only a few packages are there (jq, ripgrep, cowsay, hello, tree, nodejs and Python 3.12–3.14 with requests and a few other Python packages); for those, versions and store paths are the real ones. A few paths depend on parts of nixpkgs the page doesn’t have, such as a dev shell’s own path; their hashes are made up and shown with a dotted underline. Build scripts run in a sandbox that, like Nix’s, has only the shell’s built-in commands.</p>
+  <p>Everything on this page is a simulation that runs in your browser; nothing is installed or downloaded. The Nix column models Nix 2.36.0: its language is evaluated by a small Nix evaluator written in JavaScript, which prints values and errors the way <code>nix eval</code> does, and computes store paths the way Nix does, so derivations you write get their real paths. Packages come from two real revisions of nixpkgs: <code>nixpkgs#…</code> is nixpkgs-unstable as of early December 2026, and the flakes use nixos-26.05 as of August 31 and December 5, 2026. Only a few packages are there (jq, ripgrep, cowsay, hello, tree, nodejs and Python 3.12–3.14 with requests and a few other Python packages); for those, versions and store paths are the real ones. A few paths depend on parts of nixpkgs the page doesn’t have, such as a dev shell’s own path; their hashes are made up and shown with a dotted underline. Build scripts run in a sandbox that, like Nix’s on Linux, has only the built-in commands of its shell (busybox <code>sh</code>). In a terminal, Nix shows downloads and builds only in a progress bar, which the page leaves out; when Nix’s messages go to a file instead, it prints them as lines (“these 2 paths will be fetched …”, “copying path …”), which isn’t simulated.</p>
   <p>The other column models Debian 13 (trixie) with apt 3.0.4, Python 3.13.5 with pip 25.1.1, and Docker 29.8 with BuildKit. Only some packages exist there too: jq, ripgrep, hello, tree and cowsay from Debian, requests and what it needs from PyPI, and the python and debian images from Docker Hub. Docker image IDs, download speeds and free disk space are made up, and apt reports no pending upgrades. Output was compared with the real tools, run in a terminal; a real terminal also shows progress bars that these lines leave out. When output doesn’t end in a new line (<code>nix eval --raw</code>), a real terminal puts the next prompt right after it; here it starts on a new line. Anything the playground doesn’t simulate says so instead of guessing, and the script stops at that line. Check the real documentation before copying commands into a project.</p>
 </div></footer>
 
@@ -656,10 +655,11 @@ const PY_IMPORT = { pyyaml: 'yaml' }
 const PYPI = {
   requests: { latest: '2.34.2', meta: { '2.34.2': ['4.8 kB', '73 kB', [['charset_normalizer', '<4,>=2'], ['idna', '<4,>=2.5'], ['urllib3', '<3,>=1.26'], ['certifi', '>=2023.5.7']]], '2.32.5': ['4.9 kB', '64 kB', [['charset_normalizer', '<4,>=2'], ['idna', '<4,>=2.5'], ['urllib3', '<3,>=1.21.1'], ['certifi', '>=2017.4.17']]] },
     versions: '0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.3.0 0.3.1 0.3.2 0.3.3 0.3.4 0.4.0 0.4.1 0.5.0 0.5.1 0.6.0 0.6.1 0.6.2 0.6.3 0.6.4 0.6.5 0.6.6 0.7.0 0.7.1 0.7.2 0.7.3 0.7.4 0.7.5 0.7.6 0.8.0 0.8.1 0.8.2 0.8.3 0.8.4 0.8.5 0.8.6 0.8.7 0.8.8 0.8.9 0.9.0 0.9.1 0.9.2 0.9.3 0.10.0 0.10.1 0.10.2 0.10.3 0.10.4 0.10.6 0.10.7 0.10.8 0.11.1 0.11.2 0.12.0 0.12.1 0.13.0 0.13.1 0.13.2 0.13.3 0.13.4 0.13.5 0.13.6 0.13.7 0.13.8 0.13.9 0.14.0 0.14.1 0.14.2 1.0.0 1.0.1 1.0.2 1.0.3 1.0.4 1.1.0 1.2.0 1.2.1 1.2.2 1.2.3 2.0.0 2.0.1 2.1.0 2.2.0 2.2.1 2.3.0 2.4.0 2.4.1 2.4.2 2.4.3 2.5.0 2.5.1 2.5.2 2.5.3 2.6.0 2.6.1 2.6.2 2.7.0 2.8.0 2.8.1 2.9.0 2.9.1 2.9.2 2.10.0 2.11.0 2.11.1 2.12.0 2.12.1 2.12.2 2.12.3 2.12.4 2.12.5 2.13.0 2.14.0 2.14.1 2.14.2 2.15.1 2.16.0 2.16.1 2.16.2 2.16.3 2.16.4 2.16.5 2.17.0 2.17.1 2.17.2 2.17.3 2.18.0 2.18.1 2.18.2 2.18.3 2.18.4 2.19.0 2.19.1 2.20.0 2.20.1 2.21.0 2.22.0 2.23.0 2.24.0 2.25.0 2.25.1 2.26.0 2.27.0 2.27.1 2.28.0 2.28.1 2.28.2 2.29.0 2.30.0 2.31.0 2.32.2 2.32.3 2.32.4 2.32.5 2.33.0 2.33.1 2.34.0.dev1 2.34.0 2.34.1 2.34.2', yanked: '2.32.0, 2.32.1' },
-  charset_normalizer: { latest: '3.5.3', dist: 'charset-normalizer', wheel: 'charset_normalizer-3.5.3-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl', meta: { '3.5.3': ['43 kB', '256 kB', []] } },
-  idna: { latest: '3.21', meta: { '3.21': ['7.2 kB', '69 kB', []] } },
-  urllib3: { latest: '2.8.0', meta: { '2.8.0': ['7.4 kB', '135 kB', []] } },
-  certifi: { latest: '2026.11.20', meta: { '2026.11.20': ['2.5 kB', '127 kB', []] } },
+  // the latest releases (early December 2026), and the latest as of August 2026, which lesson 8 pins
+  charset_normalizer: { latest: '3.5.3', dist: 'charset-normalizer', wheels: { '3.5.3': 'charset_normalizer-3.5.3-cp313-cp313-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl', '3.5.1': 'charset_normalizer-3.5.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl' }, meta: { '3.5.3': ['43 kB', '256 kB', []], '3.5.1': ['45 kB', '250 kB', []] } },
+  idna: { latest: '3.21', meta: { '3.21': ['7.2 kB', '69 kB', []], '3.19': ['9.2 kB', '68 kB', []] } },
+  urllib3: { latest: '2.8.0', meta: { '2.8.0': ['7.4 kB', '135 kB', []], '2.7.0': ['6.9 kB', '131 kB', []] } },
+  certifi: { latest: '2026.11.20', meta: { '2026.11.20': ['2.5 kB', '127 kB', []], '2026.7.22': ['2.5 kB', '136 kB', []] } },
 }
 const PIP_VERSION = '25.1.1'
 // Docker Hub images the familiar column can use, and what they contain
@@ -810,14 +810,15 @@ function formatNixError(e) {
     return lines
   }
   lines.push('error:')
-  // without --show-trace, Nix prints traces until a third one with a source position, and says the rest were cut
-  let shown = 0, cut = false
+  // as Nix's showErrorInfo does: each trace counts 1, and 1 more if it shows a position; once the count is
+  // past 3, only traces marked "always" are printed, and Nix says the trace was truncated
+  let count = 0, cut = false
   for (const t of [...e.traces].reverse()) {
-    if (t.pos) { if (shown >= 2) cut = true; else shown++ }
-    if (cut && !t.always) continue
-    if (t.always && shown >= 2) cut = true
+    if (count > 3) cut = true
+    if (cut && !t.always && !t.derivationName) continue
+    count++
     lines.push('       … ' + t.msg)
-    if (t.pos) lines.push(`         at ${t.pos}:`, ...codeLines(t.pos))
+    if (t.pos) { lines.push(`         at ${t.pos}:`, ...codeLines(t.pos)); count++ }
     lines.push('')
   }
   if (cut) lines.push("       (stack trace truncated; use '--show-trace' to show the full, detailed trace)", '')
@@ -928,7 +929,11 @@ class Lexer {
     }
     if (s[this.i] === '"') { this.i++; return { t: 'strq', pos, i: start } }
     if (s.startsWith("''", this.i)) { this.i += 2; return { t: 'ind', pos, i: start } }
-    for (const op of OPS) if (s.startsWith(op, this.i)) { this.i += op.length; return { t: 'op', v: op, pos, i: start } }
+    for (const op of OPS) if (s.startsWith(op, this.i)) {
+      // Nix 2.36 knows the pipe operators but they are an experimental feature that is off by default
+      if (op === '|>' || op === '<|') throw new NixError("experimental Nix feature 'pipe-operators' is disabled; add '--extra-experimental-features pipe-operators' to enable it", pos)
+      this.i += op.length; return { t: 'op', v: op, pos, i: start }
+    }
     this.i++
     throw syntaxErr('unexpected invalid token', pos)
   }
@@ -1525,6 +1530,8 @@ class Evaluator {
     if (v instanceof Thunk) {
       if (v.state === 2) return v.value
       if (v.state === 1) {
+        // Nix fills in defaults in an internal order (by when each name was first seen), and that decides which position it reports
+        if (v.formalDefault) throw new PlaygroundNote('These argument defaults refer to each other in a loop. Real Nix stops with “infinite recursion encountered”; which position it points at isn’t simulated.')
         const e = this.err('infinite recursion encountered', v.expr.pos || pos)
         e.trace('entering the infinite recursion', null); e.traces[0].always = true
         throw e
@@ -1680,16 +1687,16 @@ class Evaluator {
           if (ex) {
             // `a = { … }; a.b = …;` may merge if both sides are plain sets
             if (ex.tree && b.e.k === 'attrs' && !b.e.rec) { this.mergeAttrsNode(ex.tree, b.e); continue }
-            throw this.err(`attribute '${b.path.slice(0, i + 1).map((x) => x.name).join('.')}' already defined at ${ex.pos}`, k.pos)
+            throw this.err(`attribute '${b.path.slice(0, i + 1).map((x) => x.name).join('.')}' already defined at ${ex.pos}`, k.pos, { kind: 'static' })
           }
           if (b.e.k === 'attrs' && !b.e.rec && i > 0) node.attrs.set(k.name, { e: b.e, pos: k.pos })
           else node.attrs.set(k.name, { e: b.e, pos: k.pos })
         } else {
           if (ex && ex.e) {
             if (ex.e.k === 'attrs' && !ex.e.rec) { const t = { attrs: new Map(), dyn: [], inherits: [], pos: ex.pos }; this.mergeAttrsNode(t, ex.e); node.attrs.set(k.name, { tree: t, pos: ex.pos }); node = t; continue }
-            throw this.err(`attribute '${b.path.slice(0, i + 1).map((x) => x.name).join('.')}' already defined at ${ex.pos}`, k.pos)
+            throw this.err(`attribute '${b.path.slice(0, i + 1).map((x) => x.name).join('.')}' already defined at ${ex.pos}`, k.pos, { kind: 'static' })
           }
-          if (ex && ex.inherited) throw this.err(`attribute '${k.name}' already defined at ${ex.pos}`, k.pos)
+          if (ex && ex.inherited) throw this.err(`attribute '${k.name}' already defined at ${ex.pos}`, k.pos, { kind: 'static' })
           if (!ex) { const t = { attrs: new Map(), dyn: [], inherits: [], pos: k.pos }; node.attrs.set(k.name, { tree: t, pos: k.pos }); node = t }
           else node = ex.tree
         }
@@ -1703,7 +1710,7 @@ class Evaluator {
       if (tree.attrs.has(k)) {
         const ex = tree.attrs.get(k)
         if (ex.tree && v.tree) { for (const [k2, v2] of v.tree.attrs) ex.tree.attrs.set(k2, v2); continue }
-        throw this.err(`attribute '${k}' already defined at ${ex.pos}`, v.pos)
+        throw this.err(`attribute '${k}' already defined at ${ex.pos}`, v.pos, { kind: 'static' })
       }
       tree.attrs.set(k, v)
     }
@@ -1716,7 +1723,7 @@ class Evaluator {
     const put = (name, v, pos, inherited) => {
       if (vars.has(name)) {
         const ex = vars.get(name)
-        throw this.err(`attribute '${name}' already defined at ${isLet ? ex.pos : ex.pos}`, pos)
+        throw this.err(`attribute '${name}' already defined at ${isLet ? ex.pos : ex.pos}`, pos, { kind: 'static' })
       }
       vars.set(name, isLet ? Object.assign(v instanceof Thunk ? v : v, {}) && v : { v, pos, inherited })
       if (isLet) (this.letPos || (this.letPos = new WeakMap()))
@@ -1724,7 +1731,7 @@ class Evaluator {
     const posOf = new Map()
     for (const inh of tree.inherits) {
       for (const nm of inh.names) {
-        if (posOf.has(nm.name) || tree.attrs.has(nm.name)) throw this.err(`attribute '${nm.name}' already defined at ${posOf.get(nm.name) || tree.attrs.get(nm.name).pos}`, nm.pos)
+        if (posOf.has(nm.name) || tree.attrs.has(nm.name)) throw this.err(`attribute '${nm.name}' already defined at ${posOf.get(nm.name) || tree.attrs.get(nm.name).pos}`, nm.pos, { kind: 'static' })
         posOf.set(nm.name, nm.pos)
         let v
         if (inh.from) {
@@ -1770,7 +1777,8 @@ class Evaluator {
       if (!isStr(kv)) { const x = this.err(`expected a string but found ${typeName(kv)}: ${this.show(kv)}`); x.trace('while evaluating the name of a dynamic attribute', d.pos); throw x }
       const name = strOf(kv)
       // Nix adds the static attributes after the dynamic ones, so it blames the static one
-      if (m.has(name)) throw this.err(`attribute '${name}' already defined at ${d.pos}`, m.get(name).pos)
+      // a name that is a plain string ({ ${"a"} = 1; }) is a static attribute to Nix, checked when the file is parsed
+      if (m.has(name)) throw this.err(`attribute '${name}' already defined at ${d.pos}`, m.get(name).pos, d.key.k === 'str' && d.key.parts.every((x) => typeof x === 'string') ? { kind: 'static' } : undefined)
 
       m.set(name, { v: d.tree ? new Thunk({ k: '__tree', tree: d.tree, pos: d.pos }, env) : this.thunk(d.e, env), pos: d.pos })
     }
@@ -1900,7 +1908,8 @@ class Evaluator {
       for (const side of [n.a, n.b]) {
         const v = this.force(this.eval(side, env))
         if (!Array.isArray(v)) { const x = this.err(`expected a list but found ${typeName(v)}: ${this.show(v)}`); x.trace('while evaluating one of the elements to concatenate', n.pos); throw x }
-        out.push(...v)
+        this.alloc(v.length / 20)
+        for (const x of v) out.push(x)
       }
       return out
     }
@@ -1966,7 +1975,8 @@ class Evaluator {
           const fname = f.name ? `function '${f.name}'` : `function 'anonymous lambda'`
           for (const fm of L.formals.list) {
             if (a.has(fm.name)) vars.set(fm.name, a.get(fm.name))
-            else if (fm.def) vars.set(fm.name, this.thunk(fm.def, e2))
+            // a default can name any argument of the same function, so it waits until all are bound
+            else if (fm.def) { const t = new Thunk(fm.def, e2); t.formalDefault = true; vars.set(fm.name, t) }
             else { const x = this.err(`${fname} called without required argument '${fm.name}'`, L.pos); x.trace('from call site', pos); throw x }
           }
           if (!L.formals.ellipsis) {
@@ -2257,6 +2267,42 @@ function posixRegex(re) {
   const classes = { alpha: 'A-Za-z', digit: '0-9', alnum: 'A-Za-z0-9', upper: 'A-Z', lower: 'a-z', space: ' \\t\\n\\r\\f\\v', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f', blank: ' \\t' }
   return re.replace(/\[:(\w+):\]/g, (m, c) => classes[c] || m)
 }
+// builtins.split searches the way POSIX regular expressions do: at the leftmost place a match starts, it takes
+// the longest match, where JavaScript takes the first alternative that works ("a|aa" on "aa" is "aa", not "a").
+// Among matches of that length, the one found first wins, as in JavaScript, so the groups agree.
+function posixSearcher(re) {
+  const js = posixRegex(re)
+  const R = new RegExp(js, 'gs')
+  // patterns whose matches all have one length, or that are one repeated character or class, need no search
+  const atom = String.raw`(?:\\.|\[\^?\]?[^\]]*\]|[^\\()\[\]|*+?{}^$.]|\.)`
+  const simple = new RegExp(`^(?:${atom}+|\\(?${atom}(?:[*+?]|\\{\\d+(?:,\\d*)?\\})\\)?)$`).test(re)
+  // a $ inside the pattern means the end of the whole string; on a shortened copy it must not match at all
+  let cut = '', inClass = false
+  for (let i = 0; i < js.length; i++) {
+    const c = js[i]
+    if (c === '\\') { cut += c + (js[i + 1] ?? ''); i++; continue }
+    if (inClass) { if (c === ']') inClass = false; cut += c; continue }
+    if (c === '[') { inClass = true; cut += c; if (js[i + 1] === '^') { cut += '^'; i++ } if (js[i + 1] === ']') { cut += ']'; i++ } continue }
+    cut += c === '$' ? '(?!)' : c
+  }
+  const Yfull = new RegExp(`(?:${js})$`, 'ys'), Ycut = new RegExp(`(?:${cut})$`, 'ys')
+  return (str, from, budget) => {
+    R.lastIndex = from
+    const m = R.exec(str)
+    if (!m) return null
+    let best = m
+    if (!simple) {
+      for (let e = str.length; e > m.index + m[0].length; e--) {
+        if (++budget.n > 200000) throw new PlaygroundNote('This builtins.split is too big for the page to work out the way POSIX regular expressions match (longest match first).')
+        const Y = e === str.length ? Yfull : Ycut
+        Y.lastIndex = m.index
+        const r = Y.exec(e === str.length ? str : str.slice(0, e))
+        if (r) { best = r; break }
+      }
+    }
+    return { index: m.index, end: m.index + best[0].length, groups: best.slice(1) }
+  }
+}
 function compareVersionsNix(a, b) {
   const comps = (s) => s.split(/[.-]/).flatMap((p) => p.match(/\d+|[^\d]+/g) || [''])
   const x = splitVersionNix(a), y = splitVersionNix(b)
@@ -2291,6 +2337,14 @@ function compVersionPart(p, q) {
   return p < q ? -1 : 1
 }
 
+// The page runs in a browser tab: past a few million list elements it would run out of memory long
+// before real Nix would, so it stops and says so. New elements (genList, map) count fully; elements
+// copied from list to list (++, concatLists) cost little memory and count a twentieth.
+const ALLOC_LIMIT = 2000000
+Evaluator.prototype.alloc = function (n) {
+  this.allocated = (this.allocated || 0) + n
+  if (this.allocated > ALLOC_LIMIT) throw new PlaygroundNote(`This evaluation builds lists with more than about ${ALLOC_LIMIT.toLocaleString("en")} elements in all, more than this page can hold in a browser tab. Real Nix would carry on, given the memory.`)
+}
 Evaluator.prototype.makeBase = function () {
   const ev = this
   const P = (name, arity, fn) => new NPrimop(name, arity, fn)
@@ -2331,6 +2385,7 @@ Evaluator.prototype.makeBase = function () {
   })
   def('map', 2, function ([f, l]) {
     l = this.list(l, T(1, 'map'))
+    this.alloc(l.length)
     return l.map((x) => new Thunk({ k: '__native', fn: () => this.callFunction(f, x, this.callPos) }, null))
   })
   def('filter', 2, function ([f, l]) {
@@ -2346,13 +2401,14 @@ Evaluator.prototype.makeBase = function () {
   def('genList', 2, function ([f, n]) {
     n = this.int(n, T(1, 'genList'))
     if (n < 0n) throw this.err(`cannot create list of size ${n}`)
-    if (n > 10000000n) throw new PlaygroundNote(`builtins.genList with ${n} elements is more than this page simulates.`)
+    if (n > BigInt(ALLOC_LIMIT)) this.alloc(Infinity)
+    this.alloc(Number(n))
     const out = []
     for (let i = 0n; i < n; i++) { const k = i; out.push(new Thunk({ k: '__native', fn: () => this.callFunction(f, k, null) }, null)); this.tick() }
     return out
   })
-  def('concatLists', 1, function ([l]) { l = this.list(l, T(0, 'concatLists')); return l.flatMap((x) => this.list(x, 'while evaluating a value of the list passed to builtins.concatLists')) })
-  def('concatMap', 2, function ([f, l]) { l = this.list(l, T(1, 'concatMap')); return l.flatMap((x) => this.list(this.callFunction(f, x, null), 'while evaluating the return value of the function passed to builtins.concatMap')) })
+  def('concatLists', 1, function ([l]) { l = this.list(l, T(0, 'concatLists')); return l.flatMap((x) => { const y = this.list(x, 'while evaluating a value of the list passed to builtins.concatLists'); this.alloc(y.length / 20); return y }) })
+  def('concatMap', 2, function ([f, l]) { l = this.list(l, T(1, 'concatMap')); return l.flatMap((x) => { const y = this.list(this.callFunction(f, x, null), 'while evaluating the return value of the function passed to builtins.concatMap'); this.alloc(y.length / 20); return y }) })
   def('elem', 2, function ([x, l]) { l = this.list(l, T(1, 'elem')); return l.some((y) => this.eq(x, y)) })
   def('any', 2, function ([f, l]) { l = this.list(l, T(1, 'any')); return l.some((x) => this.bool(this.callFunction(f, x, null), 'while evaluating the return value of the function passed to builtins.any')) })
   def('all', 2, function ([f, l]) { l = this.list(l, T(1, 'all')); return l.every((x) => this.bool(this.callFunction(f, x, null), 'while evaluating the return value of the function passed to builtins.all')) })
@@ -2498,13 +2554,14 @@ Evaluator.prototype.makeBase = function () {
   def('split', 2, function ([re, s]) {
     re = this.plainStr(re, T(0, 'split'))
     const str = this.coerceToString(this.str(s, T(1, 'split'))).s
-    let R
-    try { R = new RegExp(posixRegex(re), 'gs') } catch { throw this.err(`invalid regular expression '${re}'`) }
-    const out = []; let last = 0, m
-    while ((m = R.exec(str))) {
-      out.push(str.slice(last, m.index)); out.push(m.slice(1).map((x) => (x === undefined ? null : x)))
-      last = m.index + m[0].length
-      if (!m[0].length) R.lastIndex++
+    let next
+    try { next = posixSearcher(re) } catch (e) { if (e instanceof PlaygroundNote) throw e; throw this.err(`invalid regular expression '${re}'`) }
+    const out = []; let last = 0, from = 0, m
+    const budget = { n: 0 }
+    while (from <= str.length && (m = next(str, from, budget))) {
+      out.push(str.slice(last, m.index)); out.push(m.groups.map((x) => (x === undefined ? null : x)))
+      last = m.end
+      from = m.end > m.index ? m.end : m.end + 1
     }
     out.push(str.slice(last))
     return out
@@ -2771,7 +2828,11 @@ Evaluator.prototype.derivation = function (attrsV, pos) {
   const at = (line, col) => new Pos(INTERNAL, line, col)
   const traced = (fn, line, col) => () => {
     try { return fn() } catch (e) {
-      if (e instanceof NixError) { e.trace(`while evaluating derivation '${a.has('name') ? (() => { try { return strOf(this.force(a.get('name'))) } catch { return '?' } })() : '?'}'`, null).traces.slice(-1)[0].derivationName = true; e.trace('while selecting an attribute', at(line, col)) }
+      if (e instanceof NixError) {
+        e.trace(`while evaluating derivation '${a.has('name') ? (() => { try { return strOf(this.force(a.get('name'))) } catch { return '?' } })() : '?'}'`, null).traces.slice(-1)[0].derivationName = true
+        e.trace("while calling the 'derivationStrict' builtin", at(36, 12))
+        e.trace('while selecting an attribute', at(line, col))
+      }
       throw e
     }
   }
@@ -2832,6 +2893,8 @@ class IO {
   err(s) { if (this.errTo) this.errTo(s); else this.term.write(s, 'err') }
   line(s) { this.out(s + '\n') }
   eline(s) { this.err(s + '\n') }
+  // a plain message on stderr (not an error), like nix's "removing …"
+  info(s) { if (this.errTo) this.errTo(s + '\n'); else this.term.write(s + '\n', 'out') }
   warn(s) { if (this.errTo) this.errTo(s + '\n'); else this.term.write(s + '\n', 'warn') }
   get tty() { return !this.outTo }
 }
@@ -2868,8 +2931,9 @@ class FS {
     const parts = p.split('/').filter(Boolean); let cur = ''
     for (const x of parts) { cur += '/' + x; if (!this.m.has(cur)) this.m.set(cur, { t: 'd' }) }
   }
-  write(p, text, extra) { this.mkdirp(p.slice(0, p.lastIndexOf('/')) || '/'); this.m.set(p, Object.assign({ t: 'f', text }, extra || {})) }
-  link(p, to) { this.mkdirp(p.slice(0, p.lastIndexOf('/')) || '/'); this.m.set(p, { t: 'l', to }) }
+  write(p, text, extra) { this.mkdirp(p.slice(0, p.lastIndexOf('/')) || '/'); this.m.set(p, Object.assign({ t: 'f', text, mtime: this.now() }, extra || {})) }
+  link(p, to) { this.mkdirp(p.slice(0, p.lastIndexOf('/')) || '/'); this.m.set(p, { t: 'l', to, mtime: this.now() }) }
+  now() { return this.clock ? this.clock() : 0 }
   rm(p) { for (const k of [...this.m.keys()]) if (k === p || k.startsWith(p + '/')) this.m.delete(k) }
   children(p) {
     const pre = p === '/' ? '/' : p + '/'
@@ -3044,6 +3108,7 @@ class Machine {
   constructor(kind) {
     this.kind = kind
     this.fs = new FS()
+    this.fs.clock = () => this.clock
     this.fs.mkdirp(PROJECT)
     this.fs.mkdirp('/tmp')
     this.cwd = PROJECT
@@ -3113,7 +3178,10 @@ function globMatch(m, pat) {
 }
 
 // how the shell starts its own error messages: "bash: " at a prompt, "sh: line 3: " in a script
-const shPre = (m) => `${m.shName || 'bash'}: ${m.shName && m.curLine ? `line ${m.curLine}: ` : ''}`
+const shPre = (m) => {
+  if (m.kind === 'sandbox') throw new Note('Nix’s build sandbox runs builders with busybox’s sh, whose error messages differ from bash’s; this one isn’t simulated.')
+  return `${m.shName || 'bash'}: ${m.shName && m.curLine ? `line ${m.curLine}: ` : ''}`
+}
 // Runs one command line (with its here-documents). Returns its status.
 function runLine(m, text, docs, opts = {}) {
   if ((opts.nested || 0) > 8) throw new Note('Command substitution nested this deep isn’t simulated.')
@@ -3138,8 +3206,11 @@ function runLine(m, text, docs, opts = {}) {
   }
   return status
 }
+const SH_KEYWORDS = new Set(['for', 'while', 'until', 'if', 'then', 'else', 'elif', 'fi', 'do', 'done', 'case', 'esac', 'select', 'function', '{', '}', '[[', ']]', '!', 'in', 'time'])
 function runSimple(m, cmd, opts) {
   if (Date.now() > m.deadline) throw new Note('__timeout__')
+  const w0 = cmd.words[0]
+  if (w0 && w0.length === 1 && w0[0].q === 0 && SH_KEYWORDS.has(w0[0].s)) { const loop = ['for', 'while', 'until', 'select'].includes(w0[0].s); throw new Note(`Shell ${loop ? 'loops' : 'control flow'} (${w0[0].s} …) ${loop ? 'aren’t' : 'isn’t'} simulated. Write the commands out one per line.`) }
   const argv = []
   for (const w of cmd.words) argv.push(...expandWord(m, w, opts))
   const assigns = cmd.assigns.map((a) => [a.name, expandWord(m, a.w, opts).join(' ')])
@@ -3149,7 +3220,8 @@ function runSimple(m, cmd, opts) {
   const files = []
   for (const r of cmd.redirs) {
     if (r.op === '<<') { stdin = r.doc.quoted ? r.doc.text : expandHeredoc(m, r.doc.text, opts); continue }
-    if (r.op === '2>&1') { errTo = outTo || ((s) => m.term.write(s, 'err')); continue }
+    // 2>&1 to the terminal leaves stderr a terminal (programs that check, like nix, behave as at a prompt)
+    if (r.op === '2>&1') { errTo = outTo || null; continue }
     if (r.op === '>&2') { outTo = (s) => m.term.write(s, 'err'); continue }
     const target = expandWord(m, r.w, opts)
     if (target.length !== 1) { m.term.write(`${shPre(m)}${r.w.map((x) => x.s ?? '').join('')}: ambiguous redirect\n`, 'err'); return 1 }
@@ -3162,7 +3234,9 @@ function runSimple(m, cmd, opts) {
     const parent = p.slice(0, p.lastIndexOf('/')) || '/'
     if (!m.fs.isDir(parent)) { m.term.write(`${shPre(m)}${target[0]}: No such file or directory\n`, 'err'); return 1 }
     if (m.fs.isDir(p)) { m.term.write(`${shPre(m)}${target[0]}: Is a directory\n`, 'err'); return 1 }
-    if ((p.startsWith('/nix/store/') && !(m.writable || []).some((w) => p === w || p.startsWith(w + '/'))) || p.startsWith('/usr/') || p.startsWith('/etc/')) { m.term.write(`${shPre(m)}${target[0]}: ${p.startsWith('/nix/store/') ? 'Read-only file system' : 'Permission denied'}\n`, 'err'); return 1 }
+    const rp = m.fs.real(p) || p
+    const inStore = rp.startsWith('/nix/store/') || rp === '/nix/store'
+    if ((inStore && !(m.writable || []).some((w) => rp === w || rp.startsWith(w + '/'))) || rp.startsWith('/usr/') || rp.startsWith('/etc/')) { m.term.write(`${shPre(m)}${target[0]}: Permission denied\n`, 'err'); return 1 }
     const append = r.op === '>>' || r.op === '2>>'
     if (!append || !m.fs.isFile(p)) m.fs.write(m.fs.real(p) || p, append ? (m.fs.read(p) ?? '') : '')
     const real = m.fs.real(p) || p
@@ -3203,6 +3277,7 @@ function runCommand(m, argv, io) {
   }
   const p = m.lookup(cmd)
   if (p && !cmd.includes('/') && m.kind !== 'sandbox') m.hashed.set(cmd, p)
+  if (!p && m.kind === 'sandbox') { io.eline(`sh: ${cmd}: not found`); return 127 }
   if (!p) {
     if (cmd.includes('/')) { const ap = m.fs.abs(cmd, m.cwd); io.eline(`${shPre(m)}${cmd}: ${m.fs.isDir(ap) ? 'Is a directory' : 'No such file or directory'}`); return m.fs.isDir(ap) ? 126 : 127 }
     io.eline(`${shPre(m)}${cmd}: command not found`); return 127
@@ -3227,6 +3302,12 @@ function runSudo(m, args, io) {
   try { return runCommand(m, args, io) } finally { m.root = was }
 }
 function builtin(m, cmd, args, io) {
+  if (m.kind === 'sandbox') {
+    // these messages are bash's; the build sandbox's sh is busybox
+    const e0 = io.eline.bind(io)
+    io = Object.create(io)
+    io.eline = (x) => { if (x.startsWith('bash: ')) shPre(m); e0(x) }
+  }
   switch (cmd) {
     case ':': case 'true': return 0
     case 'false': return 1
@@ -3888,6 +3969,16 @@ function makeVenv(m, dir, ver) {
   })
 }
 // pip resolves requests and what it needs; the order it installs them in, from real runs
+// does version v meet a specifier like "<4,>=2"?
+function pipSpecOk(v, spec) {
+  const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d } return 0 }
+  return spec.split(',').every((c) => {
+    const mm = /^(<=|>=|==|!=|<|>)(.+)$/.exec(c.trim())
+    if (!mm) return true
+    const d = cmp(v, mm[2])
+    return { '<': d < 0, '<=': d <= 0, '>': d > 0, '>=': d >= 0, '==': d === 0, '!=': d !== 0 }[mm[1]]
+  })
+}
 const PIP_INSTALL_ORDER = ['urllib3', 'idna', 'charset-normalizer', 'certifi', 'requests']
 PROGRAMS.pip = (m, args, io, { entry }) => {
   const dir = entry.venv
@@ -3959,6 +4050,35 @@ PROGRAMS.pip = (m, args, io, { entry }) => {
     return { ...r, name: mm[1], k, pin: mm[2] || null }
   })
   const info = (k) => PYPI[k.replace(/-/g, '_')]
+  const dup = parsed.find((r, i) => parsed.findIndex((x) => x.k === r.k) !== i)
+  if (dup) {
+    const both = parsed.filter((r) => r.k === dup.k)
+    // two different exact pins of one package on the command line: pip's resolver gives up
+    if (both.length === 2 && both.every((r) => r.pin && !r.from) && both[0].pin !== both[1].pin && info(dup.k).meta[both[0].pin] && parsed.length === 2) {
+      const [a, b] = both
+      const whl = info(a.k).wheels ? info(a.k).wheels[a.pin].replace(/\.whl$/, '') : `${(info(a.k).dist || a.k).replace(/-/g, '_')}-${a.pin}-py3-none-any`
+      io.line(`Collecting ${a.spec}`)
+      io.line(`  Downloading ${whl}.whl.metadata (${info(a.k).meta[a.pin][0]})`)
+      io.eline(`ERROR: Cannot install ${a.spec} and ${b.spec} because these package versions have conflicting dependencies.`)
+      io.eline('')
+      io.eline('The conflict is caused by:')
+      io.eline(`    The user requested ${a.spec}`)
+      io.eline(`    The user requested ${b.spec}`)
+      io.eline('')
+      io.eline('To fix this you could try to:')
+      io.eline('1. loosen the range of package versions you\'ve specified')
+      io.eline('2. remove package versions to allow pip to attempt to solve the dependency conflict')
+      io.eline('')
+      io.eline('ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts')
+      return 1
+    }
+    throw new Note(`Asking for ${dup.name} more than once isn’t simulated. pip combines the requirements, and stops with ResolutionImpossible if no version meets them all.`)
+  }
+  // a pin that doesn't fit what another package needs isn't modelled
+  for (const r of parsed) if (r.pin && info(r.k).meta[r.pin]) for (const [dk, spec] of info(r.k).meta[r.pin][2]) {
+    const d = parsed.find((x) => x.k === pyCanon(dk) && x.pin)
+    if (d && !pipSpecOk(d.pin, spec)) throw new Note(`${d.spec} doesn’t fit ${r.spec}, which needs ${dk}${spec}. pip’s report of that conflict isn’t simulated.`)
+  }
   for (const r of parsed) if (r.pin && !info(r.k).meta[r.pin]) {
     if (r.k === 'requests' && r.pin === '9.9') {
       io.eline(`ERROR: Ignored the following yanked versions: ${PYPI.requests.yanked}`)
@@ -3990,7 +4110,7 @@ PROGRAMS.pip = (m, args, io, { entry }) => {
       if (upgrade && p.have && p.top) out.push(`Requirement already satisfied: ${p.spec} in ${sitePath} (${p.have})`)
       out.push(`Collecting ${p.spec}${p.from ? ' ' + p.from : ''}`)
       const meta = info(k).meta[p.target]
-      const whl = info(k).wheel ? info(k).wheel.replace(/\.whl$/, '') : `${(info(k).dist || k).replace(/-/g, '_')}-${p.target}-py3-none-any`
+      const whl = info(k).wheels ? info(k).wheels[p.target].replace(/\.whl$/, '') : `${(info(k).dist || k).replace(/-/g, '_')}-${p.target}-py3-none-any`
       out.push(`  Downloading ${whl}.whl.metadata (${meta[0]})`)
       downloads.push(`Downloading ${whl}.whl (${meta[1]})`)
     }
@@ -4051,17 +4171,19 @@ PROGRAMS.docker = (m, args, io) => {
   throw new Note(`docker ${sub ?? ''} isn’t simulated. This page simulates ${DOCKER_SIM}.`.replace('docker  ', 'docker '))
 }
 function dockerBuild(m, args, io) {
-  let quiet = false, tag = null, noCache = false, file = 'Dockerfile', ctx = null
+  let quiet = false, tag = null, noCache = false, file = 'Dockerfile', ctx = null, provenance = true
   const bargs = {}
   for (let i = 0; i < args.length; i++) {
     const a = args[i]
     if (a === '-q' || a === '--quiet') { quiet = true; continue }
     if (a === '--no-cache') { noCache = true; continue }
+    if (a === '--provenance=false' || a === '--provenance=0') { provenance = false; continue }
+    if (a === '--provenance=true' || a === '--provenance=1') { provenance = true; continue }
     if (a === '-t' || a === '--tag') { tag = args[++i]; continue }
     if (a.startsWith('--tag=')) { tag = a.slice(6); continue }
     if (a === '-f' || a === '--file') { file = args[++i]; continue }
     if (a === '--build-arg') { const kv = args[++i] ?? ''; const eq = kv.indexOf('='); if (eq < 0) throw new Note('--build-arg NAME without a value isn’t simulated. Use NAME=VALUE.'); bargs[kv.slice(0, eq)] = kv.slice(eq + 1); continue }
-    if (a.startsWith('-')) throw new Note(`docker build ${a} isn’t simulated. This page simulates -q, -t, -f, --build-arg and --no-cache.`)
+    if (a.startsWith('-')) throw new Note(`docker build ${a} isn’t simulated. This page simulates -q, -t, -f, --build-arg, --no-cache and --provenance=false.`)
     if (ctx) { io.eline('ERROR: "docker buildx build" requires exactly 1 argument.\nSee \'docker buildx build --help\'.\n\nUsage:  docker buildx build [OPTIONS] PATH | URL | -\n\nStart a build'); return 1 }
     ctx = a
   }
@@ -4093,7 +4215,8 @@ function dockerBuild(m, args, io) {
   const img = { env: {}, files: new Map(), python: null, cmd: null, workdir: '/' }
   const sub = (s, vars) => s.replace(/\$\{([A-Za-z_]\w*)(?::?-([^}]*))?\}|\$([A-Za-z_]\w*)/g, (x, a, def, b) => vars[a || b] ?? def ?? '')
   const unq = (s) => (/^"(.*)"$/.test(s) ? s.slice(1, -1).replace(/\\"/g, '"') : /^'(.*)'$/.test(s) ? s.slice(1, -1) : s)
-  let stage = null
+  let stage = null, hasRun = false, hasCopy = false
+  const copied = []
   const stageArgs = {}
   for (const ins of instrs) {
     const W = ins.word.toUpperCase()
@@ -4136,7 +4259,9 @@ function dockerBuild(m, args, io) {
       }
       case 'RUN': {
         if (ins.rest.trim().startsWith('[')) throw new Note('RUN in exec form ["…"] isn’t simulated.')
-        const r = dockerRunShell(img, sub(ins.rest, {}), { ...stageArgs, ...img.env })
+        // the shell in the image expands $NAME, using ENV and ARG values (Docker itself leaves RUN lines alone)
+        const r = dockerRunShell(img, ins.rest, { ...stageArgs, ...img.env })
+        hasRun = true
         if (r.code) {
           dockerErrSnippet(io, lines, ins.at)
           io.eline(`ERROR: failed to build: failed to solve: process "/bin/sh -c ${ins.rest.trim()}" did not complete successfully: exit code: ${r.code}`)
@@ -4157,6 +4282,7 @@ function dockerBuild(m, args, io) {
         let dst = parts[1].startsWith('/') ? parts[1] : img.workdir + '/' + parts[1]
         if (dst.endsWith('/')) dst += parts[0].slice(parts[0].lastIndexOf('/') + 1)
         img.files.set(normPath(dst), m.fs.read(src))
+        hasCopy = true; copied.push(m.fs.read(src))
         break
       }
       case 'CMD': case 'ENTRYPOINT': {
@@ -4169,9 +4295,18 @@ function dockerBuild(m, args, io) {
       default: throw new Note(`${W} in a Dockerfile isn’t simulated on this page.`)
     }
   }
-  // every build makes a new image: its config records when it was built
+  // Image IDs, as Docker 29 gives them (checked against the real one):
+  // - by default, a build attaches a provenance record that says when it ran, so every build gets a new ID;
+  // - with --provenance=false, a build that comes from the cache gets the same ID as last time, but
+  //   --no-cache runs the RUN steps again and their files get new timestamps, so a new ID.
   m.builds++
-  const id = 'sha256:' + toHex(sha256(`made-up image id ${m.builds} ${text}`))
+  const key = JSON.stringify([text, bargs, copied])
+  m.layerGen = m.layerGen || new Map()
+  let gen = m.layerGen.get(key)
+  if (gen === undefined || (noCache && hasRun)) gen = m.builds
+  else if (noCache && hasCopy && !provenance) throw new Note('Whether docker build --no-cache --provenance=false gives a new image ID when the Dockerfile copies files but runs nothing isn’t simulated.')
+  m.layerGen.set(key, gen)
+  const id = 'sha256:' + toHex(sha256(`made-up image id ${gen} ${key}${provenance ? ' provenance ' + m.builds : ''}`))
   ILLUSTRATIVE_TEXT.add(id)
   void noCache
   if (tag) m.images.set(tag.includes(':') ? tag : tag + ':latest', { ...img, id })
@@ -4188,7 +4323,8 @@ function dockerRunShell(img, text, env) {
       const words = []
       const re = /"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g
       let w
-      while ((w = re.exec(mm[2]))) words.push(w[1] !== undefined ? w[1].replace(/\$([A-Za-z_]\w*)/g, (x, n) => env[n] ?? '') : w[2] !== undefined ? w[2] : w[3].replace(/\$([A-Za-z_]\w*)/g, (x, n) => env[n] ?? ''))
+      const ex = (t) => t.replace(/\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g, (x, a, b) => env[a || b] ?? '')
+      while ((w = re.exec(mm[2]))) words.push(w[1] !== undefined ? ex(w[1]) : w[2] !== undefined ? w[2] : ex(w[3]))
       const s = mm[1] === 'echo' ? words.join(' ') + '\n' : shPrintf(words[0] ?? '', words.slice(1))
       img.files.set(mm[4], (mm[3] === '>>' ? img.files.get(mm[4]) ?? '' : '') + s)
       continue
@@ -4494,7 +4630,12 @@ function nixHost(m, opts = {}) {
     allowed: opts.allowed || [],
     allowedPath(p) { return p.startsWith(STORE + '/') || host.allowed.some((a) => p === a || p.startsWith(a + '/')) },
     fs: {
-      map(p) { for (const [from, to] of m.mounts || []) if (p === from || p.startsWith(from + '/')) return to + p.slice(from.length); return p },
+      // the page models your home folder, /tmp and the store; the rest of the machine (/etc, /usr …) isn't there
+      map(p) {
+        for (const [from, to] of m.mounts || []) if (p === from || p.startsWith(from + '/')) return to + p.slice(from.length)
+        if (![HOME, '/tmp', STORE].some((r) => p === r || p.startsWith(r + '/'))) throw new PlaygroundNote(`Reading ${p} isn’t simulated: this page models only your home folder, /tmp and the Nix store.`)
+        return p
+      },
       exists(p) { return m.fs.exists(host.fs.map(p)) },
       isDir(p) { return m.fs.isDir(host.fs.map(p)) },
       read(p) { const e = m.fs.get(host.fs.map(p)); if (!e) return null; if (e.t === 'd') throw new NixError(`cannot read '${p}': Is a directory`); if (e.prog) throw new Note(`Reading the program file ${p} isn’t simulated.`); return e.text ?? '' },
@@ -4503,7 +4644,7 @@ function nixHost(m, opts = {}) {
     copyPathToStore(p, ev) {
       const real = host.fs.map(p)
       if (real !== p && p.startsWith(STORE)) return p
-      if (!m.fs.exists(real)) throw new NixError(`path '${p}' does not exist`)
+      if (!m.fs.exists(real)) throw new NixError(`path '${p}' does not exist`, null, { kind: 'access' })
       const node = m.fs.node(m.fs.real(real))
       const name = p.slice(p.lastIndexOf('/') + 1) || 'source'
       const bad = checkStoreName(name)
@@ -4595,7 +4736,23 @@ function loadFlake(m, io, { update = false, lockOnly = false } = {}) {
   const lockPath = dir + '/flake.lock'
   let lock = null
   const lockText = m.fs.read(lockPath)
-  if (lockText != null) { try { lock = JSON.parse(lockText) } catch { throw new Note('This flake.lock isn’t valid JSON; how Nix reports that isn’t simulated.') } }
+  if (lockText != null) {
+    try { lock = JSON.parse(lockText) } catch { throw new Note('This flake.lock isn’t valid JSON; how Nix reports that isn’t simulated.') }
+    if (lock === null || typeof lock !== 'object' || Array.isArray(lock) || (lock.version !== undefined && typeof lock.version !== 'number')) throw new Note('This flake.lock isn’t a JSON object with a version number; how Nix reports that isn’t simulated.')
+    // Nix reads lock files of versions 5 to 7; a missing version counts as 0
+    const ver = lock.version ?? 0
+    if (ver < 5 || ver > 7) {
+      let mtime = 0
+      for (const [k, e] of m.fs.m) if ((k === dir || k.startsWith(dir + '/')) && e.mtime > mtime) mtime = e.mtime
+      const narHash = encodeURIComponent(narHashSRI(srcNode)).replace(/%2F/g, '/')
+      io.eline('error:')
+      io.eline(`       … while updating the lock file of flake 'path:${dir}?lastModified=${Math.floor(mtime / 1000)}&narHash=${narHash}'`)
+      io.eline('')
+      io.eline(`       error: lock file '${srcPath}/flake.lock' has unsupported version ${ver}`)
+      throw new Exit(1)
+    }
+    if (ver !== 7 || !lock.nodes || typeof lock.nodes !== 'object' || lock.root !== 'root' || !lock.nodes.root) throw new Note('This flake.lock isn’t laid out the way Nix 2.36 writes one (version 7, with nodes and root); how Nix reads it isn’t simulated.')
+  }
   const locked = {}
   const msgs = []
   for (const [name, url] of Object.entries(inputs)) {
@@ -4670,9 +4827,10 @@ function sortKeys(o) { if (Array.isArray(o) || o === null || typeof o !== 'objec
 
 // ---------------------------------------------------------------- installables
 // `nixpkgs#jq`, `.#name`, `.`, `-f file attr`, `--expr '…' attr`, `github:NixOS/nixpkgs/…#jq`
-function resolveInstallable(m, io, spec, { forWhat, file, expr, impure, autoArgs }) {
+function resolveInstallable(m, io, spec, { forWhat, file, expr, impure, autoArgs, oldCli }) {
   if (file != null || expr != null) {
-    const ev = newEval(m, { impure, allowed: file != null ? [m.fs.abs(file, m.cwd).replace(/\/[^/]*$/, '')] : [] })
+    // like real Nix, a file named with -f (or --file) is evaluated impurely; --expr is pure unless --impure
+    const ev = newEval(m, { impure: impure || file != null, allowed: file != null ? [m.fs.abs(file, m.cwd).replace(/\/[^/]*$/, '')] : [] })
     let root
     const path = file != null ? m.fs.abs(file, m.cwd) : null
     try {
@@ -4680,7 +4838,14 @@ function resolveInstallable(m, io, spec, { forWhat, file, expr, impure, autoArgs
         let p = path
         if (m.fs.isDir(p)) p += '/default.nix'
         if (!m.fs.isFile(p)) { io.eline(`error: path '${path}' does not exist`); throw new Exit(1) }
-        root = () => ev.evalFile(p)
+        root = () => {
+          const src = new Src(p, m.fs.read(p), p.slice(0, p.lastIndexOf('/')) || '/')
+          const ast = parseNix(src)
+          checkVars(ast, ev.base.vars.keys())
+          const t = new Thunk(ast, ev.base)
+          ;(ev.fileCache = ev.fileCache || new Map()).set(p, t)
+          try { return ev.force(t) } catch (e) { if (e instanceof NixError && !oldCli && e.kind !== 'static') { e.trace(`while evaluating the file '${p}':`, null); e.traces[e.traces.length - 1].fileFrame = true } throw e }
+        }
       } else root = () => evalSource(ev, '«string»', expr, m.cwd)
     } catch (e) { throw e }
     return { kind: 'expr', ev, root, attr: spec || '', autoArgs }
@@ -4754,6 +4919,14 @@ function installableValue(m, io, I, role = 'build') {
   let sofar = []
   for (const k of parts) {
     v = ev.force(v)
+    if (/^[0-9]+$/.test(k)) {
+      // a number in the path indexes a list, as in nix eval -f app.nix pythons.0
+      if (!Array.isArray(v)) { io.eline(`error: the expression selected by the selection path '${[...sofar, k].join('.')}' should be a list but is ${typeName(v)}`); throw new Exit(1) }
+      if (Number(k) >= v.length) { io.eline(`error: list index ${Number(k)} in selection path '${[...sofar, k].join('.')}' is out of range`); throw new Exit(1) }
+      v = v[Number(k)]; sofar.push(k)
+      if (I.autoArgs) v = autoCall(ev, v, I.autoArgs)
+      continue
+    }
     if (!(v instanceof NAttrs)) { io.eline(`error: the expression selected by the selection path '${[...sofar, k].join('.')}' should be a set but is ${typeName(v)}`); throw new Exit(1) }
     if (!v.has(k)) { io.eline(`error: attribute '${k}' in selection path '${[...sofar, k].join('.')}' not found`); throw new Exit(1) }
     v = v.get(k); sofar.push(k)
@@ -4834,7 +5007,8 @@ function buildDrv(m, io, drvPath, opts = {}, seen = new Set()) {
   // the sandbox: a fresh machine whose shell has nothing but its builtins
   const sb = new Machine('sandbox')
   sb.fs = new FS()
-  const top = '/nix/var/nix/builds/nix-20-1234567890'
+  // with the sandbox on (the default on Linux), the build folder is /build and /bin/sh is busybox
+  const top = '/build'
   sb.fs.mkdirp(top); sb.fs.mkdirp('/nix/store'); sb.fs.mkdirp('/tmp')
   sb.cwd = top
   sb.shName = 'sh'
@@ -4862,11 +5036,19 @@ function buildDrv(m, io, drvPath, opts = {}, seen = new Set()) {
   if (code !== 0) return fail(`builder failed with exit code ${code}.`)
   for (const [o, p] of Object.entries(d.outputs)) {
     if (!sb.fs.exists(p)) {
-      io.eline(`error: builder for '${drvPath}' failed to produce output path for output '${o}' at "${p}"`)
+      io.eline(`error: builder for '${drvPath}' failed to produce output path for output '${o}' at "${drvPath}.chroot/root${p}"`)
       return false
     }
   }
   for (const p of outs) { for (const [k, e] of sb.fs.m) if (k === p || k.startsWith(p + '/')) m.fs.m.set(k, e); m.store.set(p, { kind: 'out', drv: drvPath }) }
+  return true
+}
+// result -> /nix/store/…: Nix replaces an old link into the store, but nothing else that has that name
+function outLink(m, io, lp, p) {
+  const e = m.fs.get(lp, false)
+  if (e && !(e.t === 'l' && e.to.startsWith(STORE + '/'))) { io.eline(`error: cannot create symlink "${lp}"; already exists`); return false }
+  if (!m.fs.isDir(lp.slice(0, lp.lastIndexOf('/')) || '/')) throw new Note('An out-link in a folder that doesn’t exist isn’t simulated.')
+  m.fs.rm(lp); m.fs.link(lp, p)
   return true
 }
 function pkgForDrv(m, drv) { return m.drvPkgs?.get(drv) || null }
@@ -4964,7 +5146,9 @@ function nixProfile(m, io, args, flags) {
       const gone = elems.filter((e) => rest.includes(e.name))
       for (const n of rest) if (!elems.some((e) => e.name === n)) io.warn(`warning: Package name '${n}' does not match any packages in the profile.`)
       if (!gone.length) { io.warn("warning: No packages to remove. Use 'nix profile list' to see the current profile."); return 0 }
-      for (const e of gone) io.line(`removing '${e.orig}#${e.attrPath}'`)
+      for (const e of gone) io.info(`removing '${e.orig}#${e.attrPath}'`)
+      // in a terminal this line is hidden by the progress display; it shows when stderr goes to a file
+      if (io.errTo) io.info(`removed ${gone.length} packages, kept ${elems.length - gone.length} packages`)
       writeProfile(m, elems.filter((e) => !gone.includes(e)))
       return 0
     }
@@ -5006,8 +5190,15 @@ function nixProfile(m, io, args, flags) {
       return 0
     }
     case 'upgrade': {
-      if (!profileElems(m).length) { io.warn('warning: There are no packages in the profile.'); io.warn("warning: No packages to upgrade. Use 'nix profile list' to see the current profile."); return 0 }
-      throw new Note('nix profile upgrade isn’t simulated: this page has one revision of nixpkgs-unstable, so there would be nothing newer.')
+      if (!rest.length && !flags.all) { io.eline("error: No packages specified.\nTry 'nix --help' for more information."); return 1 }
+      if (rest.some((x) => x.startsWith('-') || x.includes('/') || x.includes('#'))) throw new Note('nix profile upgrade here takes package names, like nix profile upgrade jq, or --all.')
+      const elems = profileElems(m)
+      if (!elems.length) { io.warn('warning: There are no packages in the profile.'); io.warn("warning: No packages to upgrade. Use 'nix profile list' to see the current profile."); return 0 }
+      for (const n of rest) if (!elems.some((e) => e.name === n)) io.warn(`warning: Package name '${n}' does not match any packages in the profile.`)
+      if (!flags.all && !elems.some((e) => rest.includes(e.name))) { io.warn("warning: No packages to upgrade. Use 'nix profile list' to see the current profile."); return 0 }
+      // the page has one revision of each nixpkgs branch, so nothing is newer: like real Nix then, it prints nothing
+      // and makes no new profile version
+      return 0
     }
     case undefined: io.eline("error: 'nix profile' requires a sub-command."); return 1
     default: throw new Note(`nix profile ${sub} isn’t simulated. This page simulates add, list, remove, history, rollback and wipe-history.`)
@@ -5015,16 +5206,51 @@ function nixProfile(m, io, args, flags) {
 }
 
 // ---------------------------------------------------------------- the nix command
+// what real Nix 2.36 accepts, from `nix COMMAND --help` and `nix config show`, so the page can tell a flag
+// it doesn't simulate from one that doesn't exist
+const NIX_COMMON_FLAGS = '--debug --help --log-format --offline --option --print-build-logs --quiet --refresh --verbose --version -L -v'
+const NIX_CMD_FLAGS = {
+  'eval': '--apply --arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --eval-store --expr --file --impure --include --inputs-from --json --no-pretty --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --pretty --raw --read-only --recreate-lock-file --reference-lock-file --repair --update-input --write-to -I -f',
+  'build': '--arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --dry-run --eval-store --expr --file --impure --include --inputs-from --json --no-link --no-pretty --no-registries --no-update-lock-file --no-write-lock-file --out-link --output-lock-file --override-flake --override-input --pretty --print-out-paths --profile --rebuild --recreate-lock-file --reference-lock-file --repair --stdin --update-input -I -f -o',
+  'shell': '--arg --arg-from-file --arg-from-stdin --argstr --command --commit-lock-file --debugger --eval-store --expr --file --ignore-env --impure --include --inputs-from --keep-env-var --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --recreate-lock-file --reference-lock-file --repair --set-env-var --stdin --unset-env-var --update-input -I -c -f -i -k -s -u',
+  'run': '--arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --eval-store --expr --file --ignore-env --impure --include --inputs-from --keep-env-var --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --recreate-lock-file --reference-lock-file --repair --set-env-var --unset-env-var --update-input -I -f -i -k -s -u',
+  'develop': '--arg --arg-from-file --arg-from-stdin --argstr --build --check --command --commit-lock-file --configure --debugger --eval-store --expr --file --ignore-env --impure --include --inputs-from --install --installcheck --keep-env-var --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --phase --profile --recreate-lock-file --redirect --reference-lock-file --repair --set-env-var --unpack --unset-env-var --update-input -I -c -f -i -k -s -u',
+  'profile add': '--arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --eval-store --expr --file --impure --include --inputs-from --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --priority --profile --recreate-lock-file --reference-lock-file --repair --stdin --update-input -I -f',
+  'profile install': '--arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --eval-store --expr --file --impure --include --inputs-from --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --priority --profile --recreate-lock-file --reference-lock-file --repair --stdin --update-input -I -f',
+  'profile list': '--arg --arg-from-file --arg-from-stdin --argstr --debugger --eval-store --impure --include --json --no-pretty --override-flake --pretty --profile --repair -I',
+  'profile remove': '--all --arg --arg-from-file --arg-from-stdin --argstr --debugger --eval-store --impure --include --override-flake --profile --regex --repair -I',
+  'profile history': '--arg --arg-from-file --arg-from-stdin --argstr --debugger --eval-store --impure --include --override-flake --profile --repair -I',
+  'profile rollback': '--dry-run --profile --to',
+  'profile upgrade': '--all --arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --dry-run --eval-store --expr --file --impure --include --inputs-from --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --profile --recreate-lock-file --reference-lock-file --regex --repair --update-input -I -f',
+  'profile wipe-history': '--dry-run --older-than --profile',
+  'flake update': '--arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --eval-store --flake --impure --include --inputs-from --no-registries --output-lock-file --override-flake --override-input --recreate-lock-file --reference-lock-file --repair --update-input -I',
+  'flake lock': '--arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --eval-store --impure --include --inputs-from --no-registries --no-update-lock-file --output-lock-file --override-flake --override-input --recreate-lock-file --reference-lock-file --repair --update-input -I',
+  'derivation show': '--arg --arg-from-file --arg-from-stdin --argstr --commit-lock-file --debugger --eval-store --expr --file --impure --include --inputs-from --no-pretty --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --pretty --recreate-lock-file --recursive --reference-lock-file --repair --stdin --update-input -I -f -r',
+  'path-info': '--all --arg --arg-from-file --arg-from-stdin --argstr --closure-size --commit-lock-file --debugger --derivation --eval-store --expr --file --human-readable --impure --include --inputs-from --json --json-format --no-pretty --no-registries --no-update-lock-file --no-write-lock-file --output-lock-file --override-flake --override-input --pretty --recreate-lock-file --recursive --reference-lock-file --repair --sigs --size --stdin --update-input -I -S -f -h -r -s',
+}
+const NIX_BOOL_SETTINGS = 'abort-on-warn accept-flake-config allow-dirty allow-dirty-locks allow-import-from-derivation allow-new-privileges allow-symlinked-store allow-unsafe-native-code-during-evaluation always-allow-substitutes auto-optimise-store builders-use-substitutes compress-build-log debugger-on-trace debugger-on-warn eval-cache fallback filetransfer-retry-jitter filter-syscalls fsync-metadata fsync-store-paths http2 http3 ignore-try keep-build-log keep-derivations keep-env-derivations keep-failed keep-going keep-outputs nix-shell-always-looks-for-shell-nix nix-shell-shebang-arguments-relative-to-script preallocate-contents print-missing pure-eval require-drop-supplementary-groups require-sigs restrict-eval run-diff-hook sandbox sandbox-fallback show-trace substitute sync-before-registering trace-function-calls trace-import-from-derivation trace-verbose trust-tarballs-from-git-forges use-case-hack use-cgroups use-registries use-sqlite-wal use-xdg-base-directories warn-dirty'
+const NIX_VALUE_SETTINGS = ' access-tokens allowed-impure-host-deps allowed-uris allowed-users bash-prompt bash-prompt-prefix bash-prompt-suffix build-dir build-hook build-hook-kill-timeout build-poll-interval build-users-group builders commit-lock-file-summary connect-timeout cores diff-hook download-buffer-size download-speed eval-attrset-update-layer-rhs-threshold eval-profile-file eval-profiler eval-profiler-frequency eval-system experimental-features external-builders extra-platforms filetransfer-retry-attempts filetransfer-retry-delay filetransfer-retry-delay-rate-limited filetransfer-retry-max-delay flake-registry gc-reserved-space hashed-mirrors http-connections id-count ignored-acls json-log-path lint-absolute-path-literals lint-short-path-literals lint-url-literals log-lines max-build-log-size max-call-depth max-free max-jobs max-silent-time max-substitution-jobs min-free min-free-check-interval nar-buffer-size narinfo-cache-meta-ttl narinfo-cache-negative-ttl narinfo-cache-positive-ttl netrc-file nix-path plugin-files post-build-hook pre-build-hook sandbox-build-dir sandbox-dev-shm-size sandbox-paths secret-key-files ssl-cert-file stalled-download-timeout start-id store substituters system system-features tarball-ttl timeout trusted-public-keys trusted-substituters trusted-users upgrade-nix-store-path-url user-agent-suffix warn-large-path-threshold'
+function nixFlagExists(pos, flag) {
+  const key = ['profile', 'flake', 'derivation'].includes(pos[0]) ? pos.slice(0, 2).join(' ') : pos[0]
+  const own = NIX_CMD_FLAGS[key]
+  if (own == null) return null
+  if (` ${NIX_COMMON_FLAGS} ${own} `.includes(` ${flag} `)) return true
+  if (!flag.startsWith('--')) return false
+  const n = flag.slice(2), has = (list, x) => ` ${list} `.includes(` ${x} `)
+  return has(NIX_BOOL_SETTINGS, n) || has(NIX_VALUE_SETTINGS, n) || (n.startsWith('no-') && has(NIX_BOOL_SETTINGS, n.slice(3))) || (n.startsWith('extra-') && (has(NIX_VALUE_SETTINGS, n.slice(6)) || has(NIX_BOOL_SETTINGS, n.slice(6))))
+}
 const NIX_FLAGS_VALUE = new Set(['--expr', '-f', '--file', '--apply', '-c', '--command', '--to', '-o', '--out-link', '--extra-experimental-features', '--experimental-features', '--option', '--arg', '--argstr', '-I', '--include', '--system'])
-const NIX_FLAGS_BOOL = new Set(['--impure', '--raw', '--json', '--print-out-paths', '--no-link', '--rebuild', '-L', '--print-build-logs', '--show-trace', '--refresh', '-v', '--verbose', '--quiet', '--offline', '--no-write-lock-file', '--recreate-lock-file', '--debugger', '--keep-going', '-k', '--dry-run'])
-const NIX_COMMANDS = ['build', 'develop', 'eval', 'flake', 'profile', 'run', 'search', 'shell', 'derivation', 'path-info', 'log', 'store', 'repl', 'fmt', 'help', 'bundle', 'copy', 'edit', 'env', 'formatter', 'hash', 'key', 'nar', 'print-dev-env', 'realisation', 'registry', 'upgrade-nix', 'why-depends', 'config', 'daemon', 'help-stores', 'ps']
+const NIX_FLAGS_BOOL = new Set(['--all', '--allow-import-from-derivation', '--no-allow-import-from-derivation', '--impure', '--raw', '--json', '--print-out-paths', '--no-link', '--rebuild', '-L', '--print-build-logs', '--show-trace', '--refresh', '-v', '--verbose', '--quiet', '--offline', '--no-write-lock-file', '--recreate-lock-file', '--debugger', '--keep-going', '-k', '--dry-run'])
+const NIX_COMMANDS = ['doctor', 'build', 'develop', 'eval', 'flake', 'profile', 'run', 'search', 'shell', 'derivation', 'path-info', 'log', 'store', 'repl', 'fmt', 'help', 'bundle', 'copy', 'edit', 'env', 'formatter', 'hash', 'key', 'nar', 'print-dev-env', 'realisation', 'registry', 'upgrade-nix', 'why-depends', 'config', 'daemon', 'help-stores', 'ps']
 function parseNixArgs(args) {
   const pos = [], fl = { args: {} }
   let passthru = null, cmd = null
   for (let i = 0; i < args.length; i++) {
     const a = args[i]
     if (a === '--') { passthru = args.slice(i + 1); break }
-    if (cmd && (a === '-c' || a === '--command')) {
+    if (a === '--help' || (a === 'help' && !cmd)) return { note: 'nix --help (and nix help) show the manual page for the command, which isn’t simulated. The Nix manual is at nix.dev/manual/nix.' }
+    // only nix shell and nix develop take -c COMMAND; elsewhere real Nix says the flag is unrecognised
+    if (cmd && (a === '-c' || a === '--command') && (cmd === 'shell' || cmd === 'develop')) {
       cmd = null
       const r = args.slice(i + 1)
       if (!r.length) return { error: 'error: --command requires at least one argument\nTry \'nix --help\' for more information.' }
@@ -5038,17 +5264,21 @@ function parseNixArgs(args) {
         if (i + 2 >= args.length) return { error: `error: flag '${name}' requires 2 argument(s), but only ${args.length - i - 1} were given\nTry 'nix --help' for more information.` }
         fl.args[args[i + 1]] = { str: name === '--argstr', v: args[i + 2] }; i += 2; continue
       }
-      if (name === '-c' || name === '--command') {
+      if ((name === '-c' || name === '--command') && (!cmd || cmd === 'shell' || cmd === 'develop')) {
         const r = args.slice(i + 1)
         if (!r.length) return { error: "error: --command requires at least one argument\nTry 'nix --help' for more information." }
         fl.command = r; break
       }
+      if ((name === '-c' || name === '--command') && cmd) return { error: `error: unrecognised flag '${a}'\nTry 'nix --help' for more information.` }
       if (NIX_FLAGS_VALUE.has(name)) {
         if (val == null) { if (i + 1 >= args.length) return { error: `error: flag '${name}' requires 1 argument(s), but only 0 were given\nTry 'nix --help' for more information.` }; val = args[++i] }
         fl[name.replace(/^-+/, '')] = val; continue
       }
       if (NIX_FLAGS_BOOL.has(name)) { fl[name.replace(/^-+/, '')] = true; continue }
-      return { error: `error: unrecognised flag '${a}'\nTry 'nix --help' for more information.` }
+      // Nix also takes every setting as a flag (--max-jobs 4, --no-sandbox …)
+      const known = nixFlagExists(pos, name)
+      if (known === false) return { error: `error: unrecognised flag '${a}'\nTry 'nix --help' for more information.` }
+      return { note: `The option ${a} isn’t simulated on this page.` }
     }
     pos.push(a)
     cmd = cmd || a
@@ -5059,16 +5289,31 @@ PROGRAMS.nix = (m, args, io) => {
   if (args[0] === '--version') { io.line(`nix (Nix) ${NIX_VERSION}`); return 0 }
   if (!args.length) { io.eline("error: no subcommand specified\nTry 'nix --help' for more information."); return 1 }
   const P = parseNixArgs(args)
+  if (P.note) throw new Note(P.note)
   if (P.error) { io.eline(P.error); return 1 }
   const { pos, fl } = P
   for (const k of ['v', 'verbose', 'debugger', 'option', 'I', 'include', 'system', 'offline', 'refresh', 'dry-run', 'keep-going', 'k', 'recreate-lock-file', 'no-write-lock-file', 'show-trace'])
 
     if (fl[k]) throw new Note(`The nix option --${k} isn’t simulated.`)
-  if (fl['experimental-features'] !== undefined || fl['extra-experimental-features'] !== undefined) {
-    const v = fl['experimental-features'] ?? fl['extra-experimental-features']
-    if (!/^(nix-command|flakes)( (nix-command|flakes))*$/.test(v)) throw new Note(`The experimental feature setting “${v}” isn’t simulated. This page’s Nix already has nix-command and flakes on.`)
+  // --experimental-features replaces the list this machine has (nix-command flakes); --extra-… adds to it
+  let noFlakes = false
+  for (const k of ['experimental-features', 'extra-experimental-features']) {
+    if (fl[k] === undefined) continue
+    const feats = fl[k].split(/\s+/).filter(Boolean)
+    for (const f of feats) if (f !== 'nix-command' && f !== 'flakes') throw new Note(`The experimental feature “${f}” isn’t simulated. This page’s Nix has nix-command and flakes on.`)
+    if (k === 'experimental-features') {
+      if (!feats.includes('nix-command')) { io.eline("error: experimental Nix feature 'nix-command' is disabled; add '--extra-experimental-features nix-command' to enable it"); return 1 }
+      if (!feats.includes('flakes') && !(fl['extra-experimental-features'] || '').split(/\s+/).includes('flakes')) noFlakes = true
+    }
   }
   const [sub, ...rest] = pos
+  if (noFlakes) {
+    const evalOnly = (sub === 'eval' || sub === 'build') && (fl.f != null || fl.file != null || fl.expr != null) && !rest.some((x) => x.includes('#'))
+    if (!evalOnly) {
+      if (['eval', 'build', 'shell', 'run', 'develop', 'flake'].includes(sub) || (sub === 'profile' && rest[0] === 'add')) { io.eline("error: experimental Nix feature 'flakes' is disabled; add '--extra-experimental-features flakes' to enable it"); return 1 }
+      throw new Note('This command with the flakes feature turned off isn’t simulated.')
+    }
+  }
   if (!sub) { io.eline("error: no subcommand specified\nTry 'nix --help' for more information."); return 1 }
   if (!NIX_COMMANDS.includes(sub)) {
     const sug = bestMatches(NIX_COMMANDS, sub)
@@ -5077,6 +5322,9 @@ PROGRAMS.nix = (m, args, io) => {
     io.eline("Try 'nix --help' for more information.")
     return 1
   }
+  // with stderr not a terminal, Nix prints its progress (downloads, builds) as lines, which the page doesn't model
+  if (io.errTo && (['shell', 'run', 'build', 'develop', 'flake'].includes(sub) || (sub === 'profile' && ['add', 'install', 'upgrade'].includes(rest[0]))))
+    throw new Note('When its messages don’t go to a terminal, Nix prints download and build progress as lines (“these 2 paths will be fetched …”, “copying path …”); that isn’t simulated. Leave stderr on the terminal.')
   try {
     return nixSub(m, io, sub, rest, fl, P.passthru)
   } catch (e) {
@@ -5134,12 +5382,10 @@ function nixSub(m, io, sub, rest, fl, passthru) {
       }
       if (!fl['no-link']) {
         const base = fl.o ?? fl['out-link'] ?? 'result'
-        results.forEach(([o, p], i) => {
+        for (const [o, p] of results) {
           const name = results.length === 1 && o === 'out' ? base : `${base}${o === 'out' ? '' : '-' + o}`
-          const lp = m.fs.abs(name, m.cwd)
-          m.fs.rm(lp); m.fs.link(lp, p)
-          void i
-        })
+          if (!outLink(m, io, m.fs.abs(name, m.cwd), p)) return 1
+        }
       }
       if (fl['print-out-paths']) results.forEach(([, p]) => io.line(p))
       if (fl.json) throw new Note('nix build --json isn’t simulated.')
@@ -5254,7 +5500,8 @@ function drvJSON(m, drvPath, d) {
 }
 // runs a command with extra folders at the front of PATH (nix shell, nix develop)
 function runWithPath(m, io, dirs, command, shell) {
-  const savedPath = m.env.PATH, savedEnv = { ...m.env }
+  // the command runs in a child process: a cd in the shellHook doesn't move the shell you ran nix from
+  const savedPath = m.env.PATH, savedEnv = { ...m.env }, savedCwd = m.cwd
   m.env.PATH = [...dirs, savedPath].join(':')
   if (shell) {
     for (const [k, v] of Object.entries(shell.env)) m.env[k] = v
@@ -5264,10 +5511,12 @@ function runWithPath(m, io, dirs, command, shell) {
     if (shell && shell.hook) for (const c of splitScript(shell.hook)) runLine(m, c.text, c.docs)
     const [cmd, ...args] = command
     const p = m.lookup(cmd)
+    // a dev shell has coreutils (from stdenv) on its PATH; these are its programs that bash also has built in
+    if (!p && shell && ['pwd', 'echo', 'printf', 'true', 'false', 'test', '['].includes(cmd)) return builtin(m, cmd, args, io)
     if (!p && shell) throw new Note(`${cmd} isn’t in this dev shell. Real nix develop runs commands through a generated bash script and prints that script’s error here, which isn’t simulated.`)
     if (!p) { io.eline(`error: unable to execute '${cmd}': No such file or directory`); return 1 }
     return runProgram(m, p, cmd, args, io)
-  } finally { m.env = savedEnv; m.env.PATH = savedPath }
+  } finally { m.env = savedEnv; m.env.PATH = savedPath; m.cwd = savedCwd }
 }
 
 // ---------------------------------------------------------------- the older nix-* commands
@@ -5285,11 +5534,11 @@ PROGRAMS['nix-build'] = (m, args, io) => {
   const p = m.fs.abs(file, m.cwd)
   if (!m.fs.exists(p)) { io.eline(`error: getting status of '${p}': No such file or directory`); return 1 }
   try {
-    const I = resolveInstallable(m, io, o.attr ?? '', { file, impure: true })
+    const I = resolveInstallable(m, io, o.attr ?? '', { file, impure: true, oldCli: true })
     const r = installableValue(m, io, I, 'build')
     const outs = buildValue(m, io, r.v, I.ev, {})
     if (!outs) return 1
-    if (!o.noLink) outs.forEach(([out, sp]) => { const lp = m.fs.abs(out === 'out' ? 'result' : 'result-' + out, m.cwd); m.fs.rm(lp); m.fs.link(lp, sp) })
+    if (!o.noLink) for (const [out, sp] of outs) if (!outLink(m, io, m.fs.abs(out === 'out' ? 'result' : 'result-' + out, m.cwd), sp)) return 1
     outs.forEach(([, sp]) => io.line(sp))
     return 0
   } catch (e) { if (e instanceof NixError) { formatNixError(e).forEach((l) => io.eline(l)); return 1 } throw e }
@@ -5367,7 +5616,7 @@ function runScript(tool, seed, script, post) {
     send([{ k: 'cmd', t: '$ ' + c.text }])
     let stop = null
     try { runLine(m, c.text, c.docs) } catch (e) {
-      if (e instanceof Note) stop = e.message
+      if (e instanceof Note || e instanceof PlaygroundNote) stop = e.message
       else if (e instanceof ScriptExit) { send(m.term.take()); post({ t: 'note', text: `The script ran exit ${e.code}, so the lines after it didn’t run.` }); break }
       else if (e instanceof NixError) { m.term.write(formatNixError(e).join('\n') + '\n', 'err') }
       else if (e instanceof RangeError) stop = 'This went deeper than the page can follow, so it stopped.'
@@ -5546,11 +5795,17 @@ function mountCmp(root) {
     btn.textContent = busy ? 'Stop' : text
     btn.setAttribute('aria-label', busy ? btn.dataset.stopLabel : runLabel)
   }
+  // Run both reads Stop both for as long as either column is still running, however it was started
+  const syncAll = () => {
+    const any = cols.some((c) => c.busy)
+    runAll.textContent = any ? 'Stop both' : 'Run both'
+    runAll.setAttribute('aria-label', any ? runAll.dataset.stopLabel : `Run both, lesson: ${lesson}`)
+  }
   const say = (c, text, bad = false) => { const d = el('div', bad ? 'bad' : ''); d.textContent = text; c.status.append(d) }
   function runCol(c) {
     if (c.busy) return Promise.resolve()
     c.out.innerHTML = ''; c.status.innerHTML = ''
-    c.busy = true; setBusy(c.runBtn, true)
+    c.busy = true; setBusy(c.runBtn, true); syncAll()
     const legends = new Set()
     return new Promise((resolve) => {
       const w = takeWorker()
@@ -5558,7 +5813,7 @@ function mountCmp(root) {
       const end = () => {
         if (over) return; over = true
         clearTimeout(timer); w.terminate()
-        c.busy = false; c.cancel = null; setBusy(c.runBtn, false, c.runName, 'Run')
+        c.busy = false; c.cancel = null; setBusy(c.runBtn, false, c.runName, 'Run'); syncAll()
         resolve()
       }
       const timer = setTimeout(() => { say(c, STOPPED_AFTER, true); end() }, RUN_LIMIT_S * 1000)
@@ -5571,7 +5826,7 @@ function mountCmp(root) {
             for (const [, , kind] of l.marks || []) {
               if (legends.has(kind)) continue
               legends.add(kind)
-              say(c, kind === 'docker' ? 'Image IDs with a dotted underline are made up. Real ones are different on every build too.' : 'Hashes with a dotted underline are made up: the real ones depend on parts of nixpkgs this page doesn’t have.')
+              say(c, kind === 'docker' ? 'Image IDs with a dotted underline are made up, but they change when real ones would.' : 'Hashes with a dotted underline are made up: the real ones depend on parts of nixpkgs this page doesn’t have.')
             }
           }
         } else if (m.t === 'note') say(c, m.text.replace(/([A-Za-z])'([a-z])/g, '$1’$2'))
@@ -5582,11 +5837,9 @@ function mountCmp(root) {
     })
   }
   function stop(c, note) { if (!c.busy) return false; c.cancel?.(note); return true }
-  let allRunning = false
-  runAll.onclick = async () => {
-    if (allRunning) { cols.forEach((c) => stop(c, 'Stopped.')); return }
-    allRunning = true; setBusy(runAll, true)
-    try { await Promise.all(cols.map(runCol)) } finally { allRunning = false; setBusy(runAll, false, `Run both, lesson: ${lesson}`, 'Run both') }
+  runAll.onclick = () => {
+    if (cols.some((c) => c.busy)) { cols.forEach((c) => stop(c, 'Stopped.')); return }
+    cols.forEach(runCol)
   }
   reset.onclick = () => cols.forEach((c) => {
     const was = c.busy
