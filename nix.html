@@ -1628,7 +1628,10 @@ class Evaluator {
             try { b = this.force(this.eval(n.parts[1].e, env)) } catch (e) { if (e instanceof NixError) e.trace("in an operand of '+'", n.parts[1].pos); throw e }
             return this.evalPlus(n, a, b)
           }
-          case 'bin': return this.evalBin(n, env)
+          case 'bin':
+            // like +, a ++ b is evaluated here: building a list recursively stays one frame per level
+            if (n.op === '++') return this.concatLists(n, this.force(this.eval(n.a, env)), this.force(this.eval(n.b, env)))
+            return this.evalBin(n, env)
           case '__tree': return this.evalTree(n.tree, env)
           case '__value': return this.force(n.t, n.pos)
           case '__native': return this.force(n.fn(), null)
@@ -1938,17 +1941,17 @@ class Evaluator {
       const m = new Map(a.m); for (const [k, x] of b.m) m.set(k, x)
       return new NAttrs(m, a.onMissing && b.onMissing ? { onMissing: a.onMissing } : undefined)
     }
-    if (op === '++') {
-      const out = []
-      for (const side of [n.a, n.b]) {
-        const v = this.force(this.eval(side, env))
-        if (!Array.isArray(v)) { const x = this.err(`expected a list but found ${typeName(v)}: ${this.show(v)}`); x.trace('while evaluating one of the elements to concatenate', n.pos); throw x }
-        this.alloc(v.length / 20)
-        for (const x of v) out.push(x)
-      }
-      return out
-    }
+    if (op === '++') return this.concatLists(n, this.force(this.eval(n.a, env)), this.force(this.eval(n.b, env)))
     throw new PlaygroundNote(`The ${op} operator isn’t simulated.`)
+  }
+  concatLists(n, a, b) {
+    const out = []
+    for (const v of [a, b]) {
+      if (!Array.isArray(v)) { const x = this.err(`expected a list but found ${typeName(v)}: ${this.show(v)}`); x.trace('while evaluating one of the elements to concatenate', n.pos); throw x }
+      this.alloc(v.length / 20)
+      for (const x of v) out.push(x)
+    }
+    return out
   }
   eq(a, b, pos) {
     a = this.force(a, pos); b = this.force(b, pos)
