@@ -40,7 +40,9 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans)
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
-p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px;overflow-wrap:break-word}
+td code{overflow-wrap:anywhere}
+.nw{white-space:nowrap}
 .wrap{max-width:1440px;margin:0 auto;padding:0 32px}
 .prose{max-width:68ch}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
@@ -233,7 +235,7 @@ main:focus{outline:none}
       </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">apt</span> needs <code>sudo</code>, because it writes into folders the whole system shares: <code>/usr/bin</code>, <code>/usr/share</code>, and the libraries jq needs (<code>libjq1</code>, <code>libonig5</code>) into <code>/usr/lib</code>. There is one jq for everyone. Homebrew on a Mac works the same way: <code>brew install jq</code> puts one jq into its shared folders.</li>
+      <li><span class="lang l-deb">apt</span> needs <code>sudo</code>, because it writes into folders the whole system shares: <code>/usr/bin</code>, <code>/usr/share</code>, and the libraries jq needs (<code>libjq1</code>, <code>libonig5</code>) into <code>/usr/lib</code>. There is one jq for everyone. Homebrew on a Mac needs no <code>sudo</code> and keeps each version in a folder of its own, but <code>brew install jq</code> still links one jq into the folder every program shares (<code>/opt/homebrew/bin</code>), so only one is in use.</li>
       <li><span class="lang l-nix">Nix</span> puts jq in its own folder in <code>/nix/store</code>, and its libraries in theirs. Your <em>profile</em> is a set of links to the programs you chose; <code>~/.nix-profile/bin</code> is on your <code>PATH</code>. No <code>sudo</code>: another user’s profile, or another version, doesn’t get in the way. <code>nixpkgs#jq</code> means “the package <code>jq</code> from nixpkgs”, the big collection of Nix packages. (Before Nix 2.30 the command was called <code>nix profile install</code>; it still works, with a warning.)</li>
     </ul>
     <p class="try"><b>Try it:</b> add <code>nixpkgs#ripgrep</code> too (<code>nix profile add nixpkgs#ripgrep</code>, then <code>rg --version</code>), or run <code>nix profile add nixpkgs#jq</code> a second time.</p>
@@ -459,7 +461,7 @@ main:focus{outline:none}
     </div>
     <ul class="takeaways">
       <li><span class="lang l-deb">venv and pip</span>: a venv isolates Python packages, but only those. Python itself comes from the system, and tools like jq still need apt or brew, separately, on every machine.</li>
-      <li><span class="lang l-nix">Nix</span>: <code>nix develop</code> enters the shell the flake describes, with Python, its packages and jq together; without <code>-c</code> it opens a shell you can work in. It adds to your environment rather than isolating you: unlike a container, your own files and programs are still there. Anyone with the same <code>flake.nix</code> and <code>flake.lock</code> gets the same versions of all of it. The first run created <code>flake.lock</code>, which the next lesson is about.</li>
+      <li><span class="lang l-nix">Nix</span>: <code>nix develop</code> enters the shell the flake describes, with Python, its packages and jq together; without <code>-c</code> it opens a shell you can work in. It adds to your environment rather than isolating you: unlike a container, your own files and programs are still there. <code>outputs</code> is a function of the inputs, plus <code>self</code>: the flake itself, with its own source and outputs. This flake doesn’t use <code>self</code>, but Nix always passes it, so the function has to accept it. Anyone with the same <code>flake.nix</code> and <code>flake.lock</code> gets the same versions of all of it. The first run created <code>flake.lock</code>, which the next lesson is about.</li>
     </ul>
     <p class="try"><b>Try it:</b> add <code>ps.rich</code> next to <code>ps.requests</code>, or <code>pkgs.nodejs</code> to the list, then <code>nix develop -c node --version</code>. Add <code>shellHook = "echo Welcome";</code> to <code>mkShell</code>. Tools like direnv can enter the shell for you when you <code>cd</code> into the folder.</p>
   </section>
@@ -569,10 +571,10 @@ main:focus{outline:none}
   <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: apt, Docker and pip compared with Nix"><table>
     <tr><td></td><th><span class="lang l-deb">apt, Docker, pip</span></th><th><span class="lang l-nix">Nix</span></th></tr>
     <tr><td>Where programs go</td><td>Shared folders like <code>/usr/bin</code>, one version of each</td><td>Their own folder in <code>/nix/store</code>, named by a hash of their inputs</td></tr>
-    <tr><td>Installing</td><td><code>sudo apt install</code>, <code>brew install</code></td><td><code>nix profile add</code>, no root needed</td></tr>
+    <tr><td>Installing</td><td><code>sudo apt install</code>; on a Mac, <code>brew install</code></td><td><code>nix profile add</code>, for your user, no root needed</td></tr>
     <tr><td>Trying something once</td><td>Install it, then remove it</td><td><code>nix shell</code> or <code>nix run</code></td></tr>
     <tr><td>Undo</td><td>Remove or reinstall by hand</td><td><code>nix profile rollback</code> to any earlier version</td></tr>
-    <tr><td>Several versions</td><td>Not from one apt; other tools or containers</td><td>Side by side in the store</td></tr>
+    <tr><td>Several versions</td><td>Only when Debian packages them under separate names (<code>clang-18</code>, <code>clang-19</code>); otherwise other tools or containers</td><td>Side by side in the store, from nixpkgs or an older revision of it</td></tr>
     <tr><td>Describing a build</td><td>A Dockerfile: steps run in order</td><td>A derivation: a recipe in the Nix language</td></tr>
     <tr><td>Same input, same output</td><td>Rebuilding usually gives a new image ID</td><td>The output path depends only on the inputs</td></tr>
     <tr><td>Project environment</td><td>A venv for Python packages; system tools separately</td><td><code>nix develop</code> with everything in one <code>flake.nix</code></td></tr>
@@ -643,11 +645,15 @@ const NIXPKGS_UNSTABLE = {
 const NIXOS_2605 = {
   new: { rev: '3c1b4aef12b6d7161428c0a4caf721a9ebc69277', narHash: 'sha256-OLXAYm7X3o5DT6GcQrD/RzZ5EzR1gPrAja/KVTvVoYI=', lastModified: 1796497007, src: '/nix/store/1dmnilpl6grwwi8yq449npcpylqpf0jr-source',
     pkgs: { python3: ['3.13.18', '/nix/store/9qkpw9669q6w9nl6bmh2k35nq76i52nf-python3-3.13.18'], python312: ['3.12.16', '/nix/store/x9ibaxp13lfxm9ksvr9j8mg7kv49qwdc-python3-3.12.16'], python314: ['3.14.10', '/nix/store/ypp7i1ag0d4rw00cmycdria82aqwgikw-python3-3.14.10'], jq: ['1.8.2', '/nix/store/6xykgw2bgwf1hc3299142m17xf4qzkys-jq-1.8.2-bin'], ripgrep: ['15.1.0', '/nix/store/q7p8cvfxi5vplngni9a38n17ykhgcx1d-ripgrep-15.1.0'], cowsay: ['3.8.4', '/nix/store/b1zz9qal5a0zxwgc64yl9jzp3ax1mjpl-cowsay-3.8.4'], hello: ['2.12.3', '/nix/store/vmg6xkpgylls4kmzd2di3w4886c34bwp-hello-2.12.3'], nodejs: ['24.22.3', '/nix/store/grckd44hm0r9lyyjwhw44nydki0k88sw-nodejs-24.22.3'] },
-    envs: { 'python3:requests': '/nix/store/kqan3s3hncrm573581j5s5r5qhglxpgs-python3-3.13.18-env' },
+    envs: { 'python3:requests': '/nix/store/kqan3s3hncrm573581j5s5r5qhglxpgs-python3-3.13.18-env', 'python3:requests,rich': '/nix/store/yy4csik8qyk10jhm538aj41wlhh7zaya-python3-3.13.18-env',
+      'python312:requests': '/nix/store/hd7w86ww4b9gamd4pchdykx5b0351hhj-python3-3.12.16-env', 'python312:requests,rich': '/nix/store/gm59bmhsbqxpykfm4bg1584wq3z02gvm-python3-3.12.16-env',
+      'python314:requests': '/nix/store/khklxaay64pygd5yrd85mmpvqjqv4i8k-python3-3.14.10-env', 'python314:requests,rich': '/nix/store/m21gg0kz0khjarrvvbcvb8xbrhmdiqpa-python3-3.14.10-env' },
     py: { django: '5.2.19', flask: '3.1.2', httpx: '0.28.1', numpy: '2.4.4', pytest: '9.0.3', pyyaml: '6.0.3', requests: '2.33.1', rich: '14.3.3' } },
   old: { rev: 'e5edee80f03ff9ebf2093846bb00d5e546c809cb', narHash: 'sha256-fJNjvKF8NUFM1+4JU8EOP4w5zUROM2B0xkEl55/xsXw=', lastModified: 1788218323,
     pkgs: { python3: ['3.13.15', '/nix/store/xqnbm0vgqcq9b1b54c80qj9s0qhbwa08-python3-3.13.15'], python312: ['3.12.14', '/nix/store/fzl8cmv5q97cwq88pqrvn0mxx8ywsnpc-python3-3.12.14'], python314: ['3.14.7', '/nix/store/iwgb3qmp184kpf926zhsdsg2n9f5s846-python3-3.14.7'], jq: ['1.8.2', '/nix/store/vkjzswzi7r1ayxa0xr920bjrzmi04x7v-jq-1.8.2-bin'], ripgrep: ['15.1.0', '/nix/store/pvh5hvndqbhr9l89ikd7gkqbgjvkf1vq-ripgrep-15.1.0'], cowsay: ['3.8.4', '/nix/store/9xspds4a6qncn5kb8mgp6l2sdd4iplgf-cowsay-3.8.4'], hello: ['2.12.3', '/nix/store/y1a49lg2ja68djssigz14lhdxvxcwbxa-hello-2.12.3'], nodejs: ['24.19.0', '/nix/store/l07gdbxylzfl8pbx9pxy6fyg95w4hjwy-nodejs-24.19.0'] },
-    envs: { 'python3:requests': '/nix/store/giqivllg52mlkmixfbpg5kyy9vldisw3-python3-3.13.15-env' },
+    envs: { 'python3:requests': '/nix/store/giqivllg52mlkmixfbpg5kyy9vldisw3-python3-3.13.15-env', 'python3:requests,rich': '/nix/store/vwwfn7mbzgg74j2g5a0abx5wq43c7nqq-python3-3.13.15-env',
+      'python312:requests': '/nix/store/kqv9sjyh5k260ksqgvx6icpvmxd7pl7q-python3-3.12.14-env', 'python312:requests,rich': '/nix/store/d46wfjn8kgm4p7b05vpgv2g3pm3azmzn-python3-3.12.14-env',
+      'python314:requests': '/nix/store/y5wcc22j6c2s5sh5ysfygvlhf7jxav2j-python3-3.14.7-env', 'python314:requests,rich': '/nix/store/p82wy1g3zjasajxnfxcnx4rkxz05g2bz-python3-3.14.7-env' },
     py: { django: '5.2.17', flask: '3.1.2', httpx: '0.28.1', numpy: '2.4.4', pytest: '9.0.3', pyyaml: '6.0.3', requests: '2.33.1', rich: '14.3.3' } },
 }
 const PY_IMPORT = { pyyaml: 'yaml' }
@@ -1513,6 +1519,8 @@ function quoteNix(s) {
 }
 
 // ---------------------------------------------------------------- the evaluator
+// the kinds of expression Nix keeps a position for (literals have none)
+const POS_KINDS = new Set(['var', 'select', 'call', 'bin', 'plus', 'if', 'assert', 'with', 'lambda', 'attrs'])
 class Evaluator {
   constructor(host) {
     // host: { fs, cwd, pure, impureOk, store, onTrace(msg), onWarn(msg), pkgs(...) }
@@ -1572,63 +1580,88 @@ class Evaluator {
     if (++this.steps % 50000 === 0 && this.host.onTick) this.host.onTick()
   }
   // ---------------------------------------------------------- expressions
+  // Bodies of let, with, if, assert and the function a call ends in are evaluated in this same loop rather
+  // than by a nested call, so deep recursion in Nix code uses little of JavaScript's stack. Calls still count
+  // toward Nix's max-call-depth (10,000) until this evaluation returns.
   eval(n, env) {
-    this.tick()
-    switch (n.k) {
-      case 'int': return n.v
-      case 'float': return n.v
-      case 'var': return this.force(this.lookup(n.name, env, n.pos), n.pos)
-      case 'str': return this.evalStr(n, env)
-      case 'path': return new NPath(this.resolvePath(n))
-      case 'spath': return this.findSpath(n)
-      case 'list': return n.items.map((x) => this.thunk(x, env))
-      case 'attrs': return this.evalAttrs(n, env)
-      case 'let': {
-        const e2 = new Env(env, new Map())
-        this.bindInto(n.binds, e2, e2.vars, env, true)
-        return this.eval(n.body, e2)
-      }
-      case 'with': {
-        const t = this.thunk(n.attrs, env)
-        return this.eval(n.body, new Env(env, null, { t, pos: n.pos }))
-      }
-      case 'lambda': return new NLambda(n, env, n.name || null)
-      case 'call': return this.evalCall(n, env)
-      case 'select': return this.evalSelect(n, env)
-      case 'hasattr': return this.evalHasAttr(n, env)
-      case 'if': {
-        let c
-        try { c = this.force(this.eval(n.cond, env)) } catch (e) { if (e instanceof NixError) e.trace('while evaluating a branch condition', null); throw e }
-        if (typeof c !== 'boolean') { const x = this.err(`expected a Boolean but found ${typeName(c)}: ${this.show(c)}`); x.trace('while evaluating a branch condition', null); throw x }
-        return this.eval(c ? n.then : n.else, env)
-      }
-      case 'assert': {
-        let c
-        try { c = this.eval(n.cond, env) } catch (e) { if (e instanceof NixError) e.trace(`while evaluating the condition of the assertion '${showExpr(n.cond)}'`, n.pos); throw e }
-        if (typeof c !== 'boolean') { const x = this.err(`expected a Boolean but found ${typeName(c)}: ${this.show(c)}`); x.trace(`while evaluating the condition of the assertion '${showExpr(n.cond)}'`, n.pos); throw x }
-        if (!c) {
-          if (n.cond.k === 'bin' && n.cond.op === '==') {
-            // Nix explains why the two sides differ
-            const a = this.force(this.eval(n.cond.a, env)), b = this.force(this.eval(n.cond.b, env))
-            const x = this.err(this.whyNotEqual(a, b), null, { kind: 'throw' }); x.trace(`while evaluating the condition of the assertion '${showExpr(n.cond)}'`, n.pos); throw x
-
+    let tail = 0
+    try {
+      for (;;) {
+        this.tick()
+        switch (n.k) {
+          case 'int': return n.v
+          case 'float': return n.v
+          case 'var': return this.force(this.lookup(n.name, env, n.pos), n.pos)
+          case 'str': return this.evalStr(n, env)
+          case 'path': return new NPath(this.resolvePath(n))
+          case 'spath': return this.findSpath(n)
+          case 'list': return n.items.map((x) => this.thunk(x, env))
+          case 'attrs': return this.evalAttrs(n, env)
+          case 'let': { const e2 = new Env(env, new Map()); this.bindInto(n.binds, e2, e2.vars, env, true); env = e2; n = n.body; continue }
+          case 'with': env = new Env(env, null, { t: this.thunk(n.attrs, env), pos: n.pos }); n = n.body; continue
+          case 'lambda': return new NLambda(n, env, n.name || null)
+          case 'call': {
+            let f = this.eval(n.f, env)
+            const last = n.args.length - 1
+            // operators like * and - are calls of builtins that need both values: evaluate those here too
+            if (f instanceof NPrimop && f.strictArgs && !f.args.length && n.args.length === f.arity) {
+              const vals = []
+              const traced = (e) => { if (e instanceof NixError && !e.noBuiltinTrace) e.trace(`while calling the '${f.name}' builtin`, n.pos); return e }
+              try { for (const a of n.args) vals.push(this.force(this.eval(a, env))) } catch (e) { throw traced(e) }
+              this.addDepth(n.pos)
+              try { return f.fn.call(this, vals, n.pos) } catch (e) { throw traced(e) } finally { this.depth-- }
+            }
+            for (let i = 0; i < last; i++) f = this.callFunction(f, this.thunk(n.args[i], env), n.pos)
+            f = this.force(f, n.pos)
+            if (!(f instanceof NLambda)) return this.callFunction(f, this.thunk(n.args[last], env), n.pos)
+            env = this.enterLambda(f, this.thunk(n.args[last], env), n.pos); tail++
+            n = f.node.body; continue
           }
-          throw this.err(`assertion '${showExpr(n.cond)}' failed`, n.pos, { kind: 'throw' })
+          case 'select': return this.evalSelect(n, env)
+          case 'hasattr': return this.evalHasAttr(n, env)
+          case 'if': n = this.evalCond(n, env) ? n.then : n.else; continue
+          case 'assert': this.evalAssert(n, env); n = n.body; continue
+          case 'not': return this.evalNot(n, env)
+          case 'plus': {
+            let a, b
+            try { a = this.force(this.eval(n.parts[0].e, env)) } catch (e) { if (e instanceof NixError) e.trace("in an operand of '+'", n.parts[0].pos); throw e }
+            try { b = this.force(this.eval(n.parts[1].e, env)) } catch (e) { if (e instanceof NixError) e.trace("in an operand of '+'", n.parts[1].pos); throw e }
+            return this.evalPlus(n, a, b)
+          }
+          case 'bin': return this.evalBin(n, env)
+          case '__tree': return this.evalTree(n.tree, env)
+          case '__value': return this.force(n.t, n.pos)
+          case '__native': return this.force(n.fn(), null)
         }
-        return this.eval(n.body, env)
+        throw new PlaygroundNote(`This kind of expression (${n.k}) isn’t simulated.`)
       }
-      case 'not': {
-        const v = this.eval(n.e, env)
-        if (typeof v !== 'boolean') { const x = this.err(`expected a Boolean but found ${typeName(v)}: ${this.show(v)}`); x.trace("in the argument of the not operator", n.e.pos); throw x }
-        return !v
+    } finally { this.depth -= tail }
+  }
+  evalCond(n, env) {
+    let c
+    // Nix points at the condition, when it's an expression that has a position (not a plain literal)
+    const cpos = POS_KINDS.has(n.cond.k) ? n.cond.pos : null
+    try { c = this.force(this.eval(n.cond, env)) } catch (e) { if (e instanceof NixError) e.trace('while evaluating a branch condition', cpos); throw e }
+    if (typeof c !== 'boolean') { const x = this.err(`expected a Boolean but found ${typeName(c)}: ${this.show(c)}`, cpos); x.trace('while evaluating a branch condition', cpos); throw x }
+    return c
+  }
+  evalAssert(n, env) {
+    let c
+    try { c = this.eval(n.cond, env) } catch (e) { if (e instanceof NixError) e.trace(`while evaluating the condition of the assertion '${showExpr(n.cond)}'`, n.pos); throw e }
+    if (typeof c !== 'boolean') { const x = this.err(`expected a Boolean but found ${typeName(c)}: ${this.show(c)}`); x.trace(`while evaluating the condition of the assertion '${showExpr(n.cond)}'`, n.pos); throw x }
+    if (!c) {
+      if (n.cond.k === 'bin' && n.cond.op === '==') {
+        // Nix explains why the two sides differ
+        const a = this.force(this.eval(n.cond.a, env)), b = this.force(this.eval(n.cond.b, env))
+        const x = this.err(this.whyNotEqual(a, b), null, { kind: 'throw' }); x.trace(`while evaluating the condition of the assertion '${showExpr(n.cond)}'`, n.pos); throw x
       }
-      case 'plus': return this.evalPlus(n, env)
-      case 'bin': return this.evalBin(n, env)
-      case '__tree': return this.evalTree(n.tree, env)
-      case '__value': return this.force(n.t, n.pos)
-      case '__native': return this.force(n.fn(), null)
+      throw this.err(`assertion '${showExpr(n.cond)}' failed`, n.pos, { kind: 'throw' })
     }
-    throw new PlaygroundNote(`This kind of expression (${n.k}) isn’t simulated.`)
+  }
+  evalNot(n, env) {
+    const v = this.eval(n.e, env)
+    if (typeof v !== 'boolean') { const x = this.err(`expected a Boolean but found ${typeName(v)}: ${this.show(v)}`); x.trace("in the argument of the not operator", n.e.pos); throw x }
+    return !v
   }
   whyNotEqual(a, b) {
     const desc = (v) => `${typeName(v)} with value '${this.show(v)}'`
@@ -1802,10 +1835,14 @@ class Evaluator {
     const names = [], found = []
     let defPos = null
     const pathStr = () => n.path.map((k, i) => (names[i] !== undefined ? attrKey(names[i]) : k.name !== undefined ? attrKey(k.name) : '"«dynamic»"')).join('.')
+    let subjectFailed = false
     try {
       for (let i = 0; i < n.path.length; i++) {
         const name = this.attrName(n.path[i], env); names.push(name)
-        const a = this.force(v, n.pos)
+        let a
+        // when the value selected from fails, Nix says so at that value's position
+        if (i === 0) { try { a = this.force(v, n.pos) } catch (e) { if (e instanceof NixError) { e.trace('while selecting an attribute', n.e.pos || null); subjectFailed = true } throw e } }
+        else a = this.force(v, n.pos)
         if (!(a instanceof NAttrs)) {
           if (n.def) return this.eval(n.def, env)
           const x = this.err(`expected a set but found ${typeName(a)}: ${this.show(a)}`)
@@ -1823,10 +1860,11 @@ class Evaluator {
       }
       return this.force(v, n.pos)
     } catch (e) {
-      if (e instanceof NixError) {
+      if (e instanceof NixError && !subjectFailed) {
         if (defPos) e.trace(`from the definition of '${found.map(attrKey).join('.')}'`, defPos)
         e.trace(`while evaluating the attribute '${pathStr()}'`, n.pos)
       }
+
       throw e
     }
   }
@@ -1845,13 +1883,9 @@ class Evaluator {
     return true
   }
   // ---------------------------------------------------------- operators
-  evalPlus(n, env) {
+  // the operands are evaluated in eval itself (one JavaScript frame per level of `1 + f (n - 1)`)
+  evalPlus(n, a, b) {
     const [pa, pb] = n.parts
-    const vals = []
-    for (const p of [pa, pb]) {
-      try { vals.push(this.force(this.eval(p.e, env))) } catch (e) { if (e instanceof NixError) e.trace("in an operand of '+'", p.pos); throw e }
-    }
-    const [a, b] = vals
     if (typeof a === 'bigint' || typeof a === 'number') {
       if (typeof b === 'bigint' && typeof a === 'bigint') {
         const r = a + b
@@ -1892,7 +1926,8 @@ class Evaluator {
       return b
     }
     if (op === '==' || op === '!=') {
-      const r = this.eq(this.eval(n.a, env), this.eval(n.b, env), n.pos)
+      const operand = (x, side) => { try { return this.eval(x, env) } catch (e) { if (e instanceof NixError) e.trace(`in the ${side} operand of '${op}'`, POS_KINDS.has(x.k) ? x.pos : null); throw e } }
+      const r = this.eq(operand(n.a, 'left'), operand(n.b, 'right'), n.pos)
       return op === '==' ? r : !r
     }
     if (op === '//') {
@@ -1946,58 +1981,59 @@ class Evaluator {
     return isStr(t) && strOf(t) === 'derivation'
   }
   // ---------------------------------------------------------- calls
-  evalCall(n, env) {
-    let f = this.eval(n.f, env)
-    for (const a of n.args) f = this.callFunction(f, this.thunk(a, env), n.pos)
-    return f
+
+  // binds a lambda's argument and counts the call toward max-call-depth; returns the body's environment
+  // every call, of a function or a builtin, counts toward max-call-depth while it runs
+  addDepth(pos) { if (++this.depth > this.maxDepth) { this.depth = 0; throw this.err('stack overflow; max-call-depth exceeded', pos, { kind: 'overflow' }) } }
+  enterLambda(f, arg, pos) {
+    this.addDepth(pos)
+    this.callPos = pos
+    if (this.depth > this.deepest) { this.deepest = this.depth; this.deepestPos = pos }
+    try { return this.bindArgs(f, arg, pos) } catch (e) { this.depth--; throw e }
+  }
+  bindArgs(f, arg, pos) {
+    const L = f.node
+    const vars = new Map()
+    const e2 = new Env(f.env, vars)
+    if (!L.formals) { vars.set(L.arg, arg); return e2 }
+    const a = this.force(arg, pos)
+    if (!(a instanceof NAttrs)) {
+      const x = this.err(`expected a set but found ${typeName(a)}: ${this.show(a)}`)
+      x.trace('while evaluating the value passed for the lambda argument', L.pos)
+      x.trace('from call site', pos)
+      throw x
+    }
+    if (L.arg) vars.set(L.arg, arg)
+    const fname = f.name ? `function '${f.name}'` : `function 'anonymous lambda'`
+    for (const fm of L.formals.list) {
+      if (a.has(fm.name)) vars.set(fm.name, a.get(fm.name))
+      // a default can name any argument of the same function, so it waits until all are bound
+      else if (fm.def) { const t = new Thunk(fm.def, e2); t.formalDefault = true; vars.set(fm.name, t) }
+      else { const x = this.err(`${fname} called without required argument '${fm.name}'`, L.pos); x.trace('from call site', pos); throw x }
+    }
+    if (!L.formals.ellipsis) {
+      const ok = new Set(L.formals.list.map((x) => x.name))
+      for (const k of a.names()) if (!ok.has(k)) {
+        const x = this.err(`${fname} called with unexpected argument '${k}'`, L.pos, { suggestions: bestMatches([...ok], k) })
+        x.trace('from call site', pos); throw x
+      }
+    }
+    return e2
   }
   callFunction(f, arg, pos) {
     f = this.force(f, pos)
     if (f instanceof NLambda) {
-      if (++this.depth > this.maxDepth) { this.depth = 0; throw this.err('stack overflow; max-call-depth exceeded', pos, { kind: 'overflow' }) }
-      this.callPos = pos
-      if (this.depth > this.deepest) { this.deepest = this.depth; this.deepestPos = pos }
-      try {
-        const L = f.node
-        const vars = new Map()
-        const e2 = new Env(f.env, vars)
-        if (!L.formals) { vars.set(L.arg, arg) }
-        else {
-          let a
-          try { a = this.force(arg, pos) } catch (e) { throw e }
-          if (!(a instanceof NAttrs)) {
-            const x = this.err(`expected a set but found ${typeName(a)}: ${this.show(a)}`)
-            x.trace('while evaluating the value passed for the lambda argument', L.pos)
-            x.trace('from call site', pos)
-            throw x
-          }
-          if (L.arg) vars.set(L.arg, arg)
-          const fname = f.name ? `function '${f.name}'` : `function 'anonymous lambda'`
-          for (const fm of L.formals.list) {
-            if (a.has(fm.name)) vars.set(fm.name, a.get(fm.name))
-            // a default can name any argument of the same function, so it waits until all are bound
-            else if (fm.def) { const t = new Thunk(fm.def, e2); t.formalDefault = true; vars.set(fm.name, t) }
-            else { const x = this.err(`${fname} called without required argument '${fm.name}'`, L.pos); x.trace('from call site', pos); throw x }
-          }
-          if (!L.formals.ellipsis) {
-            const ok = new Set(L.formals.list.map((x) => x.name))
-            for (const k of a.names()) if (!ok.has(k)) {
-              const x = this.err(`${fname} called with unexpected argument '${k}'`, L.pos, { suggestions: bestMatches([...ok], k) })
-              x.trace('from call site', pos); throw x
-            }
-          }
-        }
-        return this.eval(L.body, e2)
-      } finally { this.depth-- }
+      const e2 = this.enterLambda(f, arg, pos)
+      try { return this.eval(f.node.body, e2) } finally { this.depth-- }
     }
     if (f instanceof NPrimop) {
       const args = [...f.args, arg]
       if (args.length < f.arity) return new NPrimop(f.name, f.arity, f.fn, args)
+      this.addDepth(pos)
       try { return f.fn.call(this, args, pos) } catch (e) {
         if (e instanceof NixError && !e.noBuiltinTrace && !f.lambdaLike) e.trace(`while calling the '${f.name}' builtin`, pos)
-
         throw e
-      }
+      } finally { this.depth-- }
     }
     if (f instanceof NAttrs && f.has('__functor')) {
       const g = this.callFunction(f.get('__functor'), f, pos)
@@ -2354,10 +2390,19 @@ Evaluator.prototype.makeBase = function () {
   const def = (name, arity, fn) => { prim[name] = P(name, arity, fn) }
   const ctxUnion = (...cs) => { let r = null; for (const c of cs) if (c && c.size) { r = r || new Set(); for (const x of c) r.add(x) } return r }
   const num = (v, i, name) => this.need(v, (x) => typeof x === 'bigint' || typeof x === 'number', 'an integer but found', T(i, name))
+  // Nix's own wording for these: "the first argument of the multiplication", "the second operand of the division"
+  // (and, for a float, "the first of the multiplication")
+  const OPNAME = { add: ['argument', 'addition'], sub: ['argument', 'subtraction'], mul: ['argument', 'multiplication'], div: ['operand', 'division'] }
   const arith = (name, op, sym, word) => def(name, 2, function ([a, b], pos) {
     a = this.force(a); b = this.force(b)
-    const check = (v, i) => { if (typeof v !== 'bigint' && typeof v !== 'number') { const x = this.err(`expected an integer but found ${typeName(v)}: ${this.show(v)}`); x.trace(T(i, name), null); throw x } }
-    check(a, 0); check(b, 1)
+    const isNum = (v) => typeof v === 'bigint' || typeof v === 'number'
+    const check = (v, i, want) => { if (want === 'a float' ? !isNum(v) : typeof v !== 'bigint') { const x = this.err(`expected ${want} but found ${typeName(v)}: ${this.show(v)}`); x.trace(`while evaluating the ${ORD[i]} ${name === 'mul' && i === 0 && want === 'a float' ? '' : OPNAME[name][0] + ' '}of the ${OPNAME[name][1]}`, null); throw x } }
+    // division checks its second operand first, as a float
+    if (name === 'div') check(b, 1, 'a float')
+    const float = typeof a === 'number' || typeof b === 'number'
+    check(a, 0, float ? 'a float' : 'an integer')
+    check(b, 1, float ? 'a float' : 'an integer')
+
     if (typeof a === 'bigint' && typeof b === 'bigint') {
       if (name === 'div' && b === 0n) throw this.err('division by zero')
       const r = op(a, b)
@@ -2373,6 +2418,7 @@ Evaluator.prototype.makeBase = function () {
   arith('mul', (a, b) => a * b, '*', 'multiplying')
   arith('div', (a, b) => a / b, '/', 'dividing')
   def('lessThan', 2, function ([a, b]) { return this.lessThan(a, b) })
+  for (const k of ['add', 'sub', 'mul', 'div', 'lessThan']) prim[k].strictArgs = true
   def('abort', 1, function ([m]) { const s = this.coerceToString(m, { coerceMore: true }).s; throw this.err(`evaluation aborted with the following error message: '${s}'`) })
   def('throw', 1, function ([m]) { const s = this.coerceToString(m, { coerceMore: true }).s; throw this.err(s) })
   def('length', 1, function ([l]) { return BigInt(this.list(l, T(0, 'length')).length) })
@@ -2624,22 +2670,19 @@ Evaluator.prototype.makeBase = function () {
     return mkStr(p, new Set(['p:' + p]))
   })
   def('pathExists', 1, function ([p]) {
-    const x = this.force(p)
-    const path = x instanceof NPath ? x.p : this.coerceToString(x, { copyToStore: false }).s
+    const path = this.realisePathArg(this.force(p))
     this.checkAccess(path)
     return this.host.fs.exists(path)
   })
   def('readFile', 1, function ([p]) {
-    const x = this.force(p)
-    const path = x instanceof NPath ? x.p : this.coerceToString(x, { copyToStore: false }).s
+    const path = this.realisePathArg(this.force(p))
     this.checkAccess(path)
     const f = this.host.fs.read(path)
     if (f == null) throw this.err(`path '${path}' does not exist`)
     return f
   })
   def('readDir', 1, function ([p]) {
-    const x = this.force(p)
-    const path = x instanceof NPath ? x.p : this.coerceToString(x, { copyToStore: false }).s
+    const path = this.realisePathArg(this.force(p))
     this.checkAccess(path)
     const ls = this.host.fs.list(path)
     if (!ls) throw this.err(`path '${path}' does not exist`)
@@ -2685,7 +2728,7 @@ Evaluator.prototype.lessThan = function (a, b) {
     for (let i = 0; ; i++) {
       if (i === b.length) return false
       if (i === a.length) return true
-      if (!this.eq(a[i], b[i])) return this.lessThan(a[i], b[i])
+      if (!this.eq(a[i], b[i])) { try { return this.lessThan(a[i], b[i]) } catch (e) { if (e instanceof NixError) e.trace('while comparing two list elements', null); throw e } }
     }
   }
   const tn = (v) => typeName(v).replace(/^an? /, '')
@@ -2703,11 +2746,19 @@ Evaluator.prototype.checkAccess = function (path) {
 Evaluator.prototype.importFile = function (p, pos) {
   let x = this.force(p)
   let path
-  if (x instanceof NPath) path = x.p
-  else if (x instanceof NAttrs && x.has('outPath')) path = this.coerceToString(x.get('outPath'), { copyToStore: false }).s
-  else if (isStr(x)) path = strOf(x)
+  if (x instanceof NPath || isStr(x) || (x instanceof NAttrs && x.has('outPath'))) path = this.realisePathArg(x)
   else { const e = this.err(`cannot coerce ${typeName(x)} to a string: ${this.show(x)}`); e.trace('while evaluating the first argument passed to builtins.import', null); throw e }
   return this.evalFile(path, pos)
+}
+// A path argument of import, readFile, readDir or pathExists. When it's a string that refers to a derivation's
+// output (its context), Nix builds that output first, during evaluation: "import from derivation".
+Evaluator.prototype.realisePathArg = function (x) {
+  if (x instanceof NPath) return x.p
+  const r = this.coerceToString(x, { copyToStore: false })
+  if (r.ctx && r.ctx.size && this.host.realiseContext) {
+    try { this.host.realiseContext(r.ctx) } catch (e) { if (e instanceof NixError) e.trace(`while realising the context of path '${r.s}'`, null); throw e }
+  }
+  return r.s
 }
 Evaluator.prototype.evalFile = function (path, pos) {
   const fs = this.host.fs
@@ -3104,7 +3155,12 @@ function parseLine(toks) {
 class NixShellSyntax extends Error { constructor(tok) { super(tok); this.tok = tok } }
 
 // ---------------------------------------------------------------- the machine and its shell
+// programs a Linux machine has that the page doesn't simulate (coreutils, diffutils, findutils, procps …):
+// they get a note, not a made-up "command not found"
+const OTHER_TOOLS = ('arch b2sum base32 base64 basenc chcon chgrp chown chroot cksum comm csplit cut dd df dir dircolors du expand expr factor fmt fold groups hostid install join link logname md5sum mkfifo mknod mktemp nice nl nohup nproc numfmt od paste pathchk pinky pr ptx realpath rmdir runcon seq sha1sum sha224sum sha256sum sha384sum sha512sum shred shuf split stat stdbuf stty sum sync tac tee timeout truncate tr tsort tty unexpand uniq unlink users vdir who yes ' +
+  'diff cmp diff3 sdiff xargs ps top free pgrep pkill pidof uptime w watch killall gzip gunzip zcat xz bzip2 file more man hostname su mount umount lsblk dmesg ip ping ssh scp').split(' ')
 class Machine {
+
   constructor(kind) {
     this.kind = kind
     this.fs = new FS()
@@ -3119,8 +3175,10 @@ class Machine {
     this.clock = Date.UTC(2026, 11, 7, 10, 0, 0)
     this.deadline = Infinity
     // shell commands every machine has
-    for (const p of ['cat', 'ls', 'readlink', 'which', 'grep', 'mkdir', 'rm', 'touch', 'sleep', 'env', 'printenv', 'head', 'tail', 'wc', 'basename', 'dirname', 'sort', 'date', 'uname', 'whoami', 'id', 'cp', 'mv', 'ln', 'chmod', 'find', 'sed', 'awk', 'curl', 'wget', 'git', 'vim', 'nano', 'less', 'sh', 'bash', 'tar'])
+    for (const p of ['cat', 'ls', 'readlink', 'which', 'grep', 'mkdir', 'rm', 'touch', 'sleep', 'env', 'printenv', 'head', 'tail', 'wc', 'basename', 'dirname', 'sort', 'date', 'uname', 'whoami', 'id', 'cp', 'mv', 'ln', 'chmod', 'find', 'sed', 'awk', 'curl', 'wget', 'git', 'vim', 'nano', 'less', 'sh', 'bash', 'tar', ...OTHER_TOOLS])
       this.fs.write('/usr/bin/' + p, '', { prog: p })
+    // coreutils' own echo, pwd …: what runs when no shell is in between (nix shell -c echo hi)
+    for (const p of ['echo', 'printf', 'pwd', 'true', 'false', 'test', '[']) this.fs.write('/usr/bin/' + p, '', { prog: 'coreutils-builtin' })
   }
   tick(ms = 1000) { this.clock += ms }
   today() { const d = new Date(this.clock); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}` }
@@ -3226,6 +3284,27 @@ function runSimple(m, cmd, opts) {
     const target = expandWord(m, r.w, opts)
     if (target.length !== 1) { m.term.write(`${shPre(m)}${r.w.map((x) => x.s ?? '').join('')}: ambiguous redirect\n`, 'err'); return 1 }
     const p = m.fs.abs(target[0], m.cwd)
+    if (p === '/dev/null') {
+      if (r.op === '<') { stdin = ''; continue }
+      if (r.op === '2>' || r.op === '2>>') errTo = () => {}; else outTo = () => {}
+      continue
+    }
+    if (m.kind === 'sandbox') {
+      // busybox sh, in Nix's build sandbox: only /build, /tmp, new entries in /nix/store and the outputs are writable
+      const sbErr = (msg) => { m.term.write(`sh: ${msg}\n`, 'err'); return 1 }
+      if (r.op === '<') {
+        const t = m.fs.read(p)
+        if (t == null) { if (m.fs.exists(p)) throw new Note('In the build sandbox, reading a folder with < isn’t simulated.'); return sbErr(`can't open ${target[0]}: no such file`) }
+        stdin = t; continue
+      }
+      const parent = p.slice(0, p.lastIndexOf('/')) || '/'
+      if (!m.fs.isDir(parent)) return sbErr(`can't create ${target[0]}: nonexistent directory`)
+      if (m.fs.isDir(p)) return sbErr(`can't create ${target[0]}: Is a directory`)
+      const rp = m.fs.real(p) || p
+      const under = (d) => rp === d || rp.startsWith(d + '/')
+      const ok = under('/build') || under('/tmp') || (m.writable || []).some(under) || (rp.slice(0, rp.lastIndexOf('/')) === STORE && !m.fs.exists(rp))
+      if (!ok) return sbErr(`can't create ${target[0]}: Permission denied`)
+    }
     if (r.op === '<') {
       const t = m.fs.read(p)
       if (t == null) { m.term.write(`${shPre(m)}${target[0]}: No such file or directory\n`, 'err'); return 1 }
@@ -3236,7 +3315,8 @@ function runSimple(m, cmd, opts) {
     if (m.fs.isDir(p)) { m.term.write(`${shPre(m)}${target[0]}: Is a directory\n`, 'err'); return 1 }
     const rp = m.fs.real(p) || p
     const inStore = rp.startsWith('/nix/store/') || rp === '/nix/store'
-    if ((inStore && !(m.writable || []).some((w) => rp === w || rp.startsWith(w + '/'))) || rp.startsWith('/usr/') || rp.startsWith('/etc/')) { m.term.write(`${shPre(m)}${target[0]}: Permission denied\n`, 'err'); return 1 }
+    if (m.kind !== 'sandbox' && ((inStore && !(m.writable || []).some((w) => rp === w || rp.startsWith(w + '/'))) || rp.startsWith('/usr/') || rp.startsWith('/etc/'))) { m.term.write(`${shPre(m)}${target[0]}: Permission denied\n`, 'err'); return 1 }
+
     const append = r.op === '>>' || r.op === '2>>'
     if (!append || !m.fs.isFile(p)) m.fs.write(m.fs.real(p) || p, append ? (m.fs.read(p) ?? '') : '')
     const real = m.fs.real(p) || p
@@ -3263,10 +3343,13 @@ function expandHeredoc(m, text, opts) {
 
 // ---------------------------------------------------------------- running a command
 const BUILTINS = new Set(['cd', 'pwd', 'echo', 'printf', 'export', 'unset', 'true', 'false', ':', '.', 'source', 'command', 'type', 'exit', 'test', '[', 'set', 'alias', 'read', 'eval', 'exec', 'hash'])
+// bash builtins the page doesn't simulate: they exist, so they get a note rather than "command not found"
+const OTHER_BUILTINS = new Set(['history', 'kill', 'jobs', 'fg', 'bg', 'wait', 'umask', 'ulimit', 'trap', 'shift', 'getopts', 'let', 'local', 'declare', 'typeset', 'readonly', 'times', 'disown', 'enable', 'help', 'compgen', 'complete', 'dirs', 'pushd', 'popd', 'shopt', 'caller', 'bind', 'builtin', 'logout', 'mapfile', 'readarray', 'fc', 'suspend', 'break', 'continue', 'return', 'ulimit'])
 function runCommand(m, argv, io) {
   const [cmd, ...args] = argv
   if (m.funcs[cmd]) return m.funcs[cmd](args, io)
   if (BUILTINS.has(cmd)) return builtin(m, cmd, args, io)
+  if (OTHER_BUILTINS.has(cmd)) throw new Note(`The shell builtin ${cmd} isn’t simulated on this page.`)
   if (cmd === 'sudo' && m.kind !== 'sandbox') return runSudo(m, args, io)
   // bash remembers where it found each command, and keeps using that path until PATH changes
   m.hashed = m.hashed || new Map()
@@ -3425,8 +3508,9 @@ function shPrintf(fmt, args) {
 // ---------------------------------------------------------------- the commands every machine has
 const PROGRAMS = {}
 const notSim = (name, more = '') => () => { throw new Note(`${name} isn’t simulated on this page.${more}`) }
-for (const p of ['head', 'tail', 'wc', 'sort', 'date', 'uname', 'whoami', 'id', 'cp', 'mv', 'ln', 'chmod', 'find', 'tree', 'sed', 'awk', 'curl', 'wget', 'git', 'vim', 'nano', 'less', 'sh', 'bash', 'tar', 'basename', 'dirname'])
+for (const p of ['head', 'tail', 'wc', 'sort', 'date', 'uname', 'whoami', 'id', 'cp', 'mv', 'ln', 'chmod', 'find', 'tree', 'sed', 'awk', 'curl', 'wget', 'git', 'vim', 'nano', 'less', 'sh', 'bash', 'tar', 'basename', 'dirname', ...OTHER_TOOLS])
   PROGRAMS[p] = notSim(p)
+PROGRAMS['coreutils-builtin'] = (m, args, io, { name }) => builtin(m, name, args, io)
 PROGRAMS.sleep = (m, args, io) => {
   const n = parseFloat(args[0])
   if (!(n >= 0)) { io.eline(`sleep: invalid time interval '${args[0] ?? ''}'`); return 1 }
@@ -3546,6 +3630,7 @@ PROGRAMS.ls = (m, args, io) => {
     const e = m.fs.get(ap)
     if (!e) { io.eline(`ls: cannot access '${n}': No such file or directory`); st = 2; continue }
     if (e.t !== 'd') { filesHere.push(n); continue }
+    if (e.partial) throw new Note(`${e.partial} isn’t simulated on this page.`)
     let kids = m.fs.children(m.fs.real(ap))
     if (!all) kids = kids.filter((k) => !k.startsWith('.'))
     else if (args.some((a) => a.includes('a') && !a.includes('A'))) kids = ['.', '..', ...kids]
@@ -3715,18 +3800,36 @@ const deb = (m) => {
   return true
 }
 const ONLY_HERE = (tool, col) => () => { throw new Note(`This column is the ${col} playground. ${tool} commands go in the other column.`) }
-PROGRAMS.brew = () => { throw new Note('Homebrew isn’t simulated: this column is a Debian machine with apt. On a Mac, brew install, brew uninstall and brew upgrade work much like apt here: one shared set of programs, one version of each.') }
+PROGRAMS.brew = () => { throw new Note('Homebrew isn’t simulated: this column is a Debian machine with apt. On a Mac, brew installs without sudo into its own folder, and links one version of each program into its shared bin folder.') }
 
 // ---------------------------------------------------------------- apt
-function aptLock(io) {
-  io.eline('Error: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)')
-  io.eline('Error: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?')
+function aptLock(io, ag) {
+  const E = ag ? 'E:' : 'Error:'
+  io.eline(`${E} Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)`)
+  io.eline(`${E} Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?`)
   return 100
+}
+// apt-get's package lists: space-separated, wrapped to fit 76 columns after a 2-space indent
+function aptGetList(io, title, items) {
+  io.line(title)
+  const s = items.join(' ')
+  let start = 0
+  while (start < s.length) {
+    let end = start + 76 >= s.length ? s.length : s.lastIndexOf(' ', start + 76)
+    if (end < start) end = start + 76
+    io.line('  ' + s.slice(start, end))
+    start = end + 1
+  }
 }
 PROGRAMS.apt = PROGRAMS['apt-get'] = (m, args, io, { name }) => {
   if (m.kind !== 'deb') return ONLY_HERE('apt', 'Nix')()
   const flags = new Set(), pk = []
   let sub = null
+  // apt-get keeps the older layout: "Reading package lists...", "The following NEW packages …", "E:" errors
+  const ag = name === 'apt-get'
+  const lockErr = () => aptLock(io, ag)
+  const reading = () => { if (ag) { io.line('Reading package lists... Done'); io.line('Building dependency tree... Done'); io.line('Reading state information... Done') } }
+  const agCounts = (inst, rem) => io.line(`0 upgraded, ${inst} newly installed, ${rem} to remove and 0 not upgraded.`)
   for (const a of args) {
     if (a === '-y' || a === '--yes' || a === '--assume-yes' || a === '-qq' || a === '-q') { flags.add(a === '--yes' || a === '--assume-yes' ? '-y' : a); continue }
     if (a.startsWith('-')) throw new Note(`${name} ${a} isn’t simulated. This page simulates ${name} install, remove, autoremove and update, with -y.`)
@@ -3735,30 +3838,35 @@ PROGRAMS.apt = PROGRAMS['apt-get'] = (m, args, io, { name }) => {
   if (!sub) throw new Note(`${name} with no command prints its help, which isn’t simulated.`)
   const yes = flags.has('-y')
   const hist = () => {}
-  const summary = (inst, rem) => { io.line('Summary:'); io.line(`  Upgrading: 0, Installing: ${inst}, Removing: ${rem}, Not Upgrading: 0`) }
-  const dbCount = () => DPKG_BASE + [...m.dpkg.keys()].reduce((a, p) => a + DEB_FILES[p], 0)
+  const summary = (inst, rem) => { if (ag) { agCounts(inst, rem); return } io.line('Summary:'); io.line(`  Upgrading: 0, Installing: ${inst}, Removing: ${rem}, Not Upgrading: 0`) }
+  // removing (not purging) a package leaves its config files in dpkg's database: perl-modules keeps /etc/perl/Net/libnet.cfg
+  m.debRc = m.debRc || new Set()
+  const dbCount = () => DPKG_BASE + [...m.dpkg.keys()].reduce((a, p) => a + DEB_FILES[p], 0) + (m.debRc.has('perl-modules-5.40') ? 3 : 0)
   switch (sub) {
     case 'update': {
-      if (!m.root) return aptLock(io)
+      if (!m.root) return lockErr()
       io.line('Hit:1 http://deb.debian.org/debian trixie InRelease')
       io.line('Hit:2 http://deb.debian.org/debian trixie-updates InRelease')
       io.line('Hit:3 http://deb.debian.org/debian-security trixie-security InRelease')
-      io.line('All packages are up to date.')
+      io.line(ag ? 'Reading package lists... Done' : 'All packages are up to date.')
       return 0
     }
     case 'install': {
-      if (!pk.length) { if (!m.root) return aptLock(io); summary(0, 0); return 0 }
+      if (!pk.length) { if (!m.root) return lockErr(); reading(); summary(0, 0); return 0 }
       for (const p of pk) {
         if (DEB[p] && !DEB[p].lib) continue
         if (DEB_KNOWN_MISSING.test(p)) {
-          if (!m.root) return aptLock(io)
-          io.eline(`Error: Unable to locate package ${p}`)
+          if (!m.root) return lockErr()
+          if (ag && /[.*?+]/.test(p)) throw new Note('apt-get install with a pattern isn’t simulated.')
+          reading()
+          io.eline(`${ag ? 'E:' : 'Error:'} Unable to locate package ${p}`)
           if (/[.*?+]/.test(p)) io.eline(`Error: Couldn't find any package by glob '${p}'`)
           return 100
         }
         throw new Note(`This page’s Debian has only jq, ripgrep, hello, tree and cowsay (and what they need). Whether Debian has a package called “${p}” isn’t simulated.`)
       }
-      if (!m.root) return aptLock(io)
+      if (!m.root) return lockErr()
+      reading()
       // what's new: the requested programs and everything they need that isn't installed yet
       const want = [], seen = new Set()
       const add = (p) => { if (seen.has(p)) return; seen.add(p); for (const d of DEB[p].deps) add(d); if (!m.dpkg.has(p)) want.push(p) }
@@ -3770,19 +3878,25 @@ PROGRAMS.apt = PROGRAMS['apt-get'] = (m, args, io, { name }) => {
       }
       if (!want.length) { summary(0, 0); return 0 }
       const top = pk.filter((p) => want.includes(p)), deps = want.filter((p) => !pk.includes(p))
-      if (deps.length && !yes) throw new Note(`apt now asks “Continue? [Y/n]” and waits for an answer, which the playground can’t give. Add -y.`)
-      io.line('Installing:'); aptColumns([...top].sort(cmpStr)).forEach((l) => io.line(l)); io.line('')
-      if (deps.length) { io.line('Installing dependencies:'); aptColumns([...deps].sort(cmpStr)).forEach((l) => io.line(l)); io.line('') }
-      if (want.includes('cowsay')) {
-        io.line('Suggested packages:')
-        aptColumns(['filters', 'cowsay-off', 'gdbm-l10n', 'sensible-utils', 'perl-doc', 'libterm-readline-gnu-perl', '| libterm-readline-perl-perl', 'make', 'libtap-harness-archive-perl'].filter((x) => want.includes('perl') || ['filters', 'cowsay-off'].includes(x))).forEach((l) => io.line(l))
+      if (deps.length && !yes) throw new Note(`${name} now asks “${ag ? 'Do you want to continue?' : 'Continue?'} [Y/n]” and waits for an answer, which the playground can’t give. Add -y.`)
+      const suggested = ['filters', 'cowsay-off', 'gdbm-l10n', 'sensible-utils', 'perl-doc', 'libterm-readline-gnu-perl', '| libterm-readline-perl-perl', 'make', 'libtap-harness-archive-perl'].filter((x) => want.includes('perl') || ['filters', 'cowsay-off'].includes(x))
+      const dl = want.reduce((a, p) => a + DEB[p].size, 0), inst = want.reduce((a, p) => a + DEB[p].inst * 1024, 0)
+      if (ag) {
+        if (deps.length) aptGetList(io, 'The following additional packages will be installed:', [...deps].sort(cmpStr))
+        if (want.includes('cowsay')) aptGetList(io, 'Suggested packages:', suggested)
+        aptGetList(io, 'The following NEW packages will be installed:', [...want].sort(cmpStr))
+        agCounts(want.length, 0)
+        io.line(`Need to get ${aptSize(dl)} of archives.`)
+        io.line(`After this operation, ${aptSize(inst)} of additional disk space will be used.`)
+      } else {
+        io.line('Installing:'); aptColumns([...top].sort(cmpStr)).forEach((l) => io.line(l)); io.line('')
+        if (deps.length) { io.line('Installing dependencies:'); aptColumns([...deps].sort(cmpStr)).forEach((l) => io.line(l)); io.line('') }
+        if (want.includes('cowsay')) { io.line('Suggested packages:'); aptColumns(suggested).forEach((l) => io.line(l)); io.line('') }
+        summary(want.length, 0)
+        io.line(`  Download size: ${aptSize(dl)}`)
+        io.line(`  Space needed: ${aptSize(inst)} / 28.2 GB available`)
         io.line('')
       }
-      const dl = want.reduce((a, p) => a + DEB[p].size, 0), inst = want.reduce((a, p) => a + DEB[p].inst * 1024, 0)
-      summary(want.length, 0)
-      io.line(`  Download size: ${aptSize(dl)}`)
-      io.line(`  Space needed: ${aptSize(inst)} / 28.2 GB available`)
-      io.line('')
       const perlish = want.some((p) => ['cowsay', 'perl', 'perl-modules-5.40'].includes(p))
       // apt fetches and unpacks the requested packages in name order, each after what it depends on
       const unpack = []
@@ -3799,7 +3913,7 @@ PROGRAMS.apt = PROGRAMS['apt-get'] = (m, args, io, { name }) => {
         io.line(`Preparing to unpack .../${prefix ? i + '-' : ''}${p}_${DEB[p].v.replace(/^\d+:/, '')}_${DEB[p].arch}.deb ...`)
         io.line(`Unpacking ${debName(p)} (${DEB[p].v}) ...`)
       })
-      for (const p of setupOrder) { io.line(`Setting up ${debName(p)} (${DEB[p].v}) ...`); m.dpkg.set(p, { auto: !pk.includes(p) }); installDebFiles(m, p) }
+      for (const p of setupOrder) { io.line(`Setting up ${debName(p)} (${DEB[p].v}) ...`); m.dpkg.set(p, { auto: !pk.includes(p) }); m.debRc.delete(p); installDebFiles(m, p) }
       if (want.some((p) => DEB_TRIGGER.has(p))) io.line('Processing triggers for libc-bin (2.41-12+deb13u5) ...')
       hist()
       return 0
@@ -3807,9 +3921,10 @@ PROGRAMS.apt = PROGRAMS['apt-get'] = (m, args, io, { name }) => {
     case 'remove': case 'purge': case 'autoremove': {
       if (sub === 'purge') throw new Note('apt purge isn’t simulated. Try apt remove.')
       for (const p of pk) if (!DEB[p] && !DEB_KNOWN_MISSING.test(p)) throw new Note(`This page’s Debian has only jq, ripgrep, hello, tree and cowsay (and what they need). Whether Debian has a package called “${p}” isn’t simulated.`)
-      if (!m.root) return aptLock(io)
-      if (sub === 'autoremove' && pk.length) throw new Note('apt autoremove with package names isn’t simulated.')
-      for (const p of pk) if (!DEB[p]) { io.eline(`Error: Unable to locate package ${p}`); return 100 }
+      if (!m.root) return lockErr()
+      if (sub === 'autoremove' && pk.length) throw new Note(`${name} autoremove with package names isn’t simulated.`)
+      reading()
+      for (const p of pk) if (!DEB[p]) { io.eline(`${ag ? 'E:' : 'Error:'} Unable to locate package ${p}`); return 100 }
       const gone = sub === 'autoremove' ? [] : pk.filter((p) => m.dpkg.has(p))
       for (const p of pk) if (!m.dpkg.has(p)) io.line(`Package '${p}' is not installed, so not removed`)
       // packages installed only to support something that's no longer there
@@ -3819,19 +3934,27 @@ PROGRAMS.apt = PROGRAMS['apt-get'] = (m, args, io, { name }) => {
       const orphans = [...m.dpkg.keys()].filter((p) => !needed.has(p) && !gone.includes(p)).sort(cmpStr)
       const removing = sub === 'autoremove' ? orphans : gone
       if (sub !== 'autoremove' && orphans.length) {
-        io.line('The following packages were automatically installed and are no longer required:')
-        aptColumns(orphans).forEach((l) => io.line(l))
+        if (ag) aptGetList(io, 'The following packages were automatically installed and are no longer required:', orphans)
+        else { io.line('The following packages were automatically installed and are no longer required:'); aptColumns(orphans).forEach((l) => io.line(l)) }
         io.line(`Use 'sudo apt autoremove' to remove them.`)
-        io.line('')
+        if (!ag) io.line('')
       }
       if (!removing.length) { summary(0, 0); return 0 }
-      if (!yes) throw new Note('apt now asks “Continue? [Y/n]” and waits for an answer, which the playground can’t give. Add -y.')
-      io.line('REMOVING:'); aptColumns([...removing].sort(cmpStr)).forEach((l) => io.line(l)); io.line('')
-      summary(0, removing.length)
-      io.line(`  Freed space: ${aptSize(removing.reduce((a, p) => a + DEB[p].inst * 1024, 0))}`)
-      io.line('')
+      if (!yes) throw new Note(`${name} now asks “${ag ? 'Do you want to continue?' : 'Continue?'} [Y/n]” and waits for an answer, which the playground can’t give. Add -y.`)
+      const freed = aptSize(removing.reduce((a, p) => a + DEB[p].inst * 1024, 0))
+      if (ag) {
+        aptGetList(io, 'The following packages will be REMOVED:', [...removing].sort(cmpStr))
+        agCounts(0, removing.length)
+        io.line(`After this operation, ${freed} disk space will be freed.`)
+      } else {
+        io.line('REMOVING:'); aptColumns([...removing].sort(cmpStr)).forEach((l) => io.line(l)); io.line('')
+        summary(0, removing.length)
+        io.line(`  Freed space: ${freed}`)
+        io.line('')
+      }
+
       io.line(`(Reading database ... ${dbCount()} files and directories currently installed.)`)
-      for (const p of APT_REMOVE.filter((x) => removing.includes(x))) { io.line(`Removing ${debName(p)} (${DEB[p].v}) ...`); m.dpkg.delete(p); removeDebFiles(m, p) }
+      for (const p of APT_REMOVE.filter((x) => removing.includes(x))) { io.line(`Removing ${debName(p)} (${DEB[p].v}) ...`); m.dpkg.delete(p); m.debRc.add(p); removeDebFiles(m, p) }
       if (removing.some((p) => DEB_TRIGGER.has(p))) io.line('Processing triggers for libc-bin (2.41-12+deb13u5) ...')
       hist()
       return 0
@@ -3949,7 +4072,8 @@ PROGRAMS.python = (m, args, io, { entry, name }) => {
 function makeVenv(m, dir, ver) {
   const short = ver.split('.').slice(0, 2).join('.')
   m.venvs = m.venvs || new Map()
-  m.venvs.set(dir, new Map([['pip', PIP_VERSION]]))
+  // like python3 -m venv, making a venv where one already is keeps the packages installed in it
+  if (!m.venvs.has(dir)) m.venvs.set(dir, new Map([['pip', PIP_VERSION]]))
   m.fs.mkdirp(dir + '/include'); m.fs.mkdirp(`${dir}/lib/python${short}/site-packages`); m.fs.link(dir + '/lib64', 'lib')
   m.fs.write(dir + '/pyvenv.cfg', `home = /usr/bin\ninclude-system-site-packages = false\nversion = ${ver}\nexecutable = /usr/bin/python${short}\ncommand = /usr/bin/python3 -m venv ${dir}\n`)
   for (const n of ['python', 'python3', 'python' + short]) m.fs.write(`${dir}/bin/${n}`, '', { prog: 'python', ver, venv: dir })
@@ -4254,7 +4378,10 @@ function dockerBuild(m, args, io) {
         if (!rest.includes('=')) { const sp = rest.indexOf(' '); img.env[rest.slice(0, sp)] = sub(rest.slice(sp + 1).trim(), vars); break }
         const re = /([A-Za-z_]\w*)=("(?:[^"\\]|\\.)*"|'[^']*'|\S*)/g
         let mm
-        while ((mm = re.exec(rest))) img.env[mm[1]] = unq(mm[2].startsWith("'") ? mm[2] : sub(mm[2], { ...stageArgs, ...img.env }))
+        // every $NAME in one ENV line takes its value from before that line
+        const scope = { ...stageArgs, ...img.env }
+        while ((mm = re.exec(rest))) img.env[mm[1]] = unq(mm[2].startsWith("'") ? mm[2] : sub(mm[2], scope))
+
         break
       }
       case 'RUN': {
@@ -4453,7 +4580,40 @@ PROGRAMS.tree = (m, args, io, { entry }) => {
   if (args[0] === '--version' || args[0] === '-V') { io.line(`tree v${entry.ver} (c) 1996 - ${entry.year} by Steve Baker, Thomas Moore, Francesc Rocher, Florian Sesser, Kyosuke Tokoro`); return 0 }
   throw new Note('tree’s listing isn’t simulated. Try tree --version, or ls.')
 }
+// stdenv's compiler and make, which every mkShell has (paths from the real dev shells)
+const gccProgs = (v) => ({ gcc: { prog: 'gcc', ver: v }, cc: { prog: 'gcc', ver: v }, 'g++': { prog: 'gcc', ver: v }, 'c++': { prog: 'gcc', ver: v } })
+const STDENV = {
+  new: { '/nix/store/1pin5ppvqb4k98yms7xw7xpwb88gilwh-gcc-wrapper-15.3.0': gccProgs('15.3.0'), '/nix/store/07cyn5i8qazrk1cf27qvqnxq2lkp7ycb-gnumake-4.4.1': { make: { prog: 'make', ver: '4.4.1' } } },
+  old: { '/nix/store/c7c0yarb87cv4jxlyr02dxryrlmyi232-gcc-wrapper-15.2.0': gccProgs('15.2.0'), '/nix/store/9wyldz5qids294k9h5qcg1f72i52jidi-gnumake-4.4.1': { make: { prog: 'make', ver: '4.4.1' } } },
+}
+PROGRAMS.gcc = (m, args, io, { name, entry }) => {
+  const cxx = name === 'g++' || name === 'c++'
+  if (args[0] === '--version') {
+    io.line(`${cxx ? 'g++' : 'gcc'} (GCC) ${entry.ver}`)
+    io.line('Copyright (C) 2025 Free Software Foundation, Inc.')
+    io.line('This is free software; see the source for copying conditions.  There is NO')
+    io.line('warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.')
+    io.line('')
+    return 0
+  }
+  if (!args.length) { io.eline(`${cxx ? 'g++' : 'gcc'}: fatal error: no input files`); io.eline('compilation terminated.'); return 1 }
+  throw new Note('Compiling with gcc isn’t simulated. Try gcc --version.')
+}
+PROGRAMS.make = (m, args, io, { entry }) => {
+  if (args[0] === '--version') {
+    io.line(`GNU Make ${entry.ver}`)
+    io.line('Built for x86_64-pc-linux-gnu')
+    io.line('Copyright (C) 1988-2023 Free Software Foundation, Inc.')
+    io.line('License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>')
+    io.line('This is free software: you are free to change and redistribute it.')
+    io.line('There is NO WARRANTY, to the extent permitted by law.')
+    return 0
+  }
+  if (!args.length && !['GNUmakefile', 'makefile', 'Makefile'].some((f) => m.fs.exists(m.cwd + '/' + f))) { io.eline('make: *** No targets specified and no makefile found.  Stop.'); return 2 }
+  throw new Note('Running make isn’t simulated. Try make --version.')
+}
 PROGRAMS.node = (m, args, io, { entry }) => {
+
   if (args[0] === '--version' || args[0] === '-v') { io.line('v' + entry.ver); return 0 }
   throw new Note('Running JavaScript with node isn’t simulated here. Try node --version.')
 }
@@ -4512,6 +4672,15 @@ function pkgBins(p) {
   }
   return p.bins || {}
 }
+// the folders at the top of each package output, from the real store paths (the same in both nixpkgs branches)
+const PKG_TOPS = {
+  jq: { bin: ['bin'], man: ['share'], doc: ['share'], out: ['lib'] }, ripgrep: { out: ['bin', 'share'] }, cowsay: { out: ['bin', 'etc', 'share'], man: ['share'] },
+  hello: { out: ['bin', 'share'] }, tree: { out: ['bin'], man: ['share'] }, python3: { out: ['bin', 'include', 'lib', 'nix-support', 'share'] },
+  nodejs: { out: ['bin', 'include', 'lib', 'share'] },
+}
+const pkgTops = (p, o) => (p.pyEnv || p.pyPkg || p.shell ? null : PKG_TOPS[p.pname]?.[o] ?? null)
+// a folder whose contents the page doesn't have: listing it gives a note
+function partialDir(m, path, what) { m.fs.mkdirp(path); m.fs.m.get(path).partial = what }
 // makes the package's outputs exist in the store
 function realise(m, p) {
   const bins = pkgBins(p)
@@ -4519,6 +4688,9 @@ function realise(m, p) {
     if (m.store.has(path)) continue
     m.store.set(path, { kind: 'pkg', pkg: p, out: o })
     m.fs.mkdirp(path)
+    const tops = pkgTops(p, o)
+    if (!tops) m.fs.m.get(path).partial = `What’s in ${path}`
+    else for (const t of tops) if (t !== 'bin') partialDir(m, `${path}/${t}`, `What’s in ${path}/${t}`)
     for (const [bin, prog] of Object.entries(bins[o] || {})) {
       if (!prog) { m.fs.write(`${path}/bin/${bin}`, '', { prog: 'node-tool' }); continue }
       m.fs.write(`${path}/bin/${bin}`, '', { prog, ver: p.version, year: p.year, nix: true, pyPkgs: p.pyPkgs })
@@ -4548,7 +4720,7 @@ function pkgValue(ev, p, extra) {
   const meta = new Map([['mainProgram', S(p.main ?? null)], ['outputsToInstall', S(p.install)]])
   if (p.main == null) meta.delete('mainProgram')
   m.set('meta', S(new NAttrs(meta, { onMissing: (n) => { throw new Note(`meta.${n} of ${p.attr} isn’t recorded on this page.`) } })))
-  for (const o of outNames) m.set(o, { v: new Thunk({ k: '__native', fn: () => { const x = pkgValue(ev, p, extra); x.m.set('outPath', S(ctxOut(o))); x.m.set('outputName', S(o)); return x } }, null), pos: null })
+  for (const o of outNames) m.set(o, { v: new Thunk({ k: '__native', fn: () => { const x = pkgValue(ev, p, extra); x.m.set('outPath', S(ctxOut(o))); x.m.set('outputName', S(o)); x.m.set('outputSpecified', S(true)); x.outputSpecified = true; return x } }, null), pos: null })
   if (p.python) {
     m.set('withPackages', S(new NPrimop('withPackages', 1, function ([f]) { return pythonEnv(this, p, f) })))
     m.set('pkgs', S(pythonPackageSet(ev, p)))
@@ -4566,7 +4738,7 @@ function pythonPackageSet(ev, py) {
     const pp = { attr: k, name, version: ver, pname: k, pyName: k, drv: illustrativePath(`${py.rev} py ${k} drv`, name + '.drv'), outs: { out: illustrativePath(`${py.rev} py ${k}`, name) }, install: ['out'] }
     m.set(k, { v: (() => { const x = pkgValue(ev, pp); x.pyPkg = pp; return x })(), pos: null })
   }
-  return new NAttrs(m, { onMissing: (n) => { throw new Note(`This page’s Python package set has only ${R ? Object.keys(R.py).join(', ') : 'nothing'}. Whether nixpkgs has ${n} isn’t simulated.`) } })
+  return new NAttrs(m, { onMissing: (n) => { throw new Note(`${R ? `This page’s Python package set has only ${Object.keys(R.py).join(', ')}. Whether nixpkgs has ${n} isn’t simulated.` : 'Python packages from nixpkgs-unstable aren’t on this page; the flake lessons’ nixos-26.05 has some.'}`) } })
 }
 function pythonEnv(ev, py, f) {
   const ps = pythonPackageSet(ev, py)
@@ -4575,8 +4747,11 @@ function pythonEnv(ev, py, f) {
   const R = NIXOS_2605[py.rev]
   const names = chosen.map((c) => c.attr).sort()
   const name = `${py.name}-env`
-  const known = R && R.envs[`python3:${names.join(',')}`]
-  const out = known || illustrativePath(`${py.rev} env ${names.join(',')}`, name)
+  // python313 is python3 on nixos-26.05
+  const which = py.attr === 'python313' ? 'python3' : py.attr
+  const known = R && R.envs[`${which}:${names.join(',')}`]
+  const out = known || illustrativePath(`${py.rev} env ${py.name} ${names.join(',')}`, name)
+
   const pyPkgs = new Map(chosen.map((c) => [c.attr, c.version]))
   if (names.includes('requests')) for (const dep of ['idna', 'urllib3', 'certifi', 'charset-normalizer']) if (!pyPkgs.has(dep)) pyPkgs.set(dep, null)
   const p = { attr: 'python3.withPackages', name, version: py.version, pname: 'python3', drv: illustrativePath(`${py.rev} env drv ${names.join(',')}`, name + '.drv'), outs: { out }, install: ['out'], main: 'python', pyEnv: true, pyPkgs }
@@ -4603,7 +4778,7 @@ function mkShellValue(ev, rev) {
     }
     const hook = a.has('shellHook') ? this.plainStr(a.get('shellHook'), 'while evaluating shellHook') : ''
     const name = a.has('name') ? this.plainStr(a.get('name')) : 'nix-shell'
-    const p = { attr: 'mkShell', name, version: '', pname: name, drv: illustrativePath(`${rev} mkShell ${pk.map((x) => x.outs[Object.keys(x.outs)[0]]).join(' ')} ${hook} ${JSON.stringify(env)}`, name + '.drv'), outs: { out: illustrativePath(`${rev} mkShell out ${pk.map((x) => x.name).join(' ')} ${hook}`, name) }, install: ['out'], shell: { pkgs: pk, hook, env } }
+    const p = { attr: 'mkShell', name, version: '', pname: name, drv: illustrativePath(`${rev} mkShell ${pk.map((x) => x.outs[Object.keys(x.outs)[0]]).join(' ')} ${hook} ${JSON.stringify(env)}`, name + '.drv'), outs: { out: illustrativePath(`${rev} mkShell out ${pk.map((x) => x.name).join(' ')} ${hook}`, name) }, install: ['out'], shell: { pkgs: pk, hook, env, rev } }
     const v = pkgValue(this, p)
     v.m.delete('version'); v.m.delete('pname')
     return v
@@ -4614,11 +4789,9 @@ function pkgsValue(ev, kind, rev) {
   const names = kind === 'unstable' ? Object.keys(NIXPKGS_UNSTABLE.pkgs) : ['python3', 'python312', 'python313', 'python314', 'jq', 'ripgrep', 'cowsay', 'hello', 'nodejs']
   const m = new Map()
   for (const n of names) m.set(n, { v: new Thunk({ k: '__native', fn: () => pkgValue(ev, kind === 'unstable' ? unstablePkg(n) : stablePkg(rev, n)) }, null), pos: null })
-  if (kind !== 'unstable') {
-    m.set('mkShell', { v: mkShellValue(ev, rev), pos: null })
-    m.set('python3Packages', { v: new Thunk({ k: '__native', fn: () => pythonPackageSet(ev, stablePkg(rev, 'python3')) }, null), pos: null })
-  }
-  const v = new NAttrs(m, { onMissing: (n) => { throw new Note(`This page’s copy of nixpkgs has only ${names.join(', ')}${kind !== 'unstable' ? ', mkShell and python3Packages' : ''}. The real one has over 120,000 packages; whether “${n}” is one of them isn’t simulated.`) } })
+  m.set('mkShell', { v: mkShellValue(ev, kind === 'unstable' ? 'unstable' : rev), pos: null })
+  if (kind !== 'unstable') m.set('python3Packages', { v: new Thunk({ k: '__native', fn: () => pythonPackageSet(ev, stablePkg(rev, 'python3')) }, null), pos: null })
+  const v = new NAttrs(m, { onMissing: (n) => { throw new Note(`This page’s copy of nixpkgs has only ${names.join(', ')}, mkShell${kind !== 'unstable' ? ' and python3Packages' : ''}. The real one has over 120,000 packages; whether “${n}” is one of them isn’t simulated.`) } })
   v.isPkgs = true
   return v
 }
@@ -4654,7 +4827,27 @@ function nixHost(m, opts = {}) {
       return sp
     },
     addStore(p, info) { if (!m.store.has(p)) { m.store.set(p, { kind: 'text' }); m.fs.write(p, info.text) } },
-    onTrace: (s) => m.term.write(`trace: ${s}\n`, 'err'),
+    // import from derivation: build the outputs a path's string context names, as Nix does during evaluation
+    realiseContext(ctx) {
+      for (const c of ctx) {
+        if (!c.startsWith('o:')) continue
+        const [drvPath, out] = c.slice(2).split('!')
+        const st = m.storeDrvs.get(drvPath)
+        if (!st || st.illustrative) throw new Note('Reading a nixpkgs package’s files during evaluation (import from derivation) isn’t simulated: the page doesn’t have those files.')
+        const outPath = st.drv.outputs[out]
+        if (m.store.has(outPath)) continue
+        if (m.noIFD) throw new NixError(`cannot build '${drvPath}^${out}' during evaluation because the option 'allow-import-from-derivation' is disabled`)
+        const lines = []
+        const quiet = { eline: (s) => lines.push(s), line: (s) => lines.push(s), info() {}, warn() {}, term: m.term }
+        if (!buildDrv(m, quiet, drvPath, {})) {
+          // the build error, as the innermost message of the evaluation error
+          throw new NixError(lines.map((l, i) => (i ? l.replace(/^ {7}/, '') : l.replace(/^error: /, ''))).join('\n'))
+        }
+      }
+    },
+
+    // trace output goes to stderr but isn't an error: shown like other messages
+    onTrace: (s) => m.term.write(`trace: ${s}\n`, 'out'),
     onWarn: (s) => m.term.write(`${s}\n`, 'warn'),
   }
   return host
@@ -4678,7 +4871,9 @@ function evalSource(ev, origin, text, dir) {
 }
 // a JavaScript stack overflow inside the evaluator, said honestly
 function depthNote(ev) {
-  return new Note(`This evaluation nested function calls deeper (${ev.deepest.toLocaleString('en')} calls) than this page can follow. Real Nix allows up to 10,000 and then stops with “error: stack overflow; max-call-depth exceeded”; whether your code gets there isn’t simulated.`)
+  // the deepest chain of function calls is a hint only when calls are what nests (not a deeply nested value)
+  const calls = ev.deepest >= 100 ? ` (${ev.deepest.toLocaleString('en')} nested function calls when it stopped)` : ''
+  return new Note(`This evaluation nests deeper than this page can follow${calls}. Real Nix allows up to 10,000 nested function calls, then stops with “error: stack overflow; max-call-depth exceeded”; what it does with this code isn’t simulated.`)
 }
 
 // ---------------------------------------------------------------- flakes
@@ -4688,20 +4883,41 @@ const NIXPKGS_URLS = {
   [`github:nixos/nixpkgs/${NIXOS_2605.new.rev}`]: 'new', [`github:nixos/nixpkgs/${NIXOS_2605.old.rev}`]: 'old',
 }
 const fmtDay = (t) => { const d = new Date(t * 1000); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}` }
-const lockedRef = (R) => `'github:NixOS/nixpkgs/${R.rev}?narHash=${encodeURIComponent(R.narHash).replace(/%2F/g, '/')}' (${fmtDay(R.lastModified)})`
+// `.` is the folder with flake.nix: this one, or the nearest one above it (stopping at a git repository's top)
 function findFlake(m, io) {
-  const p = m.cwd + '/flake.nix'
-  if (!m.fs.isFile(p)) {
-    io.eline(`path "${m.cwd}" does not contain a 'flake.nix', searching up`)
-    io.eline('error: could not find a flake.nix file')
-    throw new Exit(1)
+  if (m.fs.isFile(m.cwd + '/flake.nix')) return gitCheck(m, m.cwd)
+  io.info(`path "${m.cwd}" does not contain a 'flake.nix', searching up`)
+  for (let d = m.cwd; d !== '/'; d = d.slice(0, d.lastIndexOf('/')) || '/') {
+    if (m.fs.isFile(d + '/flake.nix')) return gitCheck(m, d)
+    if (m.fs.exists(d + '/.git')) { io.eline(`error: path "${d}" is not part of a flake (neither it nor its parent directories contain a 'flake.nix' file)`); throw new Exit(1) }
   }
-  return p
+  io.eline('error: could not find a flake.nix file')
+  throw new Exit(1)
 }
+function gitCheck(m, dir) {
+  for (let d = dir; d !== '/'; d = d.slice(0, d.lastIndexOf('/')) || '/')
+    if (m.fs.exists(d + '/.git')) throw new Note('This flake is in a git repository. Nix then copies only the files git tracks, which isn’t simulated.')
+  return dir
+}
+// An input flake.nix names only as an argument of outputs (or with url = "nixpkgs") comes from the flake
+// registry. For nixpkgs that's nixpkgs-unstable, the same revision nixpkgs#… uses on this page.
+const REGISTRY_NIXPKGS = { rev: '9166c1c574e359658c018c4a8a852ded7e553a18', narHash: 'sha256-wy405DRaPEGhNwaBtRLZQCSsyqvfelMXIAlUyd0pJ8w=', lastModified: 1796307004, url: 'https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1135301.9166c1c574e3/nixexprs.tar.zst' }
+// the names in Nix's global flake registry
+const REGISTRY_NAMES = new Set('agda agenix arion blender-bin bundlers cachix composable disko dreampkgs dwarffs emacs-overlay fenix flake-parts flake-utils helix hercules-ci-agent hercules-ci-effects home-manager hydra mach-nix ngipkgs nickel nix nix-darwin nix-serve nixops nixos-anywhere nixos-hardware nixos-homepage nixos-search nixpkgs nixvim nur patchelf poetry2nix pridefetch sops-nix systems templates'.split(' '))
+const encHash = (h) => encodeURIComponent(h).replace(/%2F/g, '/')
+// the lines of Nix 2.36's «flakes-internal»/call-flake.nix that its errors show
+const CALL_FLAKE = new Src('«flakes-internal»/call-flake.nix', '\n'.repeat(72) + '      inputs = mapAttrs (inputName: inputSpec: allNodes.${resolveInput inputSpec}.result) (\n        node.inputs or { }\n', '/')
+
+// what an input locks to: the nixos-26.05 revisions, or nixpkgs-unstable from the registry
+function lockedOf(which, narHash) {
+  if (which === 'unstable') { const R = REGISTRY_NIXPKGS; return { lastModified: R.lastModified, narHash: narHash || R.narHash, rev: R.rev, type: 'tarball', url: R.url } }
+  const R = NIXOS_2605[which]
+  return { lastModified: R.lastModified, narHash: narHash || R.narHash, owner: 'NixOS', repo: 'nixpkgs', rev: R.rev, type: 'github' }
+}
+const lockedRefOf = (l) => `'${l.type === 'tarball' ? l.url : `github:NixOS/nixpkgs/${l.rev}`}?narHash=${encHash(l.narHash)}' (${fmtDay(l.lastModified)})`
 // reads flake.nix's inputs (literal values only, as Nix requires) and works out the lock
 function loadFlake(m, io, { update = false, lockOnly = false } = {}) {
-  findFlake(m, io)
-  const dir = m.cwd
+  const dir = findFlake(m, io)
   const text = m.fs.read(dir + '/flake.nix')
   const srcNode = m.fs.node(m.fs.real(dir))
   const srcPath = makeSourcePath('source', srcNode)
@@ -4715,6 +4931,15 @@ function loadFlake(m, io, { update = false, lockOnly = false } = {}) {
   if (!(top instanceof NAttrs)) throw new NixError(`file '${srcPath}/flake.nix' must be an attribute set`)
   for (const k of top.names()) if (!['description', 'inputs', 'outputs', 'nixConfig'].includes(k)) throw new NixError(`flake 'path:${dir}' has an unsupported attribute '${k}', at ${top.m.get(k).pos}`)
   if (top.has('nixConfig')) throw new Note('nixConfig in a flake isn’t simulated.')
+  // errors Nix reports while it works out the lock file
+  const lockErr = (...msgs) => {
+    let mtime = 0
+    for (const [k, e] of m.fs.m) if ((k === dir || k.startsWith(dir + '/')) && e.mtime > mtime) mtime = e.mtime
+    io.eline('error:')
+    io.eline(`       … while updating the lock file of flake 'path:${dir}?lastModified=${Math.floor(mtime / 1000)}&narHash=${encHash(narHashSRI(srcNode))}'`)
+    for (const x of msgs) { io.eline(''); io.eline('       ' + x) }
+    throw new Exit(1)
+  }
   const inputs = {}
   if (top.has('inputs')) {
     const ia = ev.attrs(top.get('inputs'))
@@ -4729,9 +4954,15 @@ function loadFlake(m, io, { update = false, lockOnly = false } = {}) {
     }
   }
   for (const [name, url] of Object.entries(inputs)) {
+    if (url === 'nixpkgs' || url === 'flake:nixpkgs') { inputs[name] = 'flake:nixpkgs'; continue }
     if (!NIXPKGS_URLS[url]) throw new Note(`This page simulates one flake input: nixpkgs from github:NixOS/nixpkgs/nixos-26.05 (or one of its two revisions on this page). The input ${name} = "${url}" isn’t simulated.`)
   }
   if (!top.has('outputs')) throw new NixError(`flake 'path:${dir}' lacks attribute 'outputs'`)
+  // every named argument of outputs other than self is an input too; one flake.nix doesn't give a url for
+  // comes from the flake registry
+  const outFn = ev.force(top.get('outputs'))
+  const formals = outFn instanceof NLambda && outFn.node.formals ? outFn.node.formals : null
+  if (formals) for (const f of formals.list) if (f.name !== 'self' && !(f.name in inputs)) inputs[f.name] = 'flake:' + f.name
   // the lock file
   const lockPath = dir + '/flake.lock'
   let lock = null
@@ -4741,53 +4972,62 @@ function loadFlake(m, io, { update = false, lockOnly = false } = {}) {
     if (lock === null || typeof lock !== 'object' || Array.isArray(lock) || (lock.version !== undefined && typeof lock.version !== 'number')) throw new Note('This flake.lock isn’t a JSON object with a version number; how Nix reports that isn’t simulated.')
     // Nix reads lock files of versions 5 to 7; a missing version counts as 0
     const ver = lock.version ?? 0
-    if (ver < 5 || ver > 7) {
-      let mtime = 0
-      for (const [k, e] of m.fs.m) if ((k === dir || k.startsWith(dir + '/')) && e.mtime > mtime) mtime = e.mtime
-      const narHash = encodeURIComponent(narHashSRI(srcNode)).replace(/%2F/g, '/')
-      io.eline('error:')
-      io.eline(`       … while updating the lock file of flake 'path:${dir}?lastModified=${Math.floor(mtime / 1000)}&narHash=${narHash}'`)
-      io.eline('')
-      io.eline(`       error: lock file '${srcPath}/flake.lock' has unsupported version ${ver}`)
-      throw new Exit(1)
-    }
+    if (ver < 5 || ver > 7) lockErr(`error: lock file '${srcPath}/flake.lock' has unsupported version ${ver}`)
     if (ver !== 7 || !lock.nodes || typeof lock.nodes !== 'object' || lock.root !== 'root' || !lock.nodes.root) throw new Note('This flake.lock isn’t laid out the way Nix 2.36 writes one (version 7, with nodes and root); how Nix reads it isn’t simulated.')
+    for (const node of Object.values(lock.nodes)) for (const ref of Object.values(node?.inputs || {})) {
+      if (typeof ref !== 'string') throw new Note('Inputs that follow other inputs (lists in flake.lock) aren’t simulated.')
+      if (!lock.nodes[ref]) lockErr(`error: lock file references missing node '${ref}'`)
+    }
   }
   const locked = {}
   const msgs = []
   for (const [name, url] of Object.entries(inputs)) {
-    const kind = NIXPKGS_URLS[url]
-    const node = lock?.nodes?.[name]
-    const parts = url.split(':')[1].split('/')
-    const original = kind === 'branch' ? { owner: parts[0], ref: parts[2], repo: parts[1], type: 'github' } : { owner: parts[0], repo: parts[1], rev: parts[2], type: 'github' }
-    const sameOriginal = node && JSON.stringify(node.original) === JSON.stringify(original)
-    let which
-    if (sameOriginal && !update) {
-      which = node.locked.rev === NIXOS_2605.old.rev ? 'old' : node.locked.rev === NIXOS_2605.new.rev ? 'new' : null
-      if (!which) throw new Note('This flake.lock pins nixpkgs to a revision the page doesn’t know.')
+    const node = lock?.nodes?.[lock.nodes.root?.inputs?.[name]]
+    let kind, original
+    if (url.startsWith('flake:')) {
+      if (url !== 'flake:nixpkgs') {
+        if (node) throw new Note(`The input ${name} from the flake registry isn’t simulated.`)
+        if (!REGISTRY_NAMES.has(name)) lockErr(`… while updating the flake input '${name}'`, `error: cannot find flake 'flake:${name}' in the flake registries`)
+        throw new Note(`outputs takes an argument ${name}, which isn’t in inputs, so Nix looks “${name}” up in the flake registry and fetches that flake (github:…). Fetching flakes other than nixpkgs isn’t simulated.`)
+      }
+      kind = 'unstable'; original = { id: 'nixpkgs', type: 'indirect' }
     } else {
-      which = kind === 'branch' ? 'new' : kind
-      if (node && node.locked?.rev && sameOriginal && update) {
-        const prev = node.locked.rev === NIXOS_2605.old.rev ? 'old' : 'new'
-        if (prev !== which) msgs.push(`• Updated input '${name}':`, `    ${lockedRef(NIXOS_2605[prev])}`, `  → ${lockedRef(NIXOS_2605[which])}`)
-      } else if (node && !sameOriginal) {
-        throw new Note(`Changing the url of an input that’s already in flake.lock isn’t simulated. Delete flake.lock first (rm flake.lock).`)
-      } else if (!node) msgs.push(`• Added input '${name}':`, `    ${lockedRef(NIXOS_2605[which])}`)
+      kind = NIXPKGS_URLS[url]
+      const parts = url.split(':')[1].split('/')
+      original = kind === 'branch' ? { owner: parts[0], ref: parts[2], repo: parts[1], type: 'github' } : { owner: parts[0], repo: parts[1], rev: parts[2], type: 'github' }
     }
-    locked[name] = { which, original }
+    const sameOriginal = node && JSON.stringify(node.original) === JSON.stringify(original)
+    const fresh = kind === 'branch' ? 'new' : kind
+    let which, badHash = null
+    if (sameOriginal) {
+      const l = node.locked || {}
+      which = kind === 'unstable' ? (l.rev === REGISTRY_NIXPKGS.rev ? 'unstable' : null) : l.rev === NIXOS_2605.old.rev ? 'old' : l.rev === NIXOS_2605.new.rev ? 'new' : null
+      if (!which) throw new Note('This flake.lock pins nixpkgs to a revision the page doesn’t know.')
+      if (JSON.stringify(sortKeys(l)) !== JSON.stringify(lockedOf(which, l.narHash))) throw new Note(`The entry for ${name} in this flake.lock has been edited. How Nix treats that isn’t simulated.`)
+      if (l.narHash !== lockedOf(which).narHash) {
+        // Nix finds the mismatch only when it fetches the input, which is when the flake's outputs use it
+        if (kind === 'unstable' || (update && which === fresh)) throw new Note('This flake.lock has a wrong narHash. How Nix reports that here isn’t simulated.')
+        badHash = l.narHash
+      }
+      if (update && which !== fresh) { msgs.push(`• Updated input '${name}':`, `    ${lockedRefOf(lockedOf(which, badHash))}`, `  → ${lockedRefOf(lockedOf(fresh))}`); which = fresh; badHash = null }
+    } else {
+      if (node) throw new Note(`Changing the url of an input that’s already in flake.lock isn’t simulated. Delete flake.lock first (rm flake.lock).`)
+      which = fresh
+      msgs.push(`• Added input '${name}':`, `    ${lockedRefOf(lockedOf(which))}`)
+    }
+    locked[name] = { which, original, badHash }
   }
   if (lock) for (const n of Object.keys(lock.nodes || {})) if (n !== 'root' && !inputs[n]) throw new Note('Removing an input that’s in flake.lock isn’t simulated. Delete flake.lock first (rm flake.lock).')
   const newLock = {
-    nodes: Object.assign({}, ...Object.entries(locked).map(([n, l]) => { const R = NIXOS_2605[l.which]; return { [n]: { locked: { lastModified: R.lastModified, narHash: R.narHash, owner: 'NixOS', repo: 'nixpkgs', rev: R.rev, type: 'github' }, original: l.original } } }),
+    nodes: Object.assign({}, ...Object.entries(locked).map(([n, l]) => ({ [n]: { locked: lockedOf(l.which, l.badHash), original: l.original } })),
       { root: Object.keys(inputs).length ? { inputs: Object.fromEntries(Object.keys(inputs).map((n) => [n, n])) } : {} }),
     root: 'root', version: 7,
   }
   const newText = JSON.stringify(sortKeys(newLock), null, 2) + '\n'
   if (newText !== lockText && (Object.keys(inputs).length || lockText != null)) {
     if (msgs.length || lockText == null) {
-      io.warn(`warning: ${lockText == null ? 'creating' : 'updating'} lock file "${lockPath}": ${lockText == null && !msgs.length ? '' : ''}`.replace(/: $/, ':'))
+      io.warn(`warning: ${lockText == null ? 'creating' : 'updating'} lock file "${lockPath}":`)
       msgs.forEach((x) => io.warn(x))
-
     }
     m.fs.write(lockPath, newText)
   }
@@ -4798,11 +5038,19 @@ function loadFlake(m, io, { update = false, lockOnly = false } = {}) {
   ev.host.allowed.push(finalSrc)
   const argMap = new Map()
   for (const [name, l] of Object.entries(locked)) {
-    const R = NIXOS_2605[l.which]
+    const L = lockedOf(l.which)
+    if (l.badHash) {
+      const msg = `NAR hash mismatch in input 'github:NixOS/nixpkgs/${L.rev}?narHash=${encHash(l.badHash)}', expected '${L.narHash}' but got '${l.badHash}'`
+      // Nix fetches the input inside its call-flake.nix; the trace points there
+      const at = new Pos(CALL_FLAKE, 73, 48)
+      argMap.set(name, { v: new Thunk({ k: '__native', fn: () => { throw new NixError(msg).trace("while calling the 'fetchFinalTree' builtin", null).trace(`while evaluating the attribute '${name}.result'`, at) } }, null), pos: null })
+      continue
+    }
+    const src = l.which === 'unstable' ? illustrativePath(`nixpkgs source ${L.rev}`, 'source') : NIXOS_2605[l.which].src || illustrativePath(`nixpkgs source ${L.rev}`, 'source')
     const nm = new Map([
-      ['legacyPackages', { v: new NAttrs(new Map([[SYS, { v: new Thunk({ k: '__native', fn: () => pkgsValue(ev, 'stable', l.which) }, null), pos: null }]]), { onMissing: (s) => { throw new Note(`This page’s nixpkgs has packages for ${SYS} only, not ${s}.`) } }), pos: null }],
-      ['outPath', { v: R.src || illustrativePath(`nixpkgs source ${R.rev}`, 'source'), pos: null }],
-      ['rev', { v: R.rev, pos: null }], ['shortRev', { v: R.rev.slice(0, 7), pos: null }], ['lastModified', { v: BigInt(R.lastModified), pos: null }], ['narHash', { v: R.narHash, pos: null }],
+      ['legacyPackages', { v: new NAttrs(new Map([[SYS, { v: new Thunk({ k: '__native', fn: () => pkgsValue(ev, l.which === 'unstable' ? 'unstable' : 'stable', l.which) }, null), pos: null }]]), { onMissing: (s) => { throw new Note(`This page’s nixpkgs has packages for ${SYS} only, not ${s}.`) } }), pos: null }],
+      ['outPath', { v: src, pos: null }],
+      ['rev', { v: L.rev, pos: null }], ['shortRev', { v: L.rev.slice(0, 7), pos: null }], ['lastModified', { v: BigInt(L.lastModified), pos: null }], ['narHash', { v: L.narHash, pos: null }],
     ])
     argMap.set(name, { v: new NAttrs(nm, { onMissing: (k) => { throw new Note(`nixpkgs.${k} isn’t simulated. This page simulates nixpkgs.legacyPackages.${SYS}.`) } }), pos: null })
   }
@@ -4810,14 +5058,16 @@ function loadFlake(m, io, { update = false, lockOnly = false } = {}) {
   const self = new NAttrs(selfM)
   argMap.set('self', { v: self, pos: null })
   let outs
-  try {
+  if (formals && !formals.ellipsis && !formals.list.some((f) => f.name === 'self')) {
+    // Nix 2.36 then reports every attribute of the flake as missing ("does not provide attribute …")
+    outs = new NAttrs(new Map())
+  } else try {
     // like Nix, a function that names its arguments (and has no ...) gets only those
-    const fn = ev.force(top.get('outputs'))
-    if (fn instanceof NLambda && fn.node.formals && !fn.node.formals.ellipsis) {
-      const want = new Set(fn.node.formals.list.map((f) => f.name))
+    if (formals && !formals.ellipsis) {
+      const want = new Set(formals.list.map((f) => f.name))
       for (const k of [...argMap.keys()]) if (!want.has(k)) argMap.delete(k)
     }
-    outs = ev.callFunction(fn, new NAttrs(argMap), top.m.get('outputs').pos)
+    outs = ev.callFunction(outFn, new NAttrs(argMap), top.m.get('outputs').pos)
     outs = ev.attrs(outs, 'while evaluating the outputs of the flake')
   } catch (e) { if (e instanceof RangeError) throw depthNote(ev); throw e }
   for (const [k, x] of outs.m) if (!selfM.has(k)) selfM.set(k, x)
@@ -4848,7 +5098,8 @@ function resolveInstallable(m, io, spec, { forWhat, file, expr, impure, autoArgs
         }
       } else root = () => evalSource(ev, '«string»', expr, m.cwd)
     } catch (e) { throw e }
-    return { kind: 'expr', ev, root, attr: spec || '', autoArgs }
+    return { kind: 'expr', ev, root, attr: spec || '', autoArgs, oldCli }
+
   }
   if (spec == null) spec = '.'
   let flake = spec, attr = null
@@ -4909,38 +5160,57 @@ function installableValue(m, io, I, role = 'build') {
     }
     const shown = cands.map((c) => `'${c.join('.')}'`)
     io.eline(`error: flake 'path:${I.flake.dir}' does not provide attribute ${shown.length > 1 ? shown.slice(0, -1).join(', ') + ' or ' + shown[shown.length - 1] : shown[0]}`)
+    // like Nix, suggest names close to the first missing part of each attribute path it tried
+    const sug = new Map()
+    for (const c of cands) {
+      let v = I.outs
+      for (const k of c) {
+        v = ev.force(v)
+        if (!(v instanceof NAttrs)) break
+        if (!v.has(k)) { for (const n of v.names()) { const d = levenshtein(k, n); if (d <= 2 && !(sug.get(n) <= d)) sug.set(n, d) } break }
+        v = v.get(k)
+      }
+    }
+    const best = [...sug].sort((a, b) => a[1] - b[1] || cmpStr(a[0], b[0])).slice(0, 5).map(([n]) => n)
+    if (best.length) io.eline('       ' + suggestionText(best))
     throw new Exit(1)
+
   }
   // -f / --expr
   let v
   v = I.root()
   const parts = I.attr ? splitAttrPath(I.attr) : []
-  if (parts.length && I.autoArgs) v = autoCall(ev, v, I.autoArgs)
-  let sofar = []
+  let sofar = [], pos = null
   for (const k of parts) {
-    v = ev.force(v)
+    // like Nix, a function is called (with --arg values, or its defaults) before an attribute is selected from it
+    v = autoCall(ev, v, I.autoArgs || {})
     if (/^[0-9]+$/.test(k)) {
       // a number in the path indexes a list, as in nix eval -f app.nix pythons.0
       if (!Array.isArray(v)) { io.eline(`error: the expression selected by the selection path '${[...sofar, k].join('.')}' should be a list but is ${typeName(v)}`); throw new Exit(1) }
       if (Number(k) >= v.length) { io.eline(`error: list index ${Number(k)} in selection path '${[...sofar, k].join('.')}' is out of range`); throw new Exit(1) }
       v = v[Number(k)]; sofar.push(k)
-      if (I.autoArgs) v = autoCall(ev, v, I.autoArgs)
       continue
     }
     if (!(v instanceof NAttrs)) { io.eline(`error: the expression selected by the selection path '${[...sofar, k].join('.')}' should be a set but is ${typeName(v)}`); throw new Exit(1) }
     if (!v.has(k)) { io.eline(`error: attribute '${k}' in selection path '${[...sofar, k].join('.')}' not found`); throw new Exit(1) }
+    pos = v.m.get(k).pos
     v = v.get(k); sofar.push(k)
-    if (I.autoArgs) v = autoCall(ev, v, I.autoArgs)
   }
-  return { v: ev.force(v), attrPath: I.attr }
+  // nix-build also calls what it ends up with
+  if (I.oldCli) v = autoCall(ev, v, I.autoArgs || {})
+  return { v: ev.force(v), attrPath: I.attr, pos }
 }
 function autoCall(ev, v, args) {
   const f = ev.force(v)
   if (!(f instanceof NLambda) || !f.node.formals) return f
   const m = new Map()
-  for (const fm of f.node.formals.list) if (args[fm.name] !== undefined) m.set(fm.name, { v: args[fm.name], pos: null })
+  for (const fm of f.node.formals.list) {
+    if (args[fm.name] !== undefined) m.set(fm.name, { v: args[fm.name], pos: null })
+    else if (!fm.def) throw new NixError(`cannot evaluate a function that has an argument without a value ('${fm.name}')\nNix attempted to evaluate a function as a top level expression; in\nthis case it must have its arguments supplied either by default\nvalues, or passed explicitly with '--arg' or '--argstr'. See\nhttps://nix.dev/manual/nix/stable/language/syntax.html#functions.`, fm.pos)
+  }
   return ev.callFunction(f, new NAttrs(m), null)
 }
+
 function splitAttrPath(s) {
   const out = []; let cur = '', q = false
   for (const c of s) { if (c === '"') { q = !q; continue } if (c === '.' && !q) { out.push(cur); cur = '' } else cur += c }
@@ -4997,7 +5267,9 @@ function buildDrv(m, io, drvPath, opts = {}, seen = new Set()) {
     }
     return false
   }
-  const emit = (line) => { log.push(line); if (opts.printLogs) io.eline(`${name}> ${line}`) }
+  const emit = (line) => { log.push(line); if (opts.printLogs) io.info(opts.rawLogs ? line : `${name}> ${line}`) }
+  // nix-build says what it builds; nix build shows that only in its progress bar
+  if (opts.announce) io.info(`building '${drvPath}'...`)
   if (d.builder !== '/bin/sh') {
     if (d.builder.startsWith(STORE)) throw new Note(`Builders from nixpkgs (${d.builder.slice(44)}) aren’t simulated. This page runs builder = "/bin/sh" with args = [ "-c" "…" ].`)
     emit(`error: executing '${d.builder}': No such file or directory`)
@@ -5010,6 +5282,8 @@ function buildDrv(m, io, drvPath, opts = {}, seen = new Set()) {
   // with the sandbox on (the default on Linux), the build folder is /build and /bin/sh is busybox
   const top = '/build'
   sb.fs.mkdirp(top); sb.fs.mkdirp('/nix/store'); sb.fs.mkdirp('/tmp')
+  for (const d of ['/bin', '/dev', '/etc', '/proc']) sb.fs.mkdirp(d)
+
   sb.cwd = top
   sb.shName = 'sh'
   sb.env = { ...d.env, PATH: '/path-not-set', HOME: '/homeless-shelter', PWD: top, NIX_BUILD_TOP: top, TMPDIR: top, TMP: top, TEMPDIR: top, TEMP: top, NIX_STORE: STORE, NIX_BUILD_CORES: '1', NIX_LOG_FD: '2', TERM: 'xterm-256color' }
@@ -5052,33 +5326,94 @@ function outLink(m, io, lp, p) {
   return true
 }
 function pkgForDrv(m, drv) { return m.drvPkgs?.get(drv) || null }
-// builds what an installable names; returns the store paths of its outputs (or null on failure)
-function buildValue(m, io, v, ev, opts) {
+// the derivations a build will run, dependencies first (what nix-build lists before it starts)
+function drvsToBuild(m, drvPath, out = [], seen = new Set()) {
+  if (seen.has(drvPath)) return out
+  seen.add(drvPath)
+  const st = m.storeDrvs.get(drvPath)
+  if (!st || st.illustrative) return out
+  for (const dep of Object.keys(st.drv.inputDrvs)) drvsToBuild(m, dep, out, seen)
+  if (!Object.values(st.drv.outputs).every((p) => m.store.has(p))) out.push(drvPath)
+  return out
+}
+// What an installable names, as Nix's "buildables": one per derivation, each with the outputs to build.
+// A set or list gives one per derivation in it, in the order of their .drv paths, as Nix sorts them.
+function buildablesOf(m, io, v, ev, I, r) {
   v = ev.force(v)
-  if (v instanceof NAttrs && v.pkg) {
-    if (v.pkg.shell) throw new Note('Building a dev shell isn’t simulated. Use nix develop.')
-    if (v.pkg.pyEnv && v.pkg.outs.out && isIllustrative(v.pkg.outs.out)) { /* fine: made-up path, shown as such */ }
-    realise(m, v.pkg)
-    const o = v.has('outputName') ? strOf(ev.force(v.get('outputName'))) : null
-    const outs = opts.allOutputs ? installOuts(v.pkg) : o && v.pkg.outs[o] && v.m.get('outPath') && strOf(ev.force(v.get('outPath'))) !== v.pkg.outs[installOuts(v.pkg)[0]] ? [o] : installOuts(v.pkg)
-    return outs.map((x) => [x, v.pkg.outs[x]])
-  }
-  if (v instanceof NAttrs && ev.isDerivation(v)) {
-    const drvPath = strOf(ev.force(v.get('drvPath')))
+  const fromFlake = I && I.kind !== 'expr'
+  const one = (x) => {
+    if (x.pkg) {
+      if (x.pkg.shell) throw new Note('Building a dev shell isn’t simulated. Use nix develop.')
+      // nixpkgs marks jq.doc and the like with outputSpecified; jq itself installs meta.outputsToInstall
+      return { drv: x.pkg.drv, pkg: x.pkg, outs: x.outputSpecified ? [strOf(ev.force(x.get('outputName')))] : installOuts(x.pkg) }
+    }
+    const drvPath = strOf(ev.force(x.get('drvPath')))
     const st = m.storeDrvs.get(drvPath)
-    if (st && st.illustrative) throw new Note('Building a derivation that uses packages from nixpkgs isn’t simulated: the page doesn’t have nixpkgs’ build recipes.')
-    if (!buildDrv(m, io, drvPath, opts)) return null
-    const wanted = v.has('outputName') ? [strOf(ev.force(v.get('outputName')))] : ['out']
-    return wanted.map((o) => [o, st.drv.outputs[o]])
+    if (!st || st.illustrative) throw new Note('Building a derivation that uses packages from nixpkgs isn’t simulated: the page doesn’t have nixpkgs’ build recipes.')
+    let outs = null
+    if (x.has('outputSpecified') && ev.force(x.get('outputSpecified')) === true) outs = [strOf(ev.force(x.get('outputName')))]
+    else if (x.has('meta')) {
+      const meta = ev.force(x.get('meta'))
+      if (meta instanceof NAttrs && meta.has('outputsToInstall')) outs = ev.list(meta.get('outputsToInstall')).map((o) => strOf(ev.force(o)))
+    }
+    // without either, a flake installable builds "out", and -f or --expr builds every output
+    if (!outs) outs = fromFlake ? ['out'] : Object.keys(st.drv.outputs)
+    return { drv: drvPath, st, outs }
   }
-  if (v instanceof NAttrs) {
-    const all = []
-    for (const k of v.names()) { const x = ev.force(v.get(k)); if (x instanceof NAttrs && (ev.isDerivation(x) || x.pkg)) { const r = buildValue(m, io, x, ev, opts); if (!r) return null; all.push(...r) } }
-    return all
+  const isDrv = (x) => x instanceof NAttrs && (x.pkg || ev.isDerivation(x))
+  if (isDrv(v)) return [one(v)]
+  if (v instanceof NAttrs || Array.isArray(v)) {
+    const items = v instanceof NAttrs ? v.names().map((k) => ev.force(v.get(k))) : v.map((x) => ev.force(x))
+    const byDrv = new Map()
+    for (const x of items) if (isDrv(x)) { const b = one(x); if (!byDrv.has(b.drv)) byDrv.set(b.drv, b) }
+    return [...byDrv.keys()].sort(cmpStr).map((k) => byDrv.get(k))
   }
-  if (Array.isArray(v)) { const all = []; for (const x of v) { const r = buildValue(m, io, x, ev, opts); if (!r) return null; all.push(...r) } return all }
+  if (isStr(v) || v instanceof NPath) {
+    if (v instanceof NPath) return [{ opaque: ev.host.copyPathToStore(v.p, ev) }]
+    const ctx = [...(ctxOf(v) || [])]
+    if (ctx.length !== 1) {
+      const e = new NixError(`string '${strOf(v)}' has ${ctx.length} entries in its context. It should only have exactly one entry`)
+      e.trace(`while evaluating the attribute '${I?.attr ?? ''}'`, r?.pos || null)
+      throw e
+    }
+    if (ctx[0].startsWith('p:')) return [{ opaque: ctx[0].slice(2) }]
+    throw new Note('Building a string that refers to a derivation isn’t simulated. Build the derivation itself.')
+  }
   io.eline('error: expression does not evaluate to a derivation (or a set or list of those)')
   return null
+}
+// builds the buildables; returns, for each, its [output, store path] pairs (or null on failure)
+function buildBuildables(m, io, bs, opts) {
+  const res = []
+  for (const b of bs) {
+    if (b.opaque) { res.push([[null, b.opaque]]); continue }
+    // --rebuild builds again what's already there, to check it comes out the same; Nix refuses when it isn't there
+    const invalid = (drv) => {
+      io.eline(`error: some outputs of '${drv}' are not valid, so checking is not possible`)
+      io.eline('       Hint: --rebuild and --check error if the derivation was not previously built and cannot be substituted.')
+      io.eline('             Remove it to perform a fresh build, or use --repair to rewrite missing or corrupted builds in the store.')
+      return null
+    }
+    if (b.pkg) {
+      if (opts.rebuild && !Object.values(b.pkg.outs).every((p) => m.store.has(p))) return invalid(b.pkg.drv)
+      realise(m, b.pkg)
+      res.push(b.outs.map((o) => [o, b.pkg.outs[o]]))
+      continue
+    }
+    const all = Object.values(b.st.drv.outputs)
+    if (opts.rebuild && !all.every((p) => m.store.has(p))) return invalid(b.drv)
+    for (const o of b.outs) if (!b.st.drv.outputs[o]) throw new Note(`The derivation has no output ${o}; how Nix reports that isn’t simulated.`)
+    if (!buildDrv(m, io, b.drv, opts)) return null
+    res.push(b.outs.map((o) => [o, b.st.drv.outputs[o]]))
+  }
+  return res
+}
+// builds what an installable names; returns the store paths of its outputs (or null on failure)
+function buildValue(m, io, v, ev, opts, I, r) {
+  const bs = buildablesOf(m, io, v, ev, I, r)
+  if (!bs) return null
+  const res = buildBuildables(m, io, bs, opts)
+  return res && res.flat().map(([o, p]) => [o || 'out', p])
 }
 
 // ---------------------------------------------------------------- profiles
@@ -5093,8 +5428,17 @@ function switchProfile(m, n) {
   const g = m.gens.find((x) => x.n === n)
   const path = illustrativePath(`profile ${g.elems.map((e) => e.paths.join(' ')).join(' ')}`, 'profile')
   if (!m.fs.exists(path)) {
-    m.fs.mkdirp(path + '/bin')
+    // the profile merges the packages' folders (bin, share …) with links, and records them in manifest.json
+    m.fs.mkdirp(path)
+    const tops = new Set()
+    let unknown = false
+    for (const e of g.elems) for (const o of installOuts(e.pkg)) { const t = pkgTops(e.pkg, o); if (!t) unknown = true; else t.forEach((x) => tops.add(x)) }
     for (const e of g.elems) for (const p of e.paths) for (const b of m.fs.exists(p + '/bin') ? m.fs.children(p + '/bin') : []) m.fs.link(`${path}/bin/${b}`, `${p}/bin/${b}`)
+    for (const t of tops) if (t !== 'bin' && t !== 'nix-support') partialDir(m, `${path}/${t}`, `What’s in the profile’s ${t} folder`)
+    if (unknown) m.fs.m.get(path).partial = 'Which folders this profile has'
+    const elements = {}
+    for (const e of g.elems) elements[e.name] = { active: true, attrPath: e.attrPath, originalUrl: e.orig, outputs: null, priority: 5, storePaths: e.paths, url: e.locked }
+    m.fs.write(path + '/manifest.json', JSON.stringify({ elements: sortKeys(elements), version: 3 }))
   }
   m.fs.link(`${PROFILE_DIR}/profile-${n}-link`, path)
   m.fs.link(`${PROFILE_DIR}/profile`, `profile-${n}-link`)
@@ -5119,7 +5463,10 @@ function nixProfile(m, io, args, flags) {
         const paths = installOuts(r.p).map((o) => r.p.outs[o])
         const clash = elems.find((e) => e.bins.some((b) => Object.values(pkgBins(r.p)).some((x) => Object.keys(x).includes(b))))
         if (clash) throw new Note(`${name} and ${clash.name} both provide the same program name. How nix profile reports that conflict (and its --priority option) isn’t simulated.`)
-        elems.push({ name, attrPath: r.attrPath, orig: r.flakeName, locked: r.p.set === 'nixpkgs' ? NIXPKGS_UNSTABLE.url : `github:NixOS/nixpkgs/${r.p.rev}`, paths, pkg: r.p, bins: Object.values(pkgBins(r.p)).flatMap((x) => Object.keys(x)) })
+        const R = NIXOS_2605[r.p.rev]
+        const locked = r.p.set === 'nixpkgs' ? NIXPKGS_UNSTABLE.url : `github:NixOS/nixpkgs/${R.rev}?narHash=${encodeURIComponent(R.narHash).replace(/%2F/g, '/')}`
+        elems.push({ name, attrPath: r.attrPath, orig: r.flakeName, locked, paths, pkg: r.p, bins: Object.values(pkgBins(r.p)).flatMap((x) => Object.keys(x)) })
+
         changed = true
       }
       if (changed) writeProfile(m, elems.sort((a, b) => cmpStr(a.name, b.name)))
@@ -5179,7 +5526,8 @@ function nixProfile(m, io, args, flags) {
         if (!older.length) { io.eline(`error: no profile version older than the current (${m.cur}) exists`); return 1 }
         to = older[older.length - 1].n
       } else if (!m.gens.some((g) => g.n === to)) { io.eline(`error: profile version ${to} does not exist`); return 1 }
-      io.eline(`switching profile from version ${m.cur} to ${to}`)
+      io.info(`switching profile from version ${m.cur} to ${to}`)
+
       switchProfile(m, to)
       return 0
     }
@@ -5200,7 +5548,8 @@ function nixProfile(m, io, args, flags) {
       // and makes no new profile version
       return 0
     }
-    case undefined: io.eline("error: 'nix profile' requires a sub-command."); return 1
+    case undefined: io.eline(`error: nix profile requires a sub-command. Available sub-commands:\n\n${['add', 'diff-closures', 'history', 'list', 'remove', 'rollback', 'upgrade', 'wipe-history'].map((x) => '         · ' + x).join('\n')}\nTry 'nix --help' for more information.`); return 1
+
     default: throw new Note(`nix profile ${sub} isn’t simulated. This page simulates add, list, remove, history, rollback and wipe-history.`)
   }
 }
@@ -5325,12 +5674,15 @@ PROGRAMS.nix = (m, args, io) => {
   // with stderr not a terminal, Nix prints its progress (downloads, builds) as lines, which the page doesn't model
   if (io.errTo && (['shell', 'run', 'build', 'develop', 'flake'].includes(sub) || (sub === 'profile' && ['add', 'install', 'upgrade'].includes(rest[0]))))
     throw new Note('When its messages don’t go to a terminal, Nix prints download and build progress as lines (“these 2 paths will be fetched …”, “copying path …”); that isn’t simulated. Leave stderr on the terminal.')
+  // allow-import-from-derivation is on by default
+  m.noIFD = !!fl['no-allow-import-from-derivation']
   try {
     return nixSub(m, io, sub, rest, fl, P.passthru)
   } catch (e) {
     if (e instanceof NixError) { formatNixError(e).forEach((l) => io.eline(l)); return 1 }
     throw e
-  }
+  } finally { m.noIFD = false }
+
 }
 function evalOpts(m, fl) {
   const autoArgs = {}
@@ -5348,6 +5700,7 @@ function nixSub(m, io, sub, rest, fl, passthru) {
   const one = (what) => { if (rest.length > 1) { io.eline(`error: unexpected argument '${rest[1]}'\nTry 'nix --help' for more information.`); throw new Exit(1) } return rest[0] }
   switch (sub) {
     case 'eval': {
+      if (fl.raw && fl.json) { io.eline("error: --raw and --json are mutually exclusive\nTry 'nix --help' for more information."); return 1 }
       if (eo.file == null && eo.expr == null && !rest.length) { findFlake(m, io); throw new Note('nix eval on a flake needs an attribute, like nix eval .#NAME.') }
       const spec = one()
       const I = resolveInstallable(m, io, spec, eo)
@@ -5367,30 +5720,33 @@ function nixSub(m, io, sub, rest, fl, passthru) {
       } catch (e) { if (e instanceof RangeError) throw depthNote(ev); throw e }
     }
     case 'build': {
-      if (fl.rebuild && fl['print-out-paths'] === undefined) { /* fine */ }
+      if (fl.json) throw new Note('nix build --json isn’t simulated.')
       const specs = rest.length ? rest : [eo.file != null || eo.expr != null ? '' : '.']
-      const results = []
+      // every installable is evaluated first, then everything is built
+      const all = []
       for (const spec of specs) {
         const I = resolveInstallable(m, io, spec || null, eo)
         if (I.autoArgs) I.autoArgs = resolveAutoArgs(m, I.ev, I.autoArgs)
-        let r
-        try { r = installableValue(m, io, I, 'build') }
+        let bs
+        try { const r = installableValue(m, io, I, 'build'); bs = buildablesOf(m, io, r.v, I.ev, I, r) }
         catch (e) { if (e instanceof RangeError) throw depthNote(I.ev); throw e }
-        const outs = buildValue(m, io, r.v, I.ev, { rebuild: !!fl.rebuild, printLogs: !!(fl.L || fl['print-build-logs']), allOutputs: !r.v.has?.('outputName') || true })
-        if (!outs) return 1
-        results.push(...outs)
+        if (!bs) return 1
+        all.push(...bs)
       }
+      const results = buildBuildables(m, io, all, { rebuild: !!fl.rebuild, printLogs: !!(fl.L || fl['print-build-logs']) })
+      if (!results) return 1
+      // result, result-man …; the second buildable's links are result-1, result-1-man …
       if (!fl['no-link']) {
         const base = fl.o ?? fl['out-link'] ?? 'result'
-        for (const [o, p] of results) {
-          const name = results.length === 1 && o === 'out' ? base : `${base}${o === 'out' ? '' : '-' + o}`
+        for (const [i, outs] of results.entries()) for (const [o, p] of outs) {
+          const name = `${base}${i ? '-' + i : ''}${o && o !== 'out' ? '-' + o : ''}`
           if (!outLink(m, io, m.fs.abs(name, m.cwd), p)) return 1
         }
       }
-      if (fl['print-out-paths']) results.forEach(([, p]) => io.line(p))
-      if (fl.json) throw new Note('nix build --json isn’t simulated.')
+      if (fl['print-out-paths']) for (const outs of results) [...outs].sort((a, b) => cmpStr(a[0] || '', b[0] || '')).forEach(([, p]) => io.line(p))
       return 0
     }
+
     case 'shell': {
       if (!fl.command) throw new Note('Without -c (or --command), nix shell starts an interactive shell, which the playground can’t give you. Add -c COMMAND.')
       if (!rest.length) throw new Note('nix shell with no packages isn’t simulated.')
@@ -5440,6 +5796,13 @@ function nixSub(m, io, sub, rest, fl, passthru) {
       const sh = r.v.pkg.shell
       const dirs = []
       for (const p of sh.pkgs) { realise(m, p); for (const o of installOuts(p)) dirs.push(p.outs[o] + '/bin') }
+      // mkShell is built on stdenv, so the shell also has a C compiler and make
+      const sd = STDENV[sh.rev]
+      if (sd) for (const [path, progs] of Object.entries(sd)) {
+        if (!m.fs.exists(path)) { m.fs.mkdirp(path); m.fs.m.get(path).partial = `What’s in ${path}`; for (const [b, info] of Object.entries(progs)) m.fs.write(`${path}/bin/${b}`, '', info) }
+        dirs.push(path + '/bin')
+      }
+
       return runWithPath(m, io, dirs, fl.command, sh)
     }
     case 'flake': {
@@ -5450,7 +5813,7 @@ function nixSub(m, io, sub, rest, fl, passthru) {
         return 0
       }
       if (fsub === 'init' || fsub === 'new') throw new Note(`nix flake ${fsub} copies a template from the internet, which isn’t simulated. Write flake.nix with cat > flake.nix <<'END' … END.`)
-      if (!fsub) { io.eline("error: 'nix flake' requires a sub-command."); return 1 }
+      if (!fsub) { io.eline(`error: nix flake requires a sub-command. Available sub-commands:\n\n${['archive', 'check', 'clone', 'info', 'init', 'lock', 'metadata', 'new', 'prefetch-inputs', 'prefetch', 'show', 'update'].map((x) => '         · ' + x).join('\n')}\nTry 'nix --help' for more information.`); return 1 }
       throw new Note(`nix flake ${fsub} isn’t simulated. This page simulates nix flake update and nix flake lock; cat flake.lock shows the pins.`)
     }
     case 'profile': return nixProfile(m, io, rest, fl)
@@ -5511,9 +5874,8 @@ function runWithPath(m, io, dirs, command, shell) {
     if (shell && shell.hook) for (const c of splitScript(shell.hook)) runLine(m, c.text, c.docs)
     const [cmd, ...args] = command
     const p = m.lookup(cmd)
-    // a dev shell has coreutils (from stdenv) on its PATH; these are its programs that bash also has built in
-    if (!p && shell && ['pwd', 'echo', 'printf', 'true', 'false', 'test', '['].includes(cmd)) return builtin(m, cmd, args, io)
-    if (!p && shell) throw new Note(`${cmd} isn’t in this dev shell. Real nix develop runs commands through a generated bash script and prints that script’s error here, which isn’t simulated.`)
+    if (!p && shell) throw new Note(`${cmd} isn’t one of the programs this page’s dev shell has: the packages you listed, gcc and make from stdenv, and the machine’s own commands. Real nix develop’s environment has more of stdenv (coreutils, sed, binutils …); whether it has ${cmd} isn’t simulated.`)
+
     if (!p) { io.eline(`error: unable to execute '${cmd}': No such file or directory`); return 1 }
     return runProgram(m, p, cmd, args, io)
   } finally { m.env = savedEnv; m.env.PATH = savedPath; m.cwd = savedCwd }
@@ -5536,8 +5898,19 @@ PROGRAMS['nix-build'] = (m, args, io) => {
   try {
     const I = resolveInstallable(m, io, o.attr ?? '', { file, impure: true, oldCli: true })
     const r = installableValue(m, io, I, 'build')
-    const outs = buildValue(m, io, r.v, I.ev, {})
-    if (!outs) return 1
+    const bs = buildablesOf(m, io, r.v, I.ev, I, r)
+    if (!bs) return 1
+    const todo = []
+    for (const b of bs) if (b.st) for (const d of drvsToBuild(m, b.drv)) if (!todo.includes(d)) todo.push(d)
+    if (todo.length) {
+      io.info(todo.length === 1 ? 'this derivation will be built:' : `these ${todo.length} derivations will be built:`)
+      todo.forEach((d) => io.info('  ' + d))
+    }
+    // nix-build shows the builders' output as it comes
+    const res = buildBuildables(m, io, bs, { announce: true, printLogs: true, rawLogs: true })
+    if (!res) return 1
+    const outs = res.flat().map(([o, p]) => [o || 'out', p])
+
     if (!o.noLink) for (const [out, sp] of outs) if (!outLink(m, io, m.fs.abs(out === 'out' ? 'result' : 'result-' + out, m.cwd), sp)) return 1
     outs.forEach(([, sp]) => io.line(sp))
     return 0
@@ -5848,7 +6221,20 @@ function mountCmp(root) {
     if (was) say(c, 'The run in progress was stopped by Reset code.')
   })
 }
+// Inline code in the prose wraps only at its spaces: flags like --no-cache stay whole. A piece too long to
+// fit a narrow screen (over 24 characters) can still break.
+function keepCodeWhole() {
+  for (const c of $$('p code, li code, figcaption code')) {
+    if (c.children.length) continue
+    const parts = c.textContent.split(/(\s+)/)
+    c.replaceChildren()
+    for (const t of parts) {
+      if (t && !/\s/.test(t) && t.length <= 24) { const s = el('span', 'nw'); s.textContent = t; c.append(s) } else c.append(t)
+    }
+  }
+}
 if (IS_PAGE) {
+  keepCodeWhole()
   $$('.cmp').forEach(mountCmp)
   setTimeout(() => { spareWorker ??= newWorker() }, 800)
 } else {
