@@ -177,6 +177,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
+  .practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -1078,7 +1079,8 @@ string name = 2;</code></pre>
   <section class="lesson" id="g5">
     <h3><span class="ordinal">6.</span> Calling without a client library</h3>
     <div class="prose">
-      <p>A handwritten client has to construct the request and understand how the call ends. A tRPC query here needs a procedure path and an encoded input. The reply wraps the value inside <code>result.data</code>.</p>
+      <p>A handwritten client has to construct the request and understand how the call ends. For a single tRPC query without batching, the URL contains the procedure path and the encoded input. The reply wraps the value inside <code>result.data</code>.</p>
+      <pre class="example"><code>GET /trpc/user.byId?<wbr>input=1</code></pre>
       <p>Native gRPC expects HTTP/2, framed messages and access to the final status. A browser’s <code>fetch</code> API does not expose the HTTP trailers where that status normally arrives. gRPC-Web can carry it in the response body so the browser can read it.</p>
     </div>
     <details class="practice">
@@ -1199,7 +1201,7 @@ string name = 2;</code></pre>
     <div><h3><span class="lang l-trpc">tRPC</span></h3><ol>
       <li>You build a router of procedures. Each has an input validator, such as a zod schema, and a function.</li>
       <li><code>export type AppRouter = typeof appRouter</code> exports only its type. The client imports it, and <code>tsc</code> checks every call against it. The type is removed when the code runs.</li>
-      <li>At run time the client is a proxy: <code>trpc.user.byId.query(1)</code> becomes <code>GET /trpc/user.byId?input=1</code>.</li>
+      <li>The client turns <code>trpc.user.byId.query(1)</code> into an HTTP request. In lesson 1, <code>httpBatchLink</code> puts even a single call in a batch. With the URL decoded, you see <code>GET /trpc/user.byId?batch=1&amp;input={"0":1}</code>. The key <code>"0"</code> identifies the first call and its input is <code>1</code>.</li>
       <li>The server finds the procedure by its path, checks the input, runs the function and sends back JSON.</li>
     </ol></div>
     <div><h3><span class="lang l-grpc">gRPC</span></h3><ol>

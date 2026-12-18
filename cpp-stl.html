@@ -159,6 +159,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
+  .practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -1023,10 +1024,11 @@ int main() {
   <section class="lesson" id="l5">
     <h3><span class="ordinal">6.</span> Going past the end</h3>
     <div class="prose">
-      <p>There are three scores, 90, 85 and 77. Count their positions from zero and the last one is at 2. A loop that includes position <code>scores.size()</code> tries to read a fourth score.</p>
-      <pre class="example"><code>for (std::size_t i = 0; i &lt; scores.size(); i++)
+      <p>There are three scores, 90, 85 and 77. Count their positions from zero and the last one is at 2. The loop below has a bug. Which index will it try after it prints 77?</p>
+      <pre class="example"><code>for (std::size_t i = 0; i &lt;= scores.size(); i++)
     std::println("{}", scores.at(i));</code></pre>
-      <p><code>scores.at(3)</code> checks the position. With exceptions enabled it throws <code>std::out_of_range</code>. In this playground it reports the error and stops. If the job is simply to visit every score, <code>for (int s : scores)</code> handles the stopping point for you.</p>
+      <p>The test <code>i &lt;= scores.size()</code> lets 3 through. There is no fourth score. With exceptions enabled, <code>scores.at(3)</code> throws <code>std::out_of_range</code>. In this playground it reports the error and stops.</p>
+      <p>Use <code>i &lt; scores.size()</code> to stop before 3. For an empty vector the first test is <code>0 &lt; 0</code>, so the loop skips its body. If you only need the values, <code>for (int s : scores)</code> handles the stopping point for you.</p>
     </div>
     <details class="practice">
       <summary>Trigger a bounds check and repair the loop <span>(C++ with the STL, plain C++ and C)</span></summary>
