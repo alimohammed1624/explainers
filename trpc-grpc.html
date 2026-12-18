@@ -3273,15 +3273,14 @@ function mountCmp(root, lessonTitle) {
       if (c.tok === tok) { c.tok = null; c.busy = false; setRunning(c.runBtn, false) }
     }
   }
-  // Stop: end the run now and ignore anything it sends later. Reset code also clears what it showed.
+  // End the run now and ignore anything it sends later.
   function stopCol(c, why) {
     const tok = c.tok
     if (!tok) return
     tok.cancelled = true
     c.runner.cancel?.()
     c.tok = null; c.busy = false; setRunning(c.runBtn, false)
-    if (why === 'reset') { c.con.reset(); c.wire.reset() }
-    else { c.con.status(''); c.con.note('Stopped.') }
+    if (why === 'stop') { c.con.status(''); c.con.note('Stopped.') }
     tok.cancel()
   }
   let allBusy = false
@@ -3290,7 +3289,13 @@ function mountCmp(root, lessonTitle) {
     allBusy = true; setRunning(runAll, true)
     try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setRunning(runAll, false) }
   }
-  resetCode.onclick = () => cols.forEach((c) => { stopCol(c, 'reset'); c.sources.forEach((s) => s.editor.set(s.original)); showTypes(c, null) })
+  resetCode.onclick = () => cols.forEach((c) => {
+    stopCol(c, 'reset')
+    c.sources.forEach((s) => s.editor.set(s.original))
+    c.con.reset()
+    c.wire.reset()
+    showTypes(c, null)
+  })
   const warmUp = () => {
     loadTypeScript().catch(() => {})
     for (const c of cols) if (!c.busy) c.runner.warm(c.kind)

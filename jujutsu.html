@@ -4508,7 +4508,11 @@ function mountCmp(root, lessonIndex) {
     c.graph = el('div', 'graph'); col.append(c.graph)
     run.onclick = () => runCol(c)
     root.append(col)
-    const first = runScript(c.tool, c.seed, null, 1000 + lessonIndex * 10 + (c.tool === 'git' ? 1 : 2))
+    c.repoSeed = 1000 + lessonIndex * 10 + (c.tool === 'git' ? 1 : 2)
+    showStart(c)
+  }
+  function showStart(c) {
+    const first = runScript(c.tool, c.seed, null, c.repoSeed)
     showGraph(c, first.sys.graphTitle(), first.before, 'Starting repository')
   }
   function showGraph(c, title, lines, label) {
@@ -4518,7 +4522,7 @@ function mountCmp(root, lessonIndex) {
     c.graph.append(pre)
   }
   function runCol(c) {
-    const r = runScript(c.tool, c.seed, c.editor.value, 1000 + lessonIndex * 10 + (c.tool === 'git' ? 1 : 2))
+    const r = runScript(c.tool, c.seed, c.editor.value, c.repoSeed)
     c.out.innerHTML = ''; c.status.innerHTML = ''
     // the playground's own notes use typographic apostrophes (isn’t) and go in the status line;
     // tool output stays as the tool prints it
@@ -4529,7 +4533,12 @@ function mountCmp(root, lessonIndex) {
     showGraph(c, r.sys.graphTitle(), r.after, 'After the run')
   }
   runAll.onclick = () => cols.forEach(runCol)
-  reset.onclick = () => cols.forEach((c) => c.editor.set(c.code))
+  reset.onclick = () => cols.forEach((c) => {
+    c.editor.set(c.code)
+    c.out.replaceChildren()
+    c.status.replaceChildren()
+    showStart(c)
+  })
 }
 $$('.cmp').forEach(mountCmp)
 </script>
