@@ -4,55 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>TypeScript, side by side with JavaScript</title>
+<title>TypeScript · Explainers</title>
+<meta name="description" content="Why can a checked program still crash on an order total? See what types can infer and when the program must inspect the data.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="description" content="TypeScript compared with plain JavaScript: the same code in both, a real TypeScript type checker running in your browser, and what types can and can't do once the code runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#6a7282; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
-  --js:#d4a106; --ts:#3178c6;
-  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:#0b5cad;
-  --hl-com:#656d76; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
+  --js:#d4a106; --ts:#256ab7;
+  --code-ink:#1f2328; --sel:rgba(11,92,173,.2);
+  --hl-com:#656d76; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#7741d1;
   --a-cyan:#0b7285;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
-    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3); --focus-ring:#6aa8ec;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
+  --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-lit:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff;
     --js:#d4a106; --ts:#5b9be6;
     --a-cyan:#56c2d6;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
-.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:72px 0 40px}
-.back{margin:0 0 28px;font-size:15px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:60ch}
-.sig{margin:56px 0 0;padding:0}
+.sig{margin:0;padding:0}
 .sig-line{font-family:var(--mono);font-size:clamp(17px,2.5vw,30px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
-.sig-line.before{color:var(--faint);margin-bottom:28px}
 .sig-line.after{padding-bottom:40px}
 .sig-line .g{white-space:nowrap}
 .sig-line .p{position:relative;display:inline-block}
@@ -63,16 +53,10 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
 .sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
 .sig-legend .a b{color:var(--ts)} .sig-legend .e b{color:var(--ok)} .sig-legend .r b{color:var(--need)}
-.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
-.toc h2{font-size:17px;margin:0 0 8px}
-.toc ol{margin:0;padding-left:22px;color:var(--muted)}
-.toc li{margin:3px 0}
 
 /* ---------- lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:64px 0 16px}
-.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
-.lesson{padding:48px 0 8px}
-.lesson h3{font-size:25px;margin:0 0 10px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600}
@@ -88,7 +72,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px;min-height:32px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:7.25em;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 .btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
@@ -103,7 +88,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
 .col-head .name{font-weight:600}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
+.col-head .run{margin-left:auto;min-width:4em;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
 /* the page's own notes about a run (loading, stopped, failed): one per line, under the editor */
 .statusline{border-top:1px solid var(--rule);padding:6px 16px;font:13px/1.45 var(--sans);color:var(--muted)}
 .statusline:empty{padding:0;border:0}
@@ -176,7 +161,6 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .seg-label{margin-left:0}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
@@ -184,32 +168,175 @@ main:focus{outline:none}
   .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
   button:focus-visible,.out:focus-visible,.tablewrap:focus-visible,a:focus-visible{outline:2px solid Highlight}
 }
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px;text-indent:2ch hanging each-line}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <p class="back"><a href="./">All explainers</a></p>
-  <h1>TypeScript, side by side with JavaScript</h1>
-  <p class="lede">TypeScript is JavaScript with types added. Each idea below is written in plain JavaScript and in TypeScript, next to each other. All the code is editable and runs on this page, and the TypeScript is checked by the real TypeScript compiler, running in your browser. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 10 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>TypeScript</h1>
+      <p class="lede">TypeScript checks how a program uses its values before it runs. Suppose you need to print the first guest’s name in capitals. What happens if nobody has signed up?</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--blue)"><path d="M1 1h46v15H32v31H16V16H1Z"/>
+    </g></svg>
+  </div>
 
-  <figure class="sig" aria-label="The JavaScript signature function first(items) next to the TypeScript signature function first<T>(items: T[]): T | undefined">
-    <div class="sig-line before">function first(items)</div>
+  <figure class="sig">
     <div class="sig-line after"><span class="g">function first</span><span class="g"><span class="p a"><b>&lt;T&gt;</b><span>any type</span></span>(items:&nbsp;</span><span class="g"><span class="p e"><b>T[]</b><span>what it takes</span></span>):&nbsp;</span><span class="g"><span class="p r"><b>T | undefined</b><span>what it gives back</span></span></span></div>
     <ul class="sig-legend"><li class="a"><b>&lt;T&gt;</b>: any type</li><li class="e"><b>T[]</b>: what it takes</li><li class="r"><b>T | undefined</b>: what it gives back</li></ul>
-    <figcaption>In JavaScript, a function's signature only names its parameters. In TypeScript it also says what goes in and what comes out. The checker, <code>tsc</code>, compares every call with it before the code runs. Here: give <code>first</code> an array of any type <code>T</code>, and you get back a <code>T</code>, or <code>undefined</code> if the array is empty.</figcaption>
+    <figcaption>The function declares a type parameter <code>T</code>. It connects the list’s item type to the result. Give <code>first</code> a list of names and it can return a name. Give it a list of scores and it can return a score. Either list might be empty, so both callers have to allow for <code>undefined</code>.</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents">
-    <h2>Lessons</h2>
+    <h2>Contents</h2>
     <ol>
-      <li><a href="#t0">Catch mistakes before running</a></li>
-      <li><a href="#t1">Say what shape your data has</a></li>
-      <li><a href="#t2">One value, several kinds</a></li>
-      <li><a href="#t3">Generics: one function, many types</a></li>
-      <li><a href="#t4">Types are gone when the code runs</a></li>
-      <li><a href="#t5">Add types to JavaScript you already have</a></li>
+      <li><a href="#t0">Catch a typo before running</a></li>
+      <li><a href="#t1">An optional field</a></li>
+      <li><a href="#t2">Narrowing a union</a></li>
+      <li><a href="#t3">Keeping the item type with generics</a></li>
+      <li><a href="#t4">Checking data at runtime</a></li>
+      <li><a href="#t5">Check an existing JavaScript file</a></li>
       <li><a href="#how">How TypeScript works</a></li>
       <li><a href="#summary">Summary</a></li>
     </ol>
@@ -218,7 +345,10 @@ main:focus{outline:none}
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
-  <h2>What TypeScript is</h2>
+  <h2>What the checker knows</h2>
+  <p class="prose">The TypeScript checker runs in your browser. The playgrounds simulate the Node.js runtime. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>TypeScript adds type annotations to JavaScript, like <code>price: number</code>. A checker called <code>tsc</code> reads your code and reports places where the types don't fit. Then the types are removed, and what's left is plain JavaScript that runs as usual.</p>
     <p>Each JavaScript column runs <code>node file.js</code>. Each TypeScript column runs <code>tsc --noEmit &amp;&amp; tsx file.ts</code>:</p>
@@ -227,7 +357,7 @@ main:focus{outline:none}
       <li><code>&amp;&amp;</code> runs the next command only if the first one succeeded. If <code>tsc</code> finds an error, <code>tsx</code> doesn't run.</li>
       <li><code>tsx</code> removes the types and runs the file with Node. It doesn't check anything.</li>
     </ul>
-    <p>The checker is the real one: TypeScript 6.0.3, running in your browser. It starts downloading as soon as you move the pointer over a lesson or move into one with the keyboard, before you press Run, so it's usually ready when you do. Every column is its own small project with these two files next to the code:</p>
+    <p>The checker is the real one: TypeScript 6.0.3, running in your browser. It starts downloading when you point at or focus a Run button or editor, before you press Run, so it's usually ready when you do. Every column is its own small project with these two files next to the code:</p>
   </div>
   <div class="files">
     <figure><figcaption><code>tsconfig.json</code>, the compiler settings</figcaption><pre id="cfg-tsconfig">{
@@ -246,12 +376,32 @@ main:focus{outline:none}
   <div class="prose">
     <p><code>strict</code> turns on the full set of checks. <code>lib</code> and <code>types</code> say which built-in names exist: the JavaScript standard library up to ES2024, and Node's own APIs from <code>@types/node</code>. <code>allowJs</code> lets <code>tsc</code> read <code>.js</code> files too, which lesson 6 uses. Under each TypeScript column, the row "tsc infers" shows the types <code>tsc</code> worked out, updated every time it checks the code.</p>
   </div>
+  <p class="prose"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the editor you are typing in.</p>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="t0">
-    <h3>1. Catch mistakes before running</h3>
-    <div class="prose"><p>Both files add up the prices in a shopping cart, and both have the same typo: <code>item.prce</code>. The TypeScript file has no type annotations at all. <code>tsc</code> works out the types from the array itself. Run both, then fix the typo in each and run again.</p></div>
+    <h3><span class="ordinal">1.</span> Catch a typo before running</h3>
+    <div class="prose">
+      <p>A book costs 12 and a pen costs 3. Each item has a <code>name</code> and a <code>price</code>. TypeScript works out those fields from the items themselves. This is type inference.</p>
+      <pre class="example"><code>const cart = [
+  { name: "Book", price: 12 },
+  { name: "Pen", price: 3 },
+]
+
+let total = 0
+for (const item of cart) {
+  total += item.prce
+}
+console.log("Total:", total)</code></pre>
+      <p>The loop asks for <code>item.prce</code>. The checker, <code>tsc</code>, can point at that spelling without running the loop. Correct it to <code>item.price</code> and the total is 15. In this playground a failed check stops the program before it runs.</p>
+    </div>
+    <details class="practice">
+      <summary>Find and fix the misspelled price <span>(TypeScript and JavaScript)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run the checker. Find the field it suggests, replace <code>item.prce</code> with that spelling and run again. Does the program print a total both times?</p>
     <div class="cmp">
-      <div class="col" data-label="JavaScript" data-lang="js" data-file="cart.js" data-steps="node"><script type="text/plain">
+      <div class="col" data-label="TypeScript" data-lang="ts" data-file="cart.ts" data-steps="tsc,tsx" data-types="cart total"><script type="text/plain">
         const cart = [
           { name: "Book", price: 12 },
           { name: "Pen", price: 3 },
@@ -263,7 +413,7 @@ main:focus{outline:none}
         }
         console.log("Total:", total)
       </script></div>
-      <div class="col" data-label="TypeScript" data-lang="ts" data-file="cart.ts" data-steps="tsc,tsx" data-types="cart total"><script type="text/plain">
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="cart.js" data-steps="node"><script type="text/plain">
         const cart = [
           { name: "Book", price: 12 },
           { name: "Pen", price: 3 },
@@ -277,23 +427,34 @@ main:focus{outline:none}
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-js">JavaScript</span>: reading a property that doesn't exist gives <code>undefined</code>, and <code>0 + undefined</code> is <code>NaN</code> ("not a number"). The program runs to the end and prints a wrong answer.</li>
       <li><span class="lang l-ts">TypeScript</span>: <code>tsc</code> knows each item has <code>name</code> and <code>price</code>, so <code>prce</code> is an error, with a suggestion. The program never runs with the mistake in it.</li>
+      <li><span class="lang l-js">JavaScript</span>: reading a property that doesn't exist gives <code>undefined</code>, and <code>0 + undefined</code> is <code>NaN</code> ("not a number"). The program runs to the end and prints a wrong answer.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="t1">
-    <h3>2. Say what shape your data has</h3>
-    <div class="prose"><p>A <code>type</code> describes an object: which properties it has and what's in them. The <code>?</code> in <code>email?</code> means the property may be missing. Grace has no email, so <code>user.email</code> is <code>undefined</code> for her. In the TypeScript file, try <code>user.email?.toLowerCase() ?? "no email"</code>: <code>?.</code> stops if the value is missing, and <code>??</code> gives a fallback.</p></div>
+    <h3><span class="ordinal">2.</span> An optional field</h3>
+    <div class="prose">
+      <p>Ada has an email address. Grace has only a name. Both fit a <code>User</code> type with <code>email?: string</code>. Reading that property can give a string or <code>undefined</code>. Only the string has a method for turning it into lowercase.</p>
+      <pre class="example"><code>function label(user: User) {
+  const email = user.email<wbr>?.toLowerCase() ?? "no email"
+  return `${user.name} &lt;${email}&gt;`
+}</code></pre>
+      <dl class="walk">
+        <dt>Ada</dt><dd><code>email?.toLowerCase()</code> finds an address and returns it in lowercase.</dd>
+        <dt>Grace</dt><dd>The same expression stops at the missing address and gives <code>undefined</code>. Add <code>?? "no email"</code> to supply a fallback.</dd>
+      </dl>
+      <details class="question">
+        <summary>What if Ada’s address is the empty string?</summary>
+        <p>The email stays empty, so the label is <code>Ada &lt;&gt;</code>. <code>??</code> uses its fallback only for <code>null</code> or <code>undefined</code>.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Make a label work for both users <span>(TypeScript and JavaScript)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Try <code>user.email?.toLowerCase() ?? "no email"</code> inside the label. Check both names in the output.</p>
     <div class="cmp">
-      <div class="col" data-label="JavaScript" data-lang="js" data-file="user.js" data-steps="node"><script type="text/plain">
-        function label(user) {
-          return `${user.name} <${user.email.toLowerCase()}>`
-        }
-
-        console.log(label({ name: "Ada", email: "ADA@EXAMPLE.COM" }))
-        console.log(label({ name: "Grace" }))
-      </script></div>
       <div class="col" data-label="TypeScript" data-lang="ts" data-file="user.ts" data-steps="tsc,tsx" data-types="label"><script type="text/plain">
         type User = {
           name: string
@@ -307,36 +468,54 @@ main:focus{outline:none}
         console.log(label({ name: "Ada", email: "ADA@EXAMPLE.COM" }))
         console.log(label({ name: "Grace" }))
       </script></div>
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="user.js" data-steps="node"><script type="text/plain">
+        function label(user) {
+          return `${user.name} <${user.email.toLowerCase()}>`
+        }
+
+        console.log(label({ name: "Ada", email: "ADA@EXAMPLE.COM" }))
+        console.log(label({ name: "Grace" }))
+      </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-js">JavaScript</span>: the first user works. The second one crashes the program, and only when the code reaches a user without an email.</li>
       <li><span class="lang l-ts">TypeScript</span>: the type says <code>email</code> may be missing, so <code>tsc</code> won't let you use it as if it were always there. It also checks every call: try <code>label({ name: "Grace", mail: "g@example.com" })</code>.</li>
+      <li><span class="lang l-js">JavaScript</span>: the first user works. The second one crashes the program, and only when the code reaches a user without an email.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="t2">
-    <h3>3. One value, several kinds</h3>
-    <div class="prose"><p>A shape is a circle or a square or a triangle, and each kind has different properties. The <code>kind</code> property says which one it is. Someone has added triangles, but <code>area</code> doesn't handle them yet. Add a <code>case "triangle":</code> that returns <code>shape.base * shape.height / 2</code> to both files.</p></div>
-    <div class="cmp">
-      <div class="col" data-label="JavaScript" data-lang="js" data-file="shapes.js" data-steps="node"><script type="text/plain">
-        function area(shape) {
-          switch (shape.kind) {
-            case "circle":
-              return Math.PI * shape.radius ** 2
-            case "square":
-              return shape.size ** 2
-          }
-        }
+    <h3><span class="ordinal">3.</span> Narrowing a union</h3>
+    <div class="prose">
+      <p>A shape can be a circle, a square or a triangle. A union type lists those possibilities. Checking the <code>kind</code> field narrows the list. In the circle branch the checker knows a radius exists. In the triangle branch you get a base and a height.</p>
+      <pre class="example"><code>type Shape =
+  | { kind: "circle"; radius: number }
+  | { kind: "square"; size: number }
+  | { kind: "triangle"; base: number; height: number }
 
-        const shapes = [
-          { kind: "circle", radius: 1 },
-          { kind: "square", size: 2 },
-          { kind: "triangle", base: 3, height: 4 },
-        ]
-        let total = 0
-        for (const shape of shapes) total += area(shape)
-        console.log("Total area:", total)
-      </script></div>
+function area(shape: Shape): number {
+  switch (shape.kind) {
+    case "circle": return Math.PI * shape.radius ** 2
+    case "square": return shape.size ** 2
+    default: {
+      const unhandled: never = shape
+      throw new Error(`Unknown shape: ${unhandled}`)
+    }
+  }
+}</code></pre>
+      <p>After the circle and square branches return, only a triangle can remain. You can ask the checker to verify that nothing remains by assigning the leftover value to <code>never</code>, a type with no values. The assignment fails because a triangle can still reach <code>default</code>. Add this branch before it and the check passes.</p>
+      <pre class="example"><code>case "triangle":
+  return shape.base * shape.height / 2</code></pre>
+      <details class="question">
+        <summary>Would a return value of zero in <code>default</code> catch a missing case?</summary>
+        <p>No. Zero is a valid number. The assignment to <code>never</code> is what asks the checker to prove that no shape can reach that branch.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Handle a new kind of shape <span>(TypeScript and JavaScript)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Add <code>case "triangle": return shape.base * shape.height / 2</code> to the switch. The triangle with base 3 and height 4 should contribute 6.</p>
+    <div class="cmp">
       <div class="col" data-label="TypeScript" data-lang="ts" data-file="shapes.ts" data-steps="tsc,tsx" data-types="area shapes"><script type="text/plain">
         type Shape =
           | { kind: "circle"; radius: number }
@@ -366,31 +545,55 @@ main:focus{outline:none}
         for (const shape of shapes) total += area(shape)
         console.log("Total area:", total)
       </script></div>
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="shapes.js" data-steps="node"><script type="text/plain">
+        function area(shape) {
+          switch (shape.kind) {
+            case "circle":
+              return Math.PI * shape.radius ** 2
+            case "square":
+              return shape.size ** 2
+          }
+        }
+
+        const shapes = [
+          { kind: "circle", radius: 1 },
+          { kind: "square", size: 2 },
+          { kind: "triangle", base: 3, height: 4 },
+        ]
+        let total = 0
+        for (const shape of shapes) total += area(shape)
+        console.log("Total area:", total)
+      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-ts">TypeScript</span>: the type <code>Shape</code> is a <em>union</em>, one of several object types. Inside each <code>case</code>, <code>tsc</code> knows which kind you have, so <code>shape.radius</code> is only allowed for circles. The assignment to <code>never</code> checks that the switch covers every kind. Add another kind to <code>Shape</code> and <code>tsc</code> flags that assignment until you handle the new case.</li>
       <li><span class="lang l-js">JavaScript</span>: <code>area</code> falls out of the <code>switch</code> and returns <code>undefined</code>, which turns the total into <code>NaN</code>. Nothing says which case was missed.</li>
-      <li><span class="lang l-ts">TypeScript</span>: the type <code>Shape</code> is a <em>union</em>, one of several object types. Inside each <code>case</code>, <code>tsc</code> knows which kind you have, so <code>shape.radius</code> is only allowed for circles. <code>never</code> is the type with no values: assigning <code>shape</code> to it only works if every kind was handled before. Add a kind to <code>Shape</code>, and <code>tsc</code> points at every <code>switch</code> that forgot it.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="t3">
-    <h3>4. Generics: one function, many types</h3>
-    <div class="prose"><p><code>first</code> returns the first item of any array. <code>&lt;T&gt;</code> is a type parameter: a placeholder that <code>tsc</code> fills in from each call. Watch the "tsc infers" row: <code>T</code> becomes <code>number</code> for the scores and <code>string</code> for the names. Try changing the scores to strings, or use <code>guest?.toUpperCase()</code> to fix the error.</p></div>
+    <h3><span class="ordinal">4.</span> Keeping the item type with generics</h3>
+    <div class="prose">
+      <p>The first item of a list of scores should be a number if it exists. For a list of names it should be a string. A generic function uses a type parameter, <code>T</code>, to carry that relationship from the input to the result.</p>
+      <pre class="example"><code>function first&lt;T&gt;(items: T[]): T | undefined {
+  return items[0]
+}
+
+const guests: string[] = []
+console.log(<wbr>first([90, 72, 85]))
+console.log(<wbr>first(guests))</code></pre>
+      <dl class="walk">
+        <dt>Scores</dt><dd>For <code>[90, 72, 85]</code>, the checker infers <code>T</code> as <code>number</code>. The first value is 90.</dd>
+        <dt>Guests</dt><dd>For an empty list declared as <code>string[]</code>, <code>T</code> is <code>string</code>. The actual result is <code>undefined</code>.</dd>
+      </dl>
+      <p>The return type <code>T | undefined</code> covers both outcomes for each call. That’s why the guest needs a check before you turn the name into capitals.</p>
+    </div>
+    <details class="practice">
+      <summary>Inspect the inferred types <span>(TypeScript and JavaScript)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Try <code>guest?.toUpperCase()</code> and look at the types under the editor.</p>
     <div class="cmp">
-      <div class="col" data-label="JavaScript" data-lang="js" data-file="first.js" data-steps="node"><script type="text/plain">
-        function first(items) {
-          return items[0]
-        }
-
-        const scores = [90, 72, 85]
-        const guests = []
-
-        const topScore = first(scores)
-        const guest = first(guests)
-
-        console.log(topScore)
-        console.log(guest.toUpperCase())
-      </script></div>
       <div class="col" data-label="TypeScript" data-lang="ts" data-file="first.ts" data-steps="tsc,tsx" data-types="first topScore guest"><script type="text/plain">
         function first<T>(items: T[]): T | undefined {
           return items[0]
@@ -405,27 +608,46 @@ main:focus{outline:none}
         console.log(topScore)
         console.log(guest.toUpperCase())
       </script></div>
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="first.js" data-steps="node"><script type="text/plain">
+        function first(items) {
+          return items[0]
+        }
+
+        const scores = [90, 72, 85]
+        const guests = []
+
+        const topScore = first(scores)
+        const guest = first(guests)
+
+        console.log(topScore)
+        console.log(guest.toUpperCase())
+      </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-js">JavaScript</span>: <code>first</code> works with any array, but nothing remembers what's in it or that it can come back empty.</li>
       <li><span class="lang l-ts">TypeScript</span>: one function, still fully typed for every caller. The return type <code>T | undefined</code> reminds every caller that the array might be empty.</li>
+      <li><span class="lang l-js">JavaScript</span>: <code>first</code> works with any array, but nothing remembers what's in it or that it can come back empty.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="t4">
-    <h3>5. Types are gone when the code runs</h3>
+    <h3><span class="ordinal">5.</span> Checking data at runtime</h3>
     <div class="prose">
-      <p>Data from outside your program, like a file, an API response or a form, is just text. Here the total arrives as the string <code>"12.50"</code>, not a number. <code>as Order</code> tells <code>tsc</code> "trust me, this is an Order", and nothing checks it: <code>tsc</code> finds no errors, and the program crashes exactly like the JavaScript one.</p>
-      <p>In the TypeScript file, replace <code>JSON.parse(text) as Order</code> with <code>parseOrder(text)</code>, which checks the data while the program runs. Then switch the TypeScript command to <code>tsx</code> alone, add a type error such as <code>const n: number = "5"</code>, and run it: <code>tsx</code> runs it anyway.</p>
+      <p>An order arrives with its total written as <code>"12.50"</code>. The quotes make it a string. A type assertion, <code>as Order</code>, tells the checker to accept your description. The assertion disappears before the program runs. The value is still a string.</p>
+      <pre class="example"><code>const text = '{ "id": 7, "total": "12.50" }'
+const order = JSON.parse(text) as Order
+order.total.toFixed(2)</code></pre>
+      <p>When the program calls <code>toFixed</code> to format a number, it fails. Treat the input as <code>unknown</code> and check the fields as soon as the order arrives. The example’s <code>parseOrder</code> rejects a string total there, while a numeric total reaches the formatter.</p>
+      <details class="question">
+        <summary>Would rerunning the type checker catch a new bad response?</summary>
+        <p>No. The checker sees the same assertion in your source each time. Only a check that runs on the incoming data can reject a particular response.</p>
+      </details>
     </div>
+    <details class="practice">
+      <summary>Run the order through a validator <span>(TypeScript and JavaScript)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Replace <code>JSON.parse(text) as Order</code> with <code>parseOrder(text)</code>. Then remove the quotes around 12.50 in the data. To explore the other direction, select <code>tsx</code> alone and try a type error such as <code>const n: number = "5"</code>.</p>
     <div class="cmp">
-      <div class="col" data-label="JavaScript" data-lang="js" data-file="order.js" data-steps="node"><script type="text/plain">
-        // Text from outside: a file, an API, a form.
-        const text = '{ "id": 7, "total": "12.50" }'
-
-        const order = JSON.parse(text)
-        console.log("Total:", order.total.toFixed(2))
-      </script></div>
       <div class="col" data-label="TypeScript" data-lang="ts" data-file="order.ts" data-steps="tsc,tsx" data-steps-alt="tsx" data-types="order"><script type="text/plain">
         type Order = { id: number; total: number }
 
@@ -447,31 +669,36 @@ main:focus{outline:none}
           throw new Error(`Not an order: ${text}`)
         }
       </script></div>
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="order.js" data-steps="node"><script type="text/plain">
+        // Text from outside: a file, an API, a form.
+        const text = '{ "id": 7, "total": "12.50" }'
+
+        const order = JSON.parse(text)
+        console.log("Total:", order.total.toFixed(2))
+      </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-js">JavaScript</span> and <span class="lang l-ts">TypeScript</span> with <code>as</code>: the same crash, far from where the bad data came in. Types only exist while <code>tsc</code> checks. By the time the code runs they have been removed, so they can't check data.</li>
       <li><span class="lang l-ts">TypeScript</span> with <code>parseOrder</code>: the program stops where the data comes in, with a message that says what's wrong. <code>tsc</code> only accepts <code>data.total</code> as a number after the <code>typeof</code> check, so the check can't be skipped by accident: try deleting part of it. Libraries such as Zod write checks like this for you.</li>
+      <li><span class="lang l-js">JavaScript</span> and <span class="lang l-ts">TypeScript</span> with <code>as</code>: a string reaches <code>toFixed</code> and the program crashes, far from where the bad data came in. Types only exist while <code>tsc</code> checks. By the time the code runs they have been removed, so they can't check data.</li>
       <li><code>tsx</code> alone never checks types: it just removes them. Run <code>tsc</code> too (here, in your editor, or in CI) to get the checking.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="t5">
-    <h3>6. Add types to JavaScript you already have</h3>
-    <div class="prose"><p>You don't have to rename files to <code>.ts</code> to get checking. A <code>// @ts-check</code> comment at the top of a <code>.js</code> file asks <code>tsc</code> to check it, and types can be written in JSDoc comments (<code>/** @param {number} price */</code>). Node runs the file unchanged, because the types are only comments. Fix the call with <code>Number(price)</code>, or delete the <code>// @ts-check</code> line.</p></div>
+    <h3><span class="ordinal">6.</span> Check an existing JavaScript file</h3>
+    <div class="prose">
+      <p>A form supplies the price “20” as text. Shipping costs 5. Adding the two values joins them into “205”. To get 25, convert the price to a number before adding.</p>
+      <pre class="example"><code>const price = "20"
+price + 5          // "205"
+Number(price) + 5  // 25</code></pre>
+      <p>Write the expected parameter types in a JSDoc comment and enable <code>// @ts-check</code> in the file. TypeScript now flags the call that passes a string where a number belongs. You can introduce checking one file at a time and keep running the same JavaScript.</p>
+    </div>
+    <details class="practice">
+      <summary>Check a JavaScript file with JSDoc <span>(JavaScript with and without checking)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Use <code>Number(price)</code> at the call site and run the checked file. Press <em>Reset code</em>, then remove only <code>// @ts-check</code> and run it again.</p>
     <div class="cmp">
-      <div class="col" data-label="JavaScript" data-lang="js" data-file="price.js" data-steps="node"><script type="text/plain">
-        /**
-         * @param {number} price
-         * @param {number} shipping
-         */
-        function total(price, shipping) {
-          return price + shipping
-        }
-
-        // Read from a form field, so it's a string.
-        const price = "20"
-        console.log("Total:", total(price, 5))
-      </script></div>
       <div class="col" data-label="JavaScript + @ts-check" data-lang="js" data-color="ts" data-file="price.js" data-steps="tsc,node" data-types="total price"><script type="text/plain">
         // @ts-check
 
@@ -487,11 +714,25 @@ main:focus{outline:none}
         const price = "20"
         console.log("Total:", total(price, 5))
       </script></div>
+      <div class="col" data-label="JavaScript" data-lang="js" data-file="price.js" data-steps="node"><script type="text/plain">
+        /**
+         * @param {number} price
+         * @param {number} shipping
+         */
+        function total(price, shipping) {
+          return price + shipping
+        }
+
+        // Read from a form field, so it's a string.
+        const price = "20"
+        console.log("Total:", total(price, 5))
+      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-ts">JavaScript + @ts-check</span>: the comment tells <code>tsc</code> to check this JavaScript file. It's a way to add checking to an existing project one file at a time, with no build step. To check every <code>.js</code> file without the comment, set <code>"checkJs": true</code> in <code>tsconfig.json</code>.</li>
       <li><span class="lang l-js">JavaScript</span>: <code>"20" + 5</code> joins the two as text and gives <code>"205"</code>. The JSDoc comment says <code>number</code>, but nothing reads it.</li>
-      <li><span class="lang l-ts">JavaScript + @ts-check</span>: the same file, checked by <code>tsc</code> as if it were TypeScript. It's a way to add checking to an existing project one file at a time, with no build step. To check every <code>.js</code> file without the comment, set <code>"checkJs": true</code> in <code>tsconfig.json</code>.</li>
     </ul>
+    </details>
   </section>
 </div></section>
 
@@ -512,14 +753,17 @@ main:focus{outline:none}
 
 <section class="part" id="summary"><div class="wrap">
   <h2>Summary</h2>
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: JavaScript and TypeScript compared"><table class="sum">
-    <tr><td></td><th><span class="lang l-js">JavaScript</span></th><th><span class="lang l-ts">TypeScript</span></th></tr>
-    <tr><td>Typos and wrong properties</td><td class="meh">Found when that line runs, often as <code>undefined</code> or <code>NaN</code></td><td class="good">Found before running</td></tr>
-    <tr><td>Values that may be missing</td><td class="meh">Crash when they're missing</td><td class="good">Must be checked first</td></tr>
-    <tr><td>A new kind of value</td><td class="meh">Silently unhandled</td><td class="good">Every <code>switch</code> that misses it is an error</td></tr>
-    <tr><td>Data from outside</td><td>Unchecked</td><td>Unchecked, unless you check it at runtime</td></tr>
-    <tr><td>Editor help</td><td>Guesses</td><td class="good">Accurate completion and renames</td></tr>
-    <tr><td>Setup</td><td class="good">None</td><td class="meh">A <code>tsconfig.json</code>, and <code>tsc</code> in your editor or CI</td></tr>
+  <p class="prose">Ask where a value came from. The checker can follow the shape of a shopping cart you wrote yourself. For an order that arrived over the network, check the actual fields at the point of entry so the rest of the program can rely on them.</p>
+  <details class="extra">
+    <summary>Compare TypeScript and plain JavaScript</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of TypeScript and plain JavaScript"><table class="sum">
+    <tr><td></td><th><span class="lang l-ts">TypeScript</span></th><th><span class="lang l-js">JavaScript</span></th></tr>
+    <tr><td>Typos and wrong properties</td><td class="good">Found before running</td><td class="meh">Found when that line runs, often as <code>undefined</code> or <code>NaN</code></td></tr>
+    <tr><td>Values that may be missing</td><td class="good">With strict null checks, handle a missing value before using it</td><td class="meh">Using a missing value can throw an error</td></tr>
+    <tr><td>A new kind of value</td><td class="good">A <code>never</code> check catches a missing case</td><td class="meh">A missing case can go unnoticed</td></tr>
+    <tr><td>Data from outside</td><td>Unchecked, unless you check it at runtime</td><td>Unchecked</td></tr>
+    <tr><td>Editor help</td><td class="good">Accurate completion and renames</td><td>Guesses</td></tr>
+    <tr><td>Setup</td><td class="meh">A <code>tsconfig.json</code>, and <code>tsc</code> in your editor or CI</td><td class="good">None</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Worth it for</h3><ul>
@@ -533,11 +777,12 @@ main:focus{outline:none}
     </ul></div>
   </div>
   <p class="prose">TypeScript doesn't change what your code does. It reads your code before it runs, and tells you where the values won't fit.</p>
+  </details>
 </div></section>
 </main>
 
 <footer><div class="wrap prose">
-  The type checker is real: TypeScript 6.0.3's own <code>tsc</code> runs in your browser. The page downloads it the first time you move the pointer over a lesson or move focus into one, without waiting for Run: the compiler and the standard library declarations it needs from jsDelivr, <code>@types/node</code> 24.19.4 and its dependency <code>undici-types</code> 7.24.6 from the npm registry, and esbuild (below) from jsDelivr. One second after the page opens, it also downloads Node's value formatter and acorn, a JavaScript parser, from esm.sh. Each download gets 60 seconds. What it prints is exactly what <code>tsc --noEmit</code> prints in a terminal with the <code>tsconfig.json</code> above, with its colours adjusted to read on white. TypeScript 7.0.2 reports the same errors for the code as it starts on this page, with two differences: it prints a note such as "'price' is declared here" next to its location instead of below the code, and it exits with code 1 instead of 2. After some edits its messages differ a little, in wording or in the order it lists an object's properties. Types are removed with esbuild 0.28.2, using the settings tsx 4.23 uses, and error positions are mapped back to the <code>.ts</code> file through esbuild's source map, as Node does for tsx. The code then runs in your browser's JavaScript engine as an ES module, as in a project whose <code>package.json</code> says <code>"type": "module"</code>. It runs in a Web Worker, which the page stops after 10 seconds or 2,000 lines of output. A program left waiting at a top-level <code>await</code> with nothing else to do ends at once with Node's warning, as in Node. Values and errors are formatted with Node's own <code>util.inspect</code> code, and the output is what Node 24.22.3 and tsx print. If that code can't be downloaded, a simpler formatter prints the values and the page says so. Node itself is simulated: the parts of <code>process</code>, timers and globals that short programs use. Anything the page doesn't simulate, such as imports or <code>fetch</code>, stops the program with a note instead of guessing. The page's own notes, such as loading messages and why a program stopped, appear in the line under each editor, not in the output.
+  The type checker is real: TypeScript 6.0.3's own <code>tsc</code> runs in your browser. The page downloads it when you point at or focus a Run button or editor, before you press Run: the compiler and the standard library declarations it needs from jsDelivr, <code>@types/node</code> 24.19.4 and its dependency <code>undici-types</code> 7.24.6 from the npm registry, and esbuild (below) from jsDelivr. The same interaction loads Node’s value formatter and acorn, a JavaScript parser, from esm.sh. Each download gets 60 seconds. What it prints is exactly what <code>tsc --noEmit</code> prints in a terminal with the <code>tsconfig.json</code> above, with colours adapted to the page theme. TypeScript 7.0.2 reports the same errors for the code as it starts on this page, with two differences: it prints a note such as "'price' is declared here" next to its location instead of below the code, and it exits with code 1 instead of 2. After some edits its messages differ a little, in wording or in the order it lists an object's properties. Types are removed with esbuild 0.28.2, using the settings tsx 4.23 uses, and error positions are mapped back to the <code>.ts</code> file through esbuild's source map, as Node does for tsx. The code then runs in your browser's JavaScript engine as an ES module, as in a project whose <code>package.json</code> says <code>"type": "module"</code>. It runs in a Web Worker, which the page stops after 10 seconds or 2,000 lines of output. A program left waiting at a top-level <code>await</code> with nothing else to do ends at once with Node's warning, as in Node. Values and errors are formatted with Node's own <code>util.inspect</code> code, and the output is what Node 24.22.3 and tsx print. If that code can't be downloaded, a simpler formatter prints the values and the page says so. Node itself is simulated: the parts of <code>process</code>, timers and globals that short programs use. Anything the page doesn't simulate, such as imports or <code>fetch</code>, stops the program with a note instead of guessing. The page's own notes, such as loading messages and why a program stopped, appear in the line under each editor, not in the output.
 </div></footer>
 
 <script type="module" id="engine">
@@ -1996,19 +2241,24 @@ function mountCmp(root) {
     if (allRun) { allRun = null; showRunning(runAll, false) }
     cols.forEach((c) => { stopCol(c); c.editor.set(c.original); c.con.reset(); clearStatus(c); showTypes(c, null) })
   }
-  // Start loading the checker as soon as someone points at a lesson or moves into it with the
-  // keyboard, so it's usually ready by the time they press Run. The page text says so.
-  root.parentElement.addEventListener('focusin', warmUp, { once: true })
-  root.parentElement.addEventListener('pointerover', warmUp, { once: true })
+  // Reading the task or output should not start tool downloads.
+  const preload = new AbortController()
+  const prepare = (event) => {
+    // A swipe scrolls through the example. A tap will focus the editor or Run.
+    if (event.type === 'pointermove' && event.pointerType === 'touch') return
+    preload.abort()
+    warmUp()
+  }
+  for (const control of [runAll, ...$$('button.run, textarea', root)]) {
+    control.addEventListener('pointermove', prepare, { signal: preload.signal })
+    control.addEventListener('focus', prepare, { signal: preload.signal })
+  }
 }
 function warmUp() {
   loadNodeUtil(); loadAcorn()
   loadTypeScript().catch(() => {}); loadEsbuild().catch(() => {})
 }
-if (IN_PAGE) {
-  $$('.cmp').forEach(mountCmp)
-  setTimeout(() => { loadNodeUtil(); loadAcorn() }, 1000)
-}
+if (IN_PAGE) $$('.cmp').forEach(mountCmp)
 </script>
 </body>
 </html>

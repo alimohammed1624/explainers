@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>TLA+, side by side with Python tests and design docs</title>
-<meta name="description" content="TLA+ and the TLC model checker compared with a design doc and Python unit tests: one small concurrent design, a bug the tests miss, and a model checker running in your browser that finds it.">
+<title>TLA+ · Explainers</title>
+<meta name="description" content="Two withdrawals each pass a balance check. How does the account end up overdrawn? Trace the steps and check a repair.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,61 +13,45 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
   --doc:#8a5a00; --py:#2f6fbf; --tla:#0f7b6c;
-  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328;
-  --sel:rgba(11,92,173,.2); --focus-ring:#0b5cad;
-  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#8250df;
+  --code-ink:#1f2328;
+  --sel:rgba(11,92,173,.2);
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#7741d1;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
     --doc:#d4a72c; --py:#5d95f7; --tla:#3fbfa6;
-    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee;
-    --sel:rgba(106,168,236,.35); --focus-ring:#6aa8ec;
+    --code-ink:#e3e7ee;
+    --sel:rgba(106,168,236,.35);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-pre:#d2a8ff;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px}
-.wrap{max-width:1500px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:72px 0 40px}
-.back{margin:0 0 28px;font-size:15px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
-.sig{margin:56px 0 0;padding:0}
+.sig{margin:0;padding:0}
 .sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:14px}
 .sig-tag{flex:none;width:110px;font-size:14px;color:var(--muted)}
 .sig-line{font-family:var(--mono);font-size:clamp(15px,2.1vw,25px);line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
-.sig-line.before{color:var(--muted)}
 .sig-line b{font-weight:600;color:var(--k);border-bottom:2px solid var(--k)}
 .sig .k1{--k:var(--bad)} .sig .k2{--k:var(--ok)}
 .sig figcaption{margin-top:24px;color:var(--muted);max-width:66ch}
-.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
-.toc h2{font-size:17px;margin:0 0 8px}
-.toc ol{margin:0;padding-left:22px;color:var(--muted);columns:2 300px;column-gap:48px}
-.toc li{margin:3px 0;break-inside:avoid}
 
 /* ---------- lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:64px 0 16px}
-.part > .wrap > h2{font-size:clamp(28px,3.4vw,36px);margin:0 0 16px}
-.lesson{padding:48px 0 8px}
-.lesson h3{font-size:25px;margin:0 0 10px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .takeaways{max-width:74ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600;white-space:nowrap}
@@ -83,7 +67,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{min-height:32px;border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:6.3em;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 
 .cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
@@ -91,10 +76,15 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
 .col:first-child{border-left:0}
 .col > *{min-width:0}
-.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
+.col-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
+.view-output{background:none;border:0;padding:4px;color:var(--need);text-decoration:underline;text-underline-offset:3px}
+/* Reserve space for View output so Run and Reset code stay put. */
+.view-output[hidden]{display:block;visibility:hidden}
+.out,.col-status{scroll-margin-top:16px}
+.out:focus-visible,.col-status:focus-visible{outline-offset:-2px}
 .col-head .name{font-weight:600}
 .col-head .file{font:12.5px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.col-head .run{margin-left:auto;min-width:5.9em;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;white-space:nowrap}
 .col-head .run:hover{border-color:var(--faint)}
 .body{display:flex;flex-direction:column;border-top:1px solid var(--rule);background:var(--code)}
 .editor{background:var(--code);overflow-x:auto}
@@ -156,10 +146,15 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;padding-right:2
 footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
 footer p{margin:0 0 12px}
 
+@media (max-width:420px){
+  .actions{gap:6px}
+  .actions .btn{padding-inline:8px}
+}
 @media (max-width:600px){
   .out{white-space:pre-wrap;overflow-wrap:anywhere}
   table{font-size:13.5px;table-layout:fixed}
   th,td{padding:7px 6px 7px 0;overflow-wrap:anywhere;hyphens:auto}
+  th .lang{white-space:normal}
   td code{hyphens:none}
   .sig-row{flex-direction:column;gap:2px}
 }
@@ -170,40 +165,183 @@ footer p{margin:0 0 12px}
   .col:first-child{border-top:0}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px;text-indent:2ch hanging each-line}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <p class="back"><a href="./">All explainers</a></p>
-  <h1>TLA+, side by side with Python tests and design docs</h1>
-  <p class="lede">TLA+ is a language for describing how a system changes, one step at a time. Its model checker, TLC, tries every order in which those steps can happen and reports any order that breaks a rule you wrote down. Below, one small design is written three ways: as a design doc, as Python with unit tests, and in TLA+. The doc reads fine and the tests pass. TLC finds the bug.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 13 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>TLA+</h1>
+      <p class="lede">An account holds 100. Alice and Bob each ask to withdraw 60. The bank checks the balance before every withdrawal. Can it still pay out 120?</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--blue)"><path fill-rule="evenodd" d="M2 2h44v44H2Zm18 7v11H9v8h11v11h8V28h11v-8H28V9Z"/>
+    </g></svg>
+  </div>
 
-  <figure class="sig" aria-label="The design doc promises the balance never goes below zero, the unit tests print OK, and TLC reports that the invariant NoOverdraft is violated">
-    <div class="sig-row"><span class="sig-tag">Design doc</span><div class="sig-line before">The balance never goes below zero.</div></div>
-    <div class="sig-row"><span class="sig-tag">Unit tests</span><div class="sig-line before">Ran 3 tests ... <span class="k2"><b>OK</b></span></div></div>
-    <div class="sig-row"><span class="sig-tag">TLC</span><div class="sig-line">Error: Invariant <span class="k1"><b>NoOverdraft</b></span> is violated.</div></div>
-    <figcaption>Two people withdraw 60 from a shared account holding 100, at the same time. Each withdrawal checks the balance, then takes the money out. The doc and the tests each look at one order of events. TLC looks at all of them, and prints the order that ends at -20.</figcaption>
+  <figure class="sig">
+    <div class="sig-row"><span class="sig-tag">Both check</span><div class="sig-line">Alice sees 100 · Bob sees 100</div></div>
+    <div class="sig-row"><span class="sig-tag">Alice takes 60</span><div class="sig-line">100 − 60 = <span class="k2"><b>40</b></span></div></div>
+    <div class="sig-row"><span class="sig-tag">Bob takes 60</span><div class="sig-line"> 40 − 60 = <span class="k1"><b>−20</b></span></div></div>
+    <figcaption>Both checks see enough money. Neither reserves it. TLA+ lets you write down the steps a system allows. A model checker called TLC can search for a sequence of those steps that breaks a rule, such as “the balance never goes below zero”.</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents">
-    <h2>Lessons</h2>
+    <h2>Contents</h2>
     <ol>
-      <li><a href="#l0">One design, three ways</a></li>
+      <li><a href="#l0">The gap between checking and paying</a></li>
       <li><a href="#l1">Reading the error trace</a></li>
-      <li><a href="#l2">Fixing the design</a></li>
+      <li><a href="#l2">Making the debit atomic</a></li>
       <li><a href="#l3">States and behaviours</a></li>
       <li><a href="#l4">Primed variables and UNCHANGED</a></li>
-      <li><a href="#l5">Invariants: nothing bad happens</a></li>
+      <li><a href="#l5">Invariants and missing money</a></li>
       <li><a href="#l6">Deadlock</a></li>
       <li><a href="#l7">Constants and the size of the model</a></li>
-      <li><a href="#l8">Liveness: something good happens</a></li>
-      <li><a href="#l9">PlusCal</a></li>
+      <li><a href="#l8">Liveness and waiting forever</a></li>
+      <li><a href="#l9">Choosing steps with PlusCal</a></li>
       <li><a href="#how">How TLC works</a></li>
       <li><a href="#checker">The checker on this page</a></li>
       <li><a href="#summary">Summary</a></li>
@@ -213,79 +351,38 @@ main:focus{outline:none}
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
-  <h2>The three columns</h2>
+  <h2>Checking a withdrawal</h2>
+  <p class="prose">Run a small simulation of TLC in your browser. Edit the rules in <code>Bank.tla</code> and choose the people, amounts and checks in <code>Bank.cfg</code>.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
   <div class="prose">
     <ul>
-      <li><span class="lang l-doc">Design doc</span>: the kind of description many teams write before building something. Nothing runs it; people read it.</li>
-      <li><span class="lang l-py">Python</span>: the code and its unit tests, run with <code>python3 test_account.py</code>. Python really runs, in your browser.</li>
       <li><span class="lang l-tla">TLA+</span>: a <em>specification</em> in <code>Bank.tla</code>, and a model configuration in <code>Bank.cfg</code> that tells TLC which values to use and what to check. <em>Run TLC</em> shows what <code>java -jar tla2tools.jar Bank.tla</code> prints. On this page a small model checker written in JavaScript stands in for TLC: it handles the part of TLA+ this page uses and prints what TLC prints. It was checked against real TLC; see <a href="#checker">the checker on this page</a>.</li>
+      <li><span class="lang l-py">Python</span>: the code and its unit tests, run with <code>python3 test_account.py</code>. Python really runs, in your browser.</li>
+      <li><span class="lang l-doc">Design doc</span>: the kind of description many teams write before building something. Nothing runs it; people read it.</li>
     </ul>
     <p>Everything in the Python and TLA+ columns is editable. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its <em>Run</em> button becomes <em>Stop</em>. Python downloads about 10&nbsp;MB the first time, and a Python program still running after 10 s is stopped.</p>
   </div>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l0">
-    <h3>1. One design, three ways</h3>
+    <h3><span class="ordinal">1.</span> The gap between checking and paying</h3>
     <div class="prose">
-      <p>A shared bank account holds 100. Alice and Bob each ask to withdraw 60, at the same moment, from two phones. The server handles each request in two steps: check that the balance covers the amount, then take the money out. Run all three columns.</p>
+      <p>Imagine Alice finishes before Bob starts. The bank pays Alice 60 and Bob sees only 40, so it refuses his request. Now pause Alice just after the check. Bob can pass his own check while the balance still says 100.</p>
+      <p>The important choice in this model is where to draw a step boundary. If <code>Check</code> and <code>Debit</code> are separate steps, the other person may act between them. The rule <code>NoOverdraft</code> requires the balance to stay at or above zero after <em>every</em> step.</p>
+      <pre class="example"><code>NoOverdraft == balance &gt;= 0</code></pre>
+      <details class="question">
+        <summary>What if each customer asks for 50?</summary>
+        <p>Even if both checks pass before either debit, the two payouts add up to 100. The final balance can reach zero without going negative. This amount hides the gap in the design.</p>
+      </details>
     </div>
+    <details class="practice">
+      <summary>Find an order that breaks the balance rule <span>(TLA+, Python and a design doc)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Press <em>Run TLC</em>, then <em>View output</em>. Find the last state with a nonnegative balance. Which withdrawal is still allowed to go through?</p>
+    <p class="try"><b>Try it:</b> in <code>Bank.cfg</code>, change <code>Amount = 60</code> to <code>Amount = 50</code> and run TLC again. Two withdrawals of 50 fit in 100, so no order of steps can overdraw the account, and TLC says <em>No error has been found</em>.</p>
     <div class="cmp">
-      <div class="col" data-lang="doc" data-file="withdrawals.md">
-        <div class="doc">
-          <h4>Withdrawals</h4>
-          <p>A withdrawal has two steps:</p>
-          <ol>
-            <li>Check that the balance covers the amount. If it doesn't, refuse the withdrawal.</li>
-            <li>Take the amount out of the balance.</li>
-          </ol>
-          <p>Each request is handled on its own, so several withdrawals can run at the same time.</p>
-          <p><strong>Guarantee:</strong> the balance never goes below zero, because we never take out more than the balance.</p>
-        </div>
-        <p class="out static">Nothing to run. A reviewer reads it and agrees.</p>
-      </div>
-      <div class="col" data-lang="py" data-file="test_account.py"><script type="text/plain">
-        import unittest
-
-
-        class Account:
-            def __init__(self, balance):
-                self.balance = balance
-
-            def check(self, amount):
-                """Step 1: is there enough money?"""
-                return self.balance >= amount
-
-            def debit(self, amount):
-                """Step 2: take the money out."""
-                self.balance -= amount
-
-            def withdraw(self, amount):
-                if not self.check(amount):
-                    return False
-                self.debit(amount)
-                return True
-
-
-        class TestWithdraw(unittest.TestCase):
-            def test_withdraw_takes_the_money(self):
-                account = Account(100)
-                self.assertTrue(account.withdraw(60))
-                self.assertEqual(account.balance, 40)
-
-            def test_refuses_more_than_the_balance(self):
-                account = Account(100)
-                self.assertFalse(account.withdraw(160))
-                self.assertEqual(account.balance, 100)
-
-            def test_alice_then_bob(self):
-                account = Account(100)
-                self.assertTrue(account.withdraw(60))   # Alice
-                self.assertFalse(account.withdraw(60))  # Bob: only 40 left
-                self.assertGreaterEqual(account.balance, 0)
-
-
-        if __name__ == "__main__":
-            unittest.main()
-      </script></div>
       <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
         ------------------------------ MODULE Bank ------------------------------
         EXTENDS Integers
@@ -334,22 +431,136 @@ main:focus{outline:none}
           Amount = 60
         INVARIANT NoOverdraft
       </script></div>
+      <div class="col" data-lang="py" data-file="test_account.py"><script type="text/plain">
+        import unittest
+
+
+        class Account:
+            def __init__(self, balance):
+                self.balance = balance
+
+            def check(self, amount):
+                """Step 1: is there enough money?"""
+                return self.balance >= amount
+
+            def debit(self, amount):
+                """Step 2: take the money out."""
+                self.balance -= amount
+
+            def withdraw(self, amount):
+                if not self.check(amount):
+                    return False
+                self.debit(amount)
+                return True
+
+
+        class TestWithdraw(unittest.TestCase):
+            def test_withdraw_takes_the_money(self):
+                account = Account(100)
+                self.assertTrue(account.withdraw(60))
+                self.assertEqual(account.balance, 40)
+
+            def test_refuses_more_than_the_balance(self):
+                account = Account(100)
+                self.assertFalse(account.withdraw(160))
+                self.assertEqual(account.balance, 100)
+
+            def test_alice_then_bob(self):
+                account = Account(100)
+                self.assertTrue(account.withdraw(60))   # Alice
+                self.assertFalse(account.withdraw(60))  # Bob: only 40 left
+                self.assertGreaterEqual(account.balance, 0)
+
+
+        if __name__ == "__main__":
+            unittest.main()
+      </script></div>
+      <div class="col" data-lang="doc" data-file="withdrawals.md">
+        <div class="doc">
+          <h4>Withdrawals</h4>
+          <p>A withdrawal has two steps:</p>
+          <ol>
+            <li>Check that the balance covers the amount. If it doesn't, refuse the withdrawal.</li>
+            <li>Take the amount out of the balance.</li>
+          </ol>
+          <p>Each request is handled on its own, so several withdrawals can run at the same time.</p>
+          <p><strong>Guarantee:</strong> the balance never goes below zero, because we never take out more than the balance.</p>
+        </div>
+        <p class="out static">Nothing to run. A reviewer reads it and agrees.</p>
+      </div>
     </div>
-    <p class="try"><b>Try it:</b> in <code>Bank.cfg</code>, change <code>Amount = 60</code> to <code>Amount = 50</code> and run TLC again. Two withdrawals of 50 fit in 100, so no order of steps can overdraw the account, and TLC says <em>No error has been found</em>.</p>
     <ul class="takeaways">
-      <li><span class="lang l-doc">Design doc</span>: every sentence is true of one withdrawal. It also says that withdrawals run at the same time, but it leaves the reader to imagine how their steps mix. The guarantee sounds like it follows from the steps, and it doesn't.</li>
+      <li><span class="lang l-tla">TLA+</span>: the spec splits each withdrawal into two steps, <code>Check</code> and <code>Debit</code>, and says that at any moment either person may take their next step. TLC tries every order, and the error trace below the spec is one that ends with <code>balance = -20</code>.</li>
       <li><span class="lang l-py">Python</span>: all three tests pass. Each test runs the steps in one order: the order the test was written in. <code>test_alice_then_bob</code> lets Alice finish before Bob starts, which is exactly the case that works.</li>
-      <li><span class="lang l-tla">TLA+</span>: the spec describes the same two steps, <code>Check</code> and <code>Debit</code>, and says that at any moment either person may take their next step. TLC tries every order, and the error trace below the spec is one that ends with <code>balance = -20</code>.</li>
+      <li><span class="lang l-doc">Design doc</span>: every sentence is true of one withdrawal. It also says that withdrawals run at the same time, but it leaves the reader to imagine how their steps mix. The guarantee sounds like it follows from the steps, and it doesn't.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l1">
-    <h3>2. Reading the error trace</h3>
+    <h3><span class="ordinal">2.</span> Reading the error trace</h3>
     <div class="prose">
-      <p>TLC's error trace is a list of <em>states</em>. A state gives a value to every variable of the spec. Here there are two: <code>balance</code>, and <code>pc</code>, which says which step each person is at. (<code>pc</code> stands for "program counter".) Between two states is one step, and the line above each state names the step that led to it: <code>&lt;Check line 16, col 3 to line 20, col 22 of module Bank&gt;</code> means it was the <code>Check</code> step, defined at those lines.</p>
-      <p>Read this way, TLC's trace says: Alice checks (the balance is 100), Bob checks (still 100), Alice takes 60 (40 left), Bob takes 60 (-20). Both checks happen before either debit. The Python column replays that order as a fourth test.</p>
+      <p>An error trace lists the states that led to a failure. Each state records the balance and a program counter, <code>pc</code>, for each person. The counter names their <em>next</em> step. Follow Bob’s counter through the last three states.</p>
+      <dl class="walk">
+        <dt>Both checks pass</dt><dd>Balance 100. Alice and Bob are both at <code>debit</code>.</dd>
+        <dt>Alice takes 60</dt><dd>Balance 40. Alice is <code>done</code>. Bob is still at <code>debit</code>.</dd>
+        <dt>Bob takes 60</dt><dd>Balance −20. Both are <code>done</code>.</dd>
+      </dl>
+      <p>The bad decision is visible one state before the negative balance. Bob can still take money even though there is too little left. In a TLC trace the label above a state tells you which step produced it.</p>
     </div>
+    <details class="practice">
+      <summary>Replay the failing order <span>(TLA+ and Python)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> in <code>Bank.cfg</code>, swap the names: <code>People = {"bob", "alice"}</code>. The trace is the same story with Bob first. TLC keeps a set's elements in its own fixed order, and here that order follows the configuration file.</p>
     <div class="cmp">
+      <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
+        ------------------------------ MODULE Bank ------------------------------
+        EXTENDS Integers
+
+        CONSTANTS People, Amount
+
+        VARIABLES balance, pc
+
+        vars == <<balance, pc>>
+
+        Init ==
+          /\ balance = 100
+          /\ pc = [p \in People |-> "check"]
+
+        \* Step 1: check that the balance covers the amount.
+        Check(p) ==
+          /\ pc[p] = "check"
+          /\ IF balance >= Amount
+               THEN pc' = [pc EXCEPT ![p] = "debit"]
+               ELSE pc' = [pc EXCEPT ![p] = "done"]
+          /\ UNCHANGED balance
+
+        \* Step 2: take the money out.
+        Debit(p) ==
+          /\ pc[p] = "debit"
+          /\ balance' = balance - Amount
+          /\ pc' = [pc EXCEPT ![p] = "done"]
+
+        \* Once everyone is done, nothing changes any more.
+        Finished ==
+          /\ \A p \in People : pc[p] = "done"
+          /\ UNCHANGED vars
+
+        Next ==
+          \/ \E p \in People : Check(p) \/ Debit(p)
+          \/ Finished
+
+        Spec == Init /\ [][Next]_vars
+
+        NoOverdraft == balance >= 0
+        =============================================================================
+      </script><script type="text/plain" data-cfg>
+        SPECIFICATION Spec
+        CONSTANTS
+          People = {"alice", "bob"}
+          Amount = 60
+        INVARIANT NoOverdraft
+      </script></div>
       <div class="col" data-lang="py" data-file="test_account.py"><script type="text/plain">
         import unittest
 
@@ -405,6 +616,33 @@ main:focus{outline:none}
         if __name__ == "__main__":
             unittest.main()
       </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-tla">TLA+</span>: <code>pc = [alice |-&gt; "debit", bob |-&gt; "check"]</code> is a <em>function</em> from people to steps, printed like a record. TLC searches breadth first, one level of states at a time, so with one worker thread (its default) the trace it prints for a broken invariant is a shortest one: no order of steps reaches a negative balance in fewer than four steps.</li>
+      <li><span class="lang l-tla">TLA+</span>: the last lines count the work. <em>13 states generated, 10 distinct states found</em>: TLC generated 13 states (the initial state and every next state it computed), and 10 of them were different. <em>1 states left on queue</em> is a state it found but hadn't explored yet when it stopped. The <em>depth</em> is the number of states in the longest trace it built.</li>
+      <li><span class="lang l-py">Python</span>: once you know the order, an ordinary unit test reproduces the bug, and it fails with <code>AssertionError: -20 not greater than or equal to 0</code>. The hard part was finding the order, not writing the test.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="l2">
+    <h3><span class="ordinal">3.</span> Making the debit atomic</h3>
+    <div class="prose">
+      <p>Require the debit itself to check the current balance and subtract only if enough money remains. Make that one atomic step. No other withdrawal can slip between those two parts.</p>
+      <pre class="example"><code>IF balance &gt;= Amount
+  THEN balance' = balance - Amount
+  ELSE UNCHANGED balance</code></pre>
+      <p>Replay the same order. Alice takes 60. Bob now sees 40 at debit time and gets a refusal. If Bob gets there first, Alice gets the refusal. With two people and this amount, all nine reachable states of the revised model satisfy the rule.</p>
+      <details class="question">
+        <summary>Would moving the check closer to the debit be enough?</summary>
+        <p>Only if that closes the gap completely. Even a tiny pause allows a second withdrawal. The implementation needs the same guarantee, for example through a conditional update in the database.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Check the repaired design <span>(TLA+, Python and a design doc)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> add a third person, <code>People = {"alice", "bob", "carol"}</code>, with <code>Amount = 30</code>. Three withdrawals of 30 fit, and TLC still finds no error. Then set <code>Amount = 40</code>: the third withdrawal is refused in every order, and the balance stays at 20 or more.</p>
+    <div class="cmp">
       <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
         ------------------------------ MODULE Bank ------------------------------
         EXTENDS Integers
@@ -427,10 +665,12 @@ main:focus{outline:none}
                ELSE pc' = [pc EXCEPT ![p] = "done"]
           /\ UNCHANGED balance
 
-        \* Step 2: take the money out.
+        \* Step 2: take the money out, if it is still there.
         Debit(p) ==
           /\ pc[p] = "debit"
-          /\ balance' = balance - Amount
+          /\ IF balance >= Amount
+               THEN balance' = balance - Amount
+               ELSE UNCHANGED balance
           /\ pc' = [pc EXCEPT ![p] = "done"]
 
         \* Once everyone is done, nothing changes any more.
@@ -453,34 +693,6 @@ main:focus{outline:none}
           Amount = 60
         INVARIANT NoOverdraft
       </script></div>
-    </div>
-    <p class="try"><b>Try it:</b> in <code>Bank.cfg</code>, swap the names: <code>People = {"bob", "alice"}</code>. The trace is the same story with Bob first. TLC keeps a set's elements in its own fixed order, and here that order follows the configuration file.</p>
-    <ul class="takeaways">
-      <li><span class="lang l-py">Python</span>: once you know the order, an ordinary unit test reproduces the bug, and it fails with <code>AssertionError: -20 not greater than or equal to 0</code>. The hard part was finding the order, not writing the test.</li>
-      <li><span class="lang l-tla">TLA+</span>: <code>pc = [alice |-&gt; "debit", bob |-&gt; "check"]</code> is a <em>function</em> from people to steps, printed like a record. TLC searches breadth first, one level of states at a time, so with one worker thread (its default) the trace it prints for a broken invariant is a shortest one: no order of steps reaches a negative balance in fewer than four steps.</li>
-      <li><span class="lang l-tla">TLA+</span>: the last lines count the work. <em>13 states generated, 10 distinct states found</em>: TLC generated 13 states (the initial state and every next state it computed), and 10 of them were different. <em>1 states left on queue</em> is a state it found but hadn't explored yet when it stopped. The <em>depth</em> is the number of states in the longest trace it built.</li>
-    </ul>
-  </section>
-
-  <section class="lesson" id="l2">
-    <h3>3. Fixing the design</h3>
-    <div class="prose">
-      <p>The bug is that the check and the debit are separate steps, and another withdrawal can run in between. The fix is to make the debit check again, in the same step as the subtraction. In SQL this is a conditional update, <code>UPDATE accounts SET balance = balance - 60 WHERE id = 1 AND balance &gt;= 60</code>, which the database runs as one step. In Python it is a lock. In TLA+, a single step can do as much as you like, so the fix is an <code>IF</code> inside <code>Debit</code>.</p>
-    </div>
-    <div class="cmp">
-      <div class="col" data-lang="doc" data-file="withdrawals.md">
-        <div class="doc">
-          <h4>Withdrawals</h4>
-          <p>A withdrawal has two steps:</p>
-          <ol>
-            <li>Check that the balance covers the amount. If it doesn't, refuse the withdrawal.</li>
-            <li>Take the amount out with one conditional update that checks the balance again. If the money has gone in the meantime, refuse the withdrawal.</li>
-          </ol>
-          <p>Each request is handled on its own, so several withdrawals can run at the same time.</p>
-          <p><strong>Guarantee:</strong> the balance never goes below zero.</p>
-        </div>
-        <p class="out static">Nothing to run. It reads as correct, like the first version did.</p>
-      </div>
       <div class="col" data-lang="py" data-file="test_account.py"><script type="text/plain">
         import threading
         import unittest
@@ -542,6 +754,50 @@ main:focus{outline:none}
         if __name__ == "__main__":
             unittest.main()
       </script></div>
+      <div class="col" data-lang="doc" data-file="withdrawals.md">
+        <div class="doc">
+          <h4>Withdrawals</h4>
+          <p>A withdrawal has two steps:</p>
+          <ol>
+            <li>Check that the balance covers the amount. If it doesn't, refuse the withdrawal.</li>
+            <li>Take the amount out with one conditional update that checks the balance again. If the money has gone in the meantime, refuse the withdrawal.</li>
+          </ol>
+          <p>Each request is handled on its own, so several withdrawals can run at the same time.</p>
+          <p><strong>Guarantee:</strong> the balance never goes below zero.</p>
+        </div>
+        <p class="out static">Nothing to run. It reads as correct, like the first version did.</p>
+      </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-tla">TLA+</span>: <em>No error has been found</em> means no order of steps, for these two people and this amount, breaks <code>NoOverdraft</code>. That is a statement about all 9 reachable states, not about one test run.</li>
+      <li><span class="lang l-py">Python</span>: the replayed trace now passes, because Bob's debit sees 40 and refuses. But the tests only show that this one order works. A <code>debit</code> that checked the balance before taking the lock, and only subtracted under it, would pass these tests too, though two threads could still both pass the check.</li>
+      <li><span class="lang l-py">Python</span>: a stress test with two threads calling <code>withdraw</code> would usually pass as well: in 20,000 runs of that broken version under CPython, none overdrew. (It can't run on this page: Python here is Pyodide, which can't start threads.)</li>
+      <li><span class="lang l-doc">Design doc</span>: the new version reads as correct, and so did the old one. Nothing about prose checks the interleavings automatically; a reader has to work through them.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="l3">
+    <h3><span class="ordinal">4.</span> States and behaviours</h3>
+    <div class="prose">
+      <p>Freeze the system after Alice’s check. The balance is 100, Alice can debit and Bob can check. That snapshot is a <em>state</em>. From it, two different steps are possible. A <em>behaviour</em> follows one allowed choice after another.</p>
+      <p><code>Init</code> describes the possible starting states. <code>Next</code> describes how one state can lead to another. TLC follows the branches. If Alice and Bob both check, the result is the same whichever went first. For a safety check, TLC only needs to explore the future of that state once.</p>
+    </div>
+    <details class="practice">
+      <summary>Explore the state graph from the original design <span>(TLA+ and Python)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run TLC and find the number of distinct states. Why is it smaller than the number of states generated?</p>
+      <details class="extra">
+        <summary>Read the symbols in the state rules</summary>
+        <div class="prose">
+          <p><code>VARIABLES balance, pc</code> lists the parts of a state. The program counter <code>pc</code> records each person’s next step.</p>
+          <p>Read <code>\E p \in People : Check(p) \/ Debit(p)</code> as “someone can check or debit”. The symbol <code>\E</code> means “there exists” and <code>\/</code> means “or”.</p>
+          <p>In <code>Spec == Init /\ [][Next]_vars</code>, the first state must satisfy <code>Init</code>. At every step, either <code>Next</code> holds or the variables in <code>vars</code> stay unchanged.</p>
+          <p>TLC explores the reachable states breadth first. Two paths to the same state can add to the generated count while adding just one distinct state.</p>
+        </div>
+      </details>
+    <p class="try"><b>Try it:</b> in Python, change <code>yield (balance - AMOUNT, ...)</code> in the debit branch so it only subtracts when <code>balance &gt;= AMOUNT</code>, the fix from lesson 3. The explorer then finds no error, with 14 states generated and 9 distinct, as TLC did in lesson 3.</p>
+    <div class="cmp">
       <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
         ------------------------------ MODULE Bank ------------------------------
         EXTENDS Integers
@@ -564,12 +820,10 @@ main:focus{outline:none}
                ELSE pc' = [pc EXCEPT ![p] = "done"]
           /\ UNCHANGED balance
 
-        \* Step 2: take the money out, if it is still there.
+        \* Step 2: take the money out.
         Debit(p) ==
           /\ pc[p] = "debit"
-          /\ IF balance >= Amount
-               THEN balance' = balance - Amount
-               ELSE UNCHANGED balance
+          /\ balance' = balance - Amount
           /\ pc' = [pc EXCEPT ![p] = "done"]
 
         \* Once everyone is done, nothing changes any more.
@@ -592,27 +846,6 @@ main:focus{outline:none}
           Amount = 60
         INVARIANT NoOverdraft
       </script></div>
-    </div>
-    <p class="try"><b>Try it:</b> add a third person, <code>People = {"alice", "bob", "carol"}</code>, with <code>Amount = 30</code>. Three withdrawals of 30 fit, and TLC still finds no error. Then set <code>Amount = 40</code>: the third withdrawal is refused in every order, and the balance stays at 20 or more.</p>
-    <ul class="takeaways">
-      <li><span class="lang l-doc">Design doc</span>: the new version reads as correct, and so did the old one. Nothing about prose checks the interleavings automatically; a reader has to work through them.</li>
-      <li><span class="lang l-py">Python</span>: the replayed trace now passes, because Bob's debit sees 40 and refuses. But the tests only show that this one order works. A <code>debit</code> that checked the balance before taking the lock, and only subtracted under it, would pass these tests too, though two threads could still both pass the check.</li>
-      <li><span class="lang l-py">Python</span>: a stress test with two threads calling <code>withdraw</code> would usually pass as well: in 20,000 runs of that broken version under CPython, none overdrew. (It can't run on this page: Python here is Pyodide, which can't start threads.)</li>
-      <li><span class="lang l-tla">TLA+</span>: <em>No error has been found</em> means no order of steps, for these two people and this amount, breaks <code>NoOverdraft</code>. That is a statement about all 9 reachable states, not about one test run.</li>
-    </ul>
-  </section>
-
-  <section class="lesson" id="l3">
-    <h3>4. States and behaviours</h3>
-    <div class="prose">
-      <p>TLA+ describes a system as a set of <em>behaviours</em>. A behaviour is a sequence of states, starting from an initial state, where each state comes from the one before by one step. The spec says two things:</p>
-      <ul>
-        <li><code>VARIABLES balance, pc</code> names the state. A state is one value for each variable.</li>
-        <li><code>Init</code> says what the first state can be. <code>Next</code> says which steps are possible from any state. <code>Next</code> is a formula that relates the current state to the next one: <code>\E p \in People : Check(p) \/ Debit(p)</code> reads "for some person <code>p</code>, the step is <code>p</code>'s check or <code>p</code>'s debit". <code>\E</code> means "there exists", and <code>\/</code> means "or".</li>
-      </ul>
-      <p><code>Spec == Init /\ [][Next]_vars</code> puts them together: the first state satisfies <code>Init</code>, and every step after that (<code>[]</code>, "always") is a <code>Next</code> step or leaves <code>vars</code> unchanged. TLC starts from the initial states and computes every possible next state, breadth first, until it finds no new ones. The Python column does the same for this one design, written by hand. It finds the same trace and the same counts as TLC.</p>
-    </div>
-    <div class="cmp">
       <div class="col" data-lang="py" data-file="explore.py"><script type="text/plain">
         # What TLC does, written by hand for this one design.
         from collections import deque
@@ -679,68 +912,28 @@ main:focus{outline:none}
 
         explore()
       </script></div>
-      <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
-        ------------------------------ MODULE Bank ------------------------------
-        EXTENDS Integers
-
-        CONSTANTS People, Amount
-
-        VARIABLES balance, pc
-
-        vars == <<balance, pc>>
-
-        Init ==
-          /\ balance = 100
-          /\ pc = [p \in People |-> "check"]
-
-        \* Step 1: check that the balance covers the amount.
-        Check(p) ==
-          /\ pc[p] = "check"
-          /\ IF balance >= Amount
-               THEN pc' = [pc EXCEPT ![p] = "debit"]
-               ELSE pc' = [pc EXCEPT ![p] = "done"]
-          /\ UNCHANGED balance
-
-        \* Step 2: take the money out.
-        Debit(p) ==
-          /\ pc[p] = "debit"
-          /\ balance' = balance - Amount
-          /\ pc' = [pc EXCEPT ![p] = "done"]
-
-        \* Once everyone is done, nothing changes any more.
-        Finished ==
-          /\ \A p \in People : pc[p] = "done"
-          /\ UNCHANGED vars
-
-        Next ==
-          \/ \E p \in People : Check(p) \/ Debit(p)
-          \/ Finished
-
-        Spec == Init /\ [][Next]_vars
-
-        NoOverdraft == balance >= 0
-        =============================================================================
-      </script><script type="text/plain" data-cfg>
-        SPECIFICATION Spec
-        CONSTANTS
-          People = {"alice", "bob"}
-          Amount = 60
-        INVARIANT NoOverdraft
-      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in Python, change <code>yield (balance - AMOUNT, ...)</code> in the debit branch so it only subtracts when <code>balance &gt;= AMOUNT</code>, the fix from lesson 3. The explorer then finds no error, with 14 states generated and 9 distinct, as TLC did in lesson 3.</p>
     <ul class="takeaways">
+      <li><span class="lang l-tla">TLA+</span>: <code>Init</code> describes the starting states. <code>Next</code> describes the allowed transitions. TLC uses both formulas to search the reachable states. It remembers the states it has seen as 64-bit fingerprints, keeps the queue of states to explore on disk, and can use many cores, so it handles state spaces with many millions of states.</li>
+      <li><span class="lang l-tla">TLA+</span>: when two people can each take a step, <code>Next</code> allows either choice. The checker explores both branches.</li>
       <li><span class="lang l-py">Python</span>: the search itself is short: a queue, a set of states already seen, and <code>next_states</code>. The work is in writing <code>next_states</code> correctly for every design, and keeping the states small enough to store.</li>
-      <li><span class="lang l-tla">TLA+</span>: you write only the equivalent of <code>initial_state</code> and <code>next_states</code>, as formulas, and TLC does the rest. It remembers the states it has seen as 64-bit fingerprints, keeps the queue of states to explore on disk, and can use many cores, so it handles state spaces with many millions of states.</li>
-      <li><span class="lang l-tla">TLA+</span>: a spec is not a program. <code>Next</code> doesn't say who goes next; it allows every choice, and TLC checks them all. The Python column makes the same choice explicit with its <code>for</code> loop over people.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l4">
-    <h3>5. Primed variables and UNCHANGED</h3>
+    <h3><span class="ordinal">5.</span> Primed variables and UNCHANGED</h3>
     <div class="prose">
-      <p>Inside a step, <code>balance</code> is the value in the current state and <code>balance'</code> (balance prime) is the value in the next state. <code>balance' = balance - Amount</code> is not an assignment. It is a condition on a pair of states, true when the new balance is the old one minus <code>Amount</code>. TLC uses conditions of the form <code>x' = ...</code> (or <code>x' \in S</code>) to work out the next state.</p>
-      <p>Because a step is a formula, it says nothing about a variable it doesn't mention. In Python, a line that sets <code>self.balance</code> leaves everything else as it was. In TLA+, a step that doesn't mention <code>balance'</code> allows any new balance at all. So every step has to say what happens to every variable, and <code>UNCHANGED balance</code> is short for <code>balance' = balance</code>. Below, <code>Check</code> has lost its <code>UNCHANGED balance</code>.</p>
+      <p>Read a step as a test of two snapshots. <code>balance</code> refers to the first snapshot and <code>balance'</code> to the next. If the amount is 60, the condition <code>balance' = balance - Amount</code> accepts the pair 100 → 40. It rejects 100 → 100.</p>
+      <p>A check should leave the balance alone. Write <code>UNCHANGED balance</code> to require that. If you omit the condition entirely, the formula leaves the next balance open. TLC needs a concrete successor, so it reports the missing value here.</p>
+    </div>
+    <details class="practice">
+      <summary>Repair a step with an unspecified balance <span>(TLA+)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">The <code>Check</code> step is missing <code>UNCHANGED balance</code>. Try the broken model before adding it back.</p>
+    <div class="try">
+      <p><b>Try it:</b> add <code>/\ UNCHANGED balance</code> back as the last line of <code>Check</code>, lined up with the other <code>/\</code>, and run again.</p>
+      <p>Then look at <code>pc' = [pc EXCEPT ![p] = "debit"]</code>: it means "the same function as <code>pc</code>, except that <code>p</code> now maps to <code>"debit"</code>". It is how you change one entry of a function.</p>
     </div>
     <div class="cmp one" style="--cols:1">
       <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
@@ -793,35 +986,35 @@ main:focus{outline:none}
         INVARIANT NoOverdraft
       </script></div>
     </div>
-    <div class="try">
-      <p><b>Try it:</b> add <code>/\ UNCHANGED balance</code> back as the last line of <code>Check</code>, lined up with the other <code>/\</code>, and run again.</p>
-      <p>Then look at <code>pc' = [pc EXCEPT ![p] = "debit"]</code>: it means "the same function as <code>pc</code>, except that <code>p</code> now maps to <code>"debit"</code>". It is how you change one entry of a function.</p>
-    </div>
     <ul class="takeaways">
       <li><span class="lang l-tla">TLA+</span>: TLC reports <em>The following variable is not assigned: balance</em>, and prints <code>balance = null</code> in the last state, because <code>Check</code> doesn't determine it. A real step can't leave a variable undefined, so TLC stops instead of guessing.</li>
       <li><span class="lang l-tla">TLA+</span>: the bullets matter. A list of lines that start with <code>/\</code> at the same column means "all of these", and <code>\/</code> at the same column means "any of these". Indentation decides where each item ends.</li>
       <li><span class="lang l-tla">TLA+</span>: <code>vars == &lt;&lt;balance, pc&gt;&gt;</code> is a tuple of all variables, so <code>UNCHANGED vars</code> says that nothing changes.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l5">
-    <h3>6. Invariants: nothing bad happens</h3>
+    <h3><span class="ordinal">6.</span> Invariants and missing money</h3>
     <div class="prose">
-      <p>An <em>invariant</em> is a formula about one state that must be true in every reachable state. TLC checks each invariant listed in the configuration on every state it finds. Invariants are how you write a design doc's guarantees in a form a tool can check. To state that money is never created or lost, this version adds a variable, <code>paid</code>: the set of people who got their money. It exists only so that the invariant can talk about it.</p>
+      <p>An invariant is a rule that must hold in every reachable state. A positive balance alone doesn’t tell you whether the books add up. Also record who has been paid and check that the balance plus all payouts equals the opening balance.</p>
+      <pre class="example"><code>MoneyConserved ==
+  balance + Amount * Cardinality(paid) = 100</code></pre>
+      <dl class="walk">
+        <dt>Before a debit</dt><dd>100 in the account + 0 paid = 100.</dd>
+        <dt>After a debit</dt><dd>40 in the account + 60 paid = 100.</dd>
+        <dt>Missing record</dt><dd>40 in the account + 0 recorded = 40. The balance is positive, but <code>MoneyConserved</code> fails.</dd>
+      </dl>
+      <details class="question">
+        <summary>Could the books add up even with an overdraft?</summary>
+        <p>Yes. A balance of −20 plus two recorded payments of 60 still totals 100. Conservation and a nonnegative balance are two separate requirements.</p>
+      </details>
     </div>
+    <details class="practice">
+      <summary>Leave a payout out of the record <span>(TLA+ and a design doc)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> in <code>Debit</code>, change <code>paid' = paid \cup {p}</code> to <code>paid' = paid</code>, as if the payout were never recorded. TLC reports that <code>MoneyConserved</code> is violated and shows the step where the books stopped adding up.</p>
     <div class="cmp">
-      <div class="col" data-lang="doc" data-file="withdrawals.md">
-        <div class="doc">
-          <h4>Guarantees</h4>
-          <ol>
-            <li>The balance never goes below zero.</li>
-            <li>Money is neither created nor lost: the balance plus everything paid out is always the opening balance.</li>
-            <li>Nobody is paid before their withdrawal has finished.</li>
-          </ol>
-          <p>Each guarantee holds after every step, whatever else is happening at the same time.</p>
-        </div>
-        <p class="out static">Nothing to run. Each guarantee matches one invariant in the spec.</p>
-      </div>
       <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
         ------------------------------ MODULE Bank ------------------------------
         EXTENDS Integers, FiniteSets
@@ -884,20 +1077,38 @@ main:focus{outline:none}
           Amount = 60
         INVARIANTS TypeOK NoOverdraft MoneyConserved PaidMeansDone
       </script></div>
+      <div class="col" data-lang="doc" data-file="withdrawals.md">
+        <div class="doc">
+          <h4>Guarantees</h4>
+          <ol>
+            <li>The balance never goes below zero.</li>
+            <li>Money is neither created nor lost: the balance plus everything paid out is always the opening balance.</li>
+            <li>Nobody is paid before their withdrawal has finished.</li>
+          </ol>
+          <p>Each guarantee holds after every step, whatever else is happening at the same time.</p>
+        </div>
+        <p class="out static">Nothing to run. Each guarantee matches one invariant in the spec.</p>
+      </div>
     </div>
-    <p class="try"><b>Try it:</b> in <code>Debit</code>, change <code>paid' = paid \cup {p}</code> to <code>paid' = paid</code>, as if the payout were never recorded. TLC reports that <code>MoneyConserved</code> is violated and shows the step where the books stopped adding up.</p>
     <ul class="takeaways">
-      <li><span class="lang l-doc">Design doc</span>: guarantees in prose are easy to read and easy to get subtly wrong, and nothing tells you when the design stops meeting them.</li>
       <li><span class="lang l-tla">TLA+</span>: <code>TypeOK</code> is a common first invariant. TLA+ has no type declarations, so a spec states the types it expects as an invariant, and TLC catches a step that puts a wrong kind of value in a variable. <code>[People -&gt; {...}]</code> is the set of all functions from <code>People</code> to those three steps.</li>
       <li><span class="lang l-tla">TLA+</span>: invariants describe <em>safety</em>: something bad never happens. If one fails, the counterexample is finite: TLC normally prints a trace from an initial state to the bad state, as in lesson 1. (In rare cases, such as an error while rebuilding the last step, it prints a shorter one.)</li>
+      <li><span class="lang l-doc">Design doc</span>: guarantees in prose are easy to read and easy to get subtly wrong, and nothing tells you when the design stops meeting them.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l6">
-    <h3>7. Deadlock</h3>
+    <h3><span class="ordinal">7.</span> Deadlock</h3>
     <div class="prose">
-      <p>By default, TLC also reports a <em>deadlock</em>: a reachable state from which no step is possible. In a real system that is often a bug, for example two workers each waiting for a lock the other holds. In the bank spec, once both people are done, no <code>Check</code> or <code>Debit</code> step is possible any more. That is what the <code>Finished</code> step was for. Below, it has been removed.</p>
+      <p>A deadlock check asks whether any step is available. Imagine two workers waiting for each other to release a lock. Neither can proceed. Now imagine a batch of withdrawals that has finished. No one has any more work to do. Both can look like a state with no next step.</p>
+      <p>The bank model allows a step called <code>Finished</code> that leaves everything unchanged once everyone is done. Without it, TLC reports a deadlock at normal completion. With <code>Finished</code> enabled only at completion, a deadlock report means the model got stuck while someone still had work to do.</p>
     </div>
+    <details class="practice">
+      <summary>Remove the last available step <span>(TLA+)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">This version omits <code>Finished</code>. Look at both program counters in the last state.</p>
+    <p class="try"><b>Try it:</b> add the line <code>CHECK_DEADLOCK FALSE</code> to <code>Bank.cfg</code>. TLC then treats a state with no next step as the normal end of the system and finds no error.</p>
     <div class="cmp one" style="--cols:1">
       <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
         ------------------------------ MODULE Bank ------------------------------
@@ -943,18 +1154,33 @@ main:focus{outline:none}
         INVARIANT NoOverdraft
       </script></div>
     </div>
-    <p class="try"><b>Try it:</b> add the line <code>CHECK_DEADLOCK FALSE</code> to <code>Bank.cfg</code>. TLC then treats a state with no next step as the normal end of the system and finds no error.</p>
     <ul class="takeaways">
       <li><span class="lang l-tla">TLA+</span>: the trace ends in the state where both people are done: Alice was paid and Bob's check was refused. As with a broken invariant, the breadth-first search with one worker makes a deadlock trace a shortest one. With several workers (<code>-workers 4</code>), TLC can report a longer trace it found first, and liveness counterexamples (lesson 9) don't have to be shortest at all.</li>
       <li><span class="lang l-tla">TLA+</span>: whether a stopped system is a bug depends on the design. A batch job should stop; a server should not. Either say "stopping here is fine" in the spec, as <code>Finished</code> does, or turn the check off in the configuration.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l7">
-    <h3>8. Constants and the size of the model</h3>
+    <h3><span class="ordinal">8.</span> Constants and the size of the model</h3>
     <div class="prose">
-      <p><code>CONSTANTS People, Amount</code> are parameters. The spec is about any set of people and any amount; the configuration picks one <em>model</em> for TLC to check. TLC checks only that model, so "no error" means "no error with these values". Bigger models give more confidence and take longer, because the number of states grows quickly.</p>
+      <p>A configuration fixes the people and amount for one check. With withdrawals of 30 in the repaired model, each person can be at check, debit or done. Two people give 3 × 3 = 9 distinct states. A third triples the count to 27. This rapid growth is called state explosion.</p>
+      <p>These counts come from TLC with an amount of 30. Several paths can reach the same state, so the generated count includes repeats. The amount matters too. At 101 nobody reaches the debit step and three people give just 2 × 2 × 2 = 8 states.</p>
     </div>
+    <div class="tablewrap narrow" tabindex="0" role="region" aria-label="Number of states TLC finds for 2 to 12 people"><table>
+      <tr><th>People</th><th class="num">States generated</th><th class="num">Distinct states</th></tr>
+      <tr><td>2</td><td class="num">14</td><td class="num">9</td></tr>
+      <tr><td>3</td><td class="num">56</td><td class="num">27</td></tr>
+      <tr><td>4</td><td class="num">218</td><td class="num">81</td></tr>
+      <tr><td>6</td><td class="num">2,918</td><td class="num">729</td></tr>
+      <tr><td>8</td><td class="num">34,994</td><td class="num">6,561</td></tr>
+      <tr><td>10</td><td class="num">393,662</td><td class="num">59,049</td></tr>
+      <tr><td>12</td><td class="num">4,251,530</td><td class="num">531,441</td></tr>
+    </table></div>
+    <details class="practice">
+      <summary>Add another person and check the count <span>(TLA+)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> add people to <code>Bank.cfg</code>, such as <code>"dave"</code> and <code>"erin"</code>, and watch the counts follow the table. The checker on this page stops once it has found more than 200,000 distinct states, so that your browser doesn't hang, so it gives up on 12 people. Real TLC checks 12 people in a few seconds.</p>
     <div class="cmp one" style="--cols:1">
       <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
         ------------------------------ MODULE Bank ------------------------------
@@ -1007,43 +1233,30 @@ main:focus{outline:none}
         INVARIANT NoOverdraft
       </script></div>
     </div>
-    <div class="prose">
-      <p>With <code>Amount = 30</code>, each person can be at any of the three steps, and in the fixed spec the balance follows from those steps, so <em>n</em> people give 3<sup><em>n</em></sup> distinct states. That depends on the amount: with <code>Amount = 101</code> nobody ever gets to the debit step, and 3 people give 2<sup>3</sup> = 8 states. These numbers are from real TLC with <code>Amount = 30</code>:</p>
-    </div>
-    <div class="tablewrap narrow" tabindex="0" role="region" aria-label="Number of states TLC finds for 2 to 12 people"><table>
-      <tr><th>People</th><th class="num">States generated</th><th class="num">Distinct states</th></tr>
-      <tr><td>2</td><td class="num">14</td><td class="num">9</td></tr>
-      <tr><td>3</td><td class="num">56</td><td class="num">27</td></tr>
-      <tr><td>4</td><td class="num">218</td><td class="num">81</td></tr>
-      <tr><td>6</td><td class="num">2,918</td><td class="num">729</td></tr>
-      <tr><td>8</td><td class="num">34,994</td><td class="num">6,561</td></tr>
-      <tr><td>10</td><td class="num">393,662</td><td class="num">59,049</td></tr>
-      <tr><td>12</td><td class="num">4,251,530</td><td class="num">531,441</td></tr>
-    </table></div>
-    <p class="try"><b>Try it:</b> add people to <code>Bank.cfg</code>, such as <code>"dave"</code> and <code>"erin"</code>, and watch the counts follow the table. The checker on this page stops once it has found more than 200,000 distinct states, so that your browser doesn't hang, so it gives up on 12 people. Real TLC checks 12 people in a few seconds.</p>
     <ul class="takeaways">
       <li><span class="lang l-tla">TLA+</span>: this growth is called <em>state explosion</em>, and it is the main limit of model checking. Every independent part of a system multiplies the number of states.</li>
       <li><span class="lang l-tla">TLA+</span>: the usual answer is a small model: two or three processes, small numbers, short queues. Many concurrency bugs, like the one in lesson 1, already show up with two processes. Constants let the same spec be checked small, then bigger.</li>
       <li><span class="lang l-py">Python</span>: unit tests don't grow this way, but they don't cover the orders either. A test suite checks the cases someone thought of; TLC checks every case in the model.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l8">
-    <h3>9. Liveness: something good happens</h3>
+    <h3><span class="ordinal">9.</span> Liveness and waiting forever</h3>
     <div class="prose">
-      <p>Invariants say that nothing bad happens. A system that never takes a step satisfies every invariant that its initial state satisfies. The other kind of property, <em>liveness</em>, says that something good eventually happens, such as "every withdrawal eventually gets an answer". In TLA+ that is <code>&lt;&gt;</code>, "eventually": <code>&lt;&gt;(pc[p] = "done")</code>. Liveness properties go under <code>PROPERTY</code> in the configuration.</p>
+      <p>Suppose the bank never answers either phone. The balance stays at 100 forever. The rule “the balance never goes below zero” holds, yet both customers are still waiting. Liveness expresses a requirement for progress, such as “each request eventually gets an answer”.</p>
+      <p>The model permits steps that leave everything unchanged, called stuttering. Weak fairness for <code>Next</code> says that if a change stays possible, eventually some change happens. Here there are only finitely many withdrawals and each real step advances one, so that assumption is enough to finish them all.</p>
+      <pre class="example"><code>FairSpec == Spec /\ WF_vars(Next)</code></pre>
+      <details class="question">
+        <summary>Would the same fairness rule guarantee service in an endless queue?</summary>
+        <p>No. With new arrivals forever, a server could keep making progress on other requests while ignoring one customer. You would need a stronger rule about which requests get served.</p>
+      </details>
     </div>
+    <details class="practice">
+      <summary>Check the model with and without fairness <span>(TLA+ and a design doc)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> in <code>Bank.cfg</code>, change <code>SPECIFICATION Spec</code> to <code>SPECIFICATION FairSpec</code>. With fairness, TLC finds no error: every behaviour ends with both people done.</p>
     <div class="cmp">
-      <div class="col" data-lang="doc" data-file="withdrawals.md">
-        <div class="doc">
-          <h4>Guarantees</h4>
-          <ol start="4">
-            <li>Every withdrawal eventually gets an answer: it is either paid or refused.</li>
-          </ol>
-          <p>This depends on the server continuing to handle requests. If it stops, nothing gets an answer.</p>
-        </div>
-        <p class="out static">Nothing to run. The second sentence is an assumption, and the spec has to say it too.</p>
-      </div>
       <div class="col" data-lang="tla" data-file="Bank.tla"><script type="text/plain">
         ------------------------------ MODULE Bank ------------------------------
         EXTENDS Integers
@@ -1101,21 +1314,40 @@ main:focus{outline:none}
         INVARIANT NoOverdraft
         PROPERTY EveryoneAnswered
       </script></div>
+      <div class="col" data-lang="doc" data-file="withdrawals.md">
+        <div class="doc">
+          <h4>Guarantees</h4>
+          <ol start="4">
+            <li>Every withdrawal eventually gets an answer: it is either paid or refused.</li>
+          </ol>
+          <p>This depends on the server continuing to handle requests. If it stops, nothing gets an answer.</p>
+        </div>
+        <p class="out static">Nothing to run. The second sentence is an assumption, and the spec has to say it too.</p>
+      </div>
     </div>
-    <p class="try"><b>Try it:</b> in <code>Bank.cfg</code>, change <code>SPECIFICATION Spec</code> to <code>SPECIFICATION FairSpec</code>. With fairness, TLC finds no error: every behaviour ends with both people done.</p>
     <ul class="takeaways">
       <li><span class="lang l-tla">TLA+</span>: with plain <code>Spec</code>, TLC reports <em>Temporal properties were violated</em>. Its counterexample ends in <em>Stuttering</em>: the system just stops taking steps. <code>[][Next]_vars</code> allows steps that change nothing, so a behaviour may stand still forever, and a withdrawal then never finishes.</li>
       <li><span class="lang l-tla">TLA+</span>: here the checker shows the shortest such behaviour, which stops at once. Real TLC may stop it somewhere later, and which one it prints can change from run to run; any of them shows the same problem.</li>
       <li><span class="lang l-tla">TLA+</span>: <code>WF_vars(Next)</code>, <em>weak fairness</em>, rules that out. It says: if a <code>Next</code> step that changes <code>vars</code> stays possible, one eventually happens. That is the design doc's assumption that the server keeps working, written down where TLC can use it.</li>
       <li><span class="lang l-tla">TLA+</span>: other liveness forms are <code>[]&lt;&gt;P</code> (infinitely often), <code>&lt;&gt;[]P</code> (eventually always) and <code>P ~&gt; Q</code> (whenever <code>P</code>, eventually <code>Q</code>). A liveness counterexample can't be a finite trace; it is a trace that ends in a loop or in stuttering, which TLC prints as <em>Back to state</em> or <em>Stuttering</em>.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l9">
-    <h3>10. PlusCal</h3>
+    <h3><span class="ordinal">10.</span> Choosing steps with PlusCal</h3>
     <div class="prose">
-      <p>Writing <code>pc</code> and its steps by hand gets tedious. <em>PlusCal</em> is an algorithm language that looks more like pseudocode and is translated into TLA+. You write it inside a comment in the <code>.tla</code> file, and the PlusCal translator (part of the TLA+ tools, run from the Toolbox or the VS Code extension) writes the TLA+ below it, between <code>\* BEGIN TRANSLATION</code> and <code>\* END TRANSLATION</code>. This page doesn't run the translator. Here is lesson 1's design in PlusCal:</p>
+      <p>PlusCal lets you write an algorithm with labels that mark the boundaries of atomic steps. A translator turns the labels into actions and a program counter in TLA+. This makes it easier to review where another person can intervene.</p>
+      <pre class="example"><code>Check:
+  if balance &gt;= 60 then
+Debit:
+    balance := balance - 60;
+  end if;</code></pre>
+      <p>Alice can pass <code>Check</code> and pause at <code>Debit</code>. Bob can pass the same check before either person withdraws anything. Remove the <code>Debit:</code> label and the subtraction becomes part of the same atomic step as the check. Now Bob sees the reduced balance if Alice gets there first.</p>
     </div>
+    <details class="practice">
+      <summary>Read the labelled withdrawal algorithm <span>(PlusCal translation)</span></summary>
+      <p class="prose">The PlusCal translator in the Toolbox or VS Code extension reads an algorithm inside a comment in a <code>.tla</code> file. This page shows the source only. It doesn’t run the translator.</p>
 <pre class="static-code" data-hl="tla">(* --algorithm Bank
 variables balance = 100;
 
@@ -1133,6 +1365,7 @@ end algorithm; *)</pre>
       <li><span class="lang l-tla">PlusCal</span>: the translation has the same shape as the spec on this page: a <code>pc</code> variable mapping each process to its current label (<code>"Done"</code> at the end), one action per label (<code>Check(self)</code> and <code>Debit(self)</code>), a <code>Terminating</code> action that does what <code>Finished</code> does, and <code>Spec == Init /\ [][Next]_vars</code>.</li>
       <li><span class="lang l-tla">PlusCal</span>: the translator also writes a <code>Bank.cfg</code> that holds only <code>SPECIFICATION Spec</code>, so TLC checks nothing beyond deadlock and finds no error. To check the guarantee, add <code>NoOverdraft == balance &gt;= 0</code> to the module after <code>\* END TRANSLATION</code> and <code>INVARIANT NoOverdraft</code> to <code>Bank.cfg</code>. TLC then finds the same trace as in lesson 1, with the labels as steps: <code>pc</code> goes from <code>"Check"</code> to <code>"Debit"</code> to <code>"Done"</code>.</li>
     </ul>
+    </details>
   </section>
 </div></section>
 
@@ -1193,22 +1426,26 @@ end algorithm; *)</pre>
 
 <section class="part" id="summary"><div class="wrap">
   <h2>Summary</h2>
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: design docs, Python unit tests and TLA+ compared"><table>
-    <tr><td></td><th><span class="lang l-doc">Design doc</span></th><th><span class="lang l-py">Python + unit tests</span></th><th><span class="lang l-tla">TLA+ and TLC</span></th></tr>
-    <tr><th scope="row">What it describes</th><td>The design, in words</td><td>The implementation</td><td>The design, as states and steps</td></tr>
-    <tr><th scope="row">What checks it</th><td class="meh">Reviewers</td><td>The tests you wrote</td><td class="good">TLC, over every reachable state of a model</td></tr>
-    <tr><th scope="row">Interleavings of concurrent steps</th><td class="meh">Left to the reader</td><td class="meh">Only the orders a test spells out</td><td class="good">All of them, within the model</td></tr>
-    <tr><th scope="row">"Never" guarantees</th><td>Stated</td><td>Asserted in the cases tested</td><td class="good">Invariants, checked in every state</td></tr>
-    <tr><th scope="row">"Eventually" guarantees</th><td>Stated</td><td class="meh">Hard to test; a test can only wait</td><td class="good">Liveness properties with fairness</td></tr>
-    <tr><th scope="row">When it fails</th><td class="meh">A reviewer has to spot the interleaving</td><td>A failing test</td><td class="good">A trace to the problem; for an invariant or a deadlock with one worker, a shortest one</td></tr>
-    <tr><th scope="row">Limits</th><td>Ambiguous, never checked</td><td>Only the cases someone thought of</td><td class="meh">Only the model's sizes; states grow fast; checks the design, not the code</td></tr>
-    <tr><th scope="row">Cost</th><td class="good">Cheap to write</td><td class="good">Part of normal work</td><td class="meh">A new language; worth it for concurrent and distributed designs</td></tr>
+  <p class="prose">A counterexample is a route from a permitted starting state to a broken guarantee. If a check succeeds, look back at the model. Its starting values, step boundaries and fairness assumptions determine what the result covers.</p>
+  <details class="extra">
+    <summary>Compare model checking, design notes and unit tests</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of model checking, design notes and unit tests"><table>
+    <tr><td></td><th><span class="lang l-tla">TLA+ and TLC</span></th><th><span class="lang l-doc">Design doc</span></th><th><span class="lang l-py">Python + unit tests</span></th></tr>
+    <tr><th scope="row">What it describes</th><td>The design, as states and steps</td><td>The design, in words</td><td>The implementation</td></tr>
+    <tr><th scope="row">What checks it</th><td class="good">TLC, over every reachable state of a model</td><td class="meh">Reviewers</td><td>The tests you wrote</td></tr>
+    <tr><th scope="row">Interleavings of concurrent steps</th><td class="good">All of them, within the model</td><td class="meh">Left to the reader</td><td class="meh">Only the orders a test spells out</td></tr>
+    <tr><th scope="row">"Never" guarantees</th><td class="good">Invariants, checked in every state</td><td>Stated</td><td>Asserted in the cases tested</td></tr>
+    <tr><th scope="row">"Eventually" guarantees</th><td class="good">Liveness properties with fairness</td><td>Stated</td><td class="meh">Hard to test; a test can only wait</td></tr>
+    <tr><th scope="row">When it fails</th><td class="good">A trace to the problem; for an invariant or a deadlock with one worker, a shortest one</td><td class="meh">A reviewer has to spot the interleaving</td><td>A failing test</td></tr>
+    <tr><th scope="row">Limits</th><td class="meh">Only the model's sizes; states grow fast; checks the design, not the code</td><td>Ambiguous, never checked</td><td>Only the cases someone thought of</td></tr>
+    <tr><th scope="row">Cost</th><td class="meh">A new language; worth it for concurrent and distributed designs</td><td class="good">Cheap to write</td><td class="good">Part of normal work</td></tr>
   </table></div>
   <div class="two">
-    <div><h3>Prose and unit tests are enough for</h3><ul><li>Sequential code where each test covers a case</li><li>Designs whose steps can't overlap</li><li>Explaining intent to people</li></ul></div>
     <div><h3>TLA+ is worth it for</h3><ul><li>Concurrent and distributed designs: locks, queues, caches, replication, leases</li><li>Protocols where the order of messages matters</li><li>Designs that are expensive to get wrong in production</li></ul></div>
+    <div><h3>Prose and unit tests are enough for</h3><ul><li>Sequential code where each test covers a case</li><li>Designs whose steps can't overlap</li><li>Explaining intent to people</li></ul></div>
   </div>
   <p class="prose">A design doc says what should happen, and unit tests check the cases someone thought of. A TLA+ spec says which steps are possible, and TLC checks every order of them, within a model small enough to explore. It checks the design, not the code: the Python still needs its tests.</p>
+  </details>
 </div></section>
 </main>
 
@@ -4027,6 +4264,19 @@ function mountCmp(root) {
     out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region')
     out.setAttribute('aria-label', title ? `${LABEL[c.lang]} output, lesson: ${title}` : `${LABEL[c.lang]} output`)
     c.term = new Term(out)
+    // Long specs can put the trace a screen or more below the button.
+    c.view = el('button', 'view-output', 'View output')
+    c.view.hidden = true
+    c.view.setAttribute('aria-label', `View output for ${c.file}`)
+    c.view.onclick = () => {
+      // A failed download or a stop can leave just the command in the transcript.
+      const target = out.childElementCount === 1 && c.status.childElementCount ? c.status : out
+      if (!target.hasAttribute('tabindex')) target.tabIndex = -1
+      target.scrollTop = 0
+      target.focus({ preventScroll: true })
+      target.scrollIntoView({ block: 'start' })
+    }
+    c.runBtn.after(c.view)
     // The page's own messages, one per line: loading, stops and failures.
     c.status = el('div', 'col-status'); c.status.setAttribute('role', 'status')
     col.append(body, out, c.status)
@@ -4049,7 +4299,7 @@ function mountCmp(root) {
     setRunning(c.runBtn, false)
     progress(c, null)
     c.term.endStreams()
-    if (say) note(c, 'Stopped.')
+    if (say) { note(c, 'Stopped.'); c.view.hidden = false }
   }
   function runCol(c) {
     if (c.ctl) return c.done
@@ -4057,6 +4307,8 @@ function mountCmp(root) {
   }
   async function doRun(c) {
     const ctl = c.ctl = new AbortController(), live = () => !ctl.signal.aborted
+    c.view.hidden = true
+    c.term.node.removeAttribute('tabindex')
     setRunning(c.runBtn, true)
     const t = c.term
     t.reset(); clearStatus(c)
@@ -4091,7 +4343,12 @@ function mountCmp(root) {
     } catch (e) {
       say(`Something went wrong on this page: ${e.message}`, 'bad')
     } finally {
-      if (c.ctl === ctl) { c.ctl = null; setRunning(c.runBtn, false); progress(c, null) }
+      if (c.ctl === ctl) {
+        c.ctl = null
+        setRunning(c.runBtn, false)
+        progress(c, null)
+        c.view.hidden = false
+      }
     }
   }
   let allRun = null
@@ -4107,6 +4364,8 @@ function mountCmp(root) {
     if (allRun) endAll()
     for (const c of runnable) {
       stopCol(c, false)
+      c.view.hidden = true
+      c.term.node.removeAttribute('tabindex')
       c.editor.set(c.original)
       if (c.cfgEditor) c.cfgEditor.set(c.originalCfg)
       c.term.reset(); clearStatus(c)

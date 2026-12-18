@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>DeltaDB compared with Git and jj</title>
-<meta name="description" content="Zed's DeltaDB compared with Git and Jujutsu: what each records, how references survive edits, and how concurrent edits combine. Hands-on, in your browser.">
+<title>DeltaDB · Explainers</title>
+<meta name="description" content="Where does a review comment go when the line moves? Edit a shared file, combine concurrent changes and revisit an agent’s work.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,46 +13,36 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#656d7a; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
   --git:#d4571e; --jj:#2f7d6d; --ddb:#6e56cf;
   --you:#0b5cad; --agent:#a3368c; --base:#5b6475;
-  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:#0b5cad; --code-ink:#1f2328;
+  --code-ink:#1f2328;
   --hl-bg:#fff3c4; --hlok-bg:#e6f0fb; --current-bg:#f3f6fb;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
-    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:#6aa8ec; --code-ink:#e3e7ee;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
+  --code-ink:#e3e7ee;
     --git:#e0672f; --jj:#3a9784; --ddb:#8a76db;
     --you:#3b97f3; --agent:#d173bd; --base:#a3acbb;
     --hl-bg:#2a2614; --hlok-bg:#172338; --current-bg:#171d27;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px}
-.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:40px 0 40px}
-.back{display:inline-block;font-size:15px;color:var(--muted);margin-bottom:40px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
-.sim-note{margin:22px 0 0;max-width:72ch;font-size:15.5px;color:var(--muted);border-left:3px solid var(--ddb);padding:2px 0 2px 14px}
 .fig{margin:48px 0 0}
-.fig-grid{display:grid;grid-template-columns:1fr 1fr 1.5fr;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.fig-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .fig-col{border-left:1px solid var(--rule);min-width:0;display:flex;flex-direction:column}
 .fig-col:first-child{border-left:0}
 .fig-col h2{font-size:16px;margin:0;padding:10px 14px;border-top:3px solid var(--c);display:flex;justify-content:space-between;gap:8px}
@@ -60,14 +50,10 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .fig-col pre{margin:0;padding:12px 14px;font:12.5px/1.7 var(--mono);background:var(--code);border-top:1px solid var(--rule);white-space:pre-wrap;overflow-wrap:anywhere;flex:1}
 .fig figcaption{margin-top:16px;color:var(--muted);max-width:70ch}
 .c-git{--c:var(--git)} .c-jj{--c:var(--jj)} .c-ddb{--c:var(--ddb)}
-.toc{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:40px;padding-top:24px;border-top:1px solid var(--rule)}
-.toc a{font-size:15.5px}
 
 /* ---------- parts and lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:56px 0 16px}
-.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
-.lesson{padding:40px 0 8px}
-.lesson h3{font-size:25px;margin:0 0 10px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .takeaways{max-width:74ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600}
@@ -165,91 +151,309 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .pane:first-child{border-top:0}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{border-left:3px solid var(--ink);padding:20px 22px}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <a class="back" href="index.html">All explainers</a>
-  <h1>DeltaDB compared with Git and jj</h1>
-  <p class="lede">Git records the snapshots you commit. jj also snapshots your files when you run a jj command. DeltaDB, from the makers of the Zed editor, records every single edit as it happens, along with who made it.</p>
-  <p class="sim-note">The Git and jj columns behave like the real tools: their output was checked against git 2.56.1 and jj 0.47.1. The DeltaDB column is a small simulation of the design Zed has published, not DeltaDB itself, which is closed source and runs inside Zed's Delta app (public beta). Sources are listed at the end.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 05 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>DeltaDB</h1>
+      <p class="lede">A file says “retry 5 times now”. Who chose five, and what did the file say before that? DeltaDB records each edit, who made it and which version they were looking at.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--red)"><path fill-rule="evenodd" d="M24 1 48 45H0Zm0 17 9 18H15Z"/>
+    </g></svg>
+  </div>
 
+  <dl class="walk">
+    <dt>Original line</dt><dd>- retry <strong>3</strong> times</dd>
+    <dt>You add a word</dt><dd>- retry 3 times <strong>now</strong></dd>
+    <dt>An agent edits the count</dt><dd>- retry <strong>5</strong> times now</dd>
+  </dl>
+  <p class="prose">The last line shows the result. The two edits tell you who changed the retry limit. You can follow either edit back to the text it changed.</p>
+  <details class="extra">
+    <summary>Compare the records of this session in DeltaDB, Git and jj</summary>
   <figure class="fig">
     <div class="fig-grid">
-      <div class="fig-col c-git"><h2>Git <span>1 entry</span></h2><pre>4f1c2ab Retry 5 times now</pre></div>
-      <div class="fig-col c-jj"><h2>jj <span>3 operations</span></h2><pre>commit 9a1f03c2…   args: jj commit
-snapshot working copy   args: jj commit
-snapshot working copy   args: jj status</pre></div>
       <div class="fig-col c-ddb"><h2>DeltaDB <span>6 deltas</span></h2><pre><span style="color:var(--agent)">agent/0</span>  replace "3" with "5" at 8
 <span style="color:var(--you)">you/4</span>    insert "w" at 18
 <span style="color:var(--you)">you/3</span>    insert "o" at 17
 <span style="color:var(--you)">you/2</span>    insert "n" at 16
 <span style="color:var(--you)">you/1</span>    insert " " at 15
 <span style="color:var(--you)">you/0</span>    open notes.txt</pre></div>
+      <div class="fig-col c-git"><h2>Git <span>1 entry</span></h2><pre>4f1c2ab Retry 5 times now</pre></div>
+      <div class="fig-col c-jj"><h2>jj <span>3 operations</span></h2><pre>commit 9a1f03c2…   args: jj commit
+snapshot working copy   args: jj commit
+snapshot working copy   args: jj status</pre></div>
     </div>
     <figcaption>One short session on a file that reads <code>- retry 3 times</code>. In order: you typed the word " now" at the end of the line and ran <code>jj status</code>, then an agent changed 3 to 5 and you ran <code>jj commit</code> (Git users would run <code>git commit</code> instead). Entries are listed newest first, and positions count characters from the start of the file. Git keeps the one commit. jj keeps a snapshot from each command that found changed files, plus the commit. DeltaDB keeps each edit and its author. The figure is condensed; lesson 1 lets you make your own.</figcaption>
   </figure>
+  </details>
 
   <nav class="toc" aria-label="Contents">
-    <a href="#d1">1. What gets recorded</a><a href="#d2">2. References that survive edits</a>
-    <a href="#d3">3. Two writers at once</a><a href="#d4">4. Agent conversations</a>
-    <a href="#fit">How it fits together</a><a href="#status">Status</a><a href="#sum">Summary</a>
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#d1">What gets recorded</a></li>
+      <li><a href="#d2">References that survive edits</a></li>
+      <li><a href="#d3">Two writers at once</a></li>
+      <li><a href="#d4">Agent conversations</a></li>
+      <li><a href="#fit">How it fits together</a></li>
+      <li><a href="#status">Status</a></li>
+      <li><a href="#sum">Summary</a></li>
+    </ol>
   </nav>
 </div></header>
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
-  <h2>Hands-on</h2>
-  <div class="prose"><p>Each lesson has one shared file that you edit. The three columns show what each system records about the same edits.</p>
+  <h2>A shared file</h2>
+  <p class="prose">Edit a file in a simulation of Zed’s published design. DeltaDB itself is closed source. The examples illustrate how its history could work.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
+  <div class="prose"><p>The Git and jj simulations were checked against git 2.56.1 and jj 0.47.1. Each lesson has one shared file that you edit. The three columns show what each system records about the same edits.</p>
   <p>About the text boxes: pasted text keeps its line endings, so Windows line endings (CRLF) reach Git, jj and DeltaDB unchanged, and the box shows each carriage return as ␍. Other invisible control characters are shown as symbols too, such as ␀ for a NUL byte. Undo and redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z; ⌘ on a Mac) are recorded like any other edit; they undo your own edits, including the ones the edit buttons make for you, one step at a time, and never the agent's. In the box, a real carriage return and the literal character ␍ look the same; the outputs show the literal character as ⟨U+240D⟩. Notes in <span style="font-style:italic;color:var(--muted)">italic</span> inside the outputs are explanations, not part of a command's output.</p></div>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="d1">
-    <h3>1. What gets recorded</h3>
-    <div class="prose"><p>Type in the file, or press <em>Agent edit</em> to let an agent change it. Git records nothing until you run a command such as <code>git add</code> or <code>git commit</code>. jj takes a snapshot when you run a jj command. DeltaDB records each edit the moment it happens.</p></div>
+    <h3><span class="ordinal">1.</span> What gets recorded</h3>
+    <div class="prose">
+      <p>A line says “call the API” both before and after an editing session. Did anyone touch it?</p>
+      <dl class="walk">
+        <dt>Start</dt><dd>call the API</dd>
+        <dt>You add a word</dt><dd>call the API <strong>twice</strong></dd>
+        <dt>You erase it</dt><dd>call the API</dd>
+      </dl>
+      <p>The line looks unchanged. The history still records the insertion and the deletion. Each recorded edit is a delta with an identity, an author and a link to the version it started from.</p>
+    </div>
+    <details class="practice">
+      <summary>Type and erase a word in a shared file <span>(DeltaDB, Git and jj)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Type in the file or use <em>Agent edit</em>. Watch the list of deltas as you work.</p>
     <div id="demo1"></div>
     <ul class="takeaways">
-      <li><span class="lang c-git">Git</span> saves a copy of the file only when you run a command that takes one: <code>git add</code> stages it, <code>git stash</code> sets it aside, and <code>git commit</code> records it. Only commits become history. The next <code>git add</code> replaces what was staged, and anything typed between commands is never recorded.</li>
-      <li><span class="lang c-jj">jj</span> snapshots the working copy at the start of most jj commands (help and <code>--ignore-working-copy</code> are exceptions), so <code>jj st</code> is enough to save your progress. Edits between two commands still get merged into one snapshot.</li>
       <li><span class="lang c-ddb">DeltaDB</span> keeps every edit as a delta with an identity, an author and the version it builds on. There is nothing to stage or commit.</li>
+      <li><span class="lang c-jj">jj</span> snapshots the working copy at the start of most jj commands (help and <code>--ignore-working-copy</code> are exceptions), so <code>jj st</code> is enough to save your progress. Edits between two commands still get merged into one snapshot.</li>
+      <li><span class="lang c-git">Git</span> saves a copy of the file only when you run a command that takes one: <code>git add</code> stages it, <code>git stash</code> sets it aside, and <code>git commit</code> records it. Only commits become history. The next <code>git add</code> replaces what was staged, and anything typed between commands is never recorded.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="d2">
-    <h3>2. References that survive edits</h3>
-    <div class="prose"><p>A reviewer has commented on line 2. Now change the file: add lines above it, edit the commented line, or delete it. Each column shows what its kind of reference points at now.</p></div>
+    <h3><span class="ordinal">2.</span> References that survive edits</h3>
+    <div class="prose">
+      <p>On line 2, a loop tries an operation up to three times. A reviewer highlights the line and asks “Why 3 tries?” Insert two lines at the top and the question belongs on line 4. How can a comment follow the text?</p>
+      <p>The simulation anchors the comment to the identities of the characters at the ends of the selection. Adding lines above changes their positions, but those identities survive. If you delete the line, the history can still show the text that prompted the question.</p>
+      <details class="question">
+        <summary>What if you paste a copy of the loop above the original?</summary>
+        <p>It stays with the original characters. The duplicate has the same spelling but its own edit identities.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Move the line under a comment <span>(DeltaDB, Git and jj)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Add two lines at the top. Then edit or delete the commented line and inspect where the comment points.</p>
     <div id="demo2"></div>
     <ul class="takeaways">
-      <li><span class="lang c-git">Git</span>: a permalink names a commit and a line number. It always opens the old snapshot, so it never breaks, but it never follows the code either.</li>
-      <li><span class="lang c-jj">jj</span>: a change ID names the latest version of that change, even after it's rewritten. (If one change gets rewritten in two places at once it becomes "divergent" and the ID is ambiguous until you fix it.) After a snapshot the same line number can point at different code.</li>
       <li><span class="lang c-ddb">DeltaDB</span>: the comment is attached to the characters themselves, so it moves with them. Deleted text stays in history, invisible, so the comment can still show what it was about.</li>
+      <li><span class="lang c-jj">jj</span>: a change ID names the latest version of that change, even after it's rewritten. (If one change gets rewritten in two places at once it becomes "divergent" and the ID is ambiguous until you fix it.) After a snapshot the same line number can point at different code.</li>
+      <li><span class="lang c-git">Git</span>: a permalink names a commit and a line number. It always opens the old snapshot, so it never breaks, but it never follows the code either.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="d3">
-    <h3>3. Two writers at once</h3>
-    <div class="prose"><p>You and an agent start from the same file and edit it at the same time. Change either copy, then press <em>Combine both copies</em>. Try editing the same line, then different lines.</p></div>
+    <h3><span class="ordinal">3.</span> Two writers at once</h3>
+    <div class="prose">
+      <p>You and an agent start with the same retry limit. You each replace the original digit before seeing the other edit.</p>
+      <dl class="walk">
+        <dt>Both copies</dt><dd><code>retries = 3</code></dd>
+        <dt>Your edit</dt><dd><code>retries = 5</code></dd>
+        <dt>The agent’s edit</dt><dd><code>retries = 10</code></dd>
+      </dl>
+      <p>A fixed ordering rule for concurrent insertions lets both copies produce the same text regardless of arrival order. That property is called convergence.</p>
+      <details class="question">
+        <summary>Does agreement guarantee a sensible retry limit?</summary>
+        <p>No. In this simulation both inserted strings survive and the retry limit becomes 510. The replicas agree about the characters. Someone still needs to check the setting.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Combine two copies of a file <span>(DeltaDB, Git and jj)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Press <em>Combine both copies</em>. Try editing the same line and then different lines.</p>
     <div id="demo3"></div>
     <ul class="takeaways">
-      <li><span class="lang c-git">Git</span>: each writer works in their own copy and merges later. When both changed the same lines, the merge stops and asks you to resolve it.</li>
-      <li><span class="lang c-jj">jj</span>: the merge always finishes. The conflict is saved inside the commit, marked <code>(conflict)</code>, and you resolve it whenever you like.</li>
       <li><span class="lang c-ddb">DeltaDB</span>: every copy applies everyone's deltas and ends up with the same text, because inserts at the same spot are ordered by a fixed rule. That never stops you, but the combined text isn't always what either writer meant, so someone still has to read it.</li>
+      <li><span class="lang c-jj">jj</span>: the merge always finishes. The conflict is saved inside the commit, marked <code>(conflict)</code>, and you resolve it whenever you like.</li>
+      <li><span class="lang c-git">Git</span>: each writer works in their own copy and merges later. When both changed the same lines, the merge stops and asks you to resolve it.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="d4">
-    <h3>4. Agent conversations</h3>
-    <div class="prose"><p>Play a short conversation with a coding agent. Each reply edits <code>retry.js</code>. Use the Git and jj buttons whenever you like, then try going back to the file as it was after an earlier message.</p></div>
+    <h3><span class="ordinal">4.</span> Agent conversations</h3>
+    <div class="prose">
+      <p>You want the version with a delay between attempts but without logging. Which reply marks that point?</p>
+      <dl class="walk">
+        <dt>Reply 1</dt><dd>Added <code>retry()</code> with 3 attempts.</dd>
+        <dt>Reply 2</dt><dd>Added a 100 ms pause after each failure.</dd>
+        <dt>Reply 3</dt><dd>Each failure is now logged before the pause.</dd>
+      </dl>
+      <p>The second reply identifies the edits that added the delay. The simulation records messages and edits together. Restoring that point adds new edits, so you can still see how the logging arrived and when it was removed.</p>
+    </div>
+    <details class="practice">
+      <summary>Go back to an earlier reply <span>(DeltaDB, Git and jj)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Play the conversation, then return to the file after the second reply. Watch the history as well as the file.</p>
     <div id="demo4"></div>
     <ul class="takeaways">
-      <li><span class="lang c-git">Git</span> and <span class="lang c-jj">jj</span> can only return to versions they recorded. The conversation itself lives in another tool.</li>
       <li><span class="lang c-ddb">DeltaDB</span> stores the messages and the edits they caused in the same history, so any message is a point you can go back to; Delta advertises reverting to any edit in a thread. In this simulation, going back adds new deltas, so nothing is erased.</li>
+      <li><span class="lang c-git">Git</span> and <span class="lang c-jj">jj</span> can only return to versions they recorded. The conversation itself lives in another tool.</li>
     </ul>
+    </details>
   </section>
 </div></section>
 
@@ -279,21 +483,25 @@ snapshot working copy   args: jj status</pre></div>
 
 <section class="part" id="sum"><div class="wrap">
   <h2>Summary</h2>
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table"><table>
-    <tr><td></td><th><span class="lang c-git">Git</span></th><th><span class="lang c-jj">jj</span></th><th><span class="lang c-ddb">DeltaDB</span></th></tr>
-    <tr><th scope="row">What it records</th><td>Commits you make</td><td>Commits, plus a snapshot when jj commands run</td><td>Every edit, message and comment, as deltas</td></tr>
-    <tr><th scope="row">Granularity</th><td>Whole snapshots</td><td>Whole snapshots</td><td>Characters</td></tr>
-    <tr><th scope="row">Who made each edit</th><td>Per commit (and per line with blame)</td><td>Per change (and per line with <code>jj file annotate</code>)</td><td>Per character</td></tr>
-    <tr><th scope="row">References</th><td>Commit and line number</td><td>Change ID and line number</td><td>Anchored to the characters</td></tr>
-    <tr><th scope="row">Same lines edited at once</th><td>Merge stops with a conflict</td><td>Conflict stored in the commit</td><td>Copies converge auto&shy;matically</td></tr>
-    <tr><th scope="row">Agent conver&shy;sations</th><td>Outside version control</td><td>Outside version control</td><td>In the same history</td></tr>
-    <tr><th scope="row">Availability</th><td class="good">Everywhere, open source</td><td class="good">Open source, works on any Git repo</td><td>Public beta inside Delta, closed source</td></tr>
+  <p class="prose">An edit has an identity. A comment can refer to what that edit inserted, and a conversation can point back to the version its author saw. Replicas can agree on the combined text even when a person still needs to fix its meaning.</p>
+  <details class="extra">
+    <summary>Compare DeltaDB, Git and jj</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of DeltaDB, Git and jj"><table>
+    <tr><td></td><th><span class="lang c-ddb">DeltaDB</span></th><th><span class="lang c-git">Git</span></th><th><span class="lang c-jj">jj</span></th></tr>
+    <tr><th scope="row">What it records</th><td>Every edit, message and comment, as deltas</td><td>Commits you make</td><td>Commits, plus a snapshot when jj commands run</td></tr>
+    <tr><th scope="row">Granularity</th><td>Characters</td><td>Whole snapshots</td><td>Whole snapshots</td></tr>
+    <tr><th scope="row">Who made each edit</th><td>Per character</td><td>Per commit (and per line with blame)</td><td>Per change (and per line with <code>jj file annotate</code>)</td></tr>
+    <tr><th scope="row">References</th><td>Anchored to the characters</td><td>Commit and line number</td><td>Change ID and line number</td></tr>
+    <tr><th scope="row">Same lines edited at once</th><td>Copies converge auto&shy;matically</td><td>Merge stops with a conflict</td><td>Conflict stored in the commit</td></tr>
+    <tr><th scope="row">Agent conver&shy;sations</th><td>In the same history</td><td>Outside version control</td><td>Outside version control</td></tr>
+    <tr><th scope="row">Availability</th><td>Public beta inside Delta, closed source</td><td class="good">Everywhere, open source</td><td class="good">Open source, works on any Git repo</td></tr>
   </table></div>
   <div class="two">
+    <div><h3>DeltaDB</h3><p>For teams working closely with coding agents who want the edits, the conversations and the review comments kept together, and live.</p></div>
     <div><h3>Git</h3><p>The shared format every host and tool understands. Everything else here builds on it.</p></div>
     <div><h3>jj</h3><p>For shaping commits more easily on top of Git: no staging area, undo for everything, conflicts that don't block you.</p></div>
-    <div><h3>DeltaDB</h3><p>For teams working closely with coding agents who want the edits, the conversations and the review comments kept together, and live.</p></div>
   </div>
+  </details>
   <h3 style="margin-top:40px;font-size:20px">Sources</h3>
   <ul class="sources">
     <li><a href="https://zed.dev/blog/sequoia-backs-zed">Sequoia backs Zed's vision for collaborative coding</a> (Zed blog, August 2025): the first DeltaDB announcement and the plan to open-source it</li>
@@ -784,7 +992,7 @@ function makeCmp(container) {
   const cmp = el('div', 'cmp')
   const cols = {}
   const title = container.closest('.lesson')?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '')
-  for (const [k, name] of [['git', 'Git'], ['jj', 'jj'], ['ddb', 'DeltaDB']]) {
+  for (const [k, name] of [['ddb', 'DeltaDB'], ['git', 'Git'], ['jj', 'jj']]) {
     const col = el('div', `col c-${k}`)
     const head = el('div', 'col-head', `<span class="name">${name}</span>`)
     const term = el('pre', 'term'); term.setAttribute('aria-live', 'polite'); term.tabIndex = 0

@@ -4,37 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>System calls, side by side with Python and C</title>
+<title>System calls · Explainers</title>
+<meta name="description" content="Can a program print 1,000 lines with just three writes? Read a Linux trace to see when data reaches the kernel.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="description" content="What print, printf and friends ask the Linux kernel to do. Python, C and raw system calls side by side, with editable code and a simulated strace checked against real runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#8a93a3; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
   --py:#2f6fbf; --c:#5b6b82; --sys:#b45309;
-  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:#0b5cad; --code-ink:#1f2328;
+  --code-ink:#1f2328;
   --sel:rgba(11,92,173,.2);
-  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#8250df;
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#7741d1;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
-    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:#6aa8ec; --code-ink:#e3e7ee;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
+  --code-ink:#e3e7ee;
     --py:#5d95f7; --c:#7787a0; --sys:#e8913f;
     --sel:rgba(106,168,236,.35);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-pre:#d2a8ff;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
@@ -42,37 +38,25 @@ a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px}
 kbd{font:500 .82em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 .3em;white-space:nowrap}
-.wrap{max-width:1500px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:72px 0 40px}
-.back{margin:0 0 28px;font-size:15px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
-.sig{margin:56px 0 0;padding:0}
+.sig{margin:0;padding:0}
 .sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:14px}
 .sig-tag{flex:none;width:96px;font-size:14px;color:var(--muted)}
 .sig-line{font-family:var(--mono);font-size:clamp(16px,2.4vw,28px);line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
-.sig-line.before{color:var(--muted)}
 .sig-line b{font-weight:600;color:var(--k);border-bottom:2px solid var(--k)}
 .sig .k1{--k:var(--sys)} .sig .k2{--k:var(--need)} .sig .k3{--k:var(--ok)} .sig .k4{--k:var(--hl-type)}
 .sig-legend{list-style:none;margin:18px 0 0;padding:0;font-size:15.5px}
 .sig-legend li{margin:3px 0}
 .sig-legend b{font-family:var(--mono);font-weight:600;color:var(--k)}
 .sig figcaption{margin-top:24px;color:var(--muted);max-width:66ch}
-.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
-.toc h2{font-size:17px;margin:0 0 8px}
-.toc ol{margin:0;padding-left:22px;color:var(--muted)}
-.toc li{margin:3px 0}
 
 /* ---------- lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:64px 0 16px}
-.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .part h3.sub{font-size:22px;margin:40px 0 10px}
-.lesson{padding:48px 0 8px}
-.lesson h3{font-size:25px;margin:0 0 10px}
 .takeaways{max-width:74ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600;white-space:nowrap}
@@ -84,7 +68,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:8.7em;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 .mode{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14.5px}
 .mode legend{float:left;padding:0;margin-right:4px;color:var(--muted)}
@@ -98,7 +83,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
 .col-head .name{font-weight:600}
 .col-head .file{font:12.5px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
+.col-head .run{margin-left:auto;min-width:4em;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
 .col-head .run:hover{border-color:var(--faint)}
 .editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
 .ed-inner{display:grid;min-width:100%;width:max-content}
@@ -171,7 +156,6 @@ footer p{margin:0 0 12px}
   .col:first-child{border-top:0}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
@@ -183,36 +167,178 @@ main:focus{outline:none}
   .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px;box-shadow:none}
   button:focus-visible,a:focus-visible,input:focus-visible,.out:focus-visible,.trace:focus-visible,.tablewrap:focus-visible{outline:2px solid Highlight}
 }
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{border-left:3px solid var(--ink);padding:20px 22px}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <p class="back"><a href="./">All explainers</a></p>
-  <h1>System calls, side by side with Python and C</h1>
-  <p class="lede">A program can't print a line, open a file, start another program or get more memory by itself. It asks the operating system's kernel, with a <em>system call</em>. Below, each task is written three times: in Python, in C with its standard library, and in C that makes the system calls itself. Next to each version you see the system calls it makes, as <code>strace</code> shows them on Linux.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 06 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>System calls</h1>
+      <p class="lede">To open a file or send bytes to a terminal, a program asks the operating system’s kernel to do the work. That request is a system call. A trace shows the request and what the kernel returned.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--ink)"><path d="M0 2h16l16 22-16 22H0l16-22zm20 0h12l16 22-16 22H20l16-22Z"/>
+    </g></svg>
+  </div>
 
   <figure class="sig">
-    <div class="sig-row"><span class="sig-tag">Python</span><div class="sig-line before">print("hi")</div></div>
-    <div class="sig-row"><span class="sig-tag">C library</span><div class="sig-line before">printf("hi\n");</div></div>
     <div class="sig-row"><span class="sig-tag">Kernel</span><div class="sig-line"><span class="k1"><b>write</b></span>(<span class="k2"><b>1</b></span>, <span class="k3"><b>"hi\n"</b></span>, <span class="k4"><b>3</b></span>) = 3</div></div>
     <ul class="sig-legend">
       <li class="k1"><b>write</b>: the system call, a request to the kernel</li>
       <li class="k2"><b>1</b>: file descriptor 1, standard output</li>
       <li class="k3"><b>"hi\n"</b>: the bytes to write</li>
-      <li class="k4"><b>3</b>: how many bytes; the kernel returns how many it wrote</li>
+      <li class="k4"><b>3</b>: how many bytes the program requests</li>
     </ul>
-    <figcaption>Python's <code>print</code> and C's <code>printf</code> are ordinary functions in a library. Both end in the same system call, which asks the kernel to put 3 bytes on standard output. The kernel then talks to the terminal for you.</figcaption>
+    <figcaption>Read the line from left to right. The program asked to send three bytes to standard output. The number after the equals sign reports how many the kernel accepted. Those numbers can differ.</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents">
-    <h2>Lessons</h2>
+    <h2>Contents</h2>
     <ol>
       <li><a href="#l0">Print a line</a></li>
       <li><a href="#l1">Read a file</a></li>
-      <li><a href="#l2">Print 1000 lines</a></li>
-      <li><a href="#l3">Run another program</a></li>
+      <li><a href="#l2">Buffering a thousand lines</a></li>
+      <li><a href="#l3">Start another program</a></li>
       <li><a href="#l4">Ask for memory</a></li>
       <li><a href="#how">How a system call works</a></li>
       <li><a href="#summary">Summary</a></li>
@@ -222,23 +348,43 @@ main:focus{outline:none}
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
-  <h2>Three ways to write it</h2>
+  <h2>Reading a Linux trace</h2>
+  <p class="prose">The playgrounds show simulated Linux traces. Python and C run in your browser where possible. The direct system calls and the process example are simulated.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>Each lesson has three columns:</p>
     <ul>
+      <li><span class="lang l-sys">System calls</span>: C that uses library wrappers such as <code>write</code>, <code>open</code> and <code>fork</code> to ask the kernel for work. The trace shows the underlying call. For example, <code>open</code> here calls <code>openat</code>.</li>
       <li><span class="lang l-py">Python</span>: Python 3.12. The interpreter, <code>python3</code>, is a C program, so in the end it makes the same kind of system calls as C.</li>
       <li><span class="lang l-c">C</span>: C with the C standard library (<code>stdio.h</code>, <code>stdlib.h</code>). On Linux that library is usually glibc, which makes the system calls for you.</li>
-      <li><span class="lang l-sys">System calls</span>: C that calls the kernel itself through the thin wrappers in <code>unistd.h</code> and similar headers, such as <code>write</code>, <code>open</code> and <code>fork</code>. Each wrapper makes one system call.</li>
     </ul>
     <p>Under each program are two panes. <em>Output</em> is what the program prints. <em>System calls</em> is what <code>strace -f</code> shows on Linux: one line per system call, with its arguments and, after the <code>=</code>, what the kernel returned. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its Run button becomes Stop, and every run stops after 10 s.</p>
     <p>The Python column runs real Python in your browser (Pyodide), and the C column compiles your code with Clang to WebAssembly and runs it, the first time you press Run. Neither can show real Linux system calls: a browser has no Linux kernel. So the <em>System calls</em> panes are a simulation, a small model of what CPython, glibc and Linux do for this kind of program. It was checked against real <code>strace</code> runs of programs built with <code>gcc -std=gnu17 -O0</code>, without optimisation (see the end of the page). If you write something it doesn't model, it says so and stops there instead of guessing. If its output would differ from what your program printed in the browser, or the program didn't build, it shows no simulated trace. The <span class="lang l-sys">System calls</span> column is simulated completely, output included.</p>
     <p>Each trace hides the calls that happen before your code starts, such as the dynamic loader loading the C library; press Show to see them for C. The switch above each lesson decides whether standard output is a terminal or a file in the traces, which matters in lesson 3. Addresses, process IDs and random bytes in the traces are those of one recorded run. On your machine they differ from run to run, because Linux places memory at random addresses.</p>
   </div>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l0">
-    <h3>1. Print a line</h3>
-    <div class="prose"><p>Each version prints <code>hi</code>. Run them and compare the last pane of each: all three make the same <code>write</code>.</p></div>
+    <h3><span class="ordinal">1.</span> Print a line</h3>
+    <div class="prose">
+      <p>The word “hi” occupies two bytes in UTF-8. Add a newline, written as <code>\n</code>, and the program has three bytes to send. The number 1 in <code>write(1, "hi\n", 3)</code> is a file descriptor, a small number that tells the kernel where those bytes should go.</p>
+      <p>By convention, a process starts with descriptor 0 for input, 1 for output and 2 for errors. Redirect output to a file and the program can make exactly the same request. What changed is the destination attached to descriptor 1.</p>
+    </div>
+    <details class="practice">
+      <summary>Find the write in a trace <span>(Simulated traces, Python and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">In the System calls pane, find <code>write</code>. Look at the request size and the return value, then change the text and the size together.</p>
     <div class="cmp">
+      <div class="col" data-lang="sys"><script type="text/plain">
+        #include <unistd.h>
+
+        int main(void) {
+            write(1, "hi\n", 3);  // 1 is standard output
+            return 0;
+        }
+      </script></div>
       <div class="col" data-lang="py"><script type="text/plain">
         print("hi")
       </script></div>
@@ -250,26 +396,51 @@ main:focus{outline:none}
             return 0;
         }
       </script></div>
-      <div class="col" data-lang="sys"><script type="text/plain">
-        #include <unistd.h>
-
-        int main(void) {
-            write(1, "hi\n", 3);  // 1 is standard output
-            return 0;
-        }
-      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-sys">System calls</span>: <code>write(1, "hi\n", 3)</code> goes straight to the kernel: write 3 bytes to file descriptor 1. It returns the number of bytes written. Returning from <code>main</code> ends the process with <code>exit_group(0)</code>, which never returns, so strace shows <code>= ?</code>. The <code>+++ exited with 0 +++</code> line is strace's own note.</li>
       <li><span class="lang l-py">Python</span>: <code>print</code> writes to <code>sys.stdout</code>, a Python object with a buffer. On a terminal it hands each finished line to the kernel with one <code>write</code>. Before your code runs, <code>python3</code> makes about 340 system calls to load itself; they are hidden.</li>
       <li><span class="lang l-c">C</span>: <code>printf</code> formats the text into a buffer inside glibc. The first time standard output is used, glibc asks the kernel what it is with <code>fstat</code>, and its first <code>malloc</code>, for that buffer, gets memory with <code>getrandom</code> and <code>brk</code> (lesson 5). At the end of the line it calls <code>write</code>.</li>
-      <li><span class="lang l-sys">System calls</span>: <code>write(1, "hi\n", 3)</code> goes straight to the kernel: write 3 bytes to file descriptor 1. It returns the number of bytes written. Returning from <code>main</code> ends the process with <code>exit_group(0)</code>, which never returns, so strace shows <code>= ?</code>. The <code>+++ exited with 0 +++</code> line is strace's own note.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l1">
-    <h3>2. Read a file</h3>
-    <div class="prose"><p>The current directory has a file <code>notes.txt</code> with two lines. Each version opens it, reads it and prints it. Then change <code>notes.txt</code> to <code>missing.txt</code> in all three and run again.</p></div>
+    <h3><span class="ordinal">2.</span> Read a file</h3>
+    <div class="prose">
+      <p>A file called <code>notes.txt</code> contains two lines, “buy milk” and “walk the dog”. Together with their newlines they take 22 bytes. Follow the descriptor from the moment the program asks for the file.</p>
+      <dl class="walk">
+        <dt>Open</dt><dd><code>openat</code> resolves the path. With descriptors 0 through 2 in use, the kernel returns 3.</dd>
+        <dt>Read</dt><dd>The program asks for up to 100 bytes on descriptor 3 and gets 22. A further read at the end would return 0.</dd>
+        <dt>Write and close</dt><dd>The program sends those 22 bytes to descriptor 1, then closes 3. That number can now be reused.</dd>
+      </dl>
+      <details class="question">
+        <summary>If the program asked for just 10 bytes, what would be left?</summary>
+        <p>After a successful 10-byte read, another 12 bytes remain in this file. The next read on that descriptor starts at byte offset 10.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Open a file that exists and one that doesn’t <span>(Simulated traces, Python and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run the direct calls, then change <code>notes.txt</code> to <code>missing.txt</code>. Look for <code>ENOENT</code>, the error for a missing path, and the message written to descriptor 2.</p>
     <div class="cmp">
+      <div class="col" data-lang="sys"><script type="text/plain">
+        #include <fcntl.h>
+        #include <unistd.h>
+
+        int main(void) {
+            int fd = open("notes.txt", O_RDONLY);
+            if (fd == -1) {
+                write(2, "open failed\n", 12);  // errno says why
+                return 1;
+            }
+            char buf[100];
+            ssize_t n = read(fd, buf, sizeof buf);
+            write(1, buf, n);
+            close(fd);
+            return 0;
+        }
+      </script></div>
       <div class="col" data-lang="py"><script type="text/plain">
         try:
             with open("notes.txt") as f:
@@ -294,48 +465,34 @@ main:focus{outline:none}
             return 0;
         }
       </script></div>
-      <div class="col" data-lang="sys"><script type="text/plain">
-        #include <fcntl.h>
-        #include <unistd.h>
-
-        int main(void) {
-            int fd = open("notes.txt", O_RDONLY);
-            if (fd == -1) {
-                write(2, "open failed\n", 12);  // errno says why
-                return 1;
-            }
-            char buf[100];
-            ssize_t n = read(fd, buf, sizeof buf);
-            write(1, buf, n);
-            close(fd);
-            return 0;
-        }
-      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-sys">System calls</span>: <code>open</code> returns a <em>file descriptor</em>, a small number that indexes the process's table of open files. 0, 1 and 2 are already open (standard input, output and error), so the file gets 3, the lowest free number. glibc's <code>open</code> calls <code>openat</code> with <code>AT_FDCWD</code>, which means "relative to the current directory". When a call fails, the kernel returns a negative error number; the C wrapper returns -1 and puts the number in <code>errno</code>. strace prints the name, here <code>ENOENT</code>, which is 2 on Linux.</li>
       <li><span class="lang l-py">Python</span>: <code>open</code> becomes <code>openat</code> with <code>O_CLOEXEC</code>, so the file is closed if the program later starts another program. Python then checks the file with <code>fstat</code>, asks whether it's a terminal (<code>ioctl</code> with <code>TCGETS</code>, which fails with <code>ENOTTY</code>) and finds its position with <code>lseek</code>. <code>read()</code> asks for one byte more than the file's size, then reads once more to be sure it is at the end. A missing file comes back as <code>-1 ENOENT</code>, and Python raises <code>FileNotFoundError</code>. In your browser the message says <code>[Errno 44]</code>: Pyodide runs on Emscripten, which numbers <code>ENOENT</code> 44. On Linux it is 2.</li>
       <li><span class="lang l-c">C</span>: <code>fopen</code> allocates a <code>FILE</code> with <code>malloc</code> and calls <code>openat</code>. The first <code>fread</code> fills a 4096-byte buffer with one <code>read</code>; a <code>read</code> that returns 0 means the end of the file. If <code>fopen</code> fails it returns <code>NULL</code> and leaves the reason in <code>errno</code>, and <code>perror</code> prints it as text. glibc's <code>perror</code> first tries a copy of file descriptor 2 (<code>dup</code>, then <code>fcntl</code> to see how it is open), can't use it, closes it and writes to 2 itself.</li>
-      <li><span class="lang l-sys">System calls</span>: <code>open</code> returns a <em>file descriptor</em>, a small number that indexes the process's table of open files. 0, 1 and 2 are already open (standard input, output and error), so the file gets 3, the lowest free number. glibc's <code>open</code> calls <code>openat</code> with <code>AT_FDCWD</code>, which means "relative to the current directory". When a call fails, the kernel returns a negative error number; the C wrapper returns -1 and puts the number in <code>errno</code>. strace prints the name, here <code>ENOENT</code>, which is 2 on Linux.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l2">
-    <h3>3. Print 1000 lines</h3>
-    <div class="prose"><p>Each version prints 1000 short lines. Run them with standard output on a terminal, then switch to a file and run again. Then add a flush inside the loop: <code>sys.stdout.flush()</code> after <code>import sys</code> in Python, or <code>fflush(stdout);</code> in C.</p></div>
+    <h3><span class="ordinal">3.</span> Buffering a thousand lines</h3>
+    <div class="prose">
+      <p>A program prints <code>line 0</code> through <code>line 999</code>, each followed by a newline. That’s 8,890 bytes. A library can collect output in memory until it has enough for one large write. This temporary storage is a buffer. Where the output goes affects when the C library sends those bytes to the kernel.</p>
+      <dl class="walk">
+        <dt>Terminal</dt><dd>By default, glibc line-buffers standard output here. Each newline flushes a short line, giving 1,000 writes.</dd>
+        <dt>File or pipe</dt><dd>glibc normally buffers whole blocks. With the 4,096-byte buffer in this file example, two full writes send 8,192 bytes. Exiting normally flushes the last 698 bytes. That makes three writes.</dd>
+      </dl>
+      <p>Fewer calls save work crossing into the kernel, but a reader may wait longer for the first line. An explicit flush sends the buffered bytes immediately.</p>
+      <details class="question">
+        <summary>If a progress message has no newline, will you see it immediately?</summary>
+        <p>A line-buffered stream can hold it until a newline, a full buffer or a flush. Explicitly flushing after the message makes it available sooner.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Change the output destination and count writes <span>(Simulated traces, Python and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Switch from a terminal to a file and run again. Watch the C library’s write count. Put <code>fflush(stdout);</code> just after <code>printf</code>, inside the loop’s braces. Each line now triggers a write, even to a file. The direct version issues one <code>write</code> per line regardless of the destination.</p>
     <div class="cmp">
-      <div class="col" data-lang="py"><script type="text/plain">
-        for i in range(1000):
-            print("line", i)
-      </script></div>
-      <div class="col" data-lang="c"><script type="text/plain">
-        #include <stdio.h>
-
-        int main(void) {
-            for (int i = 0; i < 1000; i++)
-                printf("line %d\n", i);
-            return 0;
-        }
-      </script></div>
       <div class="col" data-lang="sys"><script type="text/plain">
         #include <stdio.h>
         #include <unistd.h>
@@ -350,35 +507,44 @@ main:focus{outline:none}
             return 0;
         }
       </script></div>
-    </div>
-    <ul class="takeaways">
-      <li><span class="lang l-py">Python</span>: on a terminal, <code>sys.stdout</code> writes each line as soon as it ends: 1000 <code>write</code> calls. Into a file it collects 8192 bytes before writing, so the 8890 bytes take 2. <code>print(…, flush=True)</code> or <code>sys.stdout.flush()</code> writes what it has at once.</li>
-      <li><span class="lang l-c">C</span>: glibc sets up standard output's buffer the first time it is used, from what <code>fstat</code> says. A terminal gets a line buffer, written at every newline; it is 1024 bytes here, the terminal's block size. Anything else gets a 4096-byte buffer that is written only when it is full, at <code>fflush</code> or at exit. So the same program makes 1000 writes on a terminal and 3 into a file. Standard error has no buffer.</li>
-      <li><span class="lang l-sys">System calls</span>: a <code>write</code> you call yourself isn't buffered: 1000 calls are 1000 system calls, whatever file descriptor 1 is. Each one switches the CPU into the kernel and back, which costs far more than an ordinary function call. Buffering is how the libraries avoid that.</li>
-    </ul>
-  </section>
-
-  <section class="lesson" id="l3">
-    <h3>4. Run another program</h3>
-    <div class="prose"><p>Each version runs <code>echo hello</code>, waits for it to finish and prints its exit status. A browser can't start processes, so in this lesson the output is simulated too. Lines from two processes are marked <code>[pid N]</code>; press Show to see the new program start up.</p></div>
-    <div class="cmp">
       <div class="col" data-lang="py"><script type="text/plain">
-        import subprocess
-
-        result = subprocess.run(["echo", "hello"])
-        print("exit status", result.returncode)
+        for i in range(1000):
+            print("line", i)
       </script></div>
       <div class="col" data-lang="c"><script type="text/plain">
         #include <stdio.h>
-        #include <stdlib.h>
-        #include <sys/wait.h>
 
         int main(void) {
-            int status = system("echo hello");
-            printf("exit status %d\n", WEXITSTATUS(status));
+            for (int i = 0; i < 1000; i++) {
+                printf("line %d\n", i);
+            }
             return 0;
         }
       </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-sys">System calls</span>: a <code>write</code> you call yourself isn't buffered: 1000 calls are 1000 system calls, whatever file descriptor 1 is. Each one switches the CPU into the kernel and back, which costs far more than an ordinary function call. Buffering is how the libraries avoid that.</li>
+      <li><span class="lang l-py">Python</span>: on a terminal, <code>sys.stdout</code> writes each line as soon as it ends: 1000 <code>write</code> calls. In the simulated Python 3.12 environment, writing to a file sends 8,192 bytes and then 698. The buffer size can differ in other Python versions. <code>print(…, flush=True)</code> or <code>sys.stdout.flush()</code> writes what it has at once.</li>
+      <li><span class="lang l-c">C</span>: glibc sets up standard output's buffer the first time it is used, from what <code>fstat</code> says. A terminal gets a line buffer, written at every newline; it is 1024 bytes here, the terminal's block size. Anything else gets a 4096-byte buffer that is written only when it is full, at <code>fflush</code> or at exit. So the same program makes 1000 writes on a terminal and 3 into a file. Standard error has no buffer.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="l3">
+    <h3><span class="ordinal">4.</span> Start another program</h3>
+    <div class="prose">
+      <p>A parent process wants to run <code>echo hello</code> and report whether it succeeded. Track the process IDs through three jobs.</p>
+      <dl class="walk">
+        <dt>Create a child</dt><dd>The child gets a new process ID. The parent learns that ID so it can wait for the right child.</dd>
+        <dt>Load a program</dt><dd><code>execve</code> replaces the program inside the child. The child keeps its process ID and now runs <code>echo</code>.</dd>
+        <dt>Collect the result</dt><dd>The child prints “hello” and exits. The parent’s <code>wait4</code> reports the child’s status. An exit code of zero means success here.</dd>
+      </dl>
+    </div>
+    <details class="practice">
+      <summary>Trace the parent and child processes <span>(Simulated traces, Python and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Look for the process IDs next to the calls. Use <em>Show</em> to include startup. Both the output and the trace are simulated in this lesson.</p>
+    <div class="cmp">
       <div class="col" data-lang="sys"><script type="text/plain">
         #include <stdio.h>
         #include <sys/wait.h>
@@ -399,18 +565,56 @@ main:focus{outline:none}
             return 0;
         }
       </script></div>
+      <div class="col" data-lang="py"><script type="text/plain">
+        import subprocess
+
+        result = subprocess.run(["echo", "hello"])
+        print("exit status", result.returncode)
+      </script></div>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
+        #include <sys/wait.h>
+
+        int main(void) {
+            int status = system("echo hello");
+            printf("exit status %d\n", WEXITSTATUS(status));
+            return 0;
+        }
+      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-sys">System calls</span>: <code>fork</code> copies the process, and both copies return from it: the child gets 0, the parent the child's process ID. glibc's <code>fork()</code> doesn't use the kernel's <code>fork</code> call; it calls <code>clone</code> with <code>SIGCHLD</code>, which does the same. <code>execve</code> replaces the child's program with <code>/bin/echo</code> and, if it works, never returns. <code>waitpid</code> is <code>wait4</code> in the kernel. When the child ends, the kernel sends the parent <code>SIGCHLD</code>. The two processes run at the same time, so a real trace can mix their lines in a different order from run to run.</li>
       <li><span class="lang l-py">Python</span>: <code>subprocess.run</code> makes a pipe for reporting errors (<code>pipe2</code>), then calls <code>vfork</code>: the child shares the parent's memory, and the parent is paused until the child calls <code>execve</code>. The child resets its signal handlers, closes file descriptors it shouldn't keep (<code>close_range</code>) and tries <code>execve</code> in each directory of <code>PATH</code> until one works. The parent reads the pipe; getting no bytes means <code>execve</code> worked. Then <code>wait4</code> waits for the exit status.</li>
       <li><span class="lang l-c">C</span>: <code>system</code> runs the command with the shell. glibc starts the child with <code>clone3</code> and <code>CLONE_VM|CLONE_VFORK</code>, which is a vfork, and the child runs <code>execve("/bin/sh", ["sh", "-c", "--", "echo hello"], …)</code>. On Ubuntu, <code>/bin/sh</code> is dash, whose <code>echo</code> is built in, so no third process starts. While it waits, <code>system</code> ignores Ctrl+C (<code>SIGINT</code>) and <code>SIGQUIT</code>: the <code>rt_sigaction</code> calls.</li>
-      <li><span class="lang l-sys">System calls</span>: <code>fork</code> copies the process, and both copies return from it: the child gets 0, the parent the child's process ID. glibc's <code>fork()</code> doesn't use the kernel's <code>fork</code> call; it calls <code>clone</code> with <code>SIGCHLD</code>, which does the same. <code>execve</code> replaces the child's program with <code>/bin/echo</code> and, if it works, never returns. <code>waitpid</code> is <code>wait4</code> in the kernel. When the child ends, the kernel sends the parent <code>SIGCHLD</code>. The two processes run at the same time, so a real trace can mix their lines in a different order from run to run.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l4">
-    <h3>5. Ask for memory</h3>
-    <div class="prose"><p>Each version takes a small block of memory and a 10 MB one, then gives the big one back. Try other sizes, such as 200000 or 100000, or take the big block first.</p></div>
+    <h3><span class="ordinal">5.</span> Ask for memory</h3>
+    <div class="prose">
+      <p>Why might a program allocate memory without a system call appearing in the trace? An allocator can ask the kernel for a large region once and satisfy several small requests from it.</p>
+      <p>In this example, the allocator grows the heap with <code>brk</code>. The 10 MB request gets a separate region with <code>mmap</code>. Releasing that region produces <code>munmap</code>. Releasing a small allocation can simply make its space available for reuse inside the process.</p>
+    </div>
+    <details class="practice">
+      <summary>Vary the allocation size <span>(Simulated traces, Python and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Try 100,000 bytes and 200,000 bytes, or change which block is allocated first. Look for new mappings and for changes to the end of the heap.</p>
     <div class="cmp">
+      <div class="col" data-lang="sys"><script type="text/plain">
+        #include <sys/mman.h>
+        #include <unistd.h>
+
+        int main(void) {
+            sbrk(0);     // where does the heap end?
+            sbrk(4096);  // move the end up by one page
+            void *big = mmap(NULL, 10000000, PROT_READ | PROT_WRITE,
+                             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+            munmap(big, 10000000);
+            return 0;
+        }
+      </script></div>
       <div class="col" data-lang="py"><script type="text/plain">
         small = bytearray(1000)
         big = bytearray(10_000_000)
@@ -430,25 +634,13 @@ main:focus{outline:none}
             return 0;
         }
       </script></div>
-      <div class="col" data-lang="sys"><script type="text/plain">
-        #include <sys/mman.h>
-        #include <unistd.h>
-
-        int main(void) {
-            sbrk(0);     // where does the heap end?
-            sbrk(4096);  // move the end up by one page
-            void *big = mmap(NULL, 10000000, PROT_READ | PROT_WRITE,
-                             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-            munmap(big, 10000000);
-            return 0;
-        }
-      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-sys">System calls</span>: <code>brk</code> moves the end of the heap. <code>sbrk</code> is the C library's wrapper: it adds to the end and returns the old end, and the first call asks the kernel where the end is with <code>brk(NULL)</code>. <code>mmap</code> with <code>MAP_ANONYMOUS</code> asks for new memory, filled with zeros, anywhere in the address space; <code>munmap</code> gives it back. <code>malloc</code> is built on these two calls.</li>
       <li><span class="lang l-py">Python</span>: objects of 512 bytes or less come from Python's own allocator, which takes memory from the kernel in large pieces. Bigger ones, like <code>bytearray(1000)</code>, come from glibc's <code>malloc</code>. The 10 MB bytearray gets its own <code>mmap</code>, and <code>del big</code> frees it at once, because nothing else refers to it: that's the <code>munmap</code>. Python's own <code>brk</code> calls are hidden; they depend on everything the interpreter allocated before your code ran.</li>
       <li><span class="lang l-c">C</span>: the first <code>malloc</code> grows the <em>heap</em>, the memory just after the program's data, by 132 KiB with <code>brk</code>, so later small requests need no system call. A request of 128 KiB or more gets its own <code>mmap</code>, rounded up to whole 4096-byte pages, and <code>free</code> returns it with <code>munmap</code>. A small <code>free</code> keeps the memory for reuse; when more than 128 KiB is free at the end of the heap, glibc shrinks the heap with <code>brk</code>. Freeing an mmapped block raises the 128 KiB limit to that block's size (up to 32 MiB), so the next block that size comes from the heap. The page builds C with <code>-O0</code>. With <code>-O2</code>, GCC and Clang see that this program never uses the memory and leave out both <code>malloc</code> calls and both <code>free</code> calls, so the <code>mmap</code> and <code>munmap</code> disappear.</li>
-      <li><span class="lang l-sys">System calls</span>: <code>brk</code> moves the end of the heap. <code>sbrk</code> is the C library's wrapper: it adds to the end and returns the old end, and the first call asks the kernel where the end is with <code>brk(NULL)</code>. <code>mmap</code> with <code>MAP_ANONYMOUS</code> asks for new memory, filled with zeros, anywhere in the address space; <code>munmap</code> gives it back. <code>malloc</code> is built on these two calls.</li>
     </ul>
+    </details>
   </section>
 </div></section>
 
@@ -486,19 +678,23 @@ main:focus{outline:none}
 
 <section class="part" id="summary"><div class="wrap">
   <h2>Summary</h2>
-  <div class="tablewrap" role="region" aria-label="Summary table" tabindex="0"><table>
-    <tr><td></td><th><span class="lang l-py">Python</span></th><th><span class="lang l-c">C library</span></th><th><span class="lang l-sys">System calls</span></th></tr>
-    <tr><td>Print</td><td><code>print()</code></td><td><code>printf()</code></td><td><code>write(1, …)</code></td></tr>
-    <tr><td>Buffering</td><td>8192 bytes; by line on a terminal</td><td>4096 bytes; by line on a terminal</td><td>None</td></tr>
-    <tr><td>Open a file</td><td><code>open()</code>, a file object</td><td><code>fopen()</code>, a <code>FILE *</code></td><td><code>openat</code>, a number</td></tr>
-    <tr><td>Errors</td><td>An exception</td><td><code>NULL</code> or -1, and <code>errno</code></td><td>The kernel returns the error number negated (-2 for <code>ENOENT</code>); the C wrapper returns -1 and sets <code>errno</code></td></tr>
-    <tr><td>Run a program</td><td><code>subprocess.run</code></td><td><code>system()</code></td><td><code>fork</code>, <code>execve</code>, <code>waitpid</code></td></tr>
-    <tr><td>Memory</td><td>Automatic</td><td><code>malloc</code>, <code>free</code></td><td><code>brk</code>, <code>mmap</code>, <code>munmap</code></td></tr>
+  <p class="prose">To read a trace, follow a single resource. Find where a file descriptor first appears, which calls use it and what they return. A gap between two writes may be time spent filling a buffer in the program.</p>
+  <details class="extra">
+    <summary>Compare the traces from direct calls, Python and the C library</summary>
+  <div class="tablewrap comparison" role="region" aria-label="Comparison of the traces from direct calls, Python and the C library" tabindex="0"><table>
+    <tr><td></td><th><span class="lang l-sys">System calls</span></th><th><span class="lang l-py">Python</span></th><th><span class="lang l-c">C library</span></th></tr>
+    <tr><td>Print</td><td><code>write(1, …)</code></td><td><code>print()</code></td><td><code>printf()</code></td></tr>
+    <tr><td>Buffering</td><td>None</td><td>8192 bytes; by line on a terminal</td><td>4096 bytes; by line on a terminal</td></tr>
+    <tr><td>Open a file</td><td><code>openat</code>, a number</td><td><code>open()</code>, a file object</td><td><code>fopen()</code>, a <code>FILE *</code></td></tr>
+    <tr><td>Errors</td><td>The kernel returns the error number negated (-2 for <code>ENOENT</code>); the C wrapper returns -1 and sets <code>errno</code></td><td>An exception</td><td><code>NULL</code> or -1, and <code>errno</code></td></tr>
+    <tr><td>Run a program</td><td><code>fork</code>, <code>execve</code>, <code>waitpid</code></td><td><code>subprocess.run</code></td><td><code>system()</code></td></tr>
+    <tr><td>Memory</td><td><code>brk</code>, <code>mmap</code>, <code>munmap</code></td><td>Automatic</td><td><code>malloc</code>, <code>free</code></td></tr>
   </table></div>
   <div class="two">
-    <div><h3>Use the library when</h3><ul><li>You print text or read files: buffering saves system calls for you</li><li>You want errors as exceptions, or as messages instead of numbers</li><li>The code should also run on Windows or macOS, where the system calls are different</li></ul></div>
     <div><h3>Make the system call yourself when</h3><ul><li>You need something the library doesn't offer, such as <code>fork</code> on its own or a particular <code>open</code> flag</li><li>You need to know exactly when data reaches the kernel, as with a log written before a crash</li><li>You are debugging: <code>strace</code> shows what any program really asks the kernel, whatever language it is in</li></ul></div>
+    <div><h3>Use the library when</h3><ul><li>You print text or read files: buffering saves system calls for you</li><li>You want errors as exceptions, or as messages instead of numbers</li><li>The code should also run on Windows or macOS, where the system calls are different</li></ul></div>
   </div>
+  </details>
 </div></section>
 </main>
 

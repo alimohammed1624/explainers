@@ -4,19 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Nix compared with apt, Docker and pip</title>
+<title>Nix · Explainers</title>
+<meta name="description" content="How can two projects use different versions of the same program? Follow a command from your shell to the Nix store and back.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="description" content="Nix compared with apt, Dockerfiles and Python venv/pip: the store, trying tools without installing them, rollbacks, several versions at once, the Nix language, derivations, dev shells and flake.lock, with commands you can edit and run.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#687181; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
   --deb:#a80030; --nix:#4a6fb5;
-  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:#0b5cad; --code-ink:#1f2328;
+  --code-ink:#1f2328;
   --sel:rgba(11,92,173,.2);
   --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-flag:#116329; --hl-env:#953800; --hl-num:#0550ae;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -24,17 +23,14 @@
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
-    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:#6aa8ec; --code-ink:#e3e7ee;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
+  --code-ink:#e3e7ee;
     --deb:#e0577a; --nix:#7ea3e6;
     --sel:rgba(106,168,236,.35);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-flag:#7ee787; --hl-env:#ffa657; --hl-num:#79c0ff;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
@@ -43,20 +39,14 @@ code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px;overflow-wrap:break-word}
 td code{overflow-wrap:anywhere}
 .nw{white-space:nowrap}
-.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:40px 0 40px}
-.crumb{margin:0 0 40px;font-size:15px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
-.sig{margin:56px 0 0;padding:0}
+.sig{margin:0;padding:0}
 .sig-row{display:flex;gap:18px;align-items:baseline}
 .sig-tag{flex:none;width:64px;font-size:14px;color:var(--muted)}
 .sig-line{font-family:var(--mono);font-size:clamp(14px,1.9vw,23px);line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
-.sig-line.before{color:var(--faint);margin-bottom:22px}
 .sig-line.after{padding-bottom:42px}
 .sig-line .p{position:relative;display:inline-block}
 .sig-line .p b{font-weight:600;color:var(--c)}
@@ -66,15 +56,11 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .sig-legend span{font:600 14px var(--mono)}
 .sig-legend .a{color:var(--ok)} .sig-legend .r{color:var(--need)}
 .sig figcaption{margin-top:20px;color:var(--muted);max-width:66ch}
-.toc{margin-top:48px;padding-top:24px;border-top:1px solid var(--rule)}
-.toc ol{margin:0;padding-left:22px;color:var(--muted)}
-.toc li{margin:3px 0}
 
 /* ---------- lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:56px 0 16px}
-.lesson{padding:40px 0 8px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .lesson:first-of-type{padding-top:8px}
-.lesson h2{font-size:27px;margin:0 0 10px}
 .takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600}
@@ -89,7 +75,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px;min-height:34px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:7.25em;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 .cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span 4;grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
@@ -168,37 +155,181 @@ footer p{margin:0 0 12px}
   th:first-child,td:first-child{width:28%}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a,.crumb a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
 @media (forced-colors:active){:focus-visible,.skip:focus{outline:2px solid Highlight}}
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px;text-indent:2ch hanging each-line}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <p class="crumb"><a href="./">All explainers</a></p>
-  <h1>Nix compared with apt, Docker and pip</h1>
-  <p class="lede">Nix installs programs, builds software and sets up project environments. Below, each task is done the familiar way (apt, a Dockerfile, or a Python venv with pip) and the Nix way, side by side. You can edit the commands and run them in your browser.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 14 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>Nix</h1>
+      <p class="lede">Two projects need different versions of Python. Nix can keep both on the same machine. The key is to separate where a program lives from how a particular shell finds it.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--ink)"><path d="M0 47V1h15l18 24V1h15v46H33L15 23v24Z"/>
+    </g></svg>
+  </div>
 
-  <figure class="sig" aria-label="Where jq ends up: /usr/bin/jq with apt, and a path in the Nix store with Nix">
-    <div class="sig-row"><span class="sig-tag">apt</span><div class="sig-line before">/usr/bin/jq</div></div>
-    <div class="sig-row"><span class="sig-tag">Nix</span><div class="sig-line after">/nix/store/<span class="p r"><b>0vvpq4547vfdln9nqsxvk8fmhvjl72np</b><span>hash of everything used to build it</span></span>-<span class="p a"><b>jq-1.8.2-bin</b><span>name and version</span></span>/bin/jq</div></div>
-    <p class="sig-legend"><span class="r">0vvpq…72np</span> is a hash of everything used to build this jq. <span class="a">jq-1.8.2-bin</span> is its name and version.</p>
-    <figcaption>apt puts one jq in a folder every program shares, so installing a different jq replaces this one. Nix gives each build its own folder in the <em>Nix store</em>, named after a hash of everything that went into it: the source, the compiler, the libraries and the build steps. Different builds never collide, so several versions can sit side by side, and nothing is overwritten. That idea is behind every lesson below.</figcaption>
+  <figure class="sig">
+    <div class="sig-row"><span class="sig-tag">Nix</span><div class="sig-line after">/nix/store/<span class="p r"><b>0vvpq4547vfdln9nqsxvk8fmhvjl72np</b><span>hash derived from the build inputs</span></span>-<span class="p a"><b>jq-1.8.2-bin</b><span>name and version</span></span>/bin/jq</div></div>
+    <p class="sig-legend"><span class="r">0vvpq…72np</span> is a hash derived from the inputs for this build of jq. <span class="a">jq-1.8.2-bin</span> is its name and version.</p>
+    <figcaption>Here’s the path to one build of <code>jq</code>, a tool for reading JSON. Its long prefix depends on the build recipe and its inputs. Change an input and the new build gets its own directory. You can switch which path you use and leave the first build in place.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents"><ol>
-    <li><a href="#l1">Installing a program</a></li>
-    <li><a href="#l2">Trying a program without installing it</a></li>
-    <li><a href="#l3">Undoing an install</a></li>
-    <li><a href="#l4">Several versions at once</a></li>
-    <li><a href="#l5">The Nix language</a></li>
-    <li><a href="#l6">Building something: derivations</a></li>
-    <li><a href="#l7">A project’s environment</a></li>
-    <li><a href="#l8">Pinning everything</a></li>
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+    <li><a href="#l1">Finding an installed program</a></li>
+    <li><a href="#l2">Use a tool for one command</a></li>
+    <li><a href="#l3">Roll back a profile</a></li>
+    <li><a href="#l4">Select a version per project</a></li>
+    <li><a href="#l5">Evaluate a Nix expression</a></li>
+    <li><a href="#l6">Build from a derivation</a></li>
+    <li><a href="#l7">Describe a development shell</a></li>
+    <li><a href="#l8">Pin the inputs</a></li>
     <li><a href="#experimental">What’s experimental</a></li>
     <li><a href="#summary">Summary</a></li>
   </ol></nav>
@@ -206,23 +337,30 @@ main:focus{outline:none}
 
 <main id="main" tabindex="-1">
 <section class="part"><div class="wrap">
+  <p class="prose">Run simulated commands and evaluate small Nix expressions in your browser. Each run starts from the lesson’s original machine.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
   <div class="prose">
-    <p>The left column is a Debian 13 machine with apt, Python 3.13, pip and Docker. The right column is a Linux machine with Nix 2.36 installed. Press <em>Run both</em> to run the scripts, or edit them first; each run starts again from the lesson’s starting point. Lines starting with <code>#</code> are comments. Files are written with <code>cat &gt; FILE &lt;&lt;'END'</code> … <code>END</code>, so you can change them too. If a line uses something the playground doesn’t simulate, the status line under the commands says so and the script stops there. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its Run button turns into Stop, and the page stops a script that is still running after 10 s.</p>
+    <p>The Nix examples run on a simulated Linux machine with Nix 2.36. The comparison machine runs Debian 13 with apt, Python 3.13, pip and Docker. Press <em>Run both</em> to run the scripts, or edit them first; each run starts again from the lesson’s starting point. Lines starting with <code>#</code> are comments. Files are written with <code>cat &gt; FILE &lt;&lt;'END'</code> … <code>END</code>, so you can change them too. If a line uses something the playground doesn’t simulate, the status line under the commands says so and the script stops there. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its Run button turns into Stop, and the page stops a script that is still running after 10 s.</p>
   </div>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l1">
-    <h2>1. Installing a program</h2>
-    <div class="prose"><p>Install the JSON tool jq for yourself, then see where it went.</p></div>
+    <h2><span class="ordinal">1.</span> Finding an installed program</h2>
+    <div class="prose">
+      <p>Install <code>jq</code> for your own account with <code>nix profile add nixpkgs#jq</code>. The name <code>nixpkgs</code> identifies a collection of packages. Your profile is a collection of links to the packages you selected.</p>
+      <dl class="walk">
+        <dt>Type <code>jq</code></dt><dd>Your shell searches the directories in <code>PATH</code>.</dd>
+        <dt>Find the command</dt><dd>The profile’s <code>bin</code> directory contains a link to the executable.</dd>
+        <dt>Follow the link</dt><dd>The program lives under <code>/nix/store</code>. Another user can select a different build in their own profile.</dd>
+      </dl>
+    </div>
+    <details class="practice">
+      <summary>Follow the link to the executable <span>(Nix and apt)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> add <code>nixpkgs#ripgrep</code> too (<code>nix profile add nixpkgs#ripgrep</code>, then <code>rg --version</code>), or run <code>nix profile add nixpkgs#jq</code> a second time.</p>
     <div class="cmp">
-      <div class="col" data-tool="deb" data-label="apt">
-        <script type="text/plain">
-          sudo apt install -y jq
-          jq --version
-          which jq
-          # Which files did that add, and where?
-          dpkg -L jq
-        </script>
-      </div>
       <div class="col" data-tool="nix" data-label="Nix">
         <script type="text/plain">
           nix profile add nixpkgs#jq
@@ -233,18 +371,47 @@ main:focus{outline:none}
           nix profile list
         </script>
       </div>
+      <div class="col" data-tool="deb" data-label="apt">
+        <script type="text/plain">
+          sudo apt install -y jq
+          jq --version
+          which jq
+          # Which files did that add, and where?
+          dpkg -L jq
+        </script>
+      </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">apt</span> needs <code>sudo</code>, because it writes into folders the whole system shares: <code>/usr/bin</code>, <code>/usr/share</code>, and the libraries jq needs (<code>libjq1</code>, <code>libonig5</code>) into <code>/usr/lib</code>. There is one jq for everyone. Homebrew on a Mac needs no <code>sudo</code> and keeps each version in a folder of its own, but <code>brew install jq</code> still links one jq into the folder every program shares (<code>/opt/homebrew/bin</code>), so only one is in use.</li>
       <li><span class="lang l-nix">Nix</span> puts jq in its own folder in <code>/nix/store</code>, and its libraries in theirs. Your <em>profile</em> is a set of links to the programs you chose; <code>~/.nix-profile/bin</code> is on your <code>PATH</code>. No <code>sudo</code>: another user’s profile, or another version, doesn’t get in the way. <code>nixpkgs#jq</code> means “the package <code>jq</code> from nixpkgs”, the big collection of Nix packages. (Before Nix 2.30 the command was called <code>nix profile install</code>; it still works, with a warning.)</li>
+      <li><span class="lang l-deb">apt</span> needs <code>sudo</code>, because it writes into folders the whole system shares: <code>/usr/bin</code>, <code>/usr/share</code>, and the libraries jq needs (<code>libjq1</code>, <code>libonig5</code>) into <code>/usr/lib</code>. There is one jq for everyone. Homebrew on a Mac needs no <code>sudo</code> and keeps each version in a folder of its own, but <code>brew install jq</code> still links one jq into the folder every program shares (<code>/opt/homebrew/bin</code>), so only one is in use.</li>
     </ul>
-    <p class="try"><b>Try it:</b> add <code>nixpkgs#ripgrep</code> too (<code>nix profile add nixpkgs#ripgrep</code>, then <code>rg --version</code>), or run <code>nix profile add nixpkgs#jq</code> a second time.</p>
+    </details>
   </section>
 
   <section class="lesson" id="l2">
-    <h2>2. Trying a program without installing it</h2>
-    <div class="prose"><p>You want cowsay for one command, and you don’t want it lying around afterwards.</p></div>
+    <h2><span class="ordinal">2.</span> Use a tool for one command</h2>
+    <div class="prose">
+      <p>You want <code>cowsay</code> to print a greeting once. With <code>nix shell nixpkgs#cowsay -c cowsay hello</code>, Nix makes the package available to just that command. When it finishes, your usual shell still has its original search path.</p>
+      <pre class="example"><code>nix shell nixpkgs#cowsay -c cowsay "Hello from Nix"
+command -v cowsay</code></pre>
+      <details class="question">
+        <summary>Does the program disappear from disk when the command finishes?</summary>
+        <p>It can stay in the store even though your shell can no longer find it by name. A later run can reuse it. Garbage collection can remove paths that are no longer needed.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Run a greeting and look for the command afterwards <span>(Nix and apt)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> <code>nix shell nixpkgs#cowsay nixpkgs#hello -c hello</code> puts two packages on the <code>PATH</code> at once, and <code>nix run nixpkgs#hello -- --greeting=Hi</code> passes options to the program.</p>
     <div class="cmp">
+      <div class="col" data-tool="nix" data-label="Nix">
+        <script type="text/plain">
+          nix shell nixpkgs#cowsay -c cowsay "Hello from Nix"
+          nix run nixpkgs#cowsay -- "No install needed"
+          # Nothing was installed:
+          command -v cowsay || echo "cowsay isn't installed"
+        </script>
+      </div>
       <div class="col" data-tool="deb" data-label="apt">
         <script type="text/plain">
           sudo apt install -y cowsay
@@ -254,35 +421,33 @@ main:focus{outline:none}
           sudo apt autoremove -y
         </script>
       </div>
-      <div class="col" data-tool="nix" data-label="Nix">
-        <script type="text/plain">
-          nix shell nixpkgs#cowsay -c cowsay "Hello from Nix"
-          nix run nixpkgs#cowsay -- "No install needed"
-          # Nothing was installed:
-          command -v cowsay || echo "cowsay isn't installed"
-        </script>
-      </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">apt</span>: trying something means installing it system-wide, with everything it depends on (here, Perl), and cleaning up afterwards with <code>remove</code> and <code>autoremove</code>.</li>
       <li><span class="lang l-nix">Nix</span>: <code>nix shell PACKAGES -c COMMAND</code> runs one command with those packages on its <code>PATH</code>; without <code>-c</code> it opens a shell you can work in. <code>nix run</code> runs a package’s main program directly. Either way the package is downloaded into the store, but nothing is added to your profile, so nothing changes for the rest of the system. Unused store paths are deleted later by <code>nix-collect-garbage</code> (or <code>nix store gc</code>).</li>
+      <li><span class="lang l-deb">apt</span>: trying something means installing it system-wide, with everything it depends on (here, Perl), and cleaning up afterwards with <code>remove</code> and <code>autoremove</code>.</li>
     </ul>
-    <p class="try"><b>Try it:</b> <code>nix shell nixpkgs#cowsay nixpkgs#hello -c hello</code> puts two packages on the <code>PATH</code> at once, and <code>nix run nixpkgs#hello -- --greeting=Hi</code> passes options to the program.</p>
+    </details>
   </section>
 
   <section class="lesson" id="l3">
-    <h2>3. Undoing an install</h2>
-    <div class="prose"><p>You installed something and want to go back to how things were.</p></div>
+    <h2><span class="ordinal">3.</span> Roll back a profile</h2>
+    <div class="prose">
+      <p>Every change to a profile creates a new version called a generation. Rolling back selects an older generation. The programs it points to are still in the store while that generation is retained.</p>
+      <dl class="walk">
+        <dt>Generation 1</dt><dd>Add <code>jq</code>. The profile links to one tool.</dd>
+        <dt>Generation 2</dt><dd>Add ripgrep. Now both <code>jq</code> and <code>rg</code> are on the path.</dd>
+        <dt>Back to 1</dt><dd><code>nix profile rollback</code> selects the earlier links. <code>jq</code> still works and <code>rg</code> disappears from the path.</dd>
+      </dl>
+      <details class="question">
+        <summary>If you select generation 2 again, will <code>rg</code> work?</summary>
+        <p>Yes. While that generation is retained, its links still point to the installed files. You can restore it with <code>nix profile rollback --to 2</code>.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Roll back and then go forward <span>(Nix and apt)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> <code>nix profile remove jq</code>, then <code>nix profile history</code> to see the removal as version 3, and <code>nix profile rollback</code> to undo it.</p>
     <div class="cmp">
-      <div class="col" data-tool="deb" data-label="apt">
-        <script type="text/plain">
-          sudo apt install -y ripgrep
-          rg --version
-          # There's no undo. You remove it yourself:
-          sudo apt remove -y ripgrep
-          rg --version
-        </script>
-      </div>
       <div class="col" data-tool="nix" data-label="Nix">
         <script type="text/plain">
           nix profile add nixpkgs#jq
@@ -296,25 +461,36 @@ main:focus{outline:none}
           rg --version
         </script>
       </div>
+      <div class="col" data-tool="deb" data-label="apt">
+        <script type="text/plain">
+          sudo apt install -y ripgrep
+          rg --version
+          # There's no undo. You remove it yourself:
+          sudo apt remove -y ripgrep
+          rg --version
+        </script>
+      </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">apt</span> changes the system in place. Removing a package is a new change, not an undo, and an upgrade overwrites the old version: getting it back means finding the old package file yourself.</li>
       <li><span class="lang l-nix">Nix</span> never changes a profile in place. Every change makes a new <em>version</em> of it (also called a generation), and <code>rollback</code> just points the profile back at an older one, instantly, because the old programs are still in the store. NixOS does the same for the whole operating system: you can pick an older version of the system when the computer starts.</li>
+      <li><span class="lang l-deb">apt</span> changes the system in place. Removing a package is a new change, not an undo, and an upgrade overwrites the old version: getting it back means finding the old package file yourself.</li>
     </ul>
-    <p class="try"><b>Try it:</b> <code>nix profile remove jq</code>, then <code>nix profile history</code> to see the removal as version 3, and <code>nix profile rollback</code> to undo it.</p>
+    </details>
   </section>
 
   <section class="lesson" id="l4">
-    <h2>4. Several versions at once</h2>
-    <div class="prose"><p>One project needs Python 3.12 and another needs 3.14.</p></div>
+    <h2><span class="ordinal">4.</span> Select a version per project</h2>
+    <div class="prose">
+      <p>Run <code>python3</code> inside a shell that includes Python 3.12. Now start a separate shell with Python 3.14. Both commands have the same spelling. Each shell searches its own directories in order, so each can find a different executable.</p>
+      <pre class="example"><code>nix shell nixpkgs#python312 -c python3 --version
+nix shell nixpkgs#python314 -c python3 --version</code></pre>
+      <p>A project can select a version without changing the other project. If you add both versions to one shell, search order matters again. The first matching <code>python3</code> on the path wins.</p>
+    </div>
+    <details class="practice">
+      <summary>Ask three shells for their Python versions <span>(Nix and apt)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> <code>nix shell nixpkgs#python312 nixpkgs#python314 -c python3 --version</code>: when two packages provide the same command, the one listed first wins.</p>
     <div class="cmp">
-      <div class="col" data-tool="deb" data-label="apt">
-        <script type="text/plain">
-          python3 --version
-          apt-cache policy python3
-          sudo apt install -y python3.12
-        </script>
-      </div>
       <div class="col" data-tool="nix" data-label="Nix">
         <script type="text/plain">
           nix shell nixpkgs#python312 -c python3 --version
@@ -324,32 +500,32 @@ main:focus{outline:none}
           python3 --version
         </script>
       </div>
+      <div class="col" data-tool="deb" data-label="apt">
+        <script type="text/plain">
+          python3 --version
+          apt-cache policy python3
+          sudo apt install -y python3.12
+        </script>
+      </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">apt</span>: a Debian release ships one Python 3 (3.13 in Debian 13). Other versions come from somewhere else: a third-party repository, pyenv, Docker images, or building it yourself.</li>
       <li><span class="lang l-nix">Nix</span>: nixpkgs has several Pythons, and each is in its own store path, so they never clash. Each command picks the one it wants.</li>
+      <li><span class="lang l-deb">apt</span>: a Debian release ships one Python 3 (3.13 in Debian 13). Other versions come from somewhere else: a third-party repository, pyenv, Docker images, or building it yourself.</li>
     </ul>
-    <p class="try"><b>Try it:</b> <code>nix shell nixpkgs#python312 nixpkgs#python314 -c python3 --version</code>: when two packages provide the same command, the one listed first wins.</p>
+    </details>
   </section>
 
   <section class="lesson" id="l5">
-    <h2>5. The Nix language</h2>
-    <div class="prose"><p>Nix packages and environments are written in the Nix language. It’s small: values, <code>let</code> bindings, functions, attribute sets (like JSON objects) and lists. Compare it with the variables a Dockerfile has. Here, <code>nix eval</code> prints what a file evaluates to.</p></div>
+    <h2><span class="ordinal">5.</span> Evaluate a Nix expression</h2>
+    <div class="prose">
+      <p>A Nix file is an expression that produces a value. In <code>let appName = "hello"; in appName</code>, the part before <code>in</code> gives the name a value and the part after it uses that name.</p>
+      <p>Group named values in an attribute set such as <code>{ port = 8000 + 80; greeting = "Hi"; }</code>. Asking for <code>port</code> produces 8080. Nix evaluates fields on demand. It can answer that question without computing the greeting. A function such as <code>name: "Hello from ${name}"</code> lets you build a greeting from an argument.</p>
+    </div>
+    <details class="practice">
+      <summary>Change a value and evaluate one field <span>(Nix and Docker)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> misspell <code>appName</code> in <code>greet appName</code> to see Nix’s error, write a function with named arguments like <code>greet = { name, punctuation ? "!" }: "Hi ${name}${punctuation}";</code> and call it with <code>greet { name = "you"; }</code>, or add <code>count = builtins.length versions;</code>.</p>
     <div class="cmp">
-      <div class="col" data-tool="deb" data-label="Docker">
-        <script type="text/plain">
-          cat > Dockerfile <<'END'
-          ARG PYTHON_VERSION=3.13
-          FROM python:${PYTHON_VERSION}-slim
-          ENV APP_NAME=hello
-          ENV GREETING="Hello from ${APP_NAME}"
-          END
-          docker build -q -t hello .
-          docker run --rm hello printenv GREETING
-          docker build -q -t hello --build-arg PYTHON_VERSION=3.12 .
-          docker run --rm hello python --version
-        </script>
-      </div>
       <div class="col" data-tool="nix" data-label="Nix">
         <script type="text/plain">
           cat > app.nix <<'END'
@@ -369,30 +545,43 @@ main:focus{outline:none}
           nix eval --json -f app.nix pythons
         </script>
       </div>
-    </div>
-    <ul class="takeaways">
-      <li><span class="lang l-deb">Docker</span>: a Dockerfile has variables (<code>ARG</code>, <code>ENV</code>) that are substituted into text, and that’s all; anything more goes into shell commands in <code>RUN</code>.</li>
-      <li><span class="lang l-nix">Nix</span>: <code>name: "Hello from ${name}"</code> is a function; you call it by writing the argument after it, <code>greet appName</code>. <code>{ … }</code> is an attribute set, <code>[ … ]</code> a list (no commas), and <code>inherit appName;</code> is short for <code>appName = appName;</code>. Nothing runs in order and nothing changes once set: a Nix file is one expression, and evaluating it gives a value. Values are only computed when something needs them.</li>
-    </ul>
-    <p class="try"><b>Try it:</b> misspell <code>appName</code> in <code>greet appName</code> to see Nix’s error, write a function with named arguments like <code>greet = { name, punctuation ? "!" }: "Hi ${name}${punctuation}";</code> and call it with <code>greet { name = "you"; }</code>, or add <code>count = builtins.length versions;</code>.</p>
-  </section>
-
-  <section class="lesson" id="l6">
-    <h2>6. Building something: derivations</h2>
-    <div class="prose"><p>A <em>derivation</em> is Nix’s build recipe: what to run, with which inputs, to produce an output in the store. nixpkgs is about 120,000 of them. This one is as small as they get: run <code>/bin/sh</code> to write <code>hello</code> into the output. Compare it with building an image from a Dockerfile.</p></div>
-    <div class="cmp">
       <div class="col" data-tool="deb" data-label="Docker">
         <script type="text/plain">
           cat > Dockerfile <<'END'
-          FROM debian:trixie-slim
-          RUN echo "hello" > /greeting.txt
+          ARG PYTHON_VERSION=3.13
+          FROM python:${PYTHON_VERSION}-slim
+          ENV APP_NAME=hello
+          ENV GREETING="Hello from ${APP_NAME}"
           END
-          docker build -q -t greeting .
-          docker run --rm greeting cat /greeting.txt
-          # The same Dockerfile, built again from scratch:
-          docker build -q --no-cache -t greeting .
+          docker build -q -t hello .
+          docker run --rm hello printenv GREETING
+          docker build -q -t hello --build-arg PYTHON_VERSION=3.12 .
+          docker run --rm hello python --version
         </script>
       </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-nix">Nix</span>: <code>name: "Hello from ${name}"</code> is a function; you call it by writing the argument after it, <code>greet appName</code>. <code>{ … }</code> is an attribute set, <code>[ … ]</code> a list (no commas), and <code>inherit appName;</code> is short for <code>appName = appName;</code>. Nothing runs in order and nothing changes once set: a Nix file is one expression, and evaluating it gives a value. Values are only computed when something needs them.</li>
+      <li><span class="lang l-deb">Docker</span>: a Dockerfile has variables (<code>ARG</code>, <code>ENV</code>) that are substituted into text, and that’s all; anything more goes into shell commands in <code>RUN</code>.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="l6">
+    <h2><span class="ordinal">6.</span> Build from a derivation</h2>
+    <div class="prose">
+      <p>A derivation describes a build. It names the system, builder, arguments and inputs. Here the builder runs a shell command that writes “hello” to the output path Nix provides as <code>$out</code>.</p>
+      <dl class="walk">
+        <dt>Evaluate</dt><dd>For this derivation, Nix can calculate the output path from the recipe before running the builder.</dd>
+        <dt>Build</dt><dd>Nix can reuse the output if it already exists, fetch it from a cache or run the builder.</dd>
+        <dt>Inspect</dt><dd>The link <code>result</code> leads to the output. Change “hello” to “hi” in the recipe and you get a different path.</dd>
+      </dl>
+    </div>
+    <details class="practice">
+      <summary>Predict the output path before building <span>(Nix and Docker)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> change <code>hello</code> to <code>hi</code> and run again: a new recipe gets a new path. Add <code>; cat $out</code> to the end of the build script to see the sandbox, or make it fail with <code>exit 3</code>. Real packages use helpers like <code>stdenv.mkDerivation</code>, which give the build a compiler, coreutils and the usual configure-and-make steps.</p>
+    <div class="cmp">
       <div class="col" data-tool="nix" data-label="Nix">
         <script type="text/plain">
           cat > greeting.nix <<'END'
@@ -409,30 +598,41 @@ main:focus{outline:none}
           cat result
         </script>
       </div>
+      <div class="col" data-tool="deb" data-label="Docker">
+        <script type="text/plain">
+          cat > Dockerfile <<'END'
+          FROM debian:trixie-slim
+          RUN echo "hello" > /greeting.txt
+          END
+          docker build -q -t greeting .
+          docker run --rm greeting cat /greeting.txt
+          # The same Dockerfile, built again from scratch:
+          docker build -q --no-cache -t greeting .
+        </script>
+      </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">Docker</span>: by default each build gets a new image ID, even from the same Dockerfile, because Docker attaches a record of when it ran (its provenance). With <code>--provenance=false</code>, a rebuild that comes from Docker’s cache keeps the ID, but <code>--no-cache</code> runs the steps again, and the files they write get new timestamps, so a new ID. The tag <code>greeting</code> simply moves to the newest image. (The image IDs on this page are made up, but change when real ones would.)</li>
       <li><span class="lang l-nix">Nix</span>: the output path is a hash of the recipe and all its inputs, so it’s known before building, and the same recipe always gives the same path. If that path is already in the store, or on a binary cache like cache.nixos.org, Nix doesn’t build it again. Builds run in a sandbox with no network and only the declared inputs; even <code>cat</code> isn’t there unless the recipe asks for it. <code>result</code> is a link to the output.</li>
+      <li><span class="lang l-deb">Docker</span>: by default each build gets a new image ID, even from the same Dockerfile, because Docker attaches a record of when it ran (its provenance). With <code>--provenance=false</code>, a rebuild that comes from Docker’s cache keeps the ID, but <code>--no-cache</code> runs the steps again, and the files they write get new timestamps, so a new ID. The tag <code>greeting</code> simply moves to the newest image. (The image IDs on this page are made up, but change when real ones would.)</li>
     </ul>
-    <p class="try"><b>Try it:</b> change <code>hello</code> to <code>hi</code> and run again: a new recipe gets a new path. Add <code>; cat $out</code> to the end of the build script to see the sandbox, or make it fail with <code>exit 3</code>. Real packages use helpers like <code>stdenv.mkDerivation</code>, which give the build a compiler, coreutils and the usual configure-and-make steps.</p>
+    </details>
   </section>
 
   <section class="lesson" id="l7">
-    <h2>7. A project’s environment</h2>
-    <div class="prose"><p>A Python project needs <code>requests</code>, and its scripts also use jq. A <em>flake</em> is a folder with a <code>flake.nix</code> that declares its inputs (here, nixpkgs) and its outputs (here, a development shell).</p></div>
+    <h2><span class="ordinal">7.</span> Describe a development shell</h2>
+    <div class="prose">
+      <p>A project imports the Python package <code>requests</code> and also runs <code>jq</code>. How do you give a new teammate the whole set of tools? A flake is a project whose <code>flake.nix</code> declares inputs and outputs. One output can be a development shell.</p>
+      <pre class="example"><code>packages = [
+  (pkgs.python3<wbr>.withPackages (ps: [ ps.requests ]))
+  pkgs.jq
+];</code></pre>
+      <p>Here the input is nixpkgs. The shell selects Python with <code>requests</code> plus <code>jq</code> from it. Enter with <code>nix develop</code> and both are available. Leave and your original environment is still there. This adds tools to your environment without isolating your files or hiding every other command.</p>
+    </div>
+    <details class="practice">
+      <summary>Add a tool to the project shell <span>(Nix, venv and pip)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> add <code>pkgs.nodejs</code> next to <code>pkgs.jq</code>. Append <code>nix develop -c node --version</code> to the script to see which version the shell provides. For another experiment, add <code>ps.rich</code> next to <code>ps.requests</code> and try <code>nix develop -c python -c "import rich"</code>. You can also add <code>shellHook = "echo Welcome";</code> inside <code>mkShell</code> to print a greeting when you enter.</p>
     <div class="cmp">
-      <div class="col" data-tool="deb" data-label="venv and pip">
-        <script type="text/plain">
-          python3 -m venv .venv
-          . .venv/bin/activate
-          pip install requests
-          python -c "import requests; print(requests.__version__)"
-          which python
-          jq --version
-          deactivate
-          python3 -c "import requests"
-        </script>
-      </div>
       <div class="col" data-tool="nix" data-label="Nix">
         <script type="text/plain">
           cat > flake.nix <<'END'
@@ -458,37 +658,40 @@ main:focus{outline:none}
           python3 --version
         </script>
       </div>
+      <div class="col" data-tool="deb" data-label="venv and pip">
+        <script type="text/plain">
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install requests
+          python -c "import requests; print(requests.__version__)"
+          which python
+          jq --version
+          deactivate
+          python3 -c "import requests"
+        </script>
+      </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">venv and pip</span>: a venv isolates Python packages, but only those. Python itself comes from the system, and tools like jq still need apt or brew, separately, on every machine.</li>
       <li><span class="lang l-nix">Nix</span>: <code>nix develop</code> enters the shell the flake describes, with Python, its packages and jq together; without <code>-c</code> it opens a shell you can work in. It adds to your environment rather than isolating you: unlike a container, your own files and programs are still there. <code>outputs</code> is a function of the inputs, plus <code>self</code>: the flake itself, with its own source and outputs. This flake doesn’t use <code>self</code>, but Nix always passes it, so the function has to accept it. Anyone with the same <code>flake.nix</code> and <code>flake.lock</code> gets the same versions of all of it. The first run created <code>flake.lock</code>, which the next lesson is about.</li>
+      <li><span class="lang l-deb">venv and pip</span>: a venv isolates Python packages, but only those. Python itself comes from the system, and tools like jq still need apt or brew, separately, on every machine.</li>
     </ul>
-    <p class="try"><b>Try it:</b> add <code>ps.rich</code> next to <code>ps.requests</code>, or <code>pkgs.nodejs</code> to the list, then <code>nix develop -c node --version</code>. Add <code>shellHook = "echo Welcome";</code> to <code>mkShell</code>. Tools like direnv can enter the shell for you when you <code>cd</code> into the folder.</p>
+    </details>
   </section>
 
   <section class="lesson" id="l8">
-    <h2>8. Pinning everything</h2>
-    <div class="prose"><p>Both projects were set up in August and pinned then: <code>requirements.txt</code> lists exact versions, and <code>flake.lock</code> records the exact revision of nixpkgs. It’s now December.</p></div>
+    <h2><span class="ordinal">8.</span> Pin the inputs</h2>
+    <div class="prose">
+      <p>Your teammate enters the project in December. You last updated it in August. The branch named in the project has moved on. Which packages will they get?</p>
+      <p>The file <code>flake.lock</code> records the exact revision and content hash of the input. With the August lock on a supported system, the project still selects Python 3.13.15. Run <code>nix flake update</code> to move to newer inputs. Review and commit the lock file change so teammates can make the same switch.</p>
+      <pre class="example"><code>nix develop -c python --version
+nix flake update
+nix develop -c python --version</code></pre>
+    </div>
+    <details class="practice">
+      <summary>Inspect and update the lock file <span>(Nix, venv and pip)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> run <code>nix flake update</code> twice: the second time there’s nothing newer. Or <code>rm flake.lock</code> first and watch <code>nix develop</code> create a new one.</p>
     <div class="cmp">
-      <div class="col" data-tool="deb" data-label="venv and pip">
-        <script type="text/plain" data-seed>
-          cat > requirements.txt <<'END'
-          certifi==2026.7.22
-          charset-normalizer==3.5.1
-          idna==3.19
-          requests==2.34.2
-          urllib3==2.7.0
-          END
-        </script>
-        <script type="text/plain">
-          cat requirements.txt
-          python3 -m venv .venv
-          . .venv/bin/activate
-          pip install -r requirements.txt
-          python --version
-          pip freeze
-        </script>
-      </div>
       <div class="col" data-tool="nix" data-label="Nix">
         <script type="text/plain" data-seed>
           cat > flake.nix <<'END'
@@ -547,17 +750,36 @@ main:focus{outline:none}
           grep '"rev"' flake.lock
         </script>
       </div>
+      <div class="col" data-tool="deb" data-label="venv and pip">
+        <script type="text/plain" data-seed>
+          cat > requirements.txt <<'END'
+          certifi==2026.7.22
+          charset-normalizer==3.5.1
+          idna==3.19
+          requests==2.34.2
+          urllib3==2.7.0
+          END
+        </script>
+        <script type="text/plain">
+          cat requirements.txt
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install -r requirements.txt
+          python --version
+          pip freeze
+        </script>
+      </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-deb">venv and pip</span>: the pins cover Python packages only (pip can also check each file’s hash, with <code>--require-hashes</code>). Python is whatever the machine has (3.13.5 here, but 3.11 on Debian 12 and something else on a Mac), and so are the C libraries those packages use.</li>
       <li><span class="lang l-nix">Nix</span>: <code>flake.lock</code> pins one revision of nixpkgs, and with it every package: Python 3.13.15 stays 3.13.15 until you run <code>nix flake update</code>, on every machine the flake is written for. This one only describes <code>x86_64-linux</code>; real flakes usually repeat their outputs for each system they support (<code>aarch64-darwin</code> for Apple silicon Macs, for example), often with a small helper function. Updating is one command, and the change is a diff to <code>flake.lock</code> you can review and commit, or revert.</li>
+      <li><span class="lang l-deb">venv and pip</span>: the pins cover Python packages only (pip can also check each file’s hash, with <code>--require-hashes</code>). Python is whatever the machine has (3.13.5 here, but 3.11 on Debian 12 and something else on a Mac), and so are the C libraries those packages use.</li>
     </ul>
-    <p class="try"><b>Try it:</b> run <code>nix flake update</code> twice: the second time there’s nothing newer. Or <code>rm flake.lock</code> first and watch <code>nix develop</code> create a new one.</p>
+    </details>
   </section>
 </div></section>
 
 <section class="part" id="experimental"><div class="wrap">
-  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">What’s experimental</h2>
+  <h2>What’s experimental</h2>
   <ul class="facts">
     <li>The <code>nix</code> command used on this page (<code>nix profile</code>, <code>nix shell</code>, <code>nix run</code>, <code>nix eval</code>, <code>nix build</code>, <code>nix develop</code>) is still marked experimental in Nix 2.36, as the <code>nix-command</code> feature, and flakes are the <code>flakes</code> feature. Without them, Nix stops with <code>error: experimental Nix feature 'nix-command' is disabled; add '--extra-experimental-features nix-command' to enable it</code>. Turn them on with this line in <code>~/.config/nix/nix.conf</code> or <code>/etc/nix/nix.conf</code>: <code>experimental-features = nix-command flakes</code>. Some installers, such as Determinate Systems’, turn them on for you.</li>
     <li>Both are widely used, but their interfaces can still change between releases: <code>nix profile install</code> was renamed <code>nix profile add</code>, for example.</li>
@@ -567,30 +789,34 @@ main:focus{outline:none}
 </div></section>
 
 <section class="part" id="summary"><div class="wrap">
-  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: apt, Docker and pip compared with Nix"><table>
-    <tr><td></td><th><span class="lang l-deb">apt, Docker, pip</span></th><th><span class="lang l-nix">Nix</span></th></tr>
-    <tr><td>Where programs go</td><td>Shared folders like <code>/usr/bin</code>, one version of each</td><td>Their own folder in <code>/nix/store</code>, named by a hash of their inputs</td></tr>
-    <tr><td>Installing</td><td><code>sudo apt install</code>; on a Mac, <code>brew install</code></td><td><code>nix profile add</code>, for your user, no root needed</td></tr>
-    <tr><td>Trying something once</td><td>Install it, then remove it</td><td><code>nix shell</code> or <code>nix run</code></td></tr>
-    <tr><td>Undo</td><td>Remove or reinstall by hand</td><td><code>nix profile rollback</code> to any earlier version</td></tr>
-    <tr><td>Several versions</td><td>Only when Debian packages them under separate names (<code>clang-18</code>, <code>clang-19</code>); otherwise other tools or containers</td><td>Side by side in the store, from nixpkgs or an older revision of it</td></tr>
-    <tr><td>Describing a build</td><td>A Dockerfile: steps run in order</td><td>A derivation: a recipe in the Nix language</td></tr>
-    <tr><td>Same input, same output</td><td>Rebuilding usually gives a new image ID</td><td>The output path depends only on the inputs</td></tr>
-    <tr><td>Project environment</td><td>A venv for Python packages; system tools separately</td><td><code>nix develop</code> with everything in one <code>flake.nix</code></td></tr>
-    <tr><td>Pinning</td><td><code>requirements.txt</code> pins Python packages</td><td><code>flake.lock</code> pins everything, Python included</td></tr>
-    <tr><td>Learning curve</td><td>Familiar, well documented</td><td>A new language, and docs spread over old and new commands</td></tr>
+  <h2>Summary</h2>
+  <p class="prose">A store path identifies a build. A profile or shell selects the paths your commands use. A lock file pins the inputs to a project. When an upgrade surprises you, check which of those changed.</p>
+  <details class="extra">
+    <summary>Compare Nix with apt, Docker and pip</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Nix with apt, Docker and pip"><table>
+    <tr><td></td><th><span class="lang l-nix">Nix</span></th><th><span class="lang l-deb">apt, Docker, pip</span></th></tr>
+    <tr><td>Where programs go</td><td>Their own folder in <code>/nix/store</code>, named by a hash of their inputs</td><td>Shared folders like <code>/usr/bin</code>, one version of each</td></tr>
+    <tr><td>Installing</td><td><code>nix profile add</code>, for your user, no root needed</td><td><code>sudo apt install</code>; on a Mac, <code>brew install</code></td></tr>
+    <tr><td>Trying something once</td><td><code>nix shell</code> or <code>nix run</code></td><td>Install it, then remove it</td></tr>
+    <tr><td>Undo</td><td><code>nix profile rollback</code> to any earlier version</td><td>Remove or reinstall by hand</td></tr>
+    <tr><td>Several versions</td><td>Side by side in the store, from nixpkgs or an older revision of it</td><td>Only when Debian packages them under separate names (<code>clang-18</code>, <code>clang-19</code>); otherwise other tools or containers</td></tr>
+    <tr><td>Describing a build</td><td>A derivation: a recipe in the Nix language</td><td>A Dockerfile: steps run in order</td></tr>
+    <tr><td>Same input, same output</td><td>The output path depends only on the inputs</td><td>Rebuilding usually gives a new image ID</td></tr>
+    <tr><td>Project environment</td><td><code>nix develop</code> with everything in one <code>flake.nix</code></td><td>A venv for Python packages; system tools separately</td></tr>
+    <tr><td>Pinning</td><td><code>flake.lock</code> pins everything, Python included</td><td><code>requirements.txt</code> pins Python packages</td></tr>
+    <tr><td>Learning curve</td><td>A new language, and docs spread over old and new commands</td><td>Familiar, well documented</td></tr>
   </table></div>
   <div class="two">
-    <div><h3>Stay with apt, Docker and pip</h3><p>If your team already ships containers, your projects need little beyond one language’s packages, and “works on my machine” problems are rare, the familiar tools do the job and everyone knows them.</p></div>
     <div><h3>Try Nix</h3><p>If projects need different versions of the same tools, set-up instructions keep drifting, or you want one file that gives every developer and CI machine the same environment. You can start with <code>nix shell</code> and one project’s <code>flake.nix</code>, on the system you already have.</p></div>
+    <div><h3>Stay with apt, Docker and pip</h3><p>If your team already ships containers, your projects need little beyond one language’s packages, and “works on my machine” problems are rare, the familiar tools do the job and everyone knows them.</p></div>
   </div>
+  </details>
 </div></section>
 </main>
 
 <footer><div class="wrap prose">
   <p>Everything on this page is a simulation that runs in your browser; nothing is installed or downloaded. The Nix column models Nix 2.36.0: its language is evaluated by a small Nix evaluator written in JavaScript, which prints values and errors the way <code>nix eval</code> does, and computes store paths the way Nix does, so derivations you write get their real paths. Packages come from two real revisions of nixpkgs: <code>nixpkgs#…</code> is nixpkgs-unstable as of early December 2026, and the flakes use nixos-26.05 as of August 31 and December 5, 2026. Only a few packages are there (jq, ripgrep, cowsay, hello, tree, nodejs and Python 3.12–3.14 with requests and a few other Python packages); for those, versions and store paths are the real ones. A few paths depend on parts of nixpkgs the page doesn’t have, such as a dev shell’s own path; their hashes are made up and shown with a dotted underline. Build scripts run in a sandbox that, like Nix’s on Linux, has only the built-in commands of its shell (busybox <code>sh</code>). In a terminal, Nix shows downloads and builds only in a progress bar, which the page leaves out; when Nix’s messages go to a file instead, it prints them as lines (“these 2 paths will be fetched …”, “copying path …”), which isn’t simulated.</p>
-  <p>The other column models Debian 13 (trixie) with apt 3.0.4, Python 3.13.5 with pip 25.1.1, and Docker 29.8 with BuildKit. Only some packages exist there too: jq, ripgrep, hello, tree and cowsay from Debian, requests and what it needs from PyPI, and the python and debian images from Docker Hub. Docker image IDs, download speeds and free disk space are made up, and apt reports no pending upgrades. Output was compared with the real tools, run in a terminal; a real terminal also shows progress bars that these lines leave out. When output doesn’t end in a new line (<code>nix eval --raw</code>), a real terminal puts the next prompt right after it; here it starts on a new line. Anything the playground doesn’t simulate says so instead of guessing, and the script stops at that line. Check the real documentation before copying commands into a project.</p>
+  <p>The comparison examples model Debian 13 (trixie) with apt 3.0.4, Python 3.13.5 with pip 25.1.1, and Docker 29.8 with BuildKit. Only some packages exist there too: jq, ripgrep, hello, tree and cowsay from Debian, requests and what it needs from PyPI, and the python and debian images from Docker Hub. Docker image IDs, download speeds and free disk space are made up, and apt reports no pending upgrades. Output was compared with the real tools, run in a terminal; a real terminal also shows progress bars that these lines leave out. When output doesn’t end in a new line (<code>nix eval --raw</code>), a real terminal puts the next prompt right after it; here it starts on a new line. Anything the playground doesn’t simulate says so instead of guessing, and the script stops at that line. Check the real documentation before copying commands into a project.</p>
 </div></footer>
 
 <script type="module" id="app">

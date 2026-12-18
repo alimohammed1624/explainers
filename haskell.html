@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Haskell, side by side with C</title>
-<meta name="description" content="Haskell explained for C programmers: each idea written in C and in Haskell, side by side. The code is editable and compiled in your browser by real clang and GHC.">
+<title>Haskell · Explainers</title>
+<meta name="description" content="How much of an endless list do you need to find the first ten primes? Explore lazy evaluation, data types and functions as values.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,48 +13,38 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#6c7585; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
   --clang:#5a6372; --hs:#5e5086;
-  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328;
-  --sel:rgba(11,92,173,.2); --focus-ring:#0b5cad;
-  --hl-com:#59636e; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#8250df; --hl-pre:#116329;
+  --code-ink:#1f2328;
+  --sel:rgba(11,92,173,.2);
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-key:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-fn:#7741d1; --hl-pre:#116329;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
-    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee;
-    --sel:rgba(106,168,236,.35); --focus-ring:#6aa8ec;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
+    --code-ink:#e3e7ee;
+    --sel:rgba(106,168,236,.35);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-key:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff; --hl-pre:#7ee787;
     --clang:#8a94a5; --hs:#a593d6;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
-.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:72px 0 40px}
-.crumb{margin:0 0 40px;font-size:15px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:60ch}
-.sig{margin:56px 0 0;padding:0}
+.sig{margin:0;padding:0}
 .sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:22px}
 .sig-tag{flex:none;width:96px;font-size:14px;color:var(--muted)}
-.sig-line{font-family:var(--mono);font-size:clamp(16px,2.2vw,27px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start;white-space:pre}
-.sig-line.before{color:var(--faint)}
+.sig-line{font-family:var(--mono);font-size:clamp(16px,2.2vw,27px);line-height:1.3;white-space:pre-wrap}
 .sig-line.after{padding-bottom:40px}
 .sig-line .p{position:relative;display:inline-block}
 .sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
@@ -64,14 +54,10 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .sig-legend{display:none;margin:6px 0 0;font-size:15px;color:var(--muted)}
 .sig-legend b{font-family:var(--mono);font-weight:600}
 .sig-legend .a{color:var(--ok)} .sig-legend .e{color:var(--bad)} .sig-legend .r{color:var(--need)}
-.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
-.toc ol{margin:0;padding-left:22px;color:var(--muted);columns:2 300px;column-gap:48px}
-.toc li{margin:3px 0;break-inside:avoid}
 
 /* ---------- lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:64px 0 16px}
-.lesson{padding:48px 0 8px}
-.lesson h2{font-size:27px;margin:0 0 10px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600}
@@ -85,7 +71,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{min-height:32px;border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:7.25em;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 
 .cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
@@ -95,7 +82,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
 .col-head .name{font-weight:600}
 .col-head .file{font:13px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;min-width:4em;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
 .col-head .run:hover{border-color:var(--faint)}
 .editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
 .ed-inner{display:grid;min-width:100%;width:max-content}
@@ -156,7 +143,6 @@ footer p{margin:0 0 10px}
   .col:first-child{border-top:0}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
@@ -164,33 +150,178 @@ main:focus{outline:none}
   .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
   button:focus-visible,a:focus-visible,.out:focus-visible,.tablewrap:focus-visible{outline:2px solid Highlight}
 }
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px;text-indent:2ch hanging each-line}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <p class="crumb"><a href="./">All explainers</a></p>
-  <h1>Haskell, side by side with C</h1>
-  <p class="lede">Haskell is a compiled language with a strong static type system, no mutable variables by default, and lazy evaluation. Below, each idea is written in C and in Haskell, next to each other. All the code is editable and runs on this page, compiled by real clang and real GHC.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 08 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>Haskell</h1>
+      <p class="lede">In Haskell, you can learn a lot about a function before reading its body. Start with a lookup. What do you give it, and what are the possible answers?</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--ink)"><path d="M0 4h11l26 40H26L19 33l-7 11H0l13-20zm17 0h11l9 14h11v5H34zm20 21h11v5h-8z"/>
+    </g></svg>
+  </div>
 
-  <figure class="sig" aria-label="The C signature returns an int status and writes the result through a pointer; the Haskell signature takes an Int and returns a Maybe User">
-    <div class="sig-row"><span class="sig-tag">C</span><div class="sig-line before">int find_user(int id, struct user *out);  /* -1 if missing */</div></div>
-    <div class="sig-row"><span class="sig-tag">Haskell</span><div class="sig-line after">findUser :: <span class="p r"><b>Int</b><span>what it needs</span></span> -&gt; <span class="p e"><b>Maybe</b><span>might be missing</span></span> <span class="p a"><b>User</b><span>what you get</span></span></div></div>
-    <p class="sig-legend"><span class="r"><b>Int</b></span> is what it needs, <span class="e"><b>Maybe</b></span> says the result might be missing, and <span class="a"><b>User</b></span> is what you get when it isn't.</p>
-    <figcaption>In C, "this can fail" lives in a comment and a return code that the caller is free to ignore. In Haskell it is part of the type, and the compiler won't let the caller use the <code>User</code> without first handling the case where there isn't one.</figcaption>
+  <figure class="sig">
+    <div class="sig-row"><span class="sig-tag">Haskell</span><div class="sig-line after">findUser :: <span class="p r"><b>Int</b><span>input</span></span> -&gt; <span class="p e"><b>Maybe</b><span>optional</span></span> <span class="p a"><b>User</b><span>value</span></span></div></div>
+    <p class="sig-legend"><span class="r"><b>Int</b></span> is the input. <span class="e"><b>Maybe</b></span> makes the result optional. <span class="a"><b>User</b></span> is the value when present.</p>
+    <figcaption>Give <code>findUser</code> an integer. A match comes back as <code>Just user</code>. A miss comes back as <code>Nothing</code>. Both are values of the same type, <code>Maybe User</code>. That one word, <code>Maybe</code>, tells you to plan for an empty result.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents"><ol>
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
     <li><a href="#l0">Functions and types</a></li>
-    <li><a href="#l1">Loops become recursion and list functions</a></li>
-    <li><a href="#l2">Structs, unions and enums become data types</a></li>
-    <li><a href="#l3">NULL and error codes become Maybe and Either</a></li>
-    <li><a href="#l4">Function pointers become ordinary values</a></li>
-    <li><a href="#l5">Tables of function pointers become type classes</a></li>
+    <li><a href="#l1">List transformations and recursion</a></li>
+    <li><a href="#l2">Data types and pattern matching</a></li>
+    <li><a href="#l3">Missing values and errors</a></li>
+    <li><a href="#l4">Functions as values</a></li>
+    <li><a href="#l5">Type classes and instances</a></li>
     <li><a href="#l6">Lazy evaluation</a></li>
-    <li><a href="#l7">Side effects live in IO</a></li>
-    <li><a href="#l8">malloc and free become garbage collection</a></li>
+    <li><a href="#l7">Sequencing actions with IO</a></li>
+    <li><a href="#l8">Sharing data and reclaiming memory</a></li>
     <li><a href="#how">How Haskell works</a></li>
     <li><a href="#summary">Summary</a></li>
   </ol></nav>
@@ -198,15 +329,51 @@ main:focus{outline:none}
 
 <main id="main" tabindex="-1">
 <section class="part"><div class="wrap">
+  <p class="prose">Edit and run Haskell with GHC in your browser. The first Haskell run downloads about 50 MB.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The C column is compiled with <code>clang -Wall main.c -o main</code> and then run. The Haskell column is run with <code>runghc -Wall Main.hs</code>, which compiles the file and runs it straight away. Both compilers report warnings because of <code>-Wall</code>, and several lessons rely on those warnings.</p>
     <p>Press <em>Run both</em>, or edit the code first. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. The first run downloads the compilers: about 23&nbsp;MB for clang from cdn.jsdelivr.net, and 50&nbsp;MB for GHC from haskell-wasm.github.io, the GHC WebAssembly team’s site. After that, runs take well under a second. A program that is still running after 10&nbsp;s is stopped, and a compiler download that makes no progress for 60&nbsp;s is given up. While something runs, its <em>Run</em> button becomes <em>Stop</em>.</p>
   </div>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l0">
-    <h2>1. Functions and types</h2>
-    <div class="prose"><p>Both languages check types when the program is compiled. In C you write every type, and the compiler quietly converts between numeric types for you. Haskell works out types you leave out, but never converts a value to another type unless you ask. A function is called by writing its arguments after it, without parentheses or commas: <code>average 3 4</code>.</p></div>
+    <h2><span class="ordinal">1.</span> Functions and types</h2>
+    <div class="prose">
+      <pre class="example"><code>square :: Int -&gt; Int
+square x = x * x
+
+average :: Int -&gt; Int -&gt; Double
+average a b = fromIntegral (a + b) / 2
+
+main :: IO ()
+main = do
+  print (square 7)
+  print (average 3 4)</code></pre>
+      <p>Read <code>square 7</code> as “apply square to 7”. The first <code>print</code> displays 49. The signature <code>square :: Int -&gt; Int</code> says it takes one integer and returns an integer. GHC, the Haskell compiler, can also infer types from definitions.</p>
+      <p>The next line prints 3.5. In <code>average 3 4</code>, the two inputs add up to the integer 7. The function uses <code>fromIntegral</code> to convert the sum before dividing. Its result type, <code>Double</code>, allows a fractional answer.</p>
+    </div>
+    <details class="practice">
+      <summary>Try averaging two integers <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> in Haskell, remove <code>fromIntegral</code>. GHC refuses to compile: <code>a + b</code> is an <code>Int</code>, and the signature promises a <code>Double</code>. Whole-number division is a separate function, <code>div</code>.</p>
     <div class="cmp">
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        square :: Int -> Int
+        square x = x * x
+
+        -- Int and Double are different types. fromIntegral converts,
+        -- and nothing converts unless you ask.
+        average :: Int -> Int -> Double
+        average a b = fromIntegral (a + b) / 2
+
+        main :: IO ()
+        main = do
+          print (square 7)
+          print (average 3 4)
+      </script></div>
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
         #include <stdio.h>
 
@@ -224,46 +391,34 @@ main:focus{outline:none}
           return 0;
         }
       </script></div>
-      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
-        square :: Int -> Int
-        square x = x * x
-
-        -- Int and Double are different types. fromIntegral converts,
-        -- and nothing converts unless you ask.
-        average :: Int -> Int -> Double
-        average a b = fromIntegral (a + b) / 2
-
-        main :: IO ()
-        main = do
-          print (square 7)
-          print (average 3 4)
-      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in Haskell, remove <code>fromIntegral</code>. GHC refuses to compile: <code>a + b</code> is an <code>Int</code>, and the signature promises a <code>Double</code>. Whole-number division is a separate function, <code>div</code>.</p>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: prints <code>3.0</code>. The division happened on integers before the result became a <code>double</code>, and nothing warned about it.</li>
       <li><span class="lang l-hs">Haskell</span>: prints <code>3.5</code>. A type signature like <code>Int -&gt; Int -&gt; Double</code> reads "takes an Int, then an Int, returns a Double". Signatures are optional, since GHC infers them, but <code>-Wall</code> asks for them on top-level functions.</li>
+      <li><span class="lang l-c">C</span>: prints <code>3.0</code>. The division happened on integers before the result became a <code>double</code>, and nothing warned about it.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l1">
-    <h2>2. Loops become recursion and list functions</h2>
-    <div class="prose"><p>Haskell has no <code>for</code> or <code>while</code>, and a name, once defined, never changes value. So there is no loop counter and no running total. Instead you describe the result: take the numbers 1 to 10, keep the even ones, square them, add them up. When you need a loop of your own, you write a function that calls itself.</p></div>
+    <h2><span class="ordinal">2.</span> List transformations and recursion</h2>
+    <div class="prose">
+      <p>What is the sum of the squares of the even numbers from 1 through 10? Break the question into three operations. Each produces the input for the next.</p>
+      <dl class="walk">
+        <dt>Keep the evens</dt><dd><code>filter even</code> leaves 2, 4, 6, 8, 10.</dd>
+        <dt>Square each one</dt><dd><code>map (\x -&gt; x * x)</code> applies the squaring rule to each number, giving 4, 16, 36, 64, 100.</dd>
+        <dt>Add them</dt><dd><code>sum</code> gives 220.</dd>
+      </dl>
+      <p>You can also define the result recursively. An empty list contributes zero. For a list with a first item and a rest, add the first item’s square if it’s even and ask the same question of the rest. The list gets shorter on every call.</p>
+      <details class="question">
+        <summary>What changes if the list ends at 11?</summary>
+        <p>The sum stays 220. The filter discards 11 before the squaring step. Extending the list to 12 would add 144.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Run the list functions and the recursive version <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> above <code>main :: IO ()</code>, add two lines at the left margin. Write <code>total = 0</code> on the first and <code>total = total + 1</code> on the second. GHC rejects the second definition: <code>=</code> defines a name once, it doesn't assign.</p>
     <div class="cmp">
-      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
-        #include <stdio.h>
-
-        int main(void) {
-          int total = 0;
-          for (int i = 1; i <= 10; i++) {
-            if (i % 2 == 0) {
-              total += i * i;
-            }
-          }
-          printf("%d\n", total);
-          return 0;
-        }
-      </script></div>
       <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
         -- Keep the even numbers, square them, add them up.
         sumEvenSquares :: [Int] -> Int
@@ -282,18 +437,66 @@ main:focus{outline:none}
           print (sumEvenSquares [1 .. 10])
           print (sumEvenSquares' [1 .. 10])
       </script></div>
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+
+        int main(void) {
+          int total = 0;
+          for (int i = 1; i <= 10; i++) {
+            if (i % 2 == 0) {
+              total += i * i;
+            }
+          }
+          printf("%d\n", total);
+          return 0;
+        }
+      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in Haskell, add a line <code>total = 0</code> and then <code>total = total + 1</code> below it. GHC rejects the second definition: <code>=</code> defines a name once, it doesn't assign.</p>
     <ul class="takeaways">
+      <li><span class="lang l-hs">Haskell</span>: <code>filter</code>, <code>map</code> and <code>sum</code> say what the answer is. <code>\x -&gt; x * x</code> is a function without a name. In the recursive version, <code>(x : rest)</code> takes a list apart into its first element and the rest, and the lines starting with <code>|</code> pick a case. This version isn't a loop in disguise: each call waits for <code>sumEvenSquares' rest</code> before it adds <code>x * x</code>, so the stack grows with the list. Only a call whose result is returned as it is, a <em>tail call</em>, becomes a jump. Carry the running total in an extra argument and make it strict, with <code>seq</code> or a bang pattern, and the recursion can run in constant stack space.</li>
       <li><span class="lang l-c">C</span>: the loop says how to compute the answer step by step, by changing <code>i</code> and <code>total</code>.</li>
-      <li><span class="lang l-hs">Haskell</span>: <code>filter</code>, <code>map</code> and <code>sum</code> say what the answer is. <code>\x -&gt; x * x</code> is a function without a name. In the recursive version, <code>(x : rest)</code> takes a list apart into its first element and the rest, and the lines starting with <code>|</code> pick a case. This version isn't a loop in disguise: each call waits for <code>sumEvenSquares' rest</code> before it adds <code>x * x</code>, so the stack grows with the list. Only a call whose result is returned as it is, a <em>tail call</em>, becomes a jump. Carry the running total in an extra argument and make it strict, with <code>seq</code> or a bang pattern, and the recursion runs in constant stack space, like the C loop.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l2">
-    <h2>3. Structs, unions and enums become data types</h2>
-    <div class="prose"><p>A value that can be one of several shapes is written in C as an enum tag, a union and a <code>switch</code>. Keeping the tag and the union in agreement is up to you. A Haskell <code>data</code> type lists the alternatives and what each one holds. The only way to get at the fields is to match on the alternative, so you can't read a rectangle's width out of a circle.</p></div>
+    <h2><span class="ordinal">3.</span> Data types and pattern matching</h2>
+    <div class="prose">
+      <p>What information does an area calculation need? A circle has a radius. A rectangle has a width and a height. A triangle has a base and a height. The type <code>Shape</code> can list each possibility and the values that go with it. Each way to build a shape is called a constructor.</p>
+      <pre class="example"><code>data Shape
+  = Circle Double
+  | Rect Double Double
+  | Triangle Double Double
+
+area :: Shape -&gt; Double
+area (Circle r)     = pi * r * r
+area (Rect w h)     = w * h
+area (Triangle b h) = 0.5 * b * h</code></pre>
+      <p>When <code>area</code> receives <code>Rect 2 3</code>, the pattern <code>Rect w h</code> binds <code>w</code> to 2 and <code>h</code> to 3. This equation gives 6. For <code>Triangle 4 5</code>, multiply the base by the height and divide by two to get 10. If you forget the triangle, GHC can warn you that a case is missing. Calling the incomplete function on a triangle will fail.</p>
+    </div>
+    <details class="practice">
+      <summary>Remove a shape from the area calculation <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> remove the <code>area (Triangle b h)</code> equation in Haskell. GHC warns that the patterns are non-exhaustive. The program prints the other two areas, then stops with an exception on the triangle. If you also remove the <code>TRIANGLE</code> case from the C switch, Clang warns about the missing case and the fallback returns <code>0.00</code>.</p>
     <div class="cmp">
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Text.Printf (printf)
+
+        data Shape
+          = Circle Double
+          | Rect Double Double
+          | Triangle Double Double
+
+        area :: Shape -> Double
+        area (Circle r)     = pi * r * r
+        area (Rect w h)     = w * h
+        area (Triangle b h) = 0.5 * b * h
+
+        main :: IO ()
+        main = mapM_ (printf "%.2f\n" . area) shapes
+          where
+            shapes = [Circle 1, Rect 2 3, Triangle 4 5]
+      </script></div>
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
         #include <math.h>
         #include <stdio.h>
@@ -330,36 +533,70 @@ main:focus{outline:none}
           return 0;
         }
       </script></div>
-      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
-        import Text.Printf (printf)
-
-        data Shape
-          = Circle Double
-          | Rect Double Double
-          | Triangle Double Double
-
-        area :: Shape -> Double
-        area (Circle r)     = pi * r * r
-        area (Rect w h)     = w * h
-        area (Triangle b h) = 0.5 * b * h
-
-        main :: IO ()
-        main = mapM_ (printf "%.2f\n" . area) shapes
-          where
-            shapes = [Circle 1, Rect 2 3, Triangle 4 5]
-      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> delete the triangle case in both. clang warns <code>enumeration value 'TRIANGLE' not handled in switch</code>, and GHC warns that the patterns in <code>area</code> are non-exhaustive. Run them anyway: C prints <code>0.00</code> for the triangle, and Haskell stops with an exception when it reaches it. Then, in C only, change <code>RECT,</code> on the second shape to <code>CIRCLE,</code>: it compiles, and the area comes from reading the wrong field of the union.</p>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: the tag and the union are separate, so the compiler can't check that they match. Forgetting a case in a <code>switch</code> is caught by <code>-Wall</code>.</li>
       <li><span class="lang l-hs">Haskell</span>: <code>Circle</code>, <code>Rect</code> and <code>Triangle</code> are <em>constructors</em>: each one builds a <code>Shape</code> and records which alternative it is. <code>area</code> has one equation per alternative. <code>printf "%.2f\n" . area</code> joins two functions into one: compute the area, then print it.</li>
+      <li><span class="lang l-c">C</span>: the tag and the union are separate, so the compiler can't check that they match. Forgetting a case in a <code>switch</code> is caught by <code>-Wall</code>.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l3">
-    <h2>4. NULL and error codes become Maybe and Either</h2>
-    <div class="prose"><p>C functions report "nothing found" with <code>NULL</code> and failure with a special return value. The compiler doesn't make the caller check either one. In Haskell, a result that might be missing has type <code>Maybe a</code>: either <code>Nothing</code> or <code>Just</code> a value. A result that might fail with a reason has type <code>Either e a</code>: <code>Left</code> an error or <code>Right</code> a value. You can't use the value inside without handling the other case.</p></div>
+    <h2><span class="ordinal">4.</span> Missing values and errors</h2>
+    <div class="prose">
+      <p>Imagine a form that accepts a user ID. There are two separate questions. Is the text a number? If so, does that number identify a user? <code>Maybe</code> represents an optional answer. <code>Either</code> can also tell you why a step failed.</p>
+      <pre class="example"><code>userName text = do
+  uid &lt;- parseId text
+  case findUser uid of
+    Nothing   -&gt; Left "no such user"
+    Just name -&gt; Right name</code></pre>
+      <dl class="walk">
+        <dt>“abc”</dt><dd>Parsing gives <code>Left "not a number"</code>. The lookup never runs.</dd>
+        <dt>“7”</dt><dd>Parsing succeeds. The lookup gives <code>Nothing</code>, which the form turns into <code>Left "no such user"</code>.</dd>
+        <dt>“2”</dt><dd>The lookup gives <code>Just "grace"</code>. The form returns <code>Right "grace"</code>.</dd>
+      </dl>
+      <details class="question">
+        <summary>Could a missing user and a bad number both look like <code>Nothing</code>?</summary>
+        <p>Yes. With only an optional result, you lose the reason. Here the two <code>Left</code> values let the form show a different message for each failure.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Look up a valid ID, a missing ID and invalid text <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> in Haskell, replace the whole <code>case findUser uid of</code> block with <code>Right (findUser uid)</code>. GHC rejects it: a <code>Maybe String</code> is not a <code>String</code>. In C, replace the whole <code>if (parse_id(text, &amp;id) != 0) { ... }</code> block with just <code>parse_id(text, &amp;id);</code>. clang compiles it without a warning, and <code>"abc"</code> is looked up with whatever value <code>id</code> happened to hold.</p>
     <div class="cmp">
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Text.Read (readMaybe)
+
+        users :: [(Int, String)]
+        users = [(1, "ada"), (2, "grace")]
+
+        -- The type says it: there might be no such user.
+        findUser :: Int -> Maybe String
+        findUser uid = lookup uid users
+
+        -- Either also carries the reason for a failure.
+        parseId :: String -> Either String Int
+        parseId text = case readMaybe text of
+          Nothing -> Left "not a number"
+          Just n  -> Right n
+
+        -- Each step runs only if the one before it succeeded.
+        userName :: String -> Either String String
+        userName text = do
+          uid <- parseId text
+          case findUser uid of
+            Nothing   -> Left "no such user"
+            Just name -> Right name
+
+        report :: String -> IO ()
+        report text = case userName text of
+          Left err   -> putStrLn (text ++ ": " ++ err)
+          Right name -> putStrLn (text ++ ": " ++ name)
+
+        main :: IO ()
+        main = mapM_ report ["2", "7", "abc"]
+      </script></div>
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
         #include <stdio.h>
         #include <stdlib.h>
@@ -405,50 +642,40 @@ main:focus{outline:none}
           return 0;
         }
       </script></div>
-      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
-        import Text.Read (readMaybe)
-
-        users :: [(Int, String)]
-        users = [(1, "ada"), (2, "grace")]
-
-        -- The type says it: there might be no such user.
-        findUser :: Int -> Maybe String
-        findUser uid = lookup uid users
-
-        -- Either also carries the reason for a failure.
-        parseId :: String -> Either String Int
-        parseId text = case readMaybe text of
-          Nothing -> Left "not a number"
-          Just n  -> Right n
-
-        -- Each step runs only if the one before it succeeded.
-        userName :: String -> Either String String
-        userName text = do
-          uid <- parseId text
-          case findUser uid of
-            Nothing   -> Left "no such user"
-            Just name -> Right name
-
-        report :: String -> IO ()
-        report text = case userName text of
-          Left err   -> putStrLn (text ++ ": " ++ err)
-          Right name -> putStrLn (text ++ ": " ++ name)
-
-        main :: IO ()
-        main = mapM_ report ["2", "7", "abc"]
-      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in C, replace the whole <code>if (parse_id(text, &amp;id) != 0) { ... }</code> block with just <code>parse_id(text, &amp;id);</code>. clang compiles it without a warning, and <code>"abc"</code> is looked up with whatever value <code>id</code> happened to hold. In Haskell, replace the whole <code>case findUser uid of</code> block with <code>Right (findUser uid)</code>. GHC rejects it: a <code>Maybe String</code> is not a <code>String</code>.</p>
     <ul class="takeaways">
+      <li><span class="lang l-hs">Haskell</span>: <code>findUser</code> returns a <code>Maybe String</code>. The <code>case</code> handles both <code>Just</code> and <code>Nothing</code>. If <code>parseId text</code> gives <code>Left</code>, the <code>do</code> block returns that failure without calling <code>findUser</code>.</li>
       <li><span class="lang l-c">C</span>: every pointer might be <code>NULL</code> and every return code might be ignored. The comments are the only place that says which. On this page, reading or writing through <code>NULL</code> doesn't crash, because WebAssembly has no protection at address 0. On Linux the same program ends with "Segmentation fault" and exit status 139.</li>
-      <li><span class="lang l-hs">Haskell</span>: there is no null. Values that can be missing have a different type, and <code>case</code> makes you handle both outcomes. Inside <code>do</code>, <code>uid &lt;- parseId text</code> stops at the first <code>Left</code>, which replaces the C pattern of checking a return code and returning early.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l4">
-    <h2>5. Function pointers become ordinary values</h2>
-    <div class="prose"><p>C passes behaviour around with function pointers, like the comparison function given to <code>qsort</code>. A C function can't capture local variables, so any extra data travels separately through a <code>void *</code>. In Haskell, functions are values like any other. They can be passed, returned, and built on the spot, and they capture the variables they use.</p></div>
+    <h2><span class="ordinal">5.</span> Functions as values</h2>
+    <div class="prose">
+      <p>To raise every score by ten, make a function that adds ten and give it to <code>map</code>. With <code>offset = 10</code>, the expression <code>(+ offset)</code> is that function. It keeps access to the value of <code>offset</code> wherever you use it. This is a closure.</p>
+      <pre class="example"><code>let offset = 10
+    xs = [3, 1, 4, 1, 5]
+in map (+ offset) xs</code></pre>
+      <p>On the list <code>[3, 1, 4, 1, 5]</code>, mapping that function gives <code>[13, 11, 14, 11, 15]</code>. You can pass another function to <code>sortBy</code> to decide which item comes first. In descending order the program prints <code>15 14 13 11 11</code>.</p>
+    </div>
+    <details class="practice">
+      <summary>Change the offset and sort the results <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> in Haskell, replace <code>(+ offset)</code> with <code>(++ "!")</code>. The new function appends a character to a string. GHC reports that it expected a list of strings, but <code>xs</code> contains integers. In C, pass <code>&amp;n</code> instead of <code>&amp;offset</code>. A <code>void *</code> accepts any pointer, so the only warning is that <code>offset</code> is now unused, and the program adds 5 instead of 10.</p>
     <div class="cmp">
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Data.List (sortBy)
+        import Data.Ord (Down (..), comparing)
+
+        main :: IO ()
+        main = do
+          let xs = [3, 1, 4, 1, 5] :: [Int]
+              offset = 10
+              -- (+ offset) is a function that remembers offset.
+              ys = sortBy (comparing Down) (map (+ offset) xs)
+          putStrLn (unwords (map show ys))
+      </script></div>
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
         #include <stdio.h>
         #include <stdlib.h>
@@ -477,30 +704,52 @@ main:focus{outline:none}
           return 0;
         }
       </script></div>
-      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
-        import Data.List (sortBy)
-        import Data.Ord (Down (..), comparing)
-
-        main :: IO ()
-        main = do
-          let xs = [3, 1, 4, 1, 5] :: [Int]
-              offset = 10
-              -- (+ offset) is a function that remembers offset.
-              ys = sortBy (comparing Down) (map (+ offset) xs)
-          putStrLn (unwords (map show ys))
-      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in C, pass <code>&amp;n</code> instead of <code>&amp;offset</code>. A <code>void *</code> accepts any pointer, so the only warning is that <code>offset</code> is now unused, and the program adds 5 instead of 10. In Haskell, replace <code>(+ offset)</code> with <code>(++ "!")</code>. GHC reports that it can't add a string to the numbers in <code>xs</code>.</p>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: <code>int (*f)(int, void *)</code> is a pointer to code. The data it needs is passed separately, as a <code>void *</code> that the compiler can't check.</li>
       <li><span class="lang l-hs">Haskell</span>: <code>(+ offset)</code> is a <em>closure</em>, a function that carries the value of <code>offset</code> with it. Functions that take functions, like <code>map</code> and <code>sortBy</code>, are called higher-order functions. <code>comparing Down</code> sorts largest first.</li>
+      <li><span class="lang l-c">C</span>: <code>int (*f)(int, void *)</code> is a pointer to code. The data it needs is passed separately, as a <code>void *</code> that the compiler can't check.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l5">
-    <h2>6. Tables of function pointers become type classes</h2>
-    <div class="prose"><p>To give different structs a shared interface in C, you build a table of function pointers (a vtable, in C++ terms) and pass the data as <code>void *</code>. A Haskell <em>type class</em> declares the interface, and an <em>instance</em> implements it for one type. The compiler picks the right implementation from the type of the value, and reports an error when a type has none.</p></div>
+    <h2><span class="ordinal">6.</span> Type classes and instances</h2>
+    <div class="prose">
+      <p>A point and a temperature need different formatting. A type class gives the operation a shared name, <code>describe</code>. An instance supplies the rule for one type. For a point that rule prints coordinates. For a temperature it prints a number and a unit.</p>
+      <p>A function called <code>shout</code> adds an exclamation mark to any description. Its constraint <code>Describable a =&gt;</code> says the input type must provide that operation. GHC uses the type at the call site to find the instance. Without one, the call fails to compile.</p>
+      <pre class="example"><code>shout :: Describable a =&gt; a -&gt; String
+shout x = describe x ++ "!"</code></pre>
+    </div>
+    <details class="practice">
+      <summary>Ask for a description of a new type <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> in Haskell, add <code>putStrLn (shout True)</code> to <code>main</code>. GHC reports that there is no <code>Describable</code> instance for <code>Bool</code>. In C, change <code>{ describe_point, &amp;p }</code> to <code>{ describe_point, &amp;t }</code>. The only warning is that <code>p</code> is now unused, and the program prints the bytes of a <code>double</code> as if they were two <code>int</code>s.</p>
     <div class="cmp">
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        import Text.Printf (printf)
+
+        class Describable a where
+          describe :: a -> String
+
+        data Point = Point Int Int
+        newtype Temperature = Celsius Double
+
+        instance Describable Point where
+          describe (Point x y) = "point (" ++ show x ++ ", " ++ show y ++ ")"
+
+        instance Describable Temperature where
+          describe (Celsius c) = printf "%.1f degrees" c
+
+        -- Works for any type that has a Describable instance.
+        shout :: Describable a => a -> String
+        shout x = describe x ++ "!"
+
+        main :: IO ()
+        main = do
+          putStrLn (describe (Point 3 4))
+          putStrLn (describe (Celsius 21.5))
+          putStrLn (shout (Point 0 0))
+      </script></div>
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
         #include <stdio.h>
 
@@ -536,43 +785,55 @@ main:focus{outline:none}
           return 0;
         }
       </script></div>
-      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
-        import Text.Printf (printf)
-
-        class Describable a where
-          describe :: a -> String
-
-        data Point = Point Int Int
-        newtype Temperature = Celsius Double
-
-        instance Describable Point where
-          describe (Point x y) = "point (" ++ show x ++ ", " ++ show y ++ ")"
-
-        instance Describable Temperature where
-          describe (Celsius c) = printf "%.1f degrees" c
-
-        -- Works for any type that has a Describable instance.
-        shout :: Describable a => a -> String
-        shout x = describe x ++ "!"
-
-        main :: IO ()
-        main = do
-          putStrLn (describe (Point 3 4))
-          putStrLn (describe (Celsius 21.5))
-          putStrLn (shout (Point 0 0))
-      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in C, change <code>{ describe_point, &amp;p }</code> to <code>{ describe_point, &amp;t }</code>. The only warning is that <code>p</code> is now unused, and the program prints the bytes of a <code>double</code> as if they were two <code>int</code>s. In Haskell, add <code>putStrLn (shout True)</code> to <code>main</code>. GHC reports that there is no <code>Describable</code> instance for <code>Bool</code>.</p>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: the table and the data travel together by convention. Nothing ties <code>describe_point</code> to a <code>struct point</code>.</li>
       <li><span class="lang l-hs">Haskell</span>: <code>Describable a =&gt;</code> in the type of <code>shout</code> means "for any type <code>a</code> that has an instance". GHC passes the matching table of functions in for you, behind the scenes. Standard classes like <code>Show</code>, <code>Eq</code> and <code>Ord</code> work the same way, and <code>print</code> uses <code>Show</code>.</li>
+      <li><span class="lang l-c">C</span>: the table and the data travel together by convention. Nothing ties <code>describe_point</code> to a <code>struct point</code>.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l6">
-    <h2>7. Lazy evaluation</h2>
-    <div class="prose"><p>C evaluates every argument before a function is called. Haskell evaluates an expression only when its value is needed. So a list can be infinite, as long as only part of it is used, and an argument a function never looks at is never computed.</p></div>
+    <h2><span class="ordinal">7.</span> Lazy evaluation</h2>
+    <div class="prose">
+      <p>Start at 2 and keep the numbers that are prime. With the unbounded type <code>Integer</code>, the list <code>[2 ..]</code> has no last number. How far must you search to print the first ten primes? Haskell evaluates an expression when its result is needed. Here <code>isPrime</code> tests one number and <code>take</code> decides when to stop asking for more.</p>
+      <pre class="example"><code>primes :: [Integer]
+primes = filter isPrime [2 ..]
+
+firstTen = take 10 primes</code></pre>
+      <dl class="walk">
+        <dt>First result</dt><dd>2 passes the test.</dd>
+        <dt>Third result</dt><dd>After 2 and 3, skip 4 and keep 5.</dd>
+        <dt>Tenth result</dt><dd>29 fills the last spot. Printing <code>take 10 primes</code> needs no candidates beyond 29.</dd>
+      </dl>
+      <details class="question">
+        <summary>What happens if a function ignores a failing argument?</summary>
+        <p>If <code>first a b = a</code>, the expression <code>first 42 (error "oops")</code> evaluates to 42. The second argument is never needed. Swap the two arguments and the error becomes unavoidable.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Change how many primes the program requests <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> remove <code>take 10</code> in Haskell and run it. Primes keep coming, so the program never reaches <code>first</code>. Press <em>Reset code</em> to stop the run and restore the limit. Now change the last line to <code>print (first (error "this never runs") 42)</code>. Run again. After ten primes, the program needs the first argument and reports an uncaught exception.</p>
     <div class="cmp">
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        isPrime :: Integer -> Bool
+        isPrime n = n >= 2 && all (\d -> n `mod` d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
+
+        -- Every prime. Only the ones that are used are ever computed.
+        primes :: [Integer]
+        primes = filter isPrime [2 ..]
+
+        first :: Int -> Int -> Int
+        first a _ = a
+
+        main :: IO ()
+        main = do
+          -- take decides when to stop, not the code that makes primes.
+          putStrLn (unwords (map show (take 10 primes)))
+          -- The second argument is never needed, so it never runs.
+          print (first 42 (error "this never runs"))
+      </script></div>
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
         #include <stdbool.h>
         #include <stdio.h>
@@ -610,55 +871,27 @@ main:focus{outline:none}
           return 0;
         }
       </script></div>
-      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
-        isPrime :: Int -> Bool
-        isPrime n = n >= 2 && all (\d -> n `mod` d /= 0) (takeWhile (\d -> d * d <= n) [2 ..])
-
-        -- Every prime. Only the ones that are used are ever computed.
-        primes :: [Int]
-        primes = filter isPrime [2 ..]
-
-        first :: Int -> Int -> Int
-        first a _ = a
-
-        main :: IO ()
-        main = do
-          -- take decides when to stop, not the code that makes primes.
-          putStrLn (unwords (map show (take 10 primes)))
-          -- The second argument is never needed, so it never runs.
-          print (first 42 (error "this never runs"))
-      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in Haskell, remove <code>take 10</code>. The program prints primes until it is stopped. Then swap the arguments to <code>first (error "this never runs") 42</code>, so the error is the value that's needed. The program stops with an uncaught exception, which names the line of the <code>error</code> call.</p>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: producing values and deciding how many to produce happen in the same loop. <code>noisy()</code> runs even though <code>first</code> ignores it.</li>
       <li><span class="lang l-hs">Haskell</span>: <code>primes</code> describes every prime, and <code>take 10</code> chooses how many to compute. Laziness lets you split "what" from "how much". The cost is that it is harder to predict when, and how much memory, the work will take.</li>
+      <li><span class="lang l-c">C</span>: producing values and deciding how many to produce happen in the same loop. <code>noisy()</code> runs even though <code>first</code> ignores it.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l7">
-    <h2>8. Side effects live in IO</h2>
-    <div class="prose"><p>Any C function can print, change a global or write a file. Nothing in its signature says so. A Haskell function whose type doesn't mention <code>IO</code> can't do any of that: the same arguments always give the same result. Code that does have effects returns an <code>IO</code> action, and only <code>main</code>, or other <code>IO</code> code, can run it. Mutable state is explicit too: an <code>IORef</code> is a mutable box, and reading or writing it is an <code>IO</code> action.</p></div>
+    <h2><span class="ordinal">8.</span> Sequencing actions with IO</h2>
+    <div class="prose">
+      <p>Adding 1 and 2 gives 3. Recording that addition also changes a counter and prints a line. Haskell distinguishes the number <code>3</code> from an action of type <code>IO Int</code> that does some work and returns a number.</p>
+      <pre class="example"><code>x &lt;- addLogged calls 1 2
+y &lt;- addLogged calls x 3</code></pre>
+      <p>A <code>do</code> block puts the actions in order. In <code>x &lt;- addLogged calls 1 2</code>, the action runs and <code>x</code> names its result, 3. A second action adds 3 to that result. The final line reads “6 after 2 calls”. The addition itself stays a pure function.</p>
+    </div>
+    <details class="practice">
+      <summary>Watch two additions update a counter <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> in Haskell, change <code>add a b = a + b</code> to <code>add a b = putStrLn "hi"</code>. GHC refuses to compile: <code>add</code> promises an <code>Int</code>, and <code>putStrLn "hi"</code> is an <code>IO</code> action.</p>
     <div class="cmp">
-      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
-        #include <stdio.h>
-
-        int calls = 0;
-
-        // Nothing in the signature says this prints or changes a global.
-        int add(int a, int b) {
-          calls++;
-          printf("adding %d and %d\n", a, b);
-          return a + b;
-        }
-
-        int main(void) {
-          int x = add(1, 2);
-          int y = add(x, 3);
-          printf("%d after %d calls\n", y, calls);
-          return 0;
-        }
-      </script></div>
       <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
         import Data.IORef
 
@@ -681,18 +914,59 @@ main:focus{outline:none}
           n <- readIORef calls
           putStrLn (show y ++ " after " ++ show n ++ " calls")
       </script></div>
+      <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
+        #include <stdio.h>
+
+        int calls = 0;
+
+        // Nothing in the signature says this prints or changes a global.
+        int add(int a, int b) {
+          calls++;
+          printf("adding %d and %d\n", a, b);
+          return a + b;
+        }
+
+        int main(void) {
+          int x = add(1, 2);
+          int y = add(x, 3);
+          printf("%d after %d calls\n", y, calls);
+          return 0;
+        }
+      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in Haskell, change <code>add a b = a + b</code> to <code>add a b = putStrLn "hi"</code>. GHC refuses to compile: <code>add</code> promises an <code>Int</code>, and <code>putStrLn "hi"</code> is an <code>IO</code> action.</p>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: to know whether <code>add</code> prints or changes <code>calls</code>, you have to read its body and everything it calls.</li>
       <li><span class="lang l-hs">Haskell</span>: <code>Int -&gt; Int -&gt; Int</code> guarantees <code>add</code> has no effects, so it is safe to cache, reorder or test in isolation. <code>x &lt;- action</code> runs an <code>IO</code> action and names its result. <code>pure</code> turns a plain value into an action that returns it.</li>
+      <li><span class="lang l-c">C</span>: to know whether <code>add</code> prints or changes <code>calls</code>, you have to read its body and everything it calls.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l8">
-    <h2>9. malloc and free become garbage collection</h2>
-    <div class="prose"><p>In C you allocate each list node, decide who owns it, and free it exactly once. If two lists share nodes, changing one changes the other. Haskell values can't be changed, so lists can share their tails safely: "changing" a list builds a new one that reuses the parts that stayed the same. A garbage collector frees whatever is no longer reachable.</p></div>
+    <h2><span class="ordinal">9.</span> Sharing data and reclaiming memory</h2>
+    <div class="prose">
+      <p>Two lists can safely use the same tail because a list cell never changes. Starting with <code>xs = [1, 2, 3]</code>, put a new first item on the front using <code>0 : xs</code>. That takes one new cell, even if the original list is a million items long.</p>
+      <pre class="example"><code>let xs = [1, 2, 3]
+    ys = 0 : xs
+    xs' = 100 : drop 1 xs
+in (xs', ys, xs)</code></pre>
+      <p>Now build <code>100 : drop 1 xs</code>. It starts with 100 and shares the tail <code>[2, 3]</code>. The original still starts with 1. The garbage collector can reclaim a cell once no live value needs it. Keeping just one of the lists alive can keep the whole shared tail in memory.</p>
+    </div>
+    <details class="practice">
+      <summary>Print three lists that share a tail <span>(Haskell and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+    <p class="try"><b>Try it:</b> change <code>drop 1 xs</code> to <code>drop 2 xs</code> in Haskell. Only the first line changes, to <code>[100,3]</code>. Can you explain why the other lists keep their values? In C, removing the final <code>while</code> loop leaves the output unchanged but leaks three nodes.</p>
     <div class="cmp">
+      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
+        main :: IO ()
+        main = do
+          let xs = [1, 2, 3] :: [Int]
+              ys = 0 : xs              -- shares xs; nothing is copied
+              xs' = 100 : drop 1 xs    -- a new list, sharing [2, 3]
+          print xs'
+          print ys                     -- unchanged
+          print xs                     -- unchanged
+          -- No free: the garbage collector reclaims what nobody uses.
+      </script></div>
       <div class="col" data-label="C" data-lang="c" data-file="main.c"><script type="text/plain">
         #include <stdio.h>
         #include <stdlib.h>
@@ -729,35 +1003,24 @@ main:focus{outline:none}
           return 0;
         }
       </script></div>
-      <div class="col" data-label="Haskell" data-lang="hs" data-file="Main.hs"><script type="text/plain">
-        main :: IO ()
-        main = do
-          let xs = [1, 2, 3] :: [Int]
-              ys = 0 : xs              -- shares xs; nothing is copied
-              xs' = 100 : drop 1 xs    -- a new list, sharing [2, 3]
-          print xs'
-          print ys                     -- unchanged
-          print xs                     -- unchanged
-          -- No free: the garbage collector reclaims what nobody uses.
-      </script></div>
     </div>
-    <p class="try"><b>Try it:</b> in C, delete the <code>while</code> loop. The program still prints the same output and exits normally, but three nodes are never freed. A leak checker such as Valgrind would report them. Haskell has no <code>free</code> to forget.</p>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: shared nodes mean that a change through <code>xs</code> also shows up in <code>ys</code>. Freeing both lists in full would free the shared nodes twice.</li>
       <li><span class="lang l-hs">Haskell</span>: <code>0 : xs</code> builds one new cell in front of <code>xs</code>. Because nothing can be changed in place, sharing is safe and copying is rarely needed. The price is a garbage collector, which uses extra memory and pauses the program now and then.</li>
+      <li><span class="lang l-c">C</span>: shared nodes mean that a change through <code>xs</code> also shows up in <code>ys</code>. Freeing both lists in full would free the shared nodes twice.</li>
     </ul>
+    </details>
   </section>
 </div></section>
 
 <section class="part" id="how"><div class="wrap">
-  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">How Haskell works</h2>
+  <h2>How Haskell works</h2>
   <ol class="steps">
     <li><em>Type checking.</em> GHC, the main Haskell compiler, infers a type for every expression and checks the whole program before generating any code. Signatures you write are checked against what it infers.</li>
-    <li><em>Type classes become hidden arguments.</em> A function with a constraint such as <code>Describable a =&gt;</code> gets an extra argument: a record of the instance's functions. This record is called a <em>dictionary</em>, and it is the same table of function pointers you build by hand in C. GHC often inlines it away entirely.</li>
+    <li><em>Type class constraints can introduce hidden arguments.</em> A function with a constraint such as <code>Describable a =&gt;</code> gets an extra argument: a record of the instance's functions. This record is called a <em>dictionary</em>. For a point, it contains the function that formats coordinates. GHC often inlines it away entirely.</li>
     <li><em>Lazy evaluation uses thunks.</em> An expression that isn't needed yet is stored as a <em>thunk</em>: a small heap object holding the code and the variables it uses. The first time the value is needed, the thunk runs and is replaced with the result, so it never runs twice.</li>
     <li><em>Effects run through <code>IO</code>.</em> An <code>IO</code> action is a value describing effects. The runtime system runs the one called <code>main</code>, and <code>do</code> blocks join actions in order. Pure code can't run actions, so the type checker separates the two.</li>
     <li><em>A runtime system manages memory.</em> Compiled Haskell programs include a runtime that allocates on a garbage-collected heap. Allocation is fast, and short-lived values are cheap to collect. The runtime also schedules lightweight threads.</li>
-    <li><em>Output is native code.</em> Like a C compiler, <code>ghc Main.hs</code> produces a native executable. <code>runghc</code> and the interactive <code>ghci</code> compile to bytecode and interpret it instead, which starts faster but runs slower. That is what this page does.</li>
+    <li><em>Running the result.</em> A local build with <code>ghc Main.hs</code> normally produces a native executable. <code>runghc</code> and the interactive <code>ghci</code> compile to bytecode and interpret it instead, which starts faster but runs slower. That is what this page does.</li>
   </ol>
   <div class="prose">
     <p>Day to day, Haskell projects use Cabal or Stack to build and fetch libraries, and GHCup to install GHC. <code>ghci</code> is the interactive prompt, where <code>:type</code> shows the type of any expression.</p>
@@ -765,24 +1028,28 @@ main:focus{outline:none}
 </div></section>
 
 <section class="part" id="summary"><div class="wrap">
-  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: C compared with Haskell"><table>
-    <tr><td></td><th><span class="lang l-c">C</span></th><th><span class="lang l-hs">Haskell</span></th></tr>
-    <tr><td>Types</td><td>Written out; numbers convert silently</td><td class="good">Inferred; nothing converts unless you ask</td></tr>
-    <tr><td>Missing values</td><td class="meh"><code>NULL</code>, which any pointer can be</td><td class="good"><code>Maybe</code>, which you must handle</td></tr>
-    <tr><td>Errors</td><td class="meh">Return codes that can be ignored</td><td class="good"><code>Either</code> in the type; exceptions for the unexpected</td></tr>
-    <tr><td>Variants</td><td>Tag plus union, kept in sync by hand</td><td class="good"><code>data</code> types with pattern matching</td></tr>
-    <tr><td>Interfaces</td><td>Function pointer tables and <code>void *</code></td><td class="good">Type classes, checked by the compiler</td></tr>
-    <tr><td>Evaluation</td><td class="good">Eager and easy to predict</td><td>Lazy: infinite lists are fine, but time and memory are harder to predict</td></tr>
-    <tr><td>Side effects</td><td>Anywhere</td><td class="good">Only in <code>IO</code>, visible in the type</td></tr>
-    <tr><td>Memory</td><td>Manual <code>malloc</code> and <code>free</code>; full control</td><td>Garbage collected; no leaks from forgetting <code>free</code>, but GC pauses</td></tr>
-    <tr><td>Learning cost</td><td class="good">Small language, familiar model</td><td class="meh">New ideas: purity, laziness, type classes, monads</td></tr>
+  <h2>Summary</h2>
+  <p class="prose">Read a type to find the possible values. Read the equations to see how each case becomes a result. Then ask how much of that result the caller needs. That last question determines how much work a lazy program has to do.</p>
+  <details class="extra">
+    <summary>Compare Haskell and C</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Haskell and C"><table>
+    <tr><td></td><th><span class="lang l-hs">Haskell</span></th><th><span class="lang l-c">C</span></th></tr>
+    <tr><td>Types</td><td class="good">Inferred; nothing converts unless you ask</td><td>Written out; numbers convert silently</td></tr>
+    <tr><td>Missing values</td><td class="good"><code>Maybe</code>, which you must handle</td><td class="meh"><code>NULL</code>, which any pointer can be</td></tr>
+    <tr><td>Errors</td><td class="good"><code>Either</code> in the type; exceptions for the unexpected</td><td class="meh">Return codes that can be ignored</td></tr>
+    <tr><td>Variants</td><td class="good"><code>data</code> types with pattern matching</td><td>Tag plus union, kept in sync by hand</td></tr>
+    <tr><td>Interfaces</td><td class="good">Type classes, checked by the compiler</td><td>Function pointer tables and <code>void *</code></td></tr>
+    <tr><td>Evaluation</td><td>Lazy: infinite lists are fine, but time and memory are harder to predict</td><td class="good">Eager and easy to predict</td></tr>
+    <tr><td>Side effects</td><td class="good">Only in <code>IO</code>, visible in the type</td><td>Anywhere</td></tr>
+    <tr><td>Memory</td><td>Garbage collected; no leaks from forgetting <code>free</code>, but GC pauses</td><td>Manual <code>malloc</code> and <code>free</code>; full control</td></tr>
+    <tr><td>Learning cost</td><td class="meh">New ideas: purity, laziness, type classes, monads</td><td class="good">Small language, familiar model</td></tr>
   </table></div>
   <div class="two">
-    <div><h3>C is the better fit for</h3><ul><li>Operating systems, drivers, embedded systems and firmware</li><li>Code that must control every byte and every allocation</li><li>Libraries that many other languages call into</li><li>Hard real-time work, where a GC pause is unacceptable</li></ul></div>
     <div><h3>Haskell is worth it for</h3><ul><li>Compilers, interpreters and other programs that transform data</li><li>Business logic with many cases, where exhaustive checks pay off</li><li>Concurrent servers, using its lightweight threads and software transactional memory</li><li>Code you want to refactor fearlessly, with the type checker catching what broke</li></ul></div>
+    <div><h3>C is the better fit for</h3><ul><li>Operating systems, drivers, embedded systems and firmware</li><li>Code that must control every byte and every allocation</li><li>Libraries that many other languages call into</li><li>Hard real-time work, where a GC pause is unacceptable</li></ul></div>
   </div>
   <p class="prose">A C program describes the steps a machine takes. A Haskell program describes the values it wants and lets the compiler and runtime choose the steps. The type checker enforces many of the rules that C leaves to comments and discipline.</p>
+  </details>
 </div></section>
 </main>
 

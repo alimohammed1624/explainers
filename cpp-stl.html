@@ -4,55 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>The C++ STL, side by side with C and plain C++</title>
+<title>The C++ STL · Explainers</title>
+<meta name="description" content="What happens when a list runs out of room? Follow the storage behind a vector and see how containers, algorithms and ownership fit together.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="description" content="The C++ standard library's containers, strings, algorithms and smart pointers compared with C and with C++ written by hand. Every example compiles with Clang and runs in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#6c7585; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
   --c:#5b6b82; --cpp:#00599c; --stl:#7c3aed;
-  --on-ink:#fff; --ink-hover:#30394c; --focus-ring:#0b5cad; --code-ink:#1f2328;
+  --code-ink:#1f2328;
   --sel:rgba(11,92,173,.2);
-  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#8250df;
+  --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-num:#0550ae; --hl-type:#953800; --hl-pre:#7741d1;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
-    --on-ink:#0f1218; --ink-hover:#c3cad6; --focus-ring:#6aa8ec; --code-ink:#e3e7ee;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
+  --code-ink:#e3e7ee;
     --c:#7787a0; --cpp:#2f8ee0; --stl:#9a6af2;
     --sel:rgba(106,168,236,.35);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-num:#79c0ff; --hl-type:#ffa657; --hl-pre:#d2a8ff;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
-.wrap{max-width:1500px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:72px 0 40px}
-.back{margin:0 0 28px;font-size:15px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:62ch}
-.sig{margin:56px 0 0;padding:0}
+.sig{margin:0;padding:0}
 .sig-line{font-family:var(--mono);font-size:clamp(16px,2.4vw,28px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start;white-space:pre}
-.sig-line.before{color:var(--faint);margin-bottom:28px}
 .sig-line.after{padding-bottom:40px}
 .sig-line .p{position:relative;display:inline-block}
 .sig-line .p b{font-weight:600;color:var(--k);border-bottom:2px solid var(--k);padding-bottom:4px}
@@ -62,17 +52,11 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
 .sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
 .sig-legend .a b{color:var(--ok)} .sig-legend .r b{color:var(--need)}
-.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
-.toc h2{font-size:17px;margin:0 0 8px}
-.toc ol{margin:0;padding-left:22px;color:var(--muted)}
-.toc li{margin:3px 0}
 
 /* ---------- lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:64px 0 16px}
-.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .part h3.sub{font-size:22px;margin:40px 0 10px}
-.lesson{padding:48px 0 8px}
-.lesson h3{font-size:25px;margin:0 0 10px}
 .takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600;white-space:nowrap}
@@ -84,7 +68,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{min-height:32px;border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:8.7em;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 
 .cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
@@ -94,7 +79,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--k);background:var(--paper)}
 .col-head .name{font-weight:600}
 .col-head .file{font:12.5px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
+.col-head .run{margin-left:auto;min-width:4em;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px}
 .col-head .run:hover{border-color:var(--faint)}
 .editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
 .ed-inner{display:grid;min-width:100%;width:max-content}
@@ -123,6 +108,13 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 /* tables */
 .tablewrap{overflow-x:auto;margin:20px 0}
 .tablewrap:focus-visible{outline-offset:4px}
+.scroll-hint{display:none}
+@media(max-width:760px){
+  .scroll-hint{display:block;font-size:14px;color:var(--muted);margin:10px 0 0}
+  .containers table{min-width:740px}
+  .containers tr > :first-child{position:sticky;left:0;background:var(--paper);box-shadow:1px 0 var(--rule)}
+  .containers tr > :nth-child(2){padding-left:12px}
+}
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{padding:9px 14px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
 th{font-weight:600}
@@ -157,7 +149,6 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .jump{display:flex}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
@@ -165,31 +156,174 @@ main:focus{outline:none}
   .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
   button:focus-visible,a:focus-visible,.out:focus-visible,.tablewrap:focus-visible{outline:2px solid Highlight}
 }
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px;text-indent:2ch hanging each-line}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <p class="back"><a href="./">All explainers</a></p>
-  <h1>The C++ STL, side by side with C and plain C++</h1>
-  <p class="lede">The STL is the part of the C++ standard library with containers, strings, algorithms and smart pointers. Below, each task is written three times: in C, in C++ with the data structure written by hand, and in C++ with the STL. All the code is editable, and it compiles with Clang and runs in your browser.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 11 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>The C++ STL</h1>
+      <p class="lede">A list of scores grows as results come in. How many scores does it hold, how much space has it set aside and who frees that space? A vector in the C++ Standard Template Library (STL) handles all three.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--ink)"><path d="M0 18h17V1h14v17h17v13H31v16H17V31H0Z"/>
+    </g></svg>
+  </div>
 
   <figure class="sig">
-    <div class="sig-line before">int *v = malloc(n * sizeof *v);  /* … */  free(v);</div>
-    <div class="sig-line after"><span class="p a"><b>std::vector&lt;int&gt;</b><span>owns its memory and frees it</span></span> v(<span class="p r"><b>n</b><span>knows its own size</span></span>);</div>
-    <ul class="sig-legend"><li class="a"><b>std::vector&lt;int&gt;</b>: owns its memory and frees it</li><li class="r"><b>n</b>: knows its own size</li></ul>
-    <figcaption>In C, an array on the heap is a pointer, and its size and the call to <code>free</code> are yours to keep track of. A <code>std::vector</code> keeps the pointer, the size and the capacity together, grows when you add to it, and frees the memory when it goes out of scope.</figcaption>
+    <div class="sig-line after"><span class="p a"><b>std::vector&lt;int&gt;</b><span>owns the storage</span></span> v(<span class="p r"><b>n</b><span>initial size</span></span>);</div>
+    <ul class="sig-legend"><li class="a"><b>std::vector&lt;int&gt;</b>: owns the storage</li><li class="r"><b>n</b>: initial size</li></ul>
+    <figcaption>This vector starts with <code>n</code> integers. You can ask for its size, append another integer and pass its contents to a sorting algorithm. When the vector goes out of scope, it releases its storage.</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents">
-    <h2>Lessons</h2>
+    <h2>Contents</h2>
     <ol>
       <li><a href="#l0">A list that grows</a></li>
-      <li><a href="#l1">Text</a></li>
+      <li><a href="#l1">Owning and viewing text</a></li>
       <li><a href="#l2">Sort and search</a></li>
-      <li><a href="#l3">Look things up by key</a></li>
-      <li><a href="#l4">Who frees it?</a></li>
+      <li><a href="#l3">Count by key</a></li>
+      <li><a href="#l4">Who frees a buffer?</a></li>
       <li><a href="#l5">Going past the end</a></li>
       <li><a href="#how">How the STL is built</a></li>
       <li><a href="#summary">Summary</a></li>
@@ -199,58 +333,62 @@ main:focus{outline:none}
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
-  <h2>Three ways to write it</h2>
+  <h2>Containers and algorithms</h2>
+  <p class="prose">Edit and run the examples with Clang in your browser. This build targets WebAssembly and disables C++ exceptions.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>C++ started as C with classes and keeps most of C, though C code often needs small changes to compile as C++, such as a cast when converting from <code>void *</code>. The language added classes with destructors, operator overloading and templates. The STL (Standard Template Library) is a set of containers and algorithms built with those features, and it has been part of the C++ standard library since 1998.</p>
-    <p>So each lesson has three columns:</p>
+    <p>Each playground has three columns.</p>
     <ul>
-      <li><span class="lang l-c">C</span>: C17, with the C standard library (<code>stdio.h</code>, <code>stdlib.h</code>, <code>string.h</code>).</li>
-      <li><span class="lang l-cpp">C++</span>: C++ language features, but the data structure is written by hand. It only uses the C library, through its C++ headers such as <code>&lt;cstdio&gt;</code>.</li>
       <li><span class="lang l-stl">C++ with STL</span>: C++23 with the standard library's containers, strings, algorithms and smart pointers, and <code>std::println</code> for output.</li>
+      <li><span class="lang l-cpp">C++</span>: C++ language features, but the data structure is written by hand. It only uses the C library, through its C++ headers such as <code>&lt;cstdio&gt;</code>.</li>
+      <li><span class="lang l-c">C</span>: C17, with the C standard library (<code>stdio.h</code>, <code>stdlib.h</code>, <code>string.h</code>).</li>
     </ul>
     <p>Press <em>Run all three</em>, or edit the code first. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its <em>Run</em> button becomes <em>Stop</em>. The first run downloads Clang, about 23&nbsp;MB from cdn.jsdelivr.net, and later runs reuse it; a download that hasn’t finished after 60&nbsp;s is given up. Each column shows the command it ran. C compiles in a fraction of a second; the STL headers are large, so the C++ with STL column takes a few seconds.</p>
     <p>The programs are compiled for WebAssembly (<code>wasm32-wasip1</code>), not for your computer, which makes a few differences. Pointers and <code>long</code> are 32 bits. Reading or writing past the end of an array doesn't crash the way it may on Linux. This build of the C++ library has no exception support, so the C++ columns compile with <code>-fno-exceptions</code>, and code that would throw prints a message and stops instead. Programs read no input, and a program still running after 10 s is stopped.</p>
   </div>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l0">
-    <h3>1. A list that grows</h3>
-    <div class="prose"><p>Put the squares of 1 to 10 in a list that grows as you add to it, then add them up. Each version prints a line whenever it has to make room.</p></div>
+    <h3><span class="ordinal">1.</span> A list that grows</h3>
+    <div class="prose">
+      <p>A vector stores its elements next to one another. Its size counts the elements you can use. Its capacity counts how many would fit before the vector needs more storage. Watch what happens as you append square numbers.</p>
+      <dl class="walk">
+        <dt>Four items</dt><dd>The vector holds 1, 4, 9 and 16. In this run its capacity is four.</dd>
+        <dt>Append 25</dt><dd><code>push_back</code> needs more room. This library allocates space for eight and transfers the elements.</dd>
+        <dt>Five items</dt><dd>Three slots are spare capacity. Only positions 0 through 4 contain elements.</dd>
+      </dl>
+      <p>The growth factor depends on the library. Growing in chunks keeps the average cost of appending low.</p>
+      <details class="question">
+        <summary>Can you keep using a pointer to the first item after that move?</summary>
+        <p>No. Reallocation invalidates pointers, references and iterators into the old storage. Keep an index and look up the element again if the vector might grow.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Watch the vector allocate more space <span>(C++ with the STL, plain C++ and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Follow the capacity messages in the STL example. After the capacity reaches eight, which append will trigger the next allocation?</p>
     <div class="cmp">
-      <div class="col" data-lang="c"><script type="text/plain">
-        #include <stdio.h>
-        #include <stdlib.h>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <vector>
+        #include <numeric>
+        #include <print>
 
-        typedef struct {
-            int *data;
-            size_t len, cap;
-        } IntList;
-
-        // Returns 0, or -1 if memory ran out.
-        int push(IntList *list, int value) {
-            if (list->len == list->cap) {
-                size_t cap = list->cap ? list->cap * 2 : 1;
-                int *bigger = realloc(list->data, cap * sizeof *bigger);
-                if (!bigger) return -1;
-                list->data = bigger;
-                list->cap = cap;
-                printf("  grew to %zu slots\n", cap);
+        int main() {
+            std::vector<int> squares;
+            for (int i = 1; i <= 10; i++) {
+                auto before = squares.capacity();
+                squares.push_back(i * i);
+                if (squares.capacity() != before)
+                    std::println("  grew to {} slots", squares.capacity());
             }
-            list->data[list->len++] = value;
-            return 0;
-        }
 
-        int main(void) {
-            IntList squares = {0};
-            for (int i = 1; i <= 10; i++)
-                if (push(&squares, i * i) != 0) return 1;
-
-            long sum = 0;
-            for (size_t i = 0; i < squares.len; i++)
-                sum += squares.data[i];
-            printf("%zu numbers, sum %ld\n", squares.len, sum);
-
-            free(squares.data);  // forget this and the memory leaks
-        }
+            long sum = std::accumulate(squares.begin(), squares.end(), 0L);
+            std::println("{} numbers, sum {}", squares.size(), sum);
+            std::println("{}", squares);
+        }  // the vector frees its memory here
       </script></div>
       <div class="col" data-lang="cpp"><script type="text/plain">
         #include <cstdio>
@@ -296,59 +434,86 @@ main:focus{outline:none}
             std::printf("%zu numbers, sum %ld\n", squares.size(), sum);
         }  // ~IntList() frees the memory here
       </script></div>
-      <div class="col" data-lang="stl"><script type="text/plain">
-        #include <vector>
-        #include <numeric>
-        #include <print>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
 
-        int main() {
-            std::vector<int> squares;
-            for (int i = 1; i <= 10; i++) {
-                auto before = squares.capacity();
-                squares.push_back(i * i);
-                if (squares.capacity() != before)
-                    std::println("  grew to {} slots", squares.capacity());
+        typedef struct {
+            int *data;
+            size_t len, cap;
+        } IntList;
+
+        // Returns 0, or -1 if memory ran out.
+        int push(IntList *list, int value) {
+            if (list->len == list->cap) {
+                size_t cap = list->cap ? list->cap * 2 : 1;
+                int *bigger = realloc(list->data, cap * sizeof *bigger);
+                if (!bigger) return -1;
+                list->data = bigger;
+                list->cap = cap;
+                printf("  grew to %zu slots\n", cap);
             }
+            list->data[list->len++] = value;
+            return 0;
+        }
 
-            long sum = std::accumulate(squares.begin(), squares.end(), 0L);
-            std::println("{} numbers, sum {}", squares.size(), sum);
-            std::println("{}", squares);
-        }  // the vector frees its memory here
+        int main(void) {
+            IntList squares = {0};
+            for (int i = 1; i <= 10; i++)
+                if (push(&squares, i * i) != 0) return 1;
+
+            long sum = 0;
+            for (size_t i = 0; i < squares.len; i++)
+                sum += squares.data[i];
+            printf("%zu numbers, sum %ld\n", squares.len, sum);
+
+            free(squares.data);  // forget this and the memory leaks
+        }
       </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-stl">C++ with STL</span>: <code>std::vector</code> owns its storage and keeps track of size and capacity. Copying this vector copies its integers into separate storage. When <code>push_back</code> needs more room, libc++ here and GCC’s libstdc++ typically double the capacity. Microsoft’s library typically grows it by half. Growing by a factor keeps <code>push_back</code> fast on average, since elements are rarely moved. <code>std::println</code> can print the whole vector (C++23).</li>
+      <li><span class="lang l-cpp">C++</span>: <code>IntList</code> keeps the pointer, length and capacity private. Its destructor, <code>~IntList()</code>, runs when <code>squares</code> goes out of scope at the end of <code>main</code>, so the memory can't be forgotten. You still decide what copying means. Here copying is forbidden, because the default copy would give two lists the same pointer, and both would free it.</li>
       <li><span class="lang l-c">C</span>: the pointer, the length and the capacity are three separate values that you keep in step. You check <code>realloc</code> for failure and call <code>free</code> yourself. Forget <code>free</code> and the memory leaks; use the list after <code>free</code> and the behaviour is undefined.</li>
-      <li><span class="lang l-cpp">C++</span>: a class keeps the three values together and private. Its destructor, <code>~IntList()</code>, runs when <code>squares</code> goes out of scope at the end of <code>main</code>, so the memory can't be forgotten. You still decide what copying means. Here copying is forbidden, because the default copy would give two lists the same pointer, and both would free it.</li>
-      <li><span class="lang l-stl">C++ with STL</span>: <code>std::vector</code> is that class, finished. It works for any element type and copies correctly. It also grows its capacity by a factor each time: ×2 in libc++, used here, and in GCC's libstdc++, ×1.5 in Microsoft's library. Growing by a factor keeps <code>push_back</code> fast on average, since elements are rarely moved. <code>std::println</code> can print the whole vector (C++23).</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l1">
-    <h3>2. Text</h3>
-    <div class="prose"><p>Build a greeting from a first and last name, turn it into capitals, and search it.</p></div>
+    <h3><span class="ordinal">2.</span> Owning and viewing text</h3>
+    <div class="prose">
+      <p>Build “Hello, Ada Lovelace!” in a <code>std::string</code>. The string owns its characters and grows as you add text. After converting this greeting to capitals you can search for “LACE” anywhere in it.</p>
+      <pre class="example"><code>std::string greeting = "HELLO, ADA LOVELACE!";
+auto name = std::string_view(<wbr>greeting)<wbr>.substr(7, 3);</code></pre>
+      <p>Suppose you want just “ADA”. A <code>std::string_view</code> starting at offset 7 with length 3 can read those characters directly. Keep the original string alive and its storage stable while using the view. If the name needs to outlive the greeting, make an owning copy.</p>
+    </div>
+    <details class="practice">
+      <summary>Find a name inside the greeting <span>(C++ with the STL, plain C++ and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Find <code>substr(7, 3)</code> in the STL example. Predict which letter a view starting at 8 would lose, then change the offset and check.</p>
     <div class="cmp">
-      <div class="col" data-lang="c"><script type="text/plain">
-        #include <stdio.h>
-        #include <string.h>
-        #include <ctype.h>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <string>
+        #include <string_view>
+        #include <algorithm>
+        #include <cctype>
+        #include <print>
 
-        int main(void) {
-            const char *first = "Ada", *last = "Lovelace";
+        int main() {
+            std::string first = "Ada", last = "Lovelace";
+            std::string greeting = "Hello, " + first + " " + last + "!";
+            std::println("{} ({} chars)", greeting, greeting.size());
 
-            char greeting[16];  // you pick the size; try 32
-            int needed = snprintf(greeting, sizeof greeting,
-                                  "Hello, %s %s!", first, last);
-            if (needed >= (int)sizeof greeting)
-                printf("cut short: needed %d bytes, had %zu\n",
-                       needed + 1, sizeof greeting);
-            printf("%s (%zu chars)\n", greeting, strlen(greeting));
+            std::ranges::transform(greeting, greeting.begin(),
+                [](unsigned char c) { return std::toupper(c); });
+            std::println("{}", greeting);
 
-            for (char *p = greeting; *p; p++)
-                *p = toupper((unsigned char)*p);
-            printf("%s\n", greeting);
+            if (first == "Ada") std::println("first name is Ada");
+            if (greeting.contains("LACE")) std::println("contains LACE");
 
-            if (strcmp(first, "Ada") == 0) printf("first name is Ada\n");
-            if (strstr(greeting, "LACE")) printf("contains LACE\n");
+            // A string_view looks at part of a string without copying it.
+            std::string_view name = std::string_view(greeting).substr(7, 3);
+            std::println("{}", name);
         }
       </script></div>
       <div class="col" data-lang="cpp"><script type="text/plain">
@@ -404,71 +569,81 @@ main:focus{outline:none}
             if (std::strstr(greeting.c_str(), "LACE")) std::printf("contains LACE\n");
         }
       </script></div>
-      <div class="col" data-lang="stl"><script type="text/plain">
-        #include <string>
-        #include <string_view>
-        #include <algorithm>
-        #include <cctype>
-        #include <print>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <string.h>
+        #include <ctype.h>
 
-        int main() {
-            std::string first = "Ada", last = "Lovelace";
-            std::string greeting = "Hello, " + first + " " + last + "!";
-            std::println("{} ({} chars)", greeting, greeting.size());
+        int main(void) {
+            const char *first = "Ada", *last = "Lovelace";
 
-            std::ranges::transform(greeting, greeting.begin(),
-                [](unsigned char c) { return std::toupper(c); });
-            std::println("{}", greeting);
+            char greeting[16];  // you pick the size; try 32
+            int needed = snprintf(greeting, sizeof greeting,
+                                  "Hello, %s %s!", first, last);
+            if (needed >= (int)sizeof greeting)
+                printf("cut short: needed %d bytes, had %zu\n",
+                       needed + 1, sizeof greeting);
+            printf("%s (%zu chars)\n", greeting, strlen(greeting));
 
-            if (first == "Ada") std::println("first name is Ada");
-            if (greeting.contains("LACE")) std::println("contains LACE");
+            for (char *p = greeting; *p; p++)
+                *p = toupper((unsigned char)*p);
+            printf("%s\n", greeting);
 
-            // A string_view looks at part of a string without copying it.
-            std::string_view name = std::string_view(greeting).substr(7, 3);
-            std::println("{}", name);
+            if (strcmp(first, "Ada") == 0) printf("first name is Ada\n");
+            if (strstr(greeting, "LACE")) printf("contains LACE\n");
         }
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: a string is an array of <code>char</code> that ends with a zero byte, and you choose the array's size. <code>snprintf</code> cuts the text short to fit and returns the length it needed, so you have to check. Here the greeting lost <code>lace!</code>, and the search for <code>LACE</code> later fails without any error. <code>strcpy</code>, <code>strcat</code> and <code>sprintf</code> don't cut short at all: they write past the end of the array.</li>
+      <li><span class="lang l-stl">C++ with STL</span>: <code>std::string</code> owns the characters, grows as you append text and supports operations such as <code>substr</code> and <code>contains</code> (C++23). This library stores short strings inside the object to avoid a separate allocation. A <code>std::string_view</code> is a pointer and a length that look at part of an existing string without copying it.</li>
       <li><span class="lang l-cpp">C++</span>: a <code>String</code> class can allocate exactly the size it needs, and operator overloading lets it support <code>+</code> and <code>==</code>. It took about 40 lines, and the copy constructor, assignment and destructor all have to agree on who owns the memory (the <em>rule of three</em>).</li>
-      <li><span class="lang l-stl">C++ with STL</span>: <code>std::string</code> does all of that and adds searching, <code>substr</code>, <code>contains</code> (C++23) and more. Short strings are stored inside the object itself, so they don't allocate at all. A <code>std::string_view</code> is a pointer and a length that look at part of an existing string without copying it.</li>
+      <li><span class="lang l-c">C</span>: a string is an array of <code>char</code> that ends with a zero byte, and you choose the array's size. <code>snprintf</code> cuts the text short to fit and returns the length it needed, so you have to check. Here the greeting lost <code>lace!</code>, and the search for <code>LACE</code> later fails without any error. <code>strcpy</code>, <code>strcat</code> and <code>sprintf</code> don't cut short at all: they write past the end of the array.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l2">
-    <h3>3. Sort and search</h3>
-    <div class="prose"><p>Sort people by age, find the first one over 40, and work out the average age.</p></div>
+    <h3><span class="ordinal">3.</span> Sort and search</h3>
+    <div class="prose">
+      <p>Find the youngest person over 40. The people arrive in this order, aged 45, 41, 36 and 28. A search that stops at the first match would return 45. The order of the operations matters.</p>
+      <pre class="example"><code>std::ranges::sort(<wbr>people, {}, &amp;Person::age);
+auto found = std::ranges::find_if(<wbr>people,
+    [](const Person&amp; p) { return p.age &gt; 40; });</code></pre>
+      <dl class="walk">
+        <dt>Sort by age</dt><dd><code>std::ranges::sort</code> orders the records by the age field. The ages are now 28, 36, 41, 45.</dd>
+        <dt>Search</dt><dd><code>find_if</code> stops at 41, Alan’s age. The result is an iterator, a position in the sequence.</dd>
+        <dt>No match</dt><dd>Raise the threshold to 50. The result is <code>end()</code>, the position just past the last item. Check for it before reading a name.</dd>
+      </dl>
+    </div>
+    <details class="practice">
+      <summary>Sort four people and find the first match <span>(C++ with the STL, plain C++ and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Raise the test <code>p.age &gt; 40</code> to <code>p.age &gt; 50</code>. Which output line disappears? Find the guard that keeps the program from reading past the end.</p>
     <div class="cmp">
-      <div class="col" data-lang="c"><script type="text/plain">
-        #include <stdio.h>
-        #include <stdlib.h>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <vector>
+        #include <string>
+        #include <algorithm>
+        #include <functional>
+        #include <ranges>
+        #include <print>
 
-        typedef struct { const char *name; int age; } Person;
+        struct Person { std::string name; int age; };
 
-        // qsort passes untyped pointers; you cast them back yourself.
-        int by_age(const void *a, const void *b) {
-            const Person *x = a, *y = b;
-            return (x->age > y->age) - (x->age < y->age);
-        }
+        int main() {
+            std::vector<Person> people = {
+                {"Grace", 45}, {"Alan", 41}, {"Ada", 36}, {"Linus", 28}};
 
-        int main(void) {
-            Person people[] = {{"Grace", 45}, {"Alan", 41}, {"Ada", 36}, {"Linus", 28}};
-            size_t n = sizeof people / sizeof people[0];
+            std::ranges::sort(people, {}, &Person::age);  // sort by age
+            for (const auto& p : people) std::println("{} {}", p.name, p.age);
 
-            // Try sizeof(int) instead of sizeof people[0]: it still compiles.
-            qsort(people, n, sizeof people[0], by_age);
-            for (size_t i = 0; i < n; i++)
-                printf("%s %d\n", people[i].name, people[i].age);
+            auto found = std::ranges::find_if(people,
+                [](const Person& p) { return p.age > 40; });
+            if (found != people.end()) std::println("first over 40: {}", found->name);
 
-            Person *found = NULL;
-            for (size_t i = 0; i < n; i++)
-                if (people[i].age > 40) { found = &people[i]; break; }
-            if (found) printf("first over 40: %s\n", found->name);
-
-            int total = 0;
-            for (size_t i = 0; i < n; i++) total += people[i].age;
-            printf("average age: %.1f\n", (double)total / n);
+            auto ages = people | std::views::transform(&Person::age);
+            int total = std::ranges::fold_left(ages, 0, std::plus{});
+            std::println("average age: {:.1f}", double(total) / people.size());
         }
       </script></div>
       <div class="col" data-lang="cpp"><script type="text/plain">
@@ -511,69 +686,90 @@ main:focus{outline:none}
             std::printf("average age: %.1f\n", double(total) / (end - people));
         }
       </script></div>
-      <div class="col" data-lang="stl"><script type="text/plain">
-        #include <vector>
-        #include <string>
-        #include <algorithm>
-        #include <functional>
-        #include <ranges>
-        #include <print>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <stdlib.h>
 
-        struct Person { std::string name; int age; };
+        typedef struct { const char *name; int age; } Person;
 
-        int main() {
-            std::vector<Person> people = {
-                {"Grace", 45}, {"Alan", 41}, {"Ada", 36}, {"Linus", 28}};
+        // qsort passes untyped pointers; you cast them back yourself.
+        int by_age(const void *a, const void *b) {
+            const Person *x = a, *y = b;
+            return (x->age > y->age) - (x->age < y->age);
+        }
 
-            std::ranges::sort(people, {}, &Person::age);  // sort by age
-            for (const auto& p : people) std::println("{} {}", p.name, p.age);
+        int main(void) {
+            Person people[] = {{"Grace", 45}, {"Alan", 41}, {"Ada", 36}, {"Linus", 28}};
+            size_t n = sizeof people / sizeof people[0];
 
-            auto found = std::ranges::find_if(people,
-                [](const Person& p) { return p.age > 40; });
-            if (found != people.end()) std::println("first over 40: {}", found->name);
+            // Try sizeof(int) instead of sizeof people[0]: it still compiles.
+            qsort(people, n, sizeof people[0], by_age);
+            for (size_t i = 0; i < n; i++)
+                printf("%s %d\n", people[i].name, people[i].age);
 
-            auto ages = people | std::views::transform(&Person::age);
-            int total = std::ranges::fold_left(ages, 0, std::plus{});
-            std::println("average age: {:.1f}", double(total) / people.size());
+            Person *found = NULL;
+            for (size_t i = 0; i < n; i++)
+                if (people[i].age > 40) { found = &people[i]; break; }
+            if (found) printf("first over 40: %s\n", found->name);
+
+            int total = 0;
+            for (size_t i = 0; i < n; i++) total += people[i].age;
+            printf("average age: %.1f\n", (double)total / n);
         }
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: <code>qsort</code> sorts any type because it takes <code>void *</code> and an element size. The price is that the compiler can't check either: pass <code>sizeof(int)</code> and it still compiles, then sorts the wrong bytes. Every comparison is a call through a function pointer.</li>
-      <li><span class="lang l-cpp">C++</span>: a template is written once, and the compiler makes a typed copy for each type it's used with. A wrong type is a compile error, and the comparison, a lambda, can be inlined. The functions take two pointers, <code>first</code> and <code>last</code>, and move one along. The STL calls that kind of position an <em>iterator</em>.</li>
       <li><span class="lang l-stl">C++ with STL</span>: <code>std::ranges::sort(people, {}, &amp;Person::age)</code> says "sort by age" directly. The <code>{}</code> means the default comparison, <code>&lt;</code>. <code>find_if</code> returns an iterator, which equals <code>end()</code> when nothing matched. <code>std::views::transform</code> produces the ages without making a new vector, and <code>fold_left</code> (C++23) adds them up. <code>std::sort</code> takes O(n log n) time in the worst case; the hand-written insertion sort takes O(n²), which is fine for four people.</li>
+      <li><span class="lang l-cpp">C++</span>: a template is written once, and the compiler makes a typed copy for each type it's used with. A wrong type is a compile error, and the comparison, a lambda, can be inlined. The functions take two pointers, <code>first</code> and <code>last</code>, and move one along. The STL calls that kind of position an <em>iterator</em>.</li>
+      <li><span class="lang l-c">C</span>: <code>qsort</code> sorts any type because it takes <code>void *</code> and an element size. The price is that the compiler can't check either: pass <code>sizeof(int)</code> and it still compiles, then sorts the wrong bytes. Every comparison is a call through a function pointer.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l3">
-    <h3>4. Look things up by key</h3>
-    <div class="prose"><p>Count how many times each word appears in a sentence.</p></div>
+    <h3><span class="ordinal">4.</span> Count by key</h3>
+    <div class="prose">
+      <p>You are counting the words in “the cat sat on the mat and the dog sat too”. A map holds one count per distinct word. The word is the key. Finding the same key again lets you update its count. Follow just the three words “sat on sat”.</p>
+      <pre class="example"><code>#include &lt;map&gt;
+#include &lt;print&gt;
+#include &lt;string&gt;
+
+int main() {
+    std::map&lt;std::string, int&gt; counts;
+    for (auto w : {"sat", "on", "sat"})
+        ++counts[w];
+    std::println("{}", counts["sat"]);
+}</code></pre>
+      <p>On the first “sat”, <code>counts[w]</code> inserts a zero for the missing integer count. The increment takes it to 1. The next “sat” brings it to 2, the number printed here. Iterating over <code>std::map</code> visits the keys in order. To check for a word without inserting it, use <code>contains</code> or <code>find</code>.</p>
+      <details class="question">
+        <summary>Does reading <code>counts["fox"]</code> leave this map unchanged?</summary>
+        <p>No. Since “fox” is missing, the lookup adds a key with count zero. Use <code>counts.contains("fox")</code> to ask without inserting.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Count words and inspect the key order <span>(C++ with the STL, plain C++ and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Look for <code>sat</code> in the ordered counts. Add one more occurrence to the input sentence and check whether the key moves when its count changes.</p>
     <div class="cmp">
-      <div class="col" data-lang="c"><script type="text/plain">
-        #include <stdio.h>
-        #include <string.h>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <map>
+        #include <unordered_map>
+        #include <string>
+        #include <sstream>
+        #include <print>
 
-        #define MAX_WORDS 100
-        struct Entry { char word[32]; int count; };
+        int main() {
+            std::string text = "the cat sat on the mat and the dog sat too";
 
-        int main(void) {
-            char text[] = "the cat sat on the mat and the dog sat too";
-            struct Entry entries[MAX_WORDS];
-            int n = 0;
+            std::map<std::string, int> counts;  // kept sorted by key
+            std::istringstream words(text);
+            for (std::string w; words >> w; ) ++counts[w];
+            for (const auto& [word, n] : counts) std::println("{}: {}", word, n);
 
-            // strtok cuts the text in place, writing '\0' over each space.
-            for (char *w = strtok(text, " "); w; w = strtok(NULL, " ")) {
-                int i = 0;
-                while (i < n && strcmp(entries[i].word, w) != 0) i++;  // search
-                if (i == n) {                                          // new word
-                    if (n == MAX_WORDS) continue;  // full: skip it
-                    snprintf(entries[n].word, sizeof entries[n].word, "%s", w);
-                    entries[n++].count = 0;
-                }
-                entries[i].count++;
-            }
-            for (int i = 0; i < n; i++)
-                printf("%s: %d\n", entries[i].word, entries[i].count);
+            // Same interface, but a hash table: faster, in no particular order.
+            std::unordered_map<std::string, int> fast(counts.begin(), counts.end());
+            std::println("sat appears {} times", fast["sat"]);
+            std::println("has bird: {}", fast.contains("bird"));
         }
       </script></div>
       <div class="col" data-lang="cpp"><script type="text/plain">
@@ -632,39 +828,141 @@ main:focus{outline:none}
             counts.each([](const Word& w, int n) { std::printf("%s: %d\n", w.s, n); });
         }
       </script></div>
-      <div class="col" data-lang="stl"><script type="text/plain">
-        #include <map>
-        #include <unordered_map>
-        #include <string>
-        #include <sstream>
-        #include <print>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
+        #include <string.h>
 
-        int main() {
-            std::string text = "the cat sat on the mat and the dog sat too";
+        #define MAX_WORDS 100
+        struct Entry { char word[32]; int count; };
 
-            std::map<std::string, int> counts;  // kept sorted by key
-            std::istringstream words(text);
-            for (std::string w; words >> w; ) ++counts[w];
-            for (const auto& [word, n] : counts) std::println("{}: {}", word, n);
+        int main(void) {
+            char text[] = "the cat sat on the mat and the dog sat too";
+            struct Entry entries[MAX_WORDS];
+            int n = 0;
 
-            // Same interface, but a hash table: faster, in no particular order.
-            std::unordered_map<std::string, int> fast(counts.begin(), counts.end());
-            std::println("sat appears {} times", fast["sat"]);
-            std::println("has bird: {}", fast.contains("bird"));
+            // strtok cuts the text in place, writing '\0' over each space.
+            for (char *w = strtok(text, " "); w; w = strtok(NULL, " ")) {
+                int i = 0;
+                while (i < n && strcmp(entries[i].word, w) != 0) i++;  // search
+                if (i == n) {                                          // new word
+                    if (n == MAX_WORDS) continue;  // full: skip it
+                    snprintf(entries[n].word, sizeof entries[n].word, "%s", w);
+                    entries[n++].count = 0;
+                }
+                entries[i].count++;
+            }
+            for (int i = 0; i < n; i++)
+                printf("%s: %d\n", entries[i].word, entries[i].count);
         }
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: the C library has no map or hash table. This version keeps a fixed array and searches it from the start for every word, so the work grows with the number of words times the number of distinct words. It also has fixed limits: a word longer than 31 characters is stored cut short, so it never matches itself again, and new words after the 100th distinct one are skipped. A real hash table means writing one or adding a library.</li>
-      <li><span class="lang l-cpp">C++</span>: a class template works for any key type that has <code>&lt;</code>, and the tree's nodes free each other in their destructors. This tree isn't balanced, so words added in sorted order would make it one long chain and every lookup slow. Note the <code>Word</code> wrapper: with plain <code>const char *</code> keys, <code>&lt;</code> would compare addresses, not text.</li>
       <li><span class="lang l-stl">C++ with STL</span>: <code>std::map</code> is a balanced tree, so a lookup takes O(log n) steps and a loop visits the keys in order. <code>std::unordered_map</code> is a hash table, which takes O(1) steps on average and has no order. <code>counts[w]</code> adds the key with a value of 0 when it's missing, which is what makes <code>++counts[w]</code> work. To check without adding, use <code>contains</code> or <code>find</code>.</li>
+      <li><span class="lang l-cpp">C++</span>: a class template works for any key type that has <code>&lt;</code>, and the tree's nodes free each other in their destructors. This tree isn't balanced, so words added in sorted order would make it one long chain and every lookup slow. Note the <code>Word</code> wrapper: with plain <code>const char *</code> keys, <code>&lt;</code> would compare addresses, not text.</li>
+      <li><span class="lang l-c">C</span>: the C library has no map or hash table. This version keeps a fixed array and searches it from the start for every word, so the work grows with the number of words times the number of distinct words. It also has fixed limits: a word longer than 31 characters is stored cut short, so it never matches itself again, and new words after the 100th distinct one are skipped. A real hash table means writing one or adding a library.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l4">
-    <h3>5. Who frees it?</h3>
-    <div class="prose"><p>A function allocates two buffers and can fail after either one. Each version calls it three times: failing after the first buffer, failing after the second, and not failing. The last line counts buffers that were never freed.</p></div>
+    <h3><span class="ordinal">5.</span> Who frees a buffer?</h3>
+    <div class="prose">
+      <p>A function allocates an input buffer, creates an output buffer and passes the result back. A <code>std::unique_ptr</code> owns each buffer. When an owner goes out of scope, its destructor releases what it still owns.</p>
+      <dl class="walk">
+        <dt>First step fails</dt><dd>Only the input exists. Its owner releases it.</dd>
+        <dt>Second step fails</dt><dd>Both buffers exist. The output goes first, then the input.</dd>
+        <dt>Success</dt><dd>Ownership of the output moves to the caller. The input is released on return. The output lives until its new owner releases it.</dd>
+      </dl>
+      <p>C++ calls this pattern RAII, short for “resource acquisition is initialization”. Tying the lifetime of a resource to an object also works for locks and open files.</p>
+    </div>
+    <details class="practice">
+      <summary>Trace three ways out of the function <span>(C++ with the STL, plain C++ and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Follow <code>fail_at=2</code> and then <code>fail_at=0</code>. In which run is the output buffer still alive when the caller prints what it received?</p>
     <div class="cmp">
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <memory>
+        #include <string>
+        #include <utility>
+        #include <print>
+
+        int live = 0;  // buffers allocated right now
+
+        struct Buffer {
+            std::string name;
+            explicit Buffer(std::string n) : name(std::move(n)) {
+                live++;
+                std::println("  allocate {}", name);
+            }
+            ~Buffer() {
+                std::println("  free {}", name);
+                live--;
+            }
+        };
+
+        // unique_ptr owns a heap object and deletes it when it goes away.
+        std::unique_ptr<Buffer> process(int fail_at) {
+            auto input = std::make_unique<Buffer>("input");
+            if (fail_at == 1) return nullptr;  // input is freed here
+
+            auto output = std::make_unique<Buffer>("output");
+            if (fail_at == 2) return nullptr;  // output, then input
+
+            return output;  // ownership moves to the caller
+        }
+
+        int main() {
+            for (int fail_at : {1, 2, 0}) {  // 0: nothing fails
+                std::println("fail_at={}", fail_at);
+                auto result = process(fail_at);
+                std::println("  returned {}", result ? result->name : "nothing");
+            }  // result is freed at the end of each pass
+            std::println("buffers still allocated: {}", live);
+        }
+      </script></div>
+      <div class="col" data-lang="cpp"><script type="text/plain">
+        #include <cstdio>
+
+        int live = 0;  // buffers allocated right now
+
+        class Buffer {
+        public:
+            explicit Buffer(const char* name) : name_(name), data_(new char[64]) {
+                live++;
+                std::printf("  allocate %s\n", name_);
+            }
+            ~Buffer() {  // runs whenever a Buffer goes out of scope
+                std::printf("  free %s\n", name_);
+                delete[] data_;
+                live--;
+            }
+            Buffer(const Buffer&) = delete;  // one owner only
+            Buffer& operator=(const Buffer&) = delete;
+
+        private:
+            const char* name_;
+            char* data_;
+        };
+
+        int process(int fail_at) {
+            Buffer input("input");
+            if (fail_at == 1) return -1;  // input is freed here
+
+            Buffer output("output");
+            if (fail_at == 2) return -1;  // output, then input
+
+            return 0;
+        }
+
+        int main() {
+            int fails[] = {1, 2, 0};  // 0: nothing fails
+            for (int fail_at : fails) {
+                std::printf("fail_at=%d\n", fail_at);
+                std::printf("  returned %d\n", process(fail_at));
+            }
+            std::printf("buffers still allocated: %d\n", live);
+        }
+      </script></div>
       <div class="col" data-lang="c"><script type="text/plain">
         #include <stdio.h>
         #include <stdlib.h>
@@ -713,111 +1011,42 @@ main:focus{outline:none}
             printf("buffers still allocated: %d\n", live);
         }
       </script></div>
-      <div class="col" data-lang="cpp"><script type="text/plain">
-        #include <cstdio>
-
-        int live = 0;  // buffers allocated right now
-
-        class Buffer {
-        public:
-            explicit Buffer(const char* name) : name_(name), data_(new char[64]) {
-                live++;
-                std::printf("  allocate %s\n", name_);
-            }
-            ~Buffer() {  // runs whenever a Buffer goes out of scope
-                std::printf("  free %s\n", name_);
-                delete[] data_;
-                live--;
-            }
-            Buffer(const Buffer&) = delete;  // one owner only
-            Buffer& operator=(const Buffer&) = delete;
-
-        private:
-            const char* name_;
-            char* data_;
-        };
-
-        int process(int fail_at) {
-            Buffer input("input");
-            if (fail_at == 1) return -1;  // input is freed here
-
-            Buffer output("output");
-            if (fail_at == 2) return -1;  // output, then input
-
-            return 0;
-        }
-
-        int main() {
-            int fails[] = {1, 2, 0};  // 0: nothing fails
-            for (int fail_at : fails) {
-                std::printf("fail_at=%d\n", fail_at);
-                std::printf("  returned %d\n", process(fail_at));
-            }
-            std::printf("buffers still allocated: %d\n", live);
-        }
-      </script></div>
-      <div class="col" data-lang="stl"><script type="text/plain">
-        #include <memory>
-        #include <string>
-        #include <utility>
-        #include <print>
-
-        int live = 0;  // buffers allocated right now
-
-        struct Buffer {
-            std::string name;
-            explicit Buffer(std::string n) : name(std::move(n)) {
-                live++;
-                std::println("  allocate {}", name);
-            }
-            ~Buffer() {
-                std::println("  free {}", name);
-                live--;
-            }
-        };
-
-        // unique_ptr owns a heap object and deletes it when it goes away.
-        std::unique_ptr<Buffer> process(int fail_at) {
-            auto input = std::make_unique<Buffer>("input");
-            if (fail_at == 1) return nullptr;  // input is freed here
-
-            auto output = std::make_unique<Buffer>("output");
-            if (fail_at == 2) return nullptr;  // output, then input
-
-            return output;  // ownership moves to the caller
-        }
-
-        int main() {
-            for (int fail_at : {1, 2, 0}) {  // 0: nothing fails
-                std::println("fail_at={}", fail_at);
-                auto result = process(fail_at);
-                std::println("  returned {}", result ? result->name : "nothing");
-            }  // result is freed at the end of each pass
-            std::println("buffers still allocated: {}", live);
-        }
-      </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: <code>goto done</code> is a common C pattern: every failure jumps to one place that frees everything in reverse order. It works, but each new resource and each new exit needs the same care. Delete one <code>free_buffer</code> line and the last line shows the leak.</li>
-      <li><span class="lang l-cpp">C++</span>: a destructor runs at every <code>return</code>, in the reverse order the objects were created. This is called RAII (resource acquisition is initialization), and it works the same way for files, locks and network connections. There is no cleanup code in <code>process</code> at all.</li>
       <li><span class="lang l-stl">C++ with STL</span>: <code>std::unique_ptr</code> gives any heap object one owner that deletes it, so you don't need a class per kind of resource. Returning it hands ownership to the caller: in the last call, <code>input</code> is freed when <code>process</code> returns, and <code>output</code> lives until the end of that pass of the loop. <code>std::shared_ptr</code> is for objects with several owners and frees them when the last one is gone. There is no <code>new</code> or <code>delete</code> in this column.</li>
+      <li><span class="lang l-cpp">C++</span>: a destructor runs at every <code>return</code>, in the reverse order the objects were created. This is called RAII (resource acquisition is initialization), and it works the same way for files, locks and network connections. There is no cleanup code in <code>process</code> at all.</li>
+      <li><span class="lang l-c">C</span>: <code>goto done</code> is a common C pattern: every failure jumps to one place that frees everything in reverse order. It works, but each new resource and each new exit needs the same care. Delete one <code>free_buffer</code> line and the last line shows the leak.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="l5">
-    <h3>6. Going past the end</h3>
-    <div class="prose"><p>A loop with a classic mistake, <code>&lt;=</code> instead of <code>&lt;</code>, reads one element more than the array has.</p></div>
+    <h3><span class="ordinal">6.</span> Going past the end</h3>
+    <div class="prose">
+      <p>There are three scores, 90, 85 and 77. Count their positions from zero and the last one is at 2. A loop that includes position <code>scores.size()</code> tries to read a fourth score.</p>
+      <pre class="example"><code>for (std::size_t i = 0; i &lt; scores.size(); i++)
+    std::println("{}", scores.at(i));</code></pre>
+      <p><code>scores.at(3)</code> checks the position. With exceptions enabled it throws <code>std::out_of_range</code>. In this playground it reports the error and stops. If the job is simply to visit every score, <code>for (int s : scores)</code> handles the stopping point for you.</p>
+    </div>
+    <details class="practice">
+      <summary>Trigger a bounds check and repair the loop <span>(C++ with the STL, plain C++ and C)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Change <code>&lt;=</code> to <code>&lt;</code> and look for the final “done”. What should the loop do when the vector is empty?</p>
     <div class="cmp">
-      <div class="col" data-lang="c"><script type="text/plain">
-        #include <stdio.h>
+      <div class="col" data-lang="stl"><script type="text/plain">
+        #include <vector>
+        #include <print>
 
-        int main(void) {
-            int scores[3] = {90, 85, 77};
+        int main() {
+            std::vector<int> scores = {90, 85, 77};
 
-            // Off by one: <= should be <. There is no scores[3].
-            for (int i = 0; i <= 3; i++)
-                printf("scores[%d] = %d\n", i, scores[i]);
-            printf("done\n");
+            // Off by one: <= should be <. at() checks; [] does not.
+            for (std::size_t i = 0; i <= scores.size(); i++)
+                std::println("scores[{}] = {}", i, scores.at(i));
+            std::println("done");
+
+            // A range-for loop has no index to get wrong:
+            // for (int s : scores) std::println("{}", s);
         }
       </script></div>
       <div class="col" data-lang="cpp"><script type="text/plain">
@@ -849,76 +1078,78 @@ main:focus{outline:none}
             std::printf("done\n");
         }
       </script></div>
-      <div class="col" data-lang="stl"><script type="text/plain">
-        #include <vector>
-        #include <print>
+      <div class="col" data-lang="c"><script type="text/plain">
+        #include <stdio.h>
 
-        int main() {
-            std::vector<int> scores = {90, 85, 77};
+        int main(void) {
+            int scores[3] = {90, 85, 77};
 
-            // Off by one: <= should be <. at() checks; [] does not.
-            for (std::size_t i = 0; i <= scores.size(); i++)
-                std::println("scores[{}] = {}", i, scores.at(i));
-            std::println("done");
-
-            // A range-for loop has no index to get wrong:
-            // for (int s : scores) std::println("{}", s);
+            // Off by one: <= should be <. There is no scores[3].
+            for (int i = 0; i <= 3; i++)
+                printf("scores[%d] = %d\n", i, scores[i]);
+            printf("done\n");
         }
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-c">C</span>: arrays aren't checked. Reading <code>scores[3]</code> is undefined behaviour: the program may print whatever is in memory next to the array, as it does here, crash, or be changed by the optimizer in surprising ways. Writing past the end overwrites other data. On Linux, compiling with <code>-fsanitize=address</code> finds these mistakes while the program runs (it isn't available on this page).</li>
+      <li><span class="lang l-stl">C++ with STL</span>: <code>at()</code> checks and throws <code>std::out_of_range</code>. With exceptions on, the program could catch it; uncaught, libc++ ends the program with <code>libc++abi: terminating due to uncaught exception of type std::out_of_range: vector</code>. With exceptions off, as here, libc++ prints the message you see and stops. In this build <code>scores[i]</code> skips the bounds check. Replacing <code>scores.at(i)</code> with <code>scores[i]</code> makes an out-of-range read undefined behaviour. Standard library <em>hardening</em> adds the check to <code>[]</code> too: put <code>#define _LIBCPP_HARDENING_MODE _LIBCPP_HARDENING_MODE_FAST</code> above the includes (libc++), or compile with <code>-D_GLIBCXX_ASSERTIONS</code> (GCC's library).</li>
       <li><span class="lang l-cpp">C++</span>: the class knows its size, <code>N</code>, at compile time, so a checked <code>at()</code> is easy to write. The program stops at the mistake with a clear message, instead of carrying on with a wrong value.</li>
-      <li><span class="lang l-stl">C++ with STL</span>: <code>at()</code> checks and throws <code>std::out_of_range</code>. With exceptions on, the program could catch it; uncaught, libc++ ends the program with <code>libc++abi: terminating due to uncaught exception of type std::out_of_range: vector</code>. With exceptions off, as here, libc++ prints the message you see and stops. <code>scores[i]</code> doesn't check, just like C; change <code>at(i)</code> to <code>[i]</code> to see. Standard library <em>hardening</em> adds the check to <code>[]</code> too: put <code>#define _LIBCPP_HARDENING_MODE _LIBCPP_HARDENING_MODE_FAST</code> above the includes (libc++), or compile with <code>-D_GLIBCXX_ASSERTIONS</code> (GCC's library).</li>
+      <li><span class="lang l-c">C</span>: arrays aren't checked. Reading <code>scores[3]</code> is undefined behaviour: the program may print whatever is in memory next to the array, as it does here, crash, or be changed by the optimizer in surprising ways. Writing past the end overwrites other data. On Linux, compiling with <code>-fsanitize=address</code> finds these mistakes while the program runs (it isn't available on this page).</li>
     </ul>
+    </details>
   </section>
 </div></section>
 
 <section class="part" id="how"><div class="wrap">
   <h2>How the STL is built</h2>
   <div class="prose">
-    <p>The STL has three main parts. <strong>Containers</strong> own and store elements: <code>vector</code>, <code>map</code> and the others below. <strong>Algorithms</strong>, such as <code>sort</code>, <code>find_if</code> and <code>count</code>, are functions that don't know which container they work on. <strong>Iterators</strong> connect the two. An iterator is a position in a container that can move to the next element and be read, just like the pointers <code>first</code> and <code>last</code> in the hand-written sort in lesson 3. Every container gives out iterators from <code>begin()</code> and <code>end()</code>, where <code>end()</code> is one past the last element, so any algorithm works on any container whose iterators support the moves it needs.</p>
-    <p>C++20 added <strong>ranges</strong>: algorithms that take the whole container, as in <code>std::ranges::sort(people)</code>, and <em>views</em> such as <code>views::filter</code> and <code>views::transform</code>, which compute elements only when they are read and can be chained with <code>|</code>.</p>
-    <p>All of it is templates, so the compiler generates code for each element type you use. That is why <code>std::sort</code> with a lambda is usually faster than <code>qsort</code>: the comparison is inlined instead of called through a pointer. The costs are compile time, larger programs, and long error messages when a type doesn't fit a template.</p>
+    <p>The STL has three main parts. <strong>Containers</strong> own and store elements: <code>vector</code>, <code>map</code> and the others below. <strong>Algorithms</strong>, such as <code>sort</code>, <code>find_if</code> and <code>count</code>, are functions that don't know which container they work on. <strong>Iterators</strong> connect the two. An iterator marks a position in a sequence. You can read the element at that position and advance to the next one. Every container gives out iterators from <code>begin()</code> and <code>end()</code>, where <code>end()</code> is one past the last element, so any algorithm works on any container whose iterators support the moves it needs.</p>
+    <p>C++20 added <strong>ranges</strong>: algorithms that take the whole container, as in <code>std::ranges::sort(people, {}, &amp;Person::age)</code>, and <em>views</em> such as <code>views::filter</code> and <code>views::transform</code>, which compute elements only when they are read and can be chained with <code>|</code>.</p>
+    <p>Templates let the compiler generate code for each element type you use. A sorting algorithm can even incorporate the comparison directly into its loop. The costs are compile time, larger programs, and long error messages when a type doesn't fit a template.</p>
   </div>
 
   <h3 class="sub">Which container</h3>
-  <div class="tablewrap" role="region" aria-label="Containers" tabindex="0"><table>
-    <tr><th>Container</th><th>In C, you'd write</th><th>Find an element</th><th>Add or remove</th><th>Use it for</th></tr>
-    <tr><td><code>vector</code></td><td>A <code>malloc</code>'d array and <code>realloc</code></td><td>O(n); O(log n) if sorted</td><td>At the end: O(1) on average. Elsewhere: O(n)</td><td>The default choice</td></tr>
-    <tr><td><code>array</code></td><td><code>int a[10]</code></td><td>O(n)</td><td>Fixed size</td><td>Small fixed sizes, no heap</td></tr>
-    <tr><td><code>string</code></td><td>A <code>char</code> buffer ending in <code>'\0'</code></td><td>O(n)</td><td>At the end: O(1) on average</td><td>Text</td></tr>
+  <p class="scroll-hint" id="containers-hint">On small screens, scroll sideways for all five columns. With a keyboard, focus the table and use the arrow keys.</p>
+  <div class="tablewrap containers" role="region" aria-label="Containers" aria-describedby="containers-hint" tabindex="0"><table>
+    <tr><th>Container</th><th>Typical storage</th><th>Find an element</th><th>Add or remove</th><th>Use it for</th></tr>
+    <tr><td><code>vector</code></td><td>A contiguous block that can be replaced as the vector grows</td><td>O(n); O(log n) if sorted</td><td>At the end: O(1) on average. Elsewhere: O(n)</td><td>The default choice</td></tr>
+    <tr><td><code>array</code></td><td>A fixed number of adjacent elements</td><td>O(n)</td><td>Fixed size</td><td>Small fixed sizes, no heap</td></tr>
+    <tr><td><code>string</code></td><td>Adjacent characters, often inside the object for short strings</td><td>O(n)</td><td>At the end: O(1) on average</td><td>Text</td></tr>
     <tr><td><code>deque</code></td><td>An array of pointers to fixed-size blocks</td><td>O(n)</td><td>At either end: O(1)</td><td>Queues</td></tr>
-    <tr><td><code>list</code></td><td>A doubly linked list</td><td>O(n)</td><td>O(1) at a known position</td><td>Rarely; a vector is usually faster</td></tr>
+    <tr><td><code>list</code></td><td>A doubly linked list</td><td>O(n)</td><td>O(1) at a known position</td><td>Stable positions across insertions</td></tr>
     <tr><td><code>map</code>, <code>set</code></td><td>A balanced binary tree</td><td>O(log n)</td><td>O(log n)</td><td>Keys in sorted order</td></tr>
     <tr><td><code>unordered_map</code>, <code>unordered_set</code></td><td>A hash table</td><td>O(1) on average</td><td>O(1) on average</td><td>Fast lookup, order doesn't matter</td></tr>
   </table></div>
 
   <h3 class="sub">What to watch out for</h3>
   <div class="prose">
-    <p><strong>Iterators can go stale.</strong> When a vector grows, it moves its elements to new memory (each "grew to" line in lesson 1). Any pointer, reference or iterator into the old memory now points at freed memory, and using it is undefined behaviour, just like using memory after <code>free</code> in C. The classic case is calling <code>push_back</code> while looping over the same vector.</p>
+    <p><strong>Iterators can go stale.</strong> When a vector reallocates, it transfers its elements to new storage. A pointer, reference or iterator into the old storage is now invalid. The classic case is calling <code>push_back</code> while looping over the same vector.</p>
     <p><strong>Containers copy by value.</strong> <code>auto b = a;</code> copies every element, and so does passing a vector to a function that takes <code>std::vector&lt;int&gt;</code>. Take <code>const std::vector&lt;int&gt;&amp;</code> to read without copying, and use <code>std::move</code> to hand a container over without copying.</p>
-    <p><strong>Most operations don't check.</strong> <code>[]</code>, <code>front()</code> on an empty vector and dereferencing <code>end()</code> are all undefined behaviour, as in lesson 6. Hardening modes and sanitizers catch these while you develop.</p>
+    <p><strong>Some operations assume a valid position.</strong> An out-of-bounds <code>[]</code>, <code>front()</code> on an empty vector and dereferencing <code>end()</code> are all undefined behaviour, as in lesson 6. Hardening modes and sanitizers catch these while you develop.</p>
   </div>
 </div></section>
 
 <section class="part" id="summary"><div class="wrap">
   <h2>Summary</h2>
-  <div class="tablewrap" role="region" aria-label="Summary table" tabindex="0"><table>
-    <tr><td></td><th><span class="lang l-c">C</span></th><th><span class="lang l-cpp">C++ by hand</span></th><th><span class="lang l-stl">C++ with STL</span></th></tr>
-    <tr><th scope="row">Freeing memory</th><td class="meh">By hand, on every path</td><td class="good">Destructors, once you write the class</td><td class="good">Containers and smart pointers</td></tr>
-    <tr><th scope="row">Text</th><td>Buffers you size yourself</td><td>Your own string class</td><td class="good"><code>std::string</code>, <code>std::string_view</code></td></tr>
-    <tr><th scope="row">Code for any type</th><td class="meh"><code>void *</code> and macros, not type checked</td><td class="good">Templates, type checked</td><td class="good">Templates, already written</td></tr>
-    <tr><th scope="row">Maps and hash tables</th><td>Write one or add a library</td><td>Write one</td><td class="good"><code>map</code>, <code>unordered_map</code></td></tr>
-    <tr><th scope="row">Past the end</th><td class="meh">Undefined behaviour</td><td>Whatever you write</td><td><code>at()</code> checks, <code>[]</code> doesn't unless hardened</td></tr>
-    <tr><th scope="row">Compile time</th><td class="good">Fast</td><td class="good">Fast</td><td class="meh">Slower: large headers</td></tr>
-    <tr><th scope="row">Learning cost</th><td class="good">Small language</td><td class="meh">Large language</td><td class="meh">Large language and library, but less code to write</td></tr>
+  <p class="prose">Choose a container for the operations you need, then apply algorithms to its elements. Whenever you keep a position or a view, ask which object owns the storage and what could move or destroy it.</p>
+  <details class="extra">
+    <summary>Compare the standard library, hand-written C++ and C</summary>
+  <div class="tablewrap comparison" role="region" aria-label="Comparison of the standard library, hand-written C++ and C" tabindex="0"><table>
+    <tr><td></td><th><span class="lang l-stl">C++ with STL</span></th><th><span class="lang l-cpp">C++ by hand</span></th><th><span class="lang l-c">C</span></th></tr>
+    <tr><th scope="row">Freeing memory</th><td class="good">Containers and smart pointers</td><td class="good">Destructors, once you write the class</td><td class="meh">By hand, on every path</td></tr>
+    <tr><th scope="row">Text</th><td class="good"><code>std::string</code>, <code>std::string_view</code></td><td>Your own string class</td><td>Buffers you size yourself</td></tr>
+    <tr><th scope="row">Code for any type</th><td class="good">Templates, already written</td><td class="good">Templates, type checked</td><td class="meh"><code>void *</code> and macros, not type checked</td></tr>
+    <tr><th scope="row">Maps and hash tables</th><td class="good"><code>map</code>, <code>unordered_map</code></td><td>Write one</td><td>Write one or add a library</td></tr>
+    <tr><th scope="row">Past the end</th><td><code>at()</code> checks, <code>[]</code> doesn't unless hardened</td><td>Whatever you write</td><td class="meh">Undefined behaviour</td></tr>
+    <tr><th scope="row">Compile time</th><td class="meh">Slower: large headers</td><td class="good">Fast</td><td class="good">Fast</td></tr>
+    <tr><th scope="row">Learning cost</th><td class="meh">Large language and library, but less code to write</td><td class="meh">Large language</td><td class="good">Small language</td></tr>
   </table></div>
   <div class="two">
-    <div><h3>C is enough when</h3><ul><li>The program is small, or runs where there is no heap, as on many microcontrollers</li><li>You're writing a library that many languages will call; C's ABI is the common one</li><li>The project is C already, like the Linux kernel</li></ul></div>
     <div><h3>The STL is worth it when</h3><ul><li>You write C++ at all: it's the default for containers, text and algorithms</li><li>You'd otherwise write your own vector, string or hash table, and their bugs</li><li>You want memory freed correctly on every path without thinking about it</li></ul></div>
+    <div><h3>C is enough when</h3><ul><li>The program is small, or runs where there is no heap, as on many microcontrollers</li><li>You're writing a library that many languages will call; C's ABI is the common one</li><li>The project is C already, like the Linux kernel</li></ul></div>
   </div>
-  <p class="prose">Writing containers by hand in C++, as in the middle column, is mostly for learning and special needs, such as fixed memory budgets in games and embedded systems. Even there, <code>std::array</code> and the algorithms work without the heap, containers accept your own allocator (for example from <code>std::pmr</code>), and <code>std::unique_ptr</code> accepts your own deleter.</p>
+  <p class="prose">Writing containers by hand in C++ is mostly for learning and special needs, such as fixed memory budgets in games and embedded systems. Even there, <code>std::array</code> and the algorithms work without the heap, containers accept your own allocator (for example from <code>std::pmr</code>), and <code>std::unique_ptr</code> accepts your own deleter.</p>
+  </details>
 </div></section>
 </main>
 

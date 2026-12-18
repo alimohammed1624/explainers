@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Effect, side by side with JavaScript and Python</title>
+<title>Effect · Explainers</title>
+<meta name="description" content="What happens to a slow request when its time runs out? Follow one lookup through retries, cancellation and a missing user.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,28 +13,24 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#677080; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
   --js:#d4a106; --py:#3572a5; --effect:#6e56cf;
-  --on-ink:#fff; --ink-hover:#30394c; --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:#0b5cad;
-  --hl-com:#57606a; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#8250df;
+  --code-ink:#1f2328; --sel:rgba(11,92,173,.2);
+  --hl-com:#57606a; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#7741d1;
   --tl-bar:#9aa4b5; --tl-pending:#9db4d6; --tl-cancelled:#b8bfcb;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
-    --on-ink:#0f1218; --ink-hover:#c4cbd6; --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3); --focus-ring:#6aa8ec;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
+  --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-lit:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff;
     --js:#d4a106; --py:#5d9bd5; --effect:#9a87e8;
     --tl-bar:#6b7586; --tl-pending:#4f7cb3; --tl-cancelled:#424a58;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
@@ -41,18 +38,12 @@ a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
 kbd{font:500 .85em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 .3em;background:var(--code)}
-.wrap{max-width:1440px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:72px 0 40px}
-.back{margin:0 0 28px;font-size:15px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:60ch}
-.sig{margin:56px 0 0;padding:0}
+.sig{margin:0;padding:0}
 .sig-line{font-family:var(--mono);font-size:clamp(17px,2.5vw,30px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
-.sig-line.before{color:var(--faint);margin-bottom:28px}
 .sig-line.after{padding-bottom:40px}
 .sig-line .g{white-space:nowrap}
 .sig-line .p{position:relative;display:inline-block}
@@ -63,16 +54,10 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
 .sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
 .sig-legend .a b{color:var(--ok)} .sig-legend .e b{color:var(--bad)} .sig-legend .r b{color:var(--need)}
-.toc{margin-top:56px;padding-top:28px;border-top:1px solid var(--rule)}
-.toc h2{font-size:17px;margin:0 0 8px}
-.toc ol{margin:0;padding-left:22px;color:var(--muted)}
-.toc li{margin:3px 0}
 
 /* ---------- lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:64px 0 16px}
-.part > .wrap > h2{font-size:clamp(30px,3.6vw,40px);margin:0 0 16px}
-.lesson{padding:48px 0 8px}
-.lesson h3{font-size:25px;margin:0 0 10px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600}
@@ -84,7 +69,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
 .btn:hover{border-color:var(--faint)}
-.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:8.7em;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
 .seg button{border:0;background:var(--paper);padding:7px 12px;border-left:1px solid var(--rule)}
@@ -99,7 +85,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .col > *{min-width:0}
 .col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
 .col-head .name{font-weight:600}
-.col-head .run{margin-left:auto;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
+.col-head .run{margin-left:auto;min-width:4em;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
 .col-head .run:hover{border-color:var(--faint)}
 .editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
 .ed-inner{display:grid;min-width:100%;width:max-content}
@@ -175,7 +161,6 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .server-desc{text-align:left}
 }
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
@@ -183,46 +168,230 @@ main:focus{outline:none}
   .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
   button:focus-visible{outline:2px solid Highlight}
 }
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px;text-indent:2ch hanging each-line}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <p class="back"><a href="./">All explainers</a></p>
-  <h1>Effect, side by side with JavaScript and Python</h1>
-  <p class="lede">Each idea is written in plain JavaScript, in Python and with Effect, and the three versions sit next to each other. All the code is editable and runs on this page. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 01 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>Effect</h1>
+      <p class="lede">A user lookup might succeed, find nobody or take too long. Effect is a TypeScript library that lets you describe that work, choose how to handle each outcome and then run it.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--blue)"><path d="M0 24Q24 24 24 0H48V24Q24 24 24 48H0Z"/>
+    </g></svg>
+  </div>
 
   <figure class="sig">
-    <div class="sig-line before">getUser(id): Promise&lt;User&gt;</div>
-    <div class="sig-line after"><span class="g">getUser(id):&nbsp;</span><span class="g">Effect&lt;<span class="p a"><b>User</b><span>what you get</span></span>,&nbsp;</span><span class="g"><span class="p e"><b>NotFound</b><span>how it can fail</span></span>,&nbsp;</span><span class="g"><span class="p r"><b>Database</b><span>what it needs</span></span>&gt;</span></div>
-    <ul class="sig-legend"><li class="a"><b>User</b>: what you get</li><li class="e"><b>NotFound</b>: how it can fail</li><li class="r"><b>Database</b>: what it needs</li></ul>
-    <figcaption>A Promise type only says what you get when things go well. An Effect type also lists the errors you expect and what it needs to run. TypeScript keeps that list accurate as you handle errors, and won’t let you run an Effect until everything it needs has been provided.</figcaption>
+    <div class="sig-line after"><span class="g">getUser(id):&nbsp;</span><span class="g">Effect&lt;<span class="p a"><b>User</b><span>result</span></span>,&nbsp;</span><span class="g"><span class="p e"><b>NotFound</b><span>failure</span></span>,&nbsp;</span><span class="g"><span class="p r"><b>Database</b><span>what it needs</span></span>&gt;</span></div>
+    <ul class="sig-legend"><li class="a"><b>User</b> is the result.</li><li class="e"><b>NotFound</b> is the expected failure.</li><li class="r"><b>Database</b> is what it needs.</li></ul>
+    <figcaption>Here is the type of a lookup. Supply a <code>Database</code> and you can get a <code>User</code> or an expected failure called <code>NotFound</code>. If you supply a guest account when the user is missing, you’ve dealt with that failure. The caller now has one fewer case to handle.</figcaption>
   </figure>
 
   <nav class="toc" aria-label="Contents">
-    <h2>Lessons</h2>
+    <h2>Contents</h2>
     <ol>
-      <li><a href="#e0">Recipes, not actions</a></li><li><a href="#e1">Errors that might happen</a></li>
-      <li><a href="#e2">Retry and timeout</a></li><li><a href="#e3">Dependencies and testing</a></li><li><a href="#e-sum">Summary</a></li>
+      <li><a href="#e0">When the work starts</a></li><li><a href="#e1">Expected failures</a></li>
+      <li><a href="#e2">Retry, timeout and cancellation</a></li><li><a href="#e3">Providing a dependency</a></li><li><a href="#e-sum">Summary</a></li>
     </ol>
   </nav>
 </div></header>
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
-  <h2>What Effect is</h2>
+  <h2>Running a user lookup</h2>
+  <p class="prose">Run Effect 4 in your browser against a simulated server. The type notes describe the original examples. The page runs your edits without type-checking them. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
   <div class="prose">
-    <p>Effect is a TypeScript library. Its core idea: every function should say what it returns, which errors it can fail with, and what it needs to run.</p>
-    <p>The examples use Effect 4, the current major version. (In Effect 3, lesson 4's service is written <code>Context.Tag("Database")&lt;Database, {…}&gt;()</code>: the name comes first and the types second, the reverse of Effect 4's <code>Context.Service&lt;Database, {…}&gt;()("Database")</code>. Only renaming <code>Service</code> to <code>Tag</code> doesn’t compile.) Your browser can’t check types, so they’re removed before the code runs, as <code>tsx</code> does.</p>
+    <p>Each playground lets you run the Effect example on its own or compare its behaviour with JavaScript and Python.</p>
+    <p>The examples use Effect 4, the current major version. (In Effect 3, lesson 4's service is written <code>Context.Tag("Database")&lt;Database, {…}&gt;()</code>: the name comes first and the types second, the reverse of Effect 4's <code>Context.Service&lt;Database, {…}&gt;()("Database")</code>. Only renaming <code>Service</code> to <code>Tag</code> doesn’t compile.) This playground strips types before running the code, as <code>tsx</code> does.</p>
     <p>The row under each piece of code shows what a type checker knows about the original example: <code>tsc</code> for JavaScript and TypeScript, <code>mypy</code> or the written type hints for Python. Where it says <code>any</code>, the checker has no information about that value.</p>
-    <p>Alchemy v2, an infrastructure tool, is built on Effect. See <a href="terraform-alchemy.html">Terraform and Alchemy, side by side</a>.</p>
+    <p>Alchemy v2, an infrastructure tool, is built on Effect. See <a href="terraform-alchemy.html">Terraform and Alchemy</a>.</p>
   </div>
+  <p class="prose"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the editor you are typing in.</p>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="e0">
-    <h3>1. Recipes, not actions</h3>
-    <div class="prose"><p>A Promise starts running the moment you create it. An Effect is a recipe: nothing happens until you run it, and you can run it again. Run all three and compare the order of the printed lines.</p></div>
+    <h3><span class="ordinal">1.</span> When the work starts</h3>
+    <div class="prose">
+      <p>A dinner order should start cooking only when you submit it. <code>Effect.sync</code> lets you store the work as a value. Creating the value leaves the kitchen idle. <code>Effect.runSync</code> runs that work and returns its result.</p>
+      <pre class="example"><code>import { Effect } from "effect"
+
+const cook = Effect.sync(() =&gt; {
+  console.log("Effect: cooking now")
+  return "dinner"
+})
+console.log(<wbr>Effect.runSync(cook))
+console.log(<wbr>Effect.runSync(cook))</code></pre>
+      <dl class="walk">
+        <dt>Create <code>cook</code></dt><dd>No cooking message appears.</dd>
+        <dt>Run it once</dt><dd>The message appears and the result is “dinner”.</dd>
+        <dt>Run it again</dt><dd>You see the message again because the work happens again.</dd>
+      </dl>
+      <p>That distinction matters when a request fails. Retrying needs another attempt at the work. You can give the same description to a retry policy.</p>
+    </div>
+    <details class="practice">
+      <summary>Count how many times dinner gets cooked <span>(Effect, JavaScript and Python)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">In the Effect editor, remove the second <code>runSync</code> line. Predict which messages will disappear, then run it.</p>
     <div class="cmp" data-env="server">
+      <div class="col" data-label="Effect" data-lang="effect" data-file="recipe.ts" data-type-label="tsc infers" data-type="cook: Effect<string, never, never>"><script type="text/plain">
+        import { Effect } from "effect"
+
+        const cook = Effect.sync(() => {
+          console.log("Effect: cooking now")
+          return "dinner"
+        })
+        console.log("...I only created the recipe")
+
+        console.log(Effect.runSync(cook))
+        console.log(Effect.runSync(cook))  // cooks again
+
+        // Because it's a recipe, Effect can wrap it
+        // before it runs: retry, timeout, parallel...
+      </script></div>
       <div class="col" data-label="JavaScript" data-lang="js" data-file="promise.js" data-type-label="tsc infers" data-type="promise: Promise<any>"><script type="text/plain">
         // A Promise starts running the moment you create it.
         const promise = new Promise((resolve) => {
@@ -253,33 +422,63 @@ main:focus{outline:none}
 
         asyncio.run(main())
       </script></div>
-      <div class="col" data-label="Effect" data-lang="effect" data-file="recipe.ts" data-type-label="tsc infers" data-type="cook: Effect<string, never, never>"><script type="text/plain">
-        import { Effect } from "effect"
-
-        const cook = Effect.sync(() => {
-          console.log("Effect: cooking now")
-          return "dinner"
-        })
-        console.log("...I only created the recipe")
-
-        console.log(Effect.runSync(cook))
-        console.log(Effect.runSync(cook))  // cooks again
-
-        // Because it's a recipe, Effect can wrap it
-        // before it runs: retry, timeout, parallel...
-      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-effect">Effect</span>: waits until you run it, and can run again. In lesson 3, each retry starts a new attempt by running the same description again.</li>
       <li><span class="lang l-js">JavaScript</span>: a Promise starts right away and runs only once.</li>
       <li><span class="lang l-py">Python</span>: a coroutine waits until it’s awaited, but also runs only once.</li>
-      <li><span class="lang l-effect">Effect</span>: waits until you run it, and can run again. That’s why retry and timeout take one line each in lesson 3.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="e1">
-    <h3>2. Errors that might happen</h3>
-    <div class="prose"><p>The fake server has users <code>"1"</code>, <code>"2"</code> and <code>"42"</code>. All three versions ask for <code>"99"</code>, who doesn’t exist. Compare the type row: only Effect’s type mentions <code>NotFound</code>. Then try <code>"42"</code>.</p></div>
+    <h3><span class="ordinal">2.</span> Expected failures</h3>
+    <div class="prose">
+      <p>The server has users 1, 2 and 42. A lookup for 99 returns a 404. The program turns that response into a named failure, <code>NotFound</code>, that a caller can handle.</p>
+      <pre class="example"><code>getUser("99").pipe(
+  Effect.catchTag(<wbr>"NotFound", (e) =&gt;
+    Effect.succeed({ id: e.id, name: "Guest" }))
+)</code></pre>
+      <p>The handler <code>Effect.catchTag("NotFound", …)</code> supplies a guest user in that case. The expected error type is now <code>never</code>, meaning no expected failures remain in this example. An unexpected exception can still make the run fail. Effect calls this a <em>defect</em>.</p>
+      <details class="question">
+        <summary>What should the caller expect for user 42?</summary>
+        <p>The lookup succeeds. The handler runs only on a <code>NotFound</code> failure, so the caller gets the actual user.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Look up users 99 and 42 <span>(Effect, JavaScript and Python)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Change <code>getUser("99")</code> to <code>getUser("42")</code>. Which request needs the guest account?</p>
     <div class="cmp" data-env="server">
+      <div class="col" data-label="Effect" data-lang="effect" data-file="user.ts" data-type-label="tsc infers" data-type="getUser: (id: string) => Effect<User, NotFound, never>"><script type="text/plain">
+        import { Data, Effect } from "effect"
+
+        type User = { id: string; name: string }
+
+        class NotFound extends Data.TaggedError("NotFound")<{
+          id: string
+        }> {}
+
+        const getUser = (id: string) => Effect.gen(function* () {
+          const res = yield* Effect.promise(() =>
+            fetch(`/users/${id}`))
+          if (res.status === 404)
+            return yield* new NotFound({ id })
+          return yield* Effect.promise(() =>
+            res.json() as Promise<User>)
+        })
+
+        const program = getUser("99").pipe(
+          // Handled here, so program's error type is never.
+          // Delete this line and the type becomes
+          // Effect<User, NotFound>: the failure stays visible.
+          Effect.catchTag("NotFound", (e) =>
+            Effect.succeed({ id: e.id, name: "Guest" })),
+        )
+
+        const user = await Effect.runPromise(program)
+        console.log("Got user:", user)
+      </script></div>
       <div class="col" data-label="JavaScript" data-lang="js" data-file="user.js" data-type-label="tsc infers" data-type="getUser(id: any): Promise<any>"><script type="text/plain">
         async function getUser(id) {
           const res = await fetch(`/users/${id}`)
@@ -312,46 +511,69 @@ main:focus{outline:none}
 
         asyncio.run(main())
       </script></div>
-      <div class="col" data-label="Effect" data-lang="effect" data-file="user.ts" data-type-label="tsc infers" data-type="getUser: (id: string) => Effect<User, NotFound, never>"><script type="text/plain">
-        import { Data, Effect } from "effect"
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-effect">Effect</span>: the error is part of the type, so your editor shows that <code>NotFound</code> can happen. After <code>catchTag</code> handles it, the type says there are no expected errors left. Unexpected ones, like a thrown exception, can still make it fail at runtime. TypeScript doesn’t force you to handle every error, but you can always see which expected ones are left.</li>
+      <li><span class="lang l-js">JavaScript</span> and <span class="lang l-py">Python</span>: the error is hidden from the type. You find out when the program crashes.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="e2">
+    <h3><span class="ordinal">3.</span> Retry, timeout and cancellation</h3>
+    <div class="prose">
+      <p>A lookup times out after two seconds. Should you give up? Here <code>Effect.timeout</code> limits each attempt. Wrapping that work in <code>Effect.retry</code> allows two retries, for at most <em>three</em> attempts. Each gets a fresh clock. Read the steps inside <code>pipe</code> from top to bottom. The schedule waits 100 milliseconds before retrying, then 200.</p>
+      <pre class="example"><code>getUser("42").pipe(
+  Effect.timeout("2 seconds"),
+  Effect.retry({
+    times: 2,
+    schedule: Schedule.exponential(<wbr>"100 millis")
+  })
+)</code></pre>
+      <p>Timing out stops the wait. To stop the request as well, this Effect passes a cancellation signal to <code>fetch</code>. When the timeout interrupts the work, the signal tells <code>fetch</code> to abort.</p>
+      <details class="question">
+        <summary>Can the whole lookup take longer than two seconds?</summary>
+        <p>Yes. Two seconds applies to one attempt. The waits between attempts also take time. To limit the whole operation, wrap the entire retry policy in a timeout.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Inspect the request timeline <span>(Effect, JavaScript and Python)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run Effect with <em>Slow</em> selected. The simulated delay varies, so you may see a quick success or three timeouts. For a repeatable experiment, change <code>Effect.timeout("2 seconds")</code> to <code>Effect.timeout("1 second")</code>. Every response in this mode takes at least 1.25 seconds. Look for three dashed ends on the timeline, one for each cancellation.</p>
+    <div class="cmp" data-env="server" data-timeline="on" data-server="slow">
+      <div class="col" data-label="Effect" data-lang="effect" data-file="retry.ts" data-type-label="tsc infers" data-type="program: Effect<User, ServerError | Cause.TimeoutError, never>"><script type="text/plain">
+        import { Data, Effect, Schedule } from "effect"
 
         type User = { id: string; name: string }
 
-        class NotFound extends Data.TaggedError("NotFound")<{
-          id: string
+        class ServerError extends Data.TaggedError("ServerError")<{
+          status: number
         }> {}
 
         const getUser = (id: string) => Effect.gen(function* () {
-          const res = yield* Effect.promise(() =>
-            fetch(`/users/${id}`))
-          if (res.status === 404)
-            return yield* new NotFound({ id })
+          // Effect passes an AbortSignal so it can
+          // cancel the request.
+          const res = yield* Effect.promise((signal) =>
+            fetch(`/users/${id}`, { signal }))
+          if (!res.ok)
+            return yield* new ServerError({ status: res.status })
           return yield* Effect.promise(() =>
             res.json() as Promise<User>)
         })
 
-        const program = getUser("99").pipe(
-          // Handled here, so program's error type is never.
-          // Delete this line and the type becomes
-          // Effect<User, NotFound>: the failure stays visible.
-          Effect.catchTag("NotFound", (e) =>
-            Effect.succeed({ id: e.id, name: "Guest" })),
+        const program = getUser("42").pipe(
+          Effect.timeout("2 seconds"),
+          Effect.tapError((e) => Effect.sync(() =>
+            console.log("attempt failed:", e._tag))),
+          Effect.retry({
+            times: 2,
+            schedule: Schedule.exponential("100 millis"),
+          }),
         )
 
         const user = await Effect.runPromise(program)
         console.log("Got user:", user)
       </script></div>
-    </div>
-    <ul class="takeaways">
-      <li><span class="lang l-js">JavaScript</span> and <span class="lang l-py">Python</span>: the error is hidden from the type. You find out when the program crashes.</li>
-      <li><span class="lang l-effect">Effect</span>: the error is part of the type, so your editor shows that <code>NotFound</code> can happen. After <code>catchTag</code> handles it, the type says there are no expected errors left. Unexpected ones, like a thrown exception, can still make it fail at runtime. TypeScript doesn’t force you to handle every error, but you can always see which expected ones are left.</li>
-    </ul>
-  </section>
-
-  <section class="lesson" id="e2">
-    <h3>3. Retry and timeout</h3>
-    <div class="prose"><p>Each version tries up to 3 times, gives up on any try after 2 seconds, and waits a little longer between tries. The fake server starts out slow, so most tries time out. Under each version, the timeline shows its requests as the run happened. A cancelled request stops at a dashed line, the moment it was cancelled. A request that isn’t cancelled keeps running, even after the next try has started.</p></div>
-    <div class="cmp" data-env="server" data-timeline="on" data-server="slow">
       <div class="col" data-label="JavaScript" data-lang="js" data-file="retry.js" data-type-label="tsc infers" data-type="getUserWithRetry(id: any): Promise<any>"><script type="text/plain">
         async function getUser(id) {
           const res = await fetch(`/users/${id}`)
@@ -408,51 +630,60 @@ main:focus{outline:none}
 
         asyncio.run(main())
       </script></div>
-      <div class="col" data-label="Effect" data-lang="effect" data-file="retry.ts" data-type-label="tsc infers" data-type="program: Effect<User, ServerError | Cause.TimeoutError, never>"><script type="text/plain">
-        import { Data, Effect, Schedule } from "effect"
-
-        type User = { id: string; name: string }
-
-        class ServerError extends Data.TaggedError("ServerError")<{
-          status: number
-        }> {}
-
-        const getUser = (id: string) => Effect.gen(function* () {
-          // Effect passes an AbortSignal so it can
-          // cancel the request.
-          const res = yield* Effect.promise((signal) =>
-            fetch(`/users/${id}`, { signal }))
-          if (!res.ok)
-            return yield* new ServerError({ status: res.status })
-          return yield* Effect.promise(() =>
-            res.json() as Promise<User>)
-        })
-
-        const program = getUser("42").pipe(
-          Effect.timeout("2 seconds"),
-          Effect.tapError((e) => Effect.sync(() =>
-            console.log("attempt failed:", e._tag))),
-          Effect.retry({
-            times: 2,
-            schedule: Schedule.exponential("100 millis"),
-          }),
-        )
-
-        const user = await Effect.runPromise(program)
-        console.log("Got user:", user)
-      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-effect">Effect</span>: the timeout cancels the slow request through its abort signal. A failed attempt can report <code>ServerError</code> or <code>Cause.TimeoutError</code>. Both appear in the type.</li>
       <li><span class="lang l-js">JavaScript</span>: you write the loop by hand. <code>Promise.race</code> stops waiting but doesn’t stop the request, so its bar carries on while the next try’s request is already running. You could cancel <code>fetch</code> by passing it an <code>AbortSignal</code>, for example <code>AbortSignal.timeout(2000)</code>, but this loop doesn’t.</li>
       <li><span class="lang l-py">Python</span>: also a hand-written loop, but <code>asyncio.wait_for</code> cancels the request when it times out.</li>
-      <li><span class="lang l-effect">Effect</span>: a few lines describe what you want. Requests are cancelled, and both expected errors show up in the type.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="e3">
-    <h3>4. Dependencies and testing</h3>
-    <div class="prose"><p>The code needs a database, and tests should use a fake one. In the Effect version, try deleting one of the <code>.pipe(Effect.provideService(…))</code> calls.</p></div>
+    <h3><span class="ordinal">4.</span> Providing a dependency</h3>
+    <div class="prose">
+      <p>The lookup needs a service that can find a user. Its type lists <code>Database</code> as a requirement. Providing an implementation satisfies that requirement for this run.</p>
+      <pre class="example"><code>getUser("42").pipe(
+  Effect.provideService(<wbr>Database, fakeDb)
+)</code></pre>
+      <p>Use the same ID, 42, twice. Supply the example’s production service and the name is “Alice (real db)”. Supply the test service and it is “Fake user”. Both services are local examples. Only the choice of service changed.</p>
+    </div>
+    <details class="practice">
+      <summary>Swap the database used by a lookup <span>(Effect, JavaScript and Python)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Remove one <code>.pipe(Effect.provideService(…))</code>. A TypeScript checker would catch the missing service. Here the types are stripped, so you see the failure when you run it.</p>
     <div class="cmp" data-env="server">
+      <div class="col" data-label="Effect" data-lang="effect" data-file="user.ts" data-type-label="tsc infers" data-type="getUser: (id: string) => Effect<User, never, Database>"><script type="text/plain">
+        import { Context, Effect } from "effect"
+
+        type User = { id: string; name: string }
+
+        class Database extends Context.Service<Database, {
+          findUser: (id: string) => Effect.Effect<User>
+        }>()("Database") {}
+
+        const getUser = (id: string) => Effect.gen(function* () {
+          const db = yield* Database  // "I need a Database"
+          return yield* db.findUser(id)
+        })
+
+        const realDb = { findUser: (id: string) =>
+          Effect.succeed({ id, name: "Alice (real db)" }) }
+        const fakeDb = { findUser: (id: string) =>
+          Effect.succeed({ id, name: "Fake user" }) }
+
+        const prod = await Effect.runPromise(getUser("42").pipe(
+          Effect.provideService(Database, realDb)))
+        console.log("production:", prod)
+
+        const test = await Effect.runPromise(getUser("42").pipe(
+          Effect.provideService(Database, fakeDb)))
+        console.log("test:", test)
+
+        // Remove a .pipe(...) above. In TypeScript that's a
+        // compile error; here, with types removed, it fails
+        // when it runs.
+      </script></div>
       <div class="col" data-label="JavaScript" data-lang="js" data-file="user.js" data-type-label="tsc infers" data-type="getUser(id: any): Promise<{ id: any; name: string }>"><script type="text/plain">
         // Imagine this lives in its own module, db.js
         const db = {
@@ -492,65 +723,38 @@ main:focus{outline:none}
         with patch.object(db, "find_user", return_value=fake):
             print("test:", get_user("42"))
       </script></div>
-      <div class="col" data-label="Effect" data-lang="effect" data-file="user.ts" data-type-label="tsc infers" data-type="getUser: (id: string) => Effect<User, never, Database>"><script type="text/plain">
-        import { Context, Effect } from "effect"
-
-        type User = { id: string; name: string }
-
-        class Database extends Context.Service<Database, {
-          findUser: (id: string) => Effect.Effect<User>
-        }>()("Database") {}
-
-        const getUser = (id: string) => Effect.gen(function* () {
-          const db = yield* Database  // "I need a Database"
-          return yield* db.findUser(id)
-        })
-
-        const realDb = { findUser: (id: string) =>
-          Effect.succeed({ id, name: "Alice (real db)" }) }
-        const fakeDb = { findUser: (id: string) =>
-          Effect.succeed({ id, name: "Fake user" }) }
-
-        const prod = await Effect.runPromise(getUser("42").pipe(
-          Effect.provideService(Database, realDb)))
-        console.log("production:", prod)
-
-        const test = await Effect.runPromise(getUser("42").pipe(
-          Effect.provideService(Database, fakeDb)))
-        console.log("test:", test)
-
-        // Remove a .pipe(...) above. In TypeScript that's a
-        // compile error; here, with types removed, it fails
-        // when it runs.
-      </script></div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-effect">Effect</span>: the database is part of the type. A type checker flags a missing service. In this playground, running the code reveals the missing service.</li>
       <li><span class="lang l-js">JavaScript</span> and <span class="lang l-py">Python</span>: the database is a hidden import. Tests swap it out from the outside with mocking.</li>
-      <li><span class="lang l-effect">Effect</span>: the database is part of the type. You pass in the real one or a fake one, and if you forget, the code won’t compile.</li>
     </ul>
+    </details>
   </section>
 
   <section class="lesson" id="e-sum">
     <h3>Summary</h3>
-    <div class="tablewrap" role="region" aria-label="Summary table" tabindex="0"><table>
-      <tr><td></td><th><span class="lang l-js">JavaScript</span></th><th><span class="lang l-py">Python</span></th><th><span class="lang l-effect">Effect</span></th></tr>
-      <tr><td>Expected errors</td><td>Hidden, found at runtime</td><td>Hidden, found at runtime</td><td class="good">Listed in the type</td></tr>
-      <tr><td>Retry and timeout</td><td>Hand-written loops</td><td>Loops or <code>tenacity</code></td><td class="good">One line each</td></tr>
-      <tr><td>Cancel on timeout</td><td>Not with <code>Promise.<wbr>race</code>; only if you pass <code>fetch</code> an <code>Abort<wbr>Signal</code></td><td class="good">Yes, with <code>asyncio.<wbr>wait_for</code></td><td class="good">Yes: the work is interrupted automatically, and the request is aborted when you pass Effect’s signal to <code>fetch</code></td></tr>
-      <tr><td>Dependencies</td><td>Imports and mocking</td><td>Imports and patching</td><td class="good">In the type, passed in</td></tr>
-      <tr><td>Learning cost</td><td class="good">Familiar</td><td class="good">Familiar</td><td class="meh">High, lots of new syntax</td></tr>
+    <p class="prose">Before running an Effect, ask what it still needs and which failures can still reach you. Providing the database answers the first question. Recovering from a missing user answers part of the second. A retry changes how often you try, without guaranteeing success.</p>
+    <details class="extra">
+      <summary>Compare Effect, JavaScript and Python</summary>
+    <div class="tablewrap comparison" role="region" aria-label="Comparison of Effect, JavaScript and Python" tabindex="0"><table>
+      <tr><td></td><th><span class="lang l-effect">Effect</span></th><th><span class="lang l-js">JavaScript</span></th><th><span class="lang l-py">Python</span></th></tr>
+      <tr><td>Expected errors</td><td class="good">Listed in the type</td><td>Hidden, found at runtime</td><td>Hidden, found at runtime</td></tr>
+      <tr><td>Retry and timeout</td><td class="good">One line each</td><td>Hand-written loops</td><td>Loops or <code>tenacity</code></td></tr>
+      <tr><td>Cancel on timeout</td><td class="good">Yes: the work is interrupted automatically, and the request is aborted when you pass Effect’s signal to <code>fetch</code></td><td>Not with <code>Promise.<wbr>race</code>; only if you pass <code>fetch</code> an <code>Abort<wbr>Signal</code></td><td class="good">Yes, with <code>asyncio.<wbr>wait_for</code></td></tr>
+      <tr><td>Dependencies</td><td class="good">In the type, passed in</td><td>Imports and mocking</td><td>Imports and patching</td></tr>
+      <tr><td>Learning cost</td><td class="meh">High, lots of new syntax</td><td class="good">Familiar</td><td class="good">Familiar</td></tr>
     </table></div>
     <div class="two">
       <div><h4>Worth it for</h4><ul><li>Backends with many I/O calls, retries, timeouts and failure modes</li><li>Large codebases where "what can fail here?" really matters</li><li>Code that needs easy testing with swappable dependencies</li><li>Complex concurrency: queues, workers, pipelines</li></ul></div>
       <div><h4>Not worth it for</h4><ul><li>Small scripts and simple apps, where async/await is fine</li><li>Teams that don’t want to learn what is almost a new dialect of TypeScript</li><li>Frontends where every kilobyte counts</li></ul></div>
     </div>
-    <p class="prose">Effect is to async/await what TypeScript is to JavaScript: more syntax up front, and in return the types show expected failures and dependencies that would otherwise only show up at runtime.</p>
+    </details>
   </section>
 </div></section>
 </main>
 
 <footer><div class="wrap prose">
-  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide on cdn.jsdelivr.net. Nothing is fetched from esm.sh until you point at or focus a lesson’s code; then Effect and the page’s JavaScript helpers start loading in the background. Pyodide is fetched the first time you run Python. TypeScript types are removed with sucrase before code runs, so they aren’t checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. Each program gets 10 seconds from when it starts; after that the page stops it, where real node, tsx and python would keep going. Stop ends a run sooner. JavaScript, Effect and Python programs run in background workers, so a program that never ends can’t freeze the page. After Stop or the time limit, the next Python run starts Python again, which takes a few seconds. When the top-level code awaits something that nothing is left to finish, node exits with code 13 and prints a warning, and so does this page. Each pane shows the first 2,000 lines a program prints. Programs get no keyboard input: reading standard input sees end of input. Errors from inside Effect show its own frames through esm.sh’s source maps, as tsx does with Effect’s; frames from Node’s internals may differ.
+  Effect and Python run for real: Effect 4 is loaded from esm.sh and Python from Pyodide on cdn.jsdelivr.net. Nothing is fetched from esm.sh until you point at or focus a Run button or editor; then Effect and the page’s JavaScript helpers start loading in the background. Pyodide is fetched the first time you run Python. TypeScript types are removed with sucrase before code runs, so they aren’t checked here; the type rows were checked separately with <code>tsc</code> and <code>mypy</code>. The JavaScript and Effect files run as ES modules, as in a project whose <code>package.json</code> says <code>"type": "module"</code>, and the output is what Node 24.22.3 and tsx print there. The HTTP server is a simulation that runs in this page. Each program gets 10 seconds from when it starts; after that the page stops it, where real node, tsx and python would keep going. Stop ends a run sooner. JavaScript, Effect and Python programs run in background workers, so a program that never ends can’t freeze the page. After Stop or the time limit, the next Python run starts Python again, which takes a few seconds. When the top-level code awaits something that nothing is left to finish, node exits with code 13 and prints a warning, and so does this page. Each pane shows the first 2,000 lines a program prints. Programs get no keyboard input: reading standard input sees end of input. Errors from inside Effect show its own frames through esm.sh’s source maps, as tsx does with Effect’s; frames from Node’s internals may differ.
 </div></footer>
 
 <script type="module" id="runtime">
@@ -2527,8 +2731,7 @@ function setRunning(btn, on) {
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
   }
 }
-// Nothing is downloaded until the reader points at or focuses a lesson's code. Then a worker
-// starts and loads Effect and the helpers in the background, so the first run is quick.
+// Load Effect and its helpers in a worker before the first run.
 let workerWarm = false
 function warmWorker() {
   if (workerWarm) return
@@ -2570,7 +2773,6 @@ function mountCmp(root) {
     actions.append(label, seg, desc); sync()
   }
   root.before(actions)
-  for (const n of [root, actions]) { n.addEventListener('pointerover', warmWorker, { once: true }); n.addEventListener('focusin', warmWorker, { once: true }) }
   const lesson = root.closest('.lesson')?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '') ?? ''
 
   root.innerHTML = ''
@@ -2601,6 +2803,19 @@ function mountCmp(root) {
     c.con = new Con(paneSink(out, c.notes), !!timeout)
     if (timeout) { c.timeline = el('div', 'timeline'); col.append(c.timeline) }
     root.append(col)
+  }
+
+  // Reading the task or output should not start tool downloads.
+  const preload = new AbortController()
+  const prepare = (event) => {
+    // A swipe scrolls through the example. A tap will focus the editor or Run.
+    if (event.type === 'pointermove' && event.pointerType === 'touch') return
+    preload.abort()
+    warmWorker()
+  }
+  for (const control of [runAll, ...$$('button.run, textarea', root)]) {
+    control.addEventListener('pointermove', prepare, { signal: preload.signal })
+    control.addEventListener('focus', prepare, { signal: preload.signal })
   }
 
   // ---------- timelines (the retry lesson)

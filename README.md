@@ -1,31 +1,33 @@
 # Explainers
 
-Developer tools explained by putting the familiar way and the new way side by side, with code you can edit and run. Depending on the page, the code runs in your browser, on Compiler Explorer (godbolt.org), in a JavaScript simulation of the tool, or a mix. Each entry on the index page says which.
+Programming languages and developer tools explained through worked examples. Follow a request, trace a changing value or test a claim. The lessons assume basic programming knowledge. You can read them without knowing a second language or tool.
+
+Open a playground to edit and run an example. Where comparing approaches helps, you can run them side by side. The index says where each example runs.
 
 **Live site:** https://alimohammed1624.github.io/explainers/
 
-| Page | Compared with |
+| Page | Question |
 | --- | --- |
-| [Effect](https://alimohammed1624.github.io/explainers/effect.html) | Plain JavaScript and Python |
-| [Terraform and Alchemy](https://alimohammed1624.github.io/explainers/terraform-alchemy.html) | Deployment scripts |
-| [Kubernetes](https://alimohammed1624.github.io/explainers/kubernetes.html) | Docker and Docker Compose |
-| [Jujutsu (jj)](https://alimohammed1624.github.io/explainers/jujutsu.html) | Git |
-| [DeltaDB](https://alimohammed1624.github.io/explainers/deltadb.html) | Git and jj |
-| [System calls](https://alimohammed1624.github.io/explainers/syscalls.html) | Python and C |
-| [tRPC and gRPC](https://alimohammed1624.github.io/explainers/trpc-grpc.html) | REST with fetch and Express |
-| [Haskell](https://alimohammed1624.github.io/explainers/haskell.html) | C |
-| [Rust](https://alimohammed1624.github.io/explainers/rust.html) | C |
-| [TypeScript](https://alimohammed1624.github.io/explainers/typescript.html) | Plain JavaScript |
-| [The C++ STL](https://alimohammed1624.github.io/explainers/cpp-stl.html) | C and hand-written C++ |
-| [Lean 4](https://alimohammed1624.github.io/explainers/lean.html) | Python, tests and plain-English proofs |
-| [TLA+](https://alimohammed1624.github.io/explainers/tla.html) | Python with unit tests, and prose design docs |
-| [Nix](https://alimohammed1624.github.io/explainers/nix.html) | apt, Dockerfiles, and Python venv and pip |
+| [Effect](https://alimohammed1624.github.io/explainers/effect.html) | What happens to a slow request when its time runs out? |
+| [Terraform and Alchemy](https://alimohammed1624.github.io/explainers/terraform-alchemy.html) | What happens if you deploy the same storage bucket twice? |
+| [Kubernetes](https://alimohammed1624.github.io/explainers/kubernetes.html) | A web server crashes. Who starts it again? |
+| [Jujutsu (jj)](https://alimohammed1624.github.io/explainers/jujutsu.html) | How do you fix a typo three commits back? |
+| [DeltaDB](https://alimohammed1624.github.io/explainers/deltadb.html) | Where does a review comment go when the line moves? |
+| [System calls](https://alimohammed1624.github.io/explainers/syscalls.html) | Can a program print 1,000 lines with just three writes? |
+| [tRPC and gRPC](https://alimohammed1624.github.io/explainers/trpc-grpc.html) | If a server renames a field, will its clients break? |
+| [Haskell](https://alimohammed1624.github.io/explainers/haskell.html) | How much of an endless list do you need to find the first ten primes? |
+| [Rust](https://alimohammed1624.github.io/explainers/rust.html) | Why can adding a number to a list make an earlier reference unsafe? |
+| [TypeScript](https://alimohammed1624.github.io/explainers/typescript.html) | Why can a checked program still crash on an order total? |
+| [The C++ STL](https://alimohammed1624.github.io/explainers/cpp-stl.html) | What happens when a list runs out of room? |
+| [Lean 4](https://alimohammed1624.github.io/explainers/lean.html) | What would convince you that reversing any list twice gives it back? |
+| [TLA+](https://alimohammed1624.github.io/explainers/tla.html) | Two withdrawals each pass a balance check. How does the account end up overdrawn? |
+| [Nix](https://alimohammed1624.github.io/explainers/nix.html) | How can two projects use different versions of the same program? |
 
 ## What runs where
 
-There is no build step and no server code of our own. Each page's "runs:" tag on the index uses the same terms as this list.
+There is no build step and no server code of our own. The index lists the runtime for each guide.
 
-- **In your browser:** real tools loaded from a CDN. Most pages download them when you first press Run; the Effect and TypeScript pages start downloading when you point at or focus a lesson, so Run is quicker. Effect, Python (Pyodide), the TypeScript type checker, tRPC, zod and protobufjs, GHC compiled to WebAssembly for Haskell, and Clang (YoWASP) for C and C++.
+- **In your browser:** real tools loaded from a CDN. Most pages download them when you first press Run. The guides to Effect, TypeScript and RPC can start loading tools when you point at a Run button or editor, or move keyboard focus there. Reading the instructions or output alone doesn’t start those downloads. Effect, Python (Pyodide), the TypeScript type checker, tRPC, zod and protobufjs, GHC compiled to WebAssembly for Haskell, and Clang (YoWASP) for C and C++.
 - **On Compiler Explorer:** the Rust page sends its C and Rust code to the [Compiler Explorer](https://godbolt.org) API, which compiles and runs it. The Lean page checks its Lean code (definitions, proofs and `#eval`) with Lean on Compiler Explorer the same way; its Python runs in your browser.
 - **Simulated:** Terraform, Alchemy, the Cloudflare API, Docker, Compose, kubectl, Git, jj, DeltaDB, Express, Node's HTTP server and `fetch`, and the gRPC transport are simulated in JavaScript. They were checked against the real tools, except DeltaDB: it is closed source, so its column illustrates Zed's published design rather than reproducing DeltaDB itself. When you type a command or option a simulator doesn't model, it says so instead of guessing.
 - **Nix, simulated:** the Nix page runs a small Nix evaluator written in JavaScript, and simulated versions of the `nix` command (profiles, `nix shell`, `nix run`, `nix eval`, `nix build`, `nix develop` and flakes), apt, pip, venv and Docker builds. Store paths are computed the way Nix computes them, and packages use real versions and store paths from two revisions of nixpkgs; the few paths that depend on parts of nixpkgs the page doesn't have are made up and marked with a dotted underline. During development its output was compared with real Nix 2.36, Debian 13's apt and pip, and Docker 29: the lesson scripts and their "Try it" edits, other edits and error cases, and 338 Nix expressions covering the language, its error messages and syntax errors. Those scripts aren't included in this repository. Anything outside what it models stops with a note.
@@ -54,7 +56,15 @@ Other `https://` addresses in the pages are ordinary links to documentation and 
 
 ## Layout
 
-Each explainer is one self-contained HTML file. `index.html` lists them. `effect-terraform-alchemy.html` sits at an old URL and links to the two pages that replaced it.
+Each explainer is one self-contained HTML file. The cover illustration and the guide’s matching index mark are inline SVGs. `index.html` lists them. `effect-terraform-alchemy.html` sits at an old URL and links to the two pages that replaced it.
+
+## Writing a lesson
+
+Start with a question a reader can answer by the end. Choose evidence that fits it. A sequence of balances makes a race visible, a counterexample can disprove a claim, and a type can show what a caller has to handle. Give the reader enough information to predict what changes if one input changes.
+
+If syntax explains the behavior, show the smallest useful example in the lesson. Keep setup details and large editors in the optional playground. Put the subject first so readers can reach it on a phone or with a keyboard. Use a comparison when the difference itself teaches something.
+
+Read the lesson with the playground closed, then run the exercise. Check that the inputs, results and error messages match the explanation.
 
 ## Running locally
 

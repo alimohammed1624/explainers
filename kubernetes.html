@@ -4,53 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Kubernetes, side by side with Docker and Compose</title>
+<title>Kubernetes · Explainers</title>
+<meta name="description" content="A web server crashes. Who starts it again? Follow the cluster through failures, scaling and a rollout that stalls.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="description" content="Kubernetes compared with plain Docker and Docker Compose, with the same tasks done in all three and files and commands you can edit and run in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --paper:#ffffff; --ink:#1c2230; --muted:#5b6475; --faint:#656d7a; --rule:#dfe3ea; --code:#f6f8fa;
-  --ok:#1a7f37; --bad:#b42318; --warn:#9a6700; --need:#0b5cad;
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
   --docker:#1d63ed; --compose:#b45309; --k8s:#6d28d9;
-  --on-ink:#fff; --ink-hover:#30394c; --panel:#fbfcfd; --strip-none:#e7eaf0;
-  --code-ink:#1f2328; --sel:rgba(11,92,173,.2); --focus-ring:#0b5cad;
+  --code-ink:#1f2328; --sel:rgba(11,92,173,.2);
   --hl-com:#59636e; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-flag:#116329; --hl-key:#0550ae; --hl-lit:#953800;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --paper:#0f1218; --ink:#e3e7ee; --muted:#a3acbb; --faint:#7d8796; --rule:#2a313d; --code:#171c24;
-    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c; --need:#6aa8ec;
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
     --docker:#5d95f7; --compose:#e8913f; --k8s:#a98bfa;
-    --on-ink:#0f1218; --ink-hover:#c3cad6; --panel:#131720; --strip-none:#2a313d;
-    --code-ink:#d6dce6; --sel:rgba(106,168,236,.32); --focus-ring:#6aa8ec;
+    --code-ink:#d6dce6; --sel:rgba(106,168,236,.32);
     --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-flag:#7ee787; --hl-key:#79c0ff; --hl-lit:#ffa657;
   }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--need);outline-offset:2px}
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
-.wrap{max-width:1500px;margin:0 auto;padding:0 32px}
-.prose{max-width:68ch}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
 /* ---------- header ---------- */
-.top{padding:40px 0 40px}
-.crumb{margin:0 0 40px;font-size:15px}
-.top h1{font-size:clamp(34px,4.6vw,50px);margin:0 0 14px;letter-spacing:-.025em}
-.lede{font-size:20px;color:var(--muted);margin:0;max-width:64ch}
-.sig{margin:56px 0 0;padding:0}
+.sig{margin:0;padding:0}
 .sig-row{display:flex;gap:18px;align-items:baseline;margin-bottom:22px}
 .sig-tag{flex:none;width:96px;font-size:14px;color:var(--muted)}
 .sig-line{font-family:var(--mono);font-size:clamp(15px,2vw,24px);line-height:1.35;white-space:pre-wrap}
@@ -58,20 +47,16 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 .sig-line .p{position:relative;display:inline-block}
 .sig-line .p b{font-weight:600;color:var(--c)}
 .sig-line .p span{position:absolute;left:0;top:calc(100% + 10px);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap;border-top:2px solid var(--c);padding-top:5px}
-.sig-line .p.d{--c:var(--docker)} .sig-line .p.a{--c:var(--k8s)} .sig-line .p.r{--c:var(--ok)}
+.sig-line .p.a{--c:var(--k8s)} .sig-line .p.r{--c:var(--ok)}
 .sig-legend{display:none;margin:12px 0 0;font-size:15px}
 .sig-legend span{font:600 14px var(--mono)}
-.sig-legend .d{color:var(--docker)} .sig-legend .a{color:var(--k8s)} .sig-legend .r{color:var(--ok)}
+.sig-legend .a{color:var(--k8s)} .sig-legend .r{color:var(--ok)}
 .sig figcaption{margin-top:20px;color:var(--muted);max-width:68ch}
-.toc{margin-top:48px;padding-top:24px;border-top:1px solid var(--rule)}
-.toc ol{margin:0;padding-left:22px;color:var(--muted)}
-.toc li{margin:3px 0}
 
 /* ---------- lessons ---------- */
-.part{border-top:1px solid var(--rule);padding:56px 0 16px}
-.lesson{padding:40px 0 8px}
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
 .lesson:first-child{padding-top:0}
-.lesson h2{font-size:27px;margin:0 0 10px}
 .takeaways{max-width:74ch;padding-left:20px;margin:22px 0 0}
 .takeaways li{margin:6px 0}
 .lang{font-weight:600}
@@ -128,7 +113,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .status{border-top:1px solid var(--rule);padding:6px 16px;font:italic 13.5px/1.5 var(--sans);color:var(--muted)}
 .status:empty{border-top:0;padding:0}
 kbd{font:500 .8em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:.05em .35em;background:var(--code)}
-.panel{border-top:1px solid var(--rule);padding:10px 16px 14px;background:var(--panel);font-size:14px}
+.panel{border-top:1px solid var(--rule);padding:10px 16px 14px;background:var(--paper);font-size:14px}
 .panel h3{font:600 13px/1.4 var(--sans);color:var(--muted);margin:0 0 6px}
 .panel p{margin:4px 0;color:var(--muted)}
 .panel .list{overflow-x:auto}
@@ -140,11 +125,11 @@ kbd{font:500 .8em var(--mono);border:1px solid var(--rule);border-bottom-width:2
 .stripbox{border-top:1px solid var(--rule);padding:10px 16px 14px}
 .stripbox p{margin:0 0 6px;font-size:13px;color:var(--muted)}
 .strip{display:flex;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0}
-.strip li{width:9px;height:14px;border-radius:2px;background:var(--strip-none)}
+.strip li{width:9px;height:14px;border-radius:2px;background:var(--rule)}
 .strip li.up{background:var(--ok)} .strip li.down{background:var(--bad)}
 .strip-sum{font:13px/1.5 var(--sans);color:var(--ink);margin:8px 0 0 !important}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
-.legend i{display:inline-block;width:9px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px;background:var(--strip-none)}
+.legend i{display:inline-block;width:9px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px;background:var(--rule)}
 .legend i.up{background:var(--ok)} .legend i.down{background:var(--bad)}
 
 /* tables and lists */
@@ -192,28 +177,172 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
 }
 @media (forced-colors: active){.editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}}
 @media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
-.back a,a.back,.toc a{display:inline-block;padding-block:3px;min-height:24px}
 .skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
 .skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
 main:focus{outline:none}
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{padding:0 0 36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.walk dt{font-weight:600}
+.example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px;text-indent:2ch hanging each-line}
+  .question{padding:8px 14px}
+  .folio{font-size:11px;letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top"><div class="wrap">
-  <p class="crumb"><a href="./">All explainers</a></p>
-  <h1>Kubernetes, side by side with Docker and Compose</h1>
-  <p class="lede">Kubernetes runs containers across a group of machines and keeps them running. Below, each task is done three ways: with plain <code>docker</code> commands, with Docker Compose, and with Kubernetes. You can edit the files and commands and run them in your browser.</p>
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 03 / 14</span>
+  </div>
+  <div class="cover">
+    <div>
+      <h1>Kubernetes</h1>
+      <p class="lede">Ask a Kubernetes cluster to keep three copies of a web server running. Delete one and the cluster still has your request for three. That difference between what you asked for and what exists tells it what to do next.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--red)"><path d="M21 0h6v48h-6zM0 21h48v6H0z"/><circle cx="24" cy="24" r="16" fill="none" stroke="currentColor" stroke-width="5"/><path d="m7 11 4-4 30 30-4 4zm30-4 4 4-30 30-4-4z"/>
+    </g></svg>
+  </div>
 
-  <figure class="sig" aria-label="docker run is an action done once; a Kubernetes Deployment states how many copies of which image should exist">
-    <div class="sig-row"><span class="sig-tag">Docker</span><div class="sig-line after"><span class="p d"><b>docker run</b><span>an action: start one container, now</span></span> -d --restart unless-stopped nginx:1.30</div></div>
-    <div class="sig-row"><span class="sig-tag">Kubernetes</span><div class="sig-line after"><span class="p a"><b>replicas: 3</b><span>how many should always exist</span></span>      <span class="p r"><b>image: nginx:1.30</b><span>what each one runs</span></span></div></div>
-    <p class="sig-legend"><span class="d">docker run</span> is an action: start one container, now. <span class="a">replicas: 3</span> says how many should always exist, and <span class="r">image: nginx:1.30</span> says what each one runs.</p>
-    <figcaption>Docker and Compose start containers when you ask them to. Kubernetes stores what you asked for as the desired state. Its controllers keep comparing that with what is actually running and fix any difference, for as long as the cluster runs.</figcaption>
+  <figure class="sig">
+    <div class="sig-row"><span class="sig-tag">Kubernetes</span><div class="sig-line after"><span class="p a"><b>replicas: 3</b><span>desired count</span></span>      <span class="p r"><b>image: nginx:1.30</b><span>container image</span></span></div></div>
+    <p class="sig-legend"><span class="a">replicas: 3</span> sets the desired count. <span class="r">image: nginx:1.30</span> specifies what each copy runs.</p>
+    <figcaption>Kubernetes runs each copy in a Pod. A Deployment describes the Pods you want. Its controllers keep checking the count and creating or removing Pods to close the gap. This repeated check and repair is called reconciliation.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents"><ol>
+  <nav class="toc" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
     <li><a href="#l0">Run one web server</a></li>
     <li><a href="#l1">Keep it running</a></li>
     <li><a href="#l2">Run several copies</a></li>
@@ -226,34 +355,33 @@ main:focus{outline:none}
 
 <main id="main" tabindex="-1">
 <section class="part"><div class="wrap">
+  <p class="prose">Edit the commands and files in a simulated cluster with one machine. Each run starts fresh.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>Each column is its own simulated machine. The Docker and Compose columns are a computer with Docker and Docker Compose. The Kubernetes column is a practice cluster with one node, like one made with <code>kind</code>. The <code>nginx:1.30</code> and <code>nginx:1.31</code> images are already downloaded everywhere.</p>
     <p>Press <em>Run all three</em>, or edit the files and commands first. Every run starts from an empty machine, and lines starting with <code>#</code> are comments. Each line takes about a second of simulated time, and <code>sleep 5</code> waits five more. The bottom row shows what is running when the script ends. If a line uses something the playground can't simulate, it says so in the status line under the commands and stops there. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in.</p>
   </div>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l0">
-    <h2>1. Run one web server</h2>
-    <div class="prose"><p>Start the nginx web server, version 1.30, and check that it's running. Docker runs it as a container. Kubernetes runs containers inside a <em>Pod</em>, its smallest unit.</p></div>
+    <h2><span class="ordinal">1.</span> Run one web server</h2>
+    <div class="prose">
+      <p>Start with a Pod named <code>web</code>. It describes a container that should run version 1.30 of the nginx web server. Sending the description with <code>kubectl apply</code> gives the cluster a job. You can ask how far it has got with <code>kubectl get pods</code>.</p>
+      <pre class="example"><code>kubectl apply -f pod.yaml
+kubectl get pods</code></pre>
+      <dl class="walk">
+        <dt>Accepted</dt><dd>The cluster stores the description. A scheduler picks a node, the machine that will run the Pod.</dd>
+        <dt>Starting</dt><dd>The node prepares networking and starts the container. You may see <code>ContainerCreating</code>.</dd>
+        <dt>Running</dt><dd>The Pod has an address inside the cluster. That alone doesn’t expose it to people outside the cluster.</dd>
+      </dl>
+    </div>
+    <details class="practice">
+      <summary>Watch a Pod start <span>(Kubernetes, Docker and Compose)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Compare the two Pod listings, two simulated seconds apart. Which column tells you that the container is ready?</p>
     <div class="cmp">
-      <div class="col" data-col="docker">
-        <script type="text/plain" data-cmds>
-          docker run -d --name web -p 8080:80 nginx:1.30
-          docker ps
-        </script>
-      </div>
-      <div class="col" data-col="compose">
-        <script type="text/plain" data-file="compose.yaml">
-          services:
-            web:
-              image: nginx:1.30
-              ports:
-                - "8080:80"
-        </script>
-        <script type="text/plain" data-cmds>
-          docker compose up -d
-          docker compose ps
-        </script>
-      </div>
       <div class="col" data-col="k8s">
         <script type="text/plain" data-file="pod.yaml">
           apiVersion: v1
@@ -274,21 +402,9 @@ main:focus{outline:none}
           kubectl get pods -o wide
         </script>
       </div>
-    </div>
-    <ul class="takeaways">
-      <li><span class="lang l-docker">Docker</span>: one command starts one container. <code>-p 8080:80</code> makes it reachable on port 8080 of the machine.</li>
-      <li><span class="lang l-compose">Compose</span>: the same settings live in <code>compose.yaml</code>, and <code>docker compose up -d</code> makes the machine match the file.</li>
-      <li><span class="lang l-k8s">Kubernetes</span>: <code>kubectl apply</code> sends the Pod's description to the cluster. The cluster stores it, picks a node (a machine) for it, and that node starts the container, which is why the Pod shows <em>ContainerCreating</em> for a moment. The Pod gets its own IP address inside the cluster. To reach it from outside you'd add a Service (lesson 3) or use <code>kubectl port-forward</code>.</li>
-    </ul>
-  </section>
-
-  <section class="lesson" id="l1" data-actions>
-    <h2>2. Keep it running</h2>
-    <div class="prose"><p>Here the app should stay up. Run all three, then use the buttons above the columns to make the app crash, or to delete its container or Pod, and see what each tool does about it. The buttons act on all three columns at once.</p></div>
-    <div class="cmp">
       <div class="col" data-col="docker">
         <script type="text/plain" data-cmds>
-          docker run -d --name web --restart unless-stopped nginx:1.30
+          docker run -d --name web -p 8080:80 nginx:1.30
           docker ps
         </script>
       </div>
@@ -297,13 +413,41 @@ main:focus{outline:none}
           services:
             web:
               image: nginx:1.30
-              restart: unless-stopped
+              ports:
+                - "8080:80"
         </script>
         <script type="text/plain" data-cmds>
           docker compose up -d
           docker compose ps
         </script>
       </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-k8s">Kubernetes</span>: <code>kubectl apply</code> sends the Pod's description to the cluster. The cluster stores it, picks a node (a machine) for it, and that node starts the container, which is why the Pod shows <em>ContainerCreating</em> for a moment. The Pod gets a cluster-internal IP. The <code>ClusterIP</code> Service in lesson 3 also stays inside the cluster. On a real cluster, you can use <code>kubectl port-forward</code> for local testing or configure external access through a Service such as <code>LoadBalancer</code> if your provider supports it.</li>
+      <li><span class="lang l-docker">Docker</span>: one command starts one container. <code>-p 8080:80</code> makes it reachable on port 8080 of the machine.</li>
+      <li><span class="lang l-compose">Compose</span>: the same settings live in <code>compose.yaml</code>, and <code>docker compose up -d</code> makes the machine match the file.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="l1" data-actions>
+    <h2><span class="ordinal">2.</span> Keep it running</h2>
+    <div class="prose">
+      <p>Ask a Deployment to maintain one copy. A container crash and a deleted Pod can both make the server disappear, but they need different repairs.</p>
+      <dl class="walk">
+        <dt>Process crashes</dt><dd>The Pod still exists. The node’s agent, the kubelet, restarts its container. Look for the same Pod name and a higher restart count.</dd>
+        <dt>Pod is deleted</dt><dd>The Deployment’s ReplicaSet counts zero active copies and requests a new Pod. Look for a new name.</dd>
+      </dl>
+      <details class="question">
+        <summary>What if you delete a Pod you created on its own?</summary>
+        <p>The node can restart a container in a Pod it still has. Once the Pod itself is gone, there is no ReplicaSet asking for another one. It stays gone.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Crash the app, then delete its Pod <span>(Kubernetes, Docker and Compose)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run the scripts. Use <em>Make the app crash</em> and <em>Delete the container or Pod</em> in turn. Each button acts on all three simulations. Advance time to see the repairs.</p>
+    <div class="cmp">
       <div class="col" data-col="k8s">
         <script type="text/plain" data-file="app.yaml">
           apiVersion: apps/v1
@@ -333,24 +477,9 @@ main:focus{outline:none}
           kubectl get deployments
         </script>
       </div>
-    </div>
-    <ul class="takeaways">
-      <li><span class="lang l-docker">Docker</span>: a restart policy such as <code>--restart unless-stopped</code> starts a container again when its process exits. If the container itself is deleted, nothing brings it back.</li>
-      <li><span class="lang l-compose">Compose</span>: the same restart policy, written in the file. A deleted container comes back only when you run <code>docker compose up</code> again.</li>
-      <li><span class="lang l-k8s">Kubernetes</span>: the node restarts a crashed container inside its Pod, and the <em>RESTARTS</em> count goes up. If it keeps crashing, each restart waits longer, shown as <em>CrashLoopBackOff</em>. A deleted Pod is replaced by a new one with a new name, because the Deployment's ReplicaSet keeps the number of Pods at <code>replicas</code>. That's desired state being compared with actual state, over and over.</li>
-      <li>If the whole machine fails, Docker and Compose containers go with it. A cluster with several nodes starts replacement Pods on another node. (This playground's cluster has one node.)</li>
-    </ul>
-  </section>
-
-  <section class="lesson" id="l2">
-    <h2>3. Run several copies</h2>
-    <div class="prose"><p>Run three copies of the web server and spread requests across them.</p></div>
-    <div class="cmp">
       <div class="col" data-col="docker">
         <script type="text/plain" data-cmds>
-          docker run -d --name web1 -p 8081:80 nginx:1.30
-          docker run -d --name web2 -p 8082:80 nginx:1.30
-          docker run -d --name web3 -p 8083:80 nginx:1.30
+          docker run -d --name web --restart unless-stopped nginx:1.30
           docker ps
         </script>
       </div>
@@ -359,16 +488,42 @@ main:focus{outline:none}
           services:
             web:
               image: nginx:1.30
-              # Try "80" instead: Docker then picks a free
-              # host port for each copy.
-              ports:
-                - "8080:80"
+              restart: unless-stopped
         </script>
         <script type="text/plain" data-cmds>
-          docker compose up -d --scale web=3
+          docker compose up -d
           docker compose ps
         </script>
       </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-k8s">Kubernetes</span>: the node restarts a crashed container inside its Pod, and the <em>RESTARTS</em> count goes up. If it keeps crashing, each restart waits longer, shown as <em>CrashLoopBackOff</em>. A deleted Pod is replaced by a new one with a new name, because the Deployment's ReplicaSet keeps the number of Pods at <code>replicas</code>. That's desired state being compared with actual state, over and over.</li>
+      <li><span class="lang l-docker">Docker</span>: a restart policy such as <code>--restart unless-stopped</code> starts a container again when its process exits. If the container itself is deleted, nothing brings it back.</li>
+      <li><span class="lang l-compose">Compose</span>: the same restart policy, written in the file. A deleted container comes back only when you run <code>docker compose up</code> again.</li>
+      <li>If the whole machine fails, Docker and Compose containers go with it. A cluster with several nodes starts replacement Pods on another node. (This playground's cluster has one node.)</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="l2">
+    <h2><span class="ordinal">3.</span> Run several copies</h2>
+    <div class="prose">
+      <p>Start three Pods and give them the same label, <code>app: web</code>. A Service selects Pods with that label. The default Service type, <code>ClusterIP</code>, gives clients inside the cluster one stable address. A new connection can go to any ready destination behind it.</p>
+      <pre class="example"><code>kubectl scale deployment/web --replicas=5
+sleep 3
+kubectl get pods -o wide
+kubectl get endpointslices</code></pre>
+      <p>Change the desired count to five. Two new Pods start. As they become ready, the set of destinations grows. An EndpointSlice records addresses and readiness, so a Pod can be listed before it can receive traffic. Clients can keep using the same Service name the whole time.</p>
+      <details class="question">
+        <summary>Five Pods exist, but two are still starting. How many can receive traffic?</summary>
+        <p>If the other three are ready and all five match the selector, this Service has three ready destinations. The desired count alone cannot tell you which ones can serve requests.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Scale from three copies to five <span>(Kubernetes, Docker and Compose)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Find the three initial Pod names and the five names after scaling. Change the last command to <code>kubectl get pods -o wide</code> to see all five IP addresses. Append <code>kubectl get endpointslices</code>. Its summary shows three addresses and <code>+ 2 more...</code>.</p>
+    <div class="cmp">
       <div class="col" data-col="k8s">
         <script type="text/plain" data-file="app.yaml">
           apiVersion: apps/v1
@@ -413,27 +568,11 @@ main:focus{outline:none}
           kubectl get pods
         </script>
       </div>
-    </div>
-    <ul class="takeaways">
-      <li><span class="lang l-docker">Docker</span>: you start each copy yourself, each on its own port. To spread requests across them, you'd run a load balancer of your own in front.</li>
-      <li><span class="lang l-compose">Compose</span>: <code>--scale</code> (or <code>deploy: replicas:</code> in the file) starts more copies, but a fixed host port can only be used once, so the second copy fails to start. Other services in the same Compose project can reach every copy by the name <code>web</code>, but nothing on the host spreads requests for you.</li>
-      <li><span class="lang l-k8s">Kubernetes</span>: <code>replicas: 3</code> asks for three Pods. The Service gives them one stable name and address, and sends each connection to one of the Pods that are ready. The EndpointSlice is its current list of those Pods. Scaling is one command, or one number in the file.</li>
-    </ul>
-  </section>
-
-  <section class="lesson" id="l3" data-strip>
-    <h2>4. Ship a new version</h2>
-    <div class="prose"><p>Replace nginx 1.30 with 1.31, then try a version that doesn't exist. The strip under each column has one square per simulated second, showing whether something was there to answer requests.</p></div>
-    <div class="cmp">
       <div class="col" data-col="docker">
         <script type="text/plain" data-cmds>
-          docker run -d --name web -p 8080:80 nginx:1.30
-          sleep 5
-          # Replace it with version 1.31:
-          docker stop web
-          docker rm web
-          docker run -d --name web -p 8080:80 nginx:1.31
-          sleep 5
+          docker run -d --name web1 -p 8081:80 nginx:1.30
+          docker run -d --name web2 -p 8082:80 nginx:1.30
+          docker run -d --name web3 -p 8083:80 nginx:1.30
           docker ps
         </script>
       </div>
@@ -442,19 +581,36 @@ main:focus{outline:none}
           services:
             web:
               image: nginx:1.30
+              # Try "80" instead: Docker then picks a free
+              # host port for each copy.
               ports:
                 - "8080:80"
         </script>
         <script type="text/plain" data-cmds>
-          docker compose up -d
-          sleep 5
-          # Change the version in the file, then apply it:
-          sed -i 's/nginx:1.30/nginx:1.31/' compose.yaml
-          docker compose up -d
-          sleep 5
+          docker compose up -d --scale web=3
           docker compose ps
         </script>
       </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-k8s">Kubernetes</span>: <code>replicas: 3</code> asks for three Pods. The Service gives them one stable name and address, and sends each connection to one of the Pods that are ready. The simulator lists only ready addresses in its EndpointSlice. In a real cluster, an endpoint can also appear with <code>conditions.ready</code> set to <code>false</code>.</li>
+      <li><span class="lang l-docker">Docker</span>: you start each copy yourself, each on its own port. To spread requests across them, you'd run a load balancer of your own in front.</li>
+      <li><span class="lang l-compose">Compose</span>: <code>--scale</code> (or <code>deploy: replicas:</code> in the file) starts more copies, but a fixed host port can only be used once, so the second copy fails to start. Other services in the same Compose project can reach every copy by the name <code>web</code>, but nothing on the host spreads requests for you.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="l3" data-strip>
+    <h2><span class="ordinal">4.</span> Ship a new version</h2>
+    <div class="prose">
+      <p>A rolling update replaces Pods in stages. For three replicas with the default limits, Kubernetes can start one extra Pod and must keep three available during the rollout. This leaves room to test whether the new one becomes ready before giving up an old one.</p>
+      <p>Version 1.31 starts, becomes ready and takes the place of an old copy. Version 1.299 does not exist. The cluster can’t fetch it, so the rollout stalls with the old copies still serving. Undo the rollout to return to the working version.</p>
+    </div>
+    <details class="practice">
+      <summary>Roll out a working image and then a missing one <span>(Kubernetes, Docker and Compose)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Each square below the output represents one simulated second. Check whether anything was available to answer requests. This cluster has no readiness probes, so readiness here tells you the container started, without checking the responses.</p>
+    <div class="cmp">
       <div class="col" data-col="k8s">
         <script type="text/plain" data-file="app.yaml">
           apiVersion: apps/v1
@@ -499,23 +655,16 @@ main:focus{outline:none}
           kubectl rollout status deployment/web
         </script>
       </div>
-    </div>
-    <ul class="takeaways">
-      <li><span class="lang l-docker">Docker</span>: you stop the old container and start the new one yourself, and nothing answers in between.</li>
-      <li><span class="lang l-compose">Compose</span>: after you change the image in <code>compose.yaml</code>, <code>docker compose up -d</code> recreates the container. That's quick, but it still stops the old one before the new one starts.</li>
-      <li><span class="lang l-k8s">Kubernetes</span>: a rolling update starts new Pods and removes old ones only as new ones become ready. By default it allows 25% more Pods than <code>replicas</code>, and 25% fewer ready ones, at any moment, so the Service always has Pods to send traffic to. When new Pods never become ready, like the missing version here, the rollout stalls: <code>kubectl rollout status</code> waits, the old Pods keep serving, and <code>kubectl rollout undo</code> goes back. Ready means the container's readiness probe passes. Without a probe it only means the container started, not that the app works, so a new version that starts but answers every request with an error still replaces the old one completely (probes aren't simulated here).</li>
-    </ul>
-  </section>
-
-  <section class="lesson" id="l4">
-    <h2>5. Settings and secrets</h2>
-    <div class="prose"><p>Give the app a setting and a password without building them into the image.</p></div>
-    <div class="cmp">
       <div class="col" data-col="docker">
         <script type="text/plain" data-cmds>
-          docker run -d --name web -e GREETING=hello -e PASSWORD=s3cr3t nginx:1.30
-          docker exec web printenv GREETING
-          docker exec web printenv PASSWORD
+          docker run -d --name web -p 8080:80 nginx:1.30
+          sleep 5
+          # Replace it with version 1.31:
+          docker stop web
+          docker rm web
+          docker run -d --name web -p 8080:80 nginx:1.31
+          sleep 5
+          docker ps
         </script>
       </div>
       <div class="col" data-col="compose">
@@ -523,16 +672,44 @@ main:focus{outline:none}
           services:
             web:
               image: nginx:1.30
-              environment:
-                GREETING: hello
-                PASSWORD: s3cr3t
+              ports:
+                - "8080:80"
         </script>
         <script type="text/plain" data-cmds>
           docker compose up -d
-          docker compose exec web printenv GREETING
-          docker compose exec web printenv PASSWORD
+          sleep 5
+          # Change the version in the file, then apply it:
+          sed -i 's/nginx:1.30/nginx:1.31/' compose.yaml
+          docker compose up -d
+          sleep 5
+          docker compose ps
         </script>
       </div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-k8s">Kubernetes</span>: the default rollout limits are 25% extra Pods (rounded up) and 25% unavailable (rounded down). With three replicas that allows one extra Pod and zero unavailable. The controller waits for a new Pod to become available before taking an old one out of service. When new Pods never become ready, like the missing version here, the rollout stalls: <code>kubectl rollout status</code> waits, the old Pods keep serving, and <code>kubectl rollout undo</code> goes back. Ready means the container's readiness probe passes. Without a probe it only means the container started, not that the app works, so a new version that starts but answers every request with an error still replaces the old one completely (probes aren't simulated here).</li>
+      <li><span class="lang l-docker">Docker</span>: you stop the old container and start the new one yourself, and nothing answers in between.</li>
+      <li><span class="lang l-compose">Compose</span>: after you change the image in <code>compose.yaml</code>, <code>docker compose up -d</code> recreates the container. That's quick, but it still stops the old one before the new one starts.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="l4">
+    <h2><span class="ordinal">5.</span> Settings and secrets</h2>
+    <div class="prose">
+      <p>A web server needs a greeting and a password. Keep the greeting in a ConfigMap and the password in a Secret. The Pod can read both into environment variables at startup, so a change to the greeting doesn’t require a new image.</p>
+      <pre class="example"><code>- name: GREETING
+  valueFrom:
+    configMapKeyRef:
+      name: web-config
+      key: GREETING</code></pre>
+      <p>A running process keeps the environment it started with. Replace the Pods to pick up a new value. A Secret also needs access controls. Anyone who can read its base64 data can decode it, so restrict read access and configure encryption at rest.</p>
+    </div>
+    <details class="practice">
+      <summary>Inspect the settings a container received <span>(Kubernetes, Docker and Compose)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Look at what <code>printenv PASSWORD</code> prints inside the container. How does that value differ from the one in the last line of output?</p>
+    <div class="cmp">
       <div class="col" data-col="k8s">
         <script type="text/plain" data-file="app.yaml">
           apiVersion: v1
@@ -586,17 +763,40 @@ main:focus{outline:none}
           kubectl get secret web-secret -o jsonpath='{.data.PASSWORD}'
         </script>
       </div>
+      <div class="col" data-col="docker">
+        <script type="text/plain" data-cmds>
+          docker run -d --name web -e GREETING=hello -e PASSWORD=s3cr3t nginx:1.30
+          docker exec web printenv GREETING
+          docker exec web printenv PASSWORD
+        </script>
+      </div>
+      <div class="col" data-col="compose">
+        <script type="text/plain" data-file="compose.yaml">
+          services:
+            web:
+              image: nginx:1.30
+              environment:
+                GREETING: hello
+                PASSWORD: s3cr3t
+        </script>
+        <script type="text/plain" data-cmds>
+          docker compose up -d
+          docker compose exec web printenv GREETING
+          docker compose exec web printenv PASSWORD
+        </script>
+      </div>
     </div>
     <ul class="takeaways">
+      <li><span class="lang l-k8s">Kubernetes</span>: a ConfigMap holds settings and a Secret holds sensitive values, as separate objects that many Pods can use. A Secret's values are only base64-encoded (<code>czNjcjN0</code> is <code>s3cr3t</code>), not encrypted, unless the cluster turns on encryption at rest. Who may read them is controlled with RBAC permissions. A Pod reads these values when it starts, so after changing them, restart the Pods with <code>kubectl rollout restart deployment/web</code>.</li>
       <li><span class="lang l-docker">Docker</span>: <code>-e</code> sets environment variables when the container is created. Anyone who can inspect the container can read them.</li>
       <li><span class="lang l-compose">Compose</span>: <code>environment:</code> in the file does the same. Compose also has <code>secrets:</code>, which puts each secret in a file inside the container instead (not simulated here).</li>
-      <li><span class="lang l-k8s">Kubernetes</span>: a ConfigMap holds settings and a Secret holds sensitive values, as separate objects that many Pods can use. A Secret's values are only base64-encoded (<code>czNjcjN0</code> is <code>s3cr3t</code>), not encrypted, unless the cluster turns on encryption at rest. Who may read them is controlled with RBAC permissions. A Pod reads these values when it starts, so after changing them, restart the Pods with <code>kubectl rollout restart deployment/web</code>.</li>
     </ul>
+    </details>
   </section>
 </div></section>
 
 <section class="part" id="how"><div class="wrap">
-  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">How Kubernetes works</h2>
+  <h2>How Kubernetes works</h2>
   <ol class="steps">
     <li>You describe objects such as Deployments and Services in YAML and send them with <code>kubectl apply</code>. kubectl talks to the cluster's <em>API server</em>.</li>
     <li>The API server checks each object and stores it in <em>etcd</em>, the cluster's database. That stored copy is the desired state.</li>
@@ -606,37 +806,40 @@ main:focus{outline:none}
     <li>On every node, <em>kube-proxy</em> (or a network plugin that replaces it) sends traffic addressed to a Service to one of the Service's ready Pods.</li>
   </ol>
   <div class="prose">
-    <p>None of this happens just once. Each component runs a loop: compare the desired state with the actual state, fix the difference, repeat. That's why a deleted Pod comes back: the ReplicaSet controller sees fewer Pods than it should have and creates another.</p>
-    <p>Compose works in one step instead. <code>docker compose up</code> reads the file, makes this machine match it, and finishes. Afterwards nothing watches the containers except each container's own restart policy.</p>
+    <p>Controllers keep comparing the desired state with what they observe. If you delete one of three Pods, the ReplicaSet controller sees two where it expects three and creates a replacement. Change the desired count to two first and the controller itself will remove a Pod.</p>
   </div>
 </div></section>
 
 <section class="part" id="summary"><div class="wrap">
-  <h2 style="font-size:clamp(28px,3.4vw,36px);margin:0 0 16px">Summary</h2>
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Summary table: Docker, Compose and Kubernetes compared"><table class="sum">
-    <tr><td></td><th><span class="lang l-docker">Docker</span></th><th><span class="lang l-compose">Compose</span></th><th><span class="lang l-k8s">Kubernetes</span></th></tr>
-    <tr><td>What you write</td><td>Commands with flags</td><td><code>compose.yaml</code></td><td>YAML objects: Deployments, Services, ConfigMaps…</td></tr>
-    <tr><td>Machines</td><td>One</td><td>One</td><td>A cluster of nodes</td></tr>
-    <tr><td>A crashed process</td><td>Restart policy</td><td>Restart policy</td><td>Restarted by the node, waiting longer each time</td></tr>
-    <tr><td>A deleted container or Pod</td><td>Gone</td><td>Back on the next <code>up</code></td><td>Replaced right away</td></tr>
-    <tr><td>More copies</td><td>Start each yourself</td><td><code>--scale</code> or <code>deploy.replicas</code></td><td><code>replicas</code></td></tr>
-    <tr><td>Spreading requests</td><td>Your own load balancer</td><td>Your own load balancer</td><td>A Service, built in</td></tr>
-    <tr><td>A new version</td><td>Stop, then start</td><td>Recreated on <code>up</code></td><td>Rolling update, with undo</td></tr>
-    <tr><td>Settings and secrets</td><td><code>-e</code></td><td><code>environment:</code>, <code>secrets:</code></td><td>ConfigMaps and Secrets</td></tr>
-    <tr><td>Learning cost</td><td>Low</td><td>Low</td><td>High</td></tr>
+  <h2>Summary</h2>
+  <p class="prose">When a service goes quiet, check the desired count, the Pods that actually exist and which ones are ready to receive traffic. Three running containers can still mean zero ready destinations.</p>
+  <details class="extra">
+    <summary>Compare Kubernetes, Docker and Compose</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Kubernetes, Docker and Compose"><table class="sum">
+    <tr><td></td><th><span class="lang l-k8s">Kubernetes</span></th><th><span class="lang l-docker">Docker</span></th><th><span class="lang l-compose">Compose</span></th></tr>
+    <tr><td>What you write</td><td>YAML objects: Deployments, Services, ConfigMaps…</td><td>Commands with flags</td><td><code>compose.yaml</code></td></tr>
+    <tr><td>Machines</td><td>A cluster of nodes</td><td>One</td><td>One</td></tr>
+    <tr><td>A crashed process</td><td>Restarted by the node, waiting longer each time</td><td>Restart policy</td><td>Restart policy</td></tr>
+    <tr><td>A deleted container or Pod</td><td>A ReplicaSet replaces a deleted Pod to maintain its count. A standalone Pod stays gone.</td><td>Gone</td><td>Back on the next <code>up</code></td></tr>
+    <tr><td>More copies</td><td><code>replicas</code></td><td>Start each yourself</td><td><code>--scale</code> or <code>deploy.replicas</code></td></tr>
+    <tr><td>Spreading requests</td><td>A Service, built in</td><td>Your own load balancer</td><td>Your own load balancer</td></tr>
+    <tr><td>A new version</td><td>Rolling update, with undo</td><td>Stop, then start</td><td>Recreated on <code>up</code></td></tr>
+    <tr><td>Settings and secrets</td><td>ConfigMaps and Secrets</td><td><code>-e</code></td><td><code>environment:</code>, <code>secrets:</code></td></tr>
+    <tr><td>Learning cost</td><td>High</td><td>Low</td><td>Low</td></tr>
   </table></div>
   <div class="two">
-    <div><h3>Compose is enough when</h3><ul>
-      <li>one machine is enough for your app,</li>
-      <li>a few seconds of downtime during a deploy are fine,</li>
-      <li>you're developing locally, or running a small internal tool.</li>
-    </ul></div>
     <div><h3>Kubernetes is worth it when</h3><ul>
       <li>you need several machines, for capacity or to survive one failing,</li>
       <li>you deploy often and want rollouts without downtime and quick rollbacks,</li>
       <li>many services and teams share the same infrastructure, or your cloud already gives you a managed cluster.</li>
     </ul></div>
+    <div><h3>Compose is enough when</h3><ul>
+      <li>one machine is enough for your app,</li>
+      <li>a few seconds of downtime during a deploy are fine,</li>
+      <li>you're developing locally, or running a small internal tool.</li>
+    </ul></div>
   </div>
+  </details>
 </div></section>
 </main>
 
