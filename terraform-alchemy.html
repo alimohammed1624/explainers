@@ -171,7 +171,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -224,6 +224,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -238,7 +239,7 @@ main:focus{outline:none}
 .lesson > .prose{font-size:18px}
 p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -267,9 +268,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -334,15 +338,15 @@ footer{padding:26px 0 54px}
     <li><a href="#i1">Create a storage bucket</a></li>
     <li><a href="#i2">Rename or replace a resource</a></li>
     <li><a href="#i3">Connect a Worker to storage</a></li>
-    <li><a href="#i-how">How both work</a></li>
-    <li><a href="#i-sum">Summary</a></li>
+    <li class="reference"><a href="#i-how">How both work</a></li>
+    <li class="reference"><a href="#i-sum">Summary</a></li>
   </ol></nav>
 </div></header>
 
 <main id="main" tabindex="-1">
 <section class="part" id="iac"><div class="wrap">
   <h2>Planning a deployment</h2>
-  <p class="prose">Each playground has its own simulated Cloudflare account. Changes carry over between runs in that lesson until you start over.</p>
+  <p class="prose playground-intro">Each playground has its own simulated Cloudflare account. Changes carry over between runs in that lesson until you start over.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -435,7 +439,7 @@ footer{padding:26px 0 54px}
       </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-tf">Terraform</span> and <span class="lang l-alc">Alchemy</span> mean "make sure this exists", so running twice is safe. Open their state to see what they remember.</li>
+      <li><span class="lang l-tf">Terraform</span> and <span class="lang l-alc">Alchemy</span> mean "make sure this exists", so running twice is safe. Each tool records one bucket in its state, even after two runs.</li>
       <li><span class="lang l-js">Scripts</span> mean "do this now". This one doesn’t check first, so a second run fails. A script can check (lesson 2 does), but you write and maintain each check yourself.</li>
     </ul>
     </details>
@@ -446,13 +450,13 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>A bucket has a name in the cloud and an identifier in your project. Which one are you changing?</p>
       <p><strong>Change the cloud name.</strong> In Terraform, the resource is still called <code>uploads</code> in the project. Change its <code>name</code> from <code>"uploads-tf"</code> to <code>"uploads-tf-v2"</code>. The plan includes these two lines.</p>
-      <pre class="example"><code>-/+ destroy and then create replacement
-Plan: 1 to add, 0 to change, 1 to destroy.</code></pre>
+      <pre class="example"><code><span>-/+ destroy and then create replacement</span>
+<span>Plan: 1 to add, 0 to change, 1 to destroy.</span></code></pre>
       <p>The provider can’t rename this bucket in place. The minus sign comes first because this plan destroys the original before creating its replacement.</p>
       <p><strong>Change the project identifier.</strong> In the Alchemy example, keep the cloud name <code>"uploads-alchemy"</code>. To rename the project entry from <code>Uploads</code> to <code>Files</code>, tell Alchemy which record to reuse.</p>
-      <pre class="example"><code>const bucket = yield* Cloudflare.R2.Bucket(<wbr>"Files", {
+      <pre class="example"><code><span>const bucket = yield* Cloudflare.R2.Bucket(<wbr>"Files", {</span>
   name: "uploads-alchemy",
-}).pipe(<wbr>Alchemy.renamedFrom(<wbr>"Uploads"))</code></pre>
+<span>}).pipe(<wbr>Alchemy.renamedFrom(<wbr>"Uploads"))</span></code></pre>
       <p>With <code>renamedFrom</code>, the plan says <code>[Files] update (renamed from Uploads)</code>. The same bucket survives. In Terraform a <code>moved</code> block records a change of resource address. Check the plan for deletions before applying either kind of edit.</p>
       <details class="question">
         <summary>Does replacing a bucket move the files?</summary>
@@ -578,7 +582,7 @@ Plan: 1 to add, 0 to change, 1 to destroy.</code></pre>
     <h3><span class="ordinal">3.</span> Connect a Worker to storage</h3>
     <div class="prose">
       <p>The Worker needs a bucket to read and write files. Its configuration refers to the bucket’s name. Here’s the line in the Worker’s Terraform binding that creates the dependency.</p>
-      <pre class="example"><code>bucket_name = cloudflare_r2_bucket<wbr>.uploads.name</code></pre>
+      <pre class="example"><code><span>bucket_name = cloudflare_r2_bucket<wbr>.uploads.name</span></code></pre>
       <p>The right side names the resource type, the local identifier <code>uploads</code> and the attribute <code>name</code>. Terraform can see which resource to create first.</p>
       <p>Follow the dependency from the Worker back to the bucket. Create the bucket, use its identity to set up the binding, then deploy the Worker. If you remove both, the dependency points to the safe removal order too. Detach the consumer before removing its storage.</p>
       <details class="question">
@@ -743,12 +747,12 @@ Plan: 1 to add, 0 to change, 1 to destroy.</code></pre>
     <summary>Compare Terraform, Alchemy and deployment scripts</summary>
   <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Terraform, Alchemy and deployment scripts"><table>
     <tr><td></td><th><span class="lang l-tf">Terraform</span></th><th><span class="lang l-alc">Alchemy</span></th><th><span class="lang l-js">Scripts</span></th></tr>
-    <tr><td>Language</td><td>HCL, its own language</td><td>TypeScript, with Effect</td><td>JavaScript, Python</td></tr>
-    <tr><td>Safe to run twice</td><td class="good">Yes, built in</td><td class="good">Yes, built in</td><td>Only if you write the checks</td></tr>
-    <tr><td>Remembers what it made</td><td class="good">State file</td><td class="good">State store</td><td class="meh">No, unless you build that</td></tr>
-    <tr><td>Preview before changes</td><td class="good"><code>terraform plan</code></td><td class="good"><code>alchemy plan</code></td><td class="meh">Only if you write it</td></tr>
-    <tr><td>Ecosystem</td><td class="good">Huge, industry standard</td><td>Small and newer; v2 is in beta</td><td></td></tr>
-    <tr><td>Custom resources</td><td>Write a provider in Go</td><td class="good">Write a provider in TypeScript</td><td></td></tr>
+    <tr><th scope="row">Language</th><td>HCL, its own language</td><td>TypeScript, with Effect</td><td>JavaScript, Python</td></tr>
+    <tr><th scope="row">Safe to run twice</th><td class="good">Yes, built in</td><td class="good">Yes, built in</td><td>Only if you write the checks</td></tr>
+    <tr><th scope="row">Remembers what it made</th><td class="good">State file</td><td class="good">State store</td><td class="meh">No, unless you build that</td></tr>
+    <tr><th scope="row">Preview before changes</th><td class="good"><code>terraform plan</code></td><td class="good"><code>alchemy plan</code></td><td class="meh">Only if you write it</td></tr>
+    <tr><th scope="row">Ecosystem</th><td class="good">Huge, industry standard</td><td>Small and newer; v2 is in beta</td><td></td></tr>
+    <tr><th scope="row">Custom resources</th><td>Write a provider in Go</td><td class="good">Write a provider in TypeScript</td><td></td></tr>
   </table></div>
   <div class="two">
     <div><h3>Pick Terraform</h3><p>The safe default, especially on AWS, GCP or Azure, or on teams where ops people already know it.</p></div>

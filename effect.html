@@ -171,7 +171,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -224,6 +224,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -238,7 +239,7 @@ main:focus{outline:none}
 .lesson > .prose{font-size:18px}
 p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -267,9 +268,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -333,7 +337,7 @@ footer{padding:26px 0 54px}
     <h2>Contents</h2>
     <ol>
       <li><a href="#e0">When the work starts</a></li><li><a href="#e1">Expected failures</a></li>
-      <li><a href="#e2">Retry, timeout and cancellation</a></li><li><a href="#e3">Providing a dependency</a></li><li><a href="#e-sum">Summary</a></li>
+      <li><a href="#e2">Retry, timeout and cancellation</a></li><li><a href="#e3">Providing a dependency</a></li><li class="reference"><a href="#e-sum">Summary</a></li>
     </ol>
   </nav>
 </div></header>
@@ -341,7 +345,7 @@ footer{padding:26px 0 54px}
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Running a user lookup</h2>
-  <p class="prose">Run Effect 4 in your browser against a simulated server. The type notes describe the original examples. The page runs your edits without type-checking them. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
+  <p class="prose playground-intro">Run Effect 4 in your browser against a simulated server. The type notes describe the original examples. The page runs your edits without type-checking them. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -358,14 +362,14 @@ footer{padding:26px 0 54px}
     <h3><span class="ordinal">1.</span> When the work starts</h3>
     <div class="prose">
       <p>A dinner order should start cooking only when you submit it. <code>Effect.sync</code> lets you store the work as a value. Creating the value leaves the kitchen idle. <code>Effect.runSync</code> runs that work and returns its result.</p>
-      <pre class="example"><code>import { Effect } from "effect"
+      <pre class="example"><code><span>import { Effect } from "effect"</span>
 
-const cook = Effect.sync(() =&gt; {
-  console.log("Effect: cooking now")
+<span>const cook = Effect.sync(() =&gt; {</span>
+<span style="--hang:4ch">  console.log("Effect: cooking now")</span>
   return "dinner"
 })
-console.log(<wbr>Effect.runSync(cook))
-console.log(<wbr>Effect.runSync(cook))</code></pre>
+<span>console.log(<wbr>Effect.runSync(cook))</span>
+<span>console.log(<wbr>Effect.runSync(cook))</span></code></pre>
       <dl class="walk">
         <dt>Create <code>cook</code></dt><dd>No cooking message appears.</dd>
         <dt>Run it once</dt><dd>The message appears and the result is “dinner”.</dd>
@@ -437,8 +441,8 @@ console.log(<wbr>Effect.runSync(cook))</code></pre>
     <div class="prose">
       <p>The server has users 1, 2 and 42. A lookup for 99 returns a 404. The program turns that response into a named failure, <code>NotFound</code>, that a caller can handle.</p>
       <pre class="example"><code>getUser("99").pipe(
-  Effect.catchTag(<wbr>"NotFound", (e) =&gt;
-    Effect.succeed({ id: e.id, name: "Guest" }))
+<span style="--hang:4ch">  Effect.catchTag(<wbr>"NotFound", (e) =&gt;</span>
+<span style="--hang:6ch">    Effect.succeed({ id: e.id, name: "Guest" }))</span>
 )</code></pre>
       <p>The handler <code>Effect.catchTag("NotFound", …)</code> supplies a guest user in that case. The expected error type is now <code>never</code>, meaning no expected failures remain in this example. An unexpected exception can still make the run fail. Effect calls this a <em>defect</em>.</p>
       <details class="question">
@@ -525,10 +529,10 @@ console.log(<wbr>Effect.runSync(cook))</code></pre>
     <div class="prose">
       <p>A lookup times out after two seconds. Should you give up? Here <code>Effect.timeout</code> limits each attempt. Wrapping that work in <code>Effect.retry</code> allows two retries, for at most <em>three</em> attempts. Each gets a fresh clock. Read the steps inside <code>pipe</code> from top to bottom. The schedule waits 100 milliseconds before retrying, then 200.</p>
       <pre class="example"><code>getUser("42").pipe(
-  Effect.timeout("2 seconds"),
+<span style="--hang:4ch">  Effect.timeout("2 seconds"),</span>
   Effect.retry({
     times: 2,
-    schedule: Schedule.exponential(<wbr>"100 millis")
+<span style="--hang:6ch">    schedule: Schedule.exponential(<wbr>"100 millis")</span>
   })
 )</code></pre>
       <p>Timing out stops the wait. To stop the request as well, this Effect passes a cancellation signal to <code>fetch</code>. When the timeout interrupts the work, the signal tells <code>fetch</code> to abort.</p>
@@ -645,7 +649,7 @@ console.log(<wbr>Effect.runSync(cook))</code></pre>
     <div class="prose">
       <p>The lookup needs a service that can find a user. Its type lists <code>Database</code> as a requirement. Providing an implementation satisfies that requirement for this run.</p>
       <pre class="example"><code>getUser("42").pipe(
-  Effect.provideService(<wbr>Database, fakeDb)
+<span style="--hang:4ch">  Effect.provideService(<wbr>Database, fakeDb)</span>
 )</code></pre>
       <p>Use the same ID, 42, twice. Supply the example’s production service and the name is “Alice (real db)”. Supply the test service and it is “Fake user”. Both services are local examples. Only the choice of service changed.</p>
     </div>
@@ -740,11 +744,11 @@ console.log(<wbr>Effect.runSync(cook))</code></pre>
     <summary>Compare Effect, JavaScript and Python</summary>
   <div class="tablewrap comparison" role="region" aria-label="Comparison of Effect, JavaScript and Python" tabindex="0"><table>
     <tr><td></td><th><span class="lang l-effect">Effect</span></th><th><span class="lang l-js">JavaScript</span></th><th><span class="lang l-py">Python</span></th></tr>
-    <tr><td>Expected errors</td><td class="good">Listed in the type</td><td>Hidden, found at runtime</td><td>Hidden, found at runtime</td></tr>
-    <tr><td>Retry and timeout</td><td class="good">One line each</td><td>Hand-written loops</td><td>Loops or <code>tenacity</code></td></tr>
-    <tr><td>Cancel on timeout</td><td class="good">Yes: the work is interrupted automatically, and the request is aborted when you pass Effect’s signal to <code>fetch</code></td><td>Not with <code>Promise.<wbr>race</code>; only if you pass <code>fetch</code> an <code>Abort<wbr>Signal</code></td><td class="good">Yes, with <code>asyncio.<wbr>wait_for</code></td></tr>
-    <tr><td>Dependencies</td><td class="good">In the type, passed in</td><td>Imports and mocking</td><td>Imports and patching</td></tr>
-    <tr><td>Learning cost</td><td class="meh">High, lots of new syntax</td><td class="good">Familiar</td><td class="good">Familiar</td></tr>
+    <tr><th scope="row">Expected errors</th><td class="good">Listed in the type</td><td>Hidden, found at runtime</td><td>Hidden, found at runtime</td></tr>
+    <tr><th scope="row">Retry and timeout</th><td class="good">One line each</td><td>Hand-written loops</td><td>Loops or <code>tenacity</code></td></tr>
+    <tr><th scope="row">Cancel on timeout</th><td class="good">Yes: the work is interrupted automatically, and the request is aborted when you pass Effect’s signal to <code>fetch</code></td><td>Not with <code>Promise.<wbr>race</code>; only if you pass <code>fetch</code> an <code>Abort<wbr>Signal</code></td><td class="good">Yes, with <code>asyncio.<wbr>wait_for</code></td></tr>
+    <tr><th scope="row">Dependencies</th><td class="good">In the type, passed in</td><td>Imports and mocking</td><td>Imports and patching</td></tr>
+    <tr><th scope="row">Learning cost</th><td class="meh">High, lots of new syntax</td><td class="good">Familiar</td><td class="good">Familiar</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Worth it for</h3><ul><li>Backends with many I/O calls, retries, timeouts and failure modes</li><li>Large codebases where "what can fail here?" really matters</li><li>Code that needs easy testing with swappable dependencies</li><li>Complex concurrency: queues, workers, pipelines</li></ul></div>

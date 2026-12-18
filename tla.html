@@ -171,7 +171,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -224,6 +224,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -267,9 +268,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -343,9 +347,9 @@ footer{padding:26px 0 54px}
       <li><a href="#l7">Constants and the size of the model</a></li>
       <li><a href="#l8">Liveness and waiting forever</a></li>
       <li><a href="#l9">Choosing steps with PlusCal</a></li>
-      <li><a href="#how">How TLC works</a></li>
-      <li><a href="#checker">The checker on this page</a></li>
-      <li><a href="#summary">Summary</a></li>
+      <li class="reference"><a href="#how">How TLC works</a></li>
+      <li class="reference"><a href="#checker">The checker on this page</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
     </ol>
   </nav>
 </div></header>
@@ -353,12 +357,12 @@ footer{padding:26px 0 54px}
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Checking a withdrawal</h2>
-  <p class="prose">Run a small simulation of TLC in your browser. Edit the rules in <code>Bank.tla</code> and choose the people, amounts and checks in <code>Bank.cfg</code>.</p>
+  <p class="prose playground-intro">Run a small simulation of TLC in your browser. Edit the rules in <code>Bank.tla</code> and choose the people, amounts and checks in <code>Bank.cfg</code>.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <ul>
-      <li><span class="lang l-tla">TLA+</span>: a <em>specification</em> in <code>Bank.tla</code>, and a model configuration in <code>Bank.cfg</code> that tells TLC which values to use and what to check. <em>Run TLC</em> shows what <code>java -jar tla2tools.jar Bank.tla</code> prints. On this page a small model checker written in JavaScript stands in for TLC: it handles the part of TLA+ this page uses and prints what TLC prints. It was checked against real TLC; see <a href="#checker">the checker on this page</a>.</li>
+      <li><span class="lang l-tla">TLA+</span>: a <em>specification</em> in <code>Bank.tla</code>, and a model configuration in <code>Bank.cfg</code> that tells TLC which values to use and what to check. <em>Run TLC</em> uses a JavaScript model checker for the subset of TLA+ taught here. It follows the output format of <code>java -jar tla2tools.jar Bank.tla</code>. It omits progress messages and some errors use different wording. See <a href="#checker">how it was compared with TLC</a>.</li>
       <li><span class="lang l-py">Python</span>: the code and its unit tests, run with <code>python3 test_account.py</code>. Python really runs, in your browser.</li>
       <li><span class="lang l-doc">Design doc</span>: the kind of description many teams write before building something. Nothing runs it; people read it.</li>
     </ul>
@@ -491,7 +495,7 @@ footer{padding:26px 0 54px}
       </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-tla">TLA+</span>: the spec splits each withdrawal into two steps, <code>Check</code> and <code>Debit</code>, and says that at any moment either person may take their next step. TLC tries every order, and the error trace below the spec is one that ends with <code>balance = -20</code>.</li>
+      <li><span class="lang l-tla">TLA+</span>: the spec splits each withdrawal into two steps, <code>Check</code> and <code>Debit</code>, and says that at any moment either person may take their next step. TLC finds a sequence where both people pass <code>Check</code> before either takes <code>Debit</code>. The second debit leaves <code>balance = -20</code>.</li>
       <li><span class="lang l-py">Python</span>: all three tests pass. Each test runs the steps in one order: the order the test was written in. <code>test_alice_then_bob</code> lets Alice finish before Bob starts, which is exactly the case that works.</li>
       <li><span class="lang l-doc">Design doc</span>: every sentence is true of one withdrawal. It also says that withdrawals run at the same time, but it leaves the reader to imagine how their steps mix. The guarantee sounds like it follows from the steps, and it doesn't.</li>
     </ul>
@@ -631,7 +635,7 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>Require the debit itself to check the current balance and subtract only if enough money remains. Make that one atomic step. No other withdrawal can slip between those two parts.</p>
       <pre class="example"><code>IF balance &gt;= Amount
-  THEN balance' = balance - Amount
+<span style="--hang:4ch">  THEN balance' = balance - Amount</span>
   ELSE UNCHANGED balance</code></pre>
       <p>Replay the same order. Alice takes 60. Bob now sees 40 at debit time and gets a refusal. If Bob gets there first, Alice gets the refusal. With two people and this amount, all nine reachable states of the revised model satisfy the rule.</p>
       <details class="question">
@@ -1005,7 +1009,7 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>An invariant is a rule that must hold in every reachable state. A positive balance alone doesn’t tell you whether the books add up. Also record who has been paid and check that the balance plus all payouts equals the opening balance.</p>
       <pre class="example"><code>MoneyConserved ==
-  balance + Amount * Cardinality(paid) = 100</code></pre>
+<span style="--hang:4ch">  balance + Amount * Cardinality(paid) = 100</span></code></pre>
       <dl class="walk">
         <dt>Before a debit</dt><dd>100 in the account + 0 paid = 100.</dd>
         <dt>After a debit</dt><dd>40 in the account + 60 paid = 100.</dd>
@@ -1175,13 +1179,13 @@ footer{padding:26px 0 54px}
     </div>
     <div class="tablewrap narrow" tabindex="0" role="region" aria-label="Number of states TLC finds for 2 to 12 people"><table>
       <tr><th>People</th><th class="num">States generated</th><th class="num">Distinct states</th></tr>
-      <tr><td>2</td><td class="num">14</td><td class="num">9</td></tr>
-      <tr><td>3</td><td class="num">56</td><td class="num">27</td></tr>
-      <tr><td>4</td><td class="num">218</td><td class="num">81</td></tr>
-      <tr><td>6</td><td class="num">2,918</td><td class="num">729</td></tr>
-      <tr><td>8</td><td class="num">34,994</td><td class="num">6,561</td></tr>
-      <tr><td>10</td><td class="num">393,662</td><td class="num">59,049</td></tr>
-      <tr><td>12</td><td class="num">4,251,530</td><td class="num">531,441</td></tr>
+      <tr><th scope="row">2</th><td class="num">14</td><td class="num">9</td></tr>
+      <tr><th scope="row">3</th><td class="num">56</td><td class="num">27</td></tr>
+      <tr><th scope="row">4</th><td class="num">218</td><td class="num">81</td></tr>
+      <tr><th scope="row">6</th><td class="num">2,918</td><td class="num">729</td></tr>
+      <tr><th scope="row">8</th><td class="num">34,994</td><td class="num">6,561</td></tr>
+      <tr><th scope="row">10</th><td class="num">393,662</td><td class="num">59,049</td></tr>
+      <tr><th scope="row">12</th><td class="num">4,251,530</td><td class="num">531,441</td></tr>
     </table></div>
     <details class="practice">
       <summary>Add another person and check the count <span>(TLA+)</span></summary>
@@ -1252,7 +1256,7 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>Suppose the bank never answers either phone. The balance stays at 100 forever. The rule “the balance never goes below zero” holds, yet both customers are still waiting. Liveness expresses a requirement for progress, such as “each request eventually gets an answer”.</p>
       <p>The model permits steps that leave everything unchanged, called stuttering. Weak fairness for <code>Next</code> says that if a change stays possible, eventually some change happens. Here there are only finitely many withdrawals and each real step advances one, so that assumption is enough to finish them all.</p>
-      <pre class="example"><code>FairSpec == Spec /\ WF_vars(Next)</code></pre>
+      <pre class="example"><code><span>FairSpec == Spec /\ WF_vars(Next)</span></code></pre>
       <details class="question">
         <summary>Would the same fairness rule guarantee service in an endless queue?</summary>
         <p>No. With new arrivals forever, a server could keep making progress on other requests while ignoring one customer. You would need a stronger rule about which requests get served.</p>
@@ -1347,7 +1351,7 @@ footer{padding:26px 0 54px}
       <pre class="example"><code>Check:
   if balance &gt;= 60 then
 Debit:
-    balance := balance - 60;
+<span style="--hang:6ch">    balance := balance - 60;</span>
   end if;</code></pre>
       <p>Alice can pass <code>Check</code> and pause at <code>Debit</code>. Bob can pass the same check before either person withdraws anything. Remove the <code>Debit:</code> label and the subtraction becomes part of the same atomic step as the check. Now Bob sees the reduced balance if Alice gets there first.</p>
     </div>
@@ -1357,7 +1361,8 @@ Debit:
 <pre class="static-code" data-hl="tla">(* --algorithm Bank
 variables balance = 100;
 
-process Person \in {"alice", "bob"}
+process Person \in
+  {"alice", "bob"}
 begin
   Check:
     if balance >= 60 then

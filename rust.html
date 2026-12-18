@@ -38,7 +38,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans)
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
-p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+p code,li code,:is(td,th[scope="row"]) code{background:var(--code);padding:.08em .35em;border-radius:4px}
 .wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
@@ -165,7 +165,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -218,6 +218,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -230,9 +231,9 @@ main:focus{outline:none}
 .ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
 .prose{max-width:70ch}
 .lesson > .prose{font-size:18px}
-p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+p code,li code,:is(td,th[scope="row"]) code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -261,9 +262,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 @media(max-width:760px){
   .comparison{overflow:visible}
@@ -323,14 +327,14 @@ footer{padding:26px 0 54px}
     <li><a href="#l8">Cleanup on an early return</a></li>
     <li><a href="#l9">Threads and shared access</a></li>
     <li><a href="#l10">What unsafe allows</a></li>
-    <li><a href="#summary">Summary</a></li>
+    <li class="reference"><a href="#summary">Summary</a></li>
   </ol></nav>
 </div></header>
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Owning and borrowing values</h2>
-  <p class="prose">Running an example sends the code you run to Compiler Explorer (godbolt.org), a public service. Keep private code out of the editors.</p>
+  <p class="prose playground-intro">Running an example sends the code you run to Compiler Explorer (godbolt.org), a public service. Keep private code out of the editors.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -344,14 +348,14 @@ footer{padding:26px 0 54px}
     <h3><span class="ordinal">1.</span> Build and run</h3>
     <div class="prose">
       <p>The function <code>square</code> takes a signed 32-bit integer and returns one. Its last expression supplies the result. Put a semicolon after <code>x * x</code> and the block no longer returns that number.</p>
-      <pre class="example"><code>fn square(x: i32) -&gt; i32 { x * x }
+      <pre class="example"><code><span>fn square(x: i32) -&gt; i32 { x * x }</span>
 
 fn main() {
     let mut total = 0;
     for i in 1..=3 {
         total += square(i);
     }
-    println!("total = {total}");
+<span style="--hang:6ch">    println!("total = {total}");</span>
 }</code></pre>
       <p>A program starts in <code>main</code>. To let a running total change, declare it with <code>let mut total = 0</code>. The range <code>1..=3</code> includes 3, so the total goes from 0 to 1 to 5 to 14. For a one-file program, <code>rustc main.rs</code> builds it. In a project, <code>cargo run</code> builds and runs it.</p>
     </div>
@@ -394,7 +398,7 @@ fn main() {
     </div>
     <ul class="takeaways">
       <li><span class="lang l-rust">Rust</span>: compile a single file with <code>rustc main.rs</code>, then run <code>./main</code> on Linux or macOS. For a project, use Cargo. <code>cargo new hello</code> makes a folder with <code>Cargo.toml</code> and <code>src/main.rs</code>, and <code>cargo run</code> builds and runs it. Libraries (crates) are listed in <code>Cargo.toml</code> and downloaded for you.</li>
-      <li><code>println!</code> ends in <code>!</code> because it's a macro. It checks the format string against the arguments while compiling. Change <code>{total}</code> to <code>{totl}</code> and rustc stops with <code>cannot find value `totl` in this scope</code>. In C, pass <code>"7"</code> to the second <code>%d</code>: gcc warns, builds anyway, and the program prints a meaningless number.</li>
+      <li><code>println!</code> ends in <code>!</code> because it's a macro. It checks the format string against the arguments while compiling. Spelling <code>{total}</code> as <code>{totl}</code> makes rustc report <code>cannot find value `totl` in this scope</code>. In C, passing <code>"7"</code> to <code>%d</code> supplies a pointer where an integer is expected. With the flags used here, gcc warns and builds the program. The mismatch causes undefined behavior.</li>
       <li>There's no header file. Functions can be used before they're defined, and <code>main</code> returns nothing; the exit code is 0 unless the program panics or calls <code>std::process::exit</code>.</li>
       <li><span class="lang l-c">C</span>: <code>gcc main.c -o main</code>, then <code>./main</code>. For anything bigger you add a Makefile or CMake, and find libraries yourself.</li>
     </ul>
@@ -405,7 +409,7 @@ fn main() {
     <h3><span class="ordinal">2.</span> Ownership and moves</h3>
     <div class="prose">
       <p>A buffer owns the storage for the word “hello”. Which name can you use to read the buffer, and who releases the storage?</p>
-      <pre class="example"><code>let a = Buffer { text: String::from("hello") };
+      <pre class="example"><code><span>let a = Buffer { text: String::from("hello") };</span>
 let b = a;
 println!("{}", b.text);</code></pre>
       <dl class="walk">
@@ -501,10 +505,10 @@ println!("{}", b.text);</code></pre>
     <div class="prose">
       <p>A vector holds 10 and 20. You borrow its first element, so <code>first</code> refers to the 10 in the vector. Appending 30 might move the elements to a larger allocation. What happens if you still need that reference?</p>
       <pre class="example"><code>fn main() {
-    let mut nums = vec![10, 20];
+<span style="--hang:6ch">    let mut nums = vec![10, 20];</span>
     let first = &amp;nums[0];
     nums.push(30);
-    println!("first = {first}");
+<span style="--hang:6ch">    println!("first = {first}");</span>
 }</code></pre>
       <dl class="walk">
         <dt>Borrow</dt><dd><code>first</code> points into the vector’s current storage.</dd>
@@ -570,8 +574,8 @@ println!("{}", b.text);</code></pre>
     <div class="prose">
       <p>A slice borrows a stretch of data and carries its length. For three scores, the valid positions are 0, 1 and 2. Position 3 is already outside the slice. Indexing there panics. If a missing score is expected, <code>scores.get(3)</code> gives <code>None</code>.</p>
       <pre class="example"><code>let scores = [90, 85, 77];
-assert_eq!(<wbr>scores.get(2), Some(&amp;77));
-assert_eq!(<wbr>scores.get(3), None);</code></pre>
+<span>assert_eq!(<wbr>scores.get(2), Some(&amp;77));</span>
+<span>assert_eq!(<wbr>scores.get(3), None);</span></code></pre>
       <p>A text slice, <code>&amp;str</code>, holds UTF-8. Its length counts bytes. The first three bytes of “Ferris” give “Fer”. A slice boundary inside a multi-byte character would be invalid.</p>
     </div>
     <details class="practice">
@@ -635,9 +639,9 @@ assert_eq!(<wbr>scores.get(3), None);</code></pre>
     <div class="prose">
       <p>Only users 1 and 2 exist. A lookup returns <code>Option&lt;&amp;User&gt;</code>, which has two possible forms. <code>Some(user)</code> holds a reference to a match. <code>None</code> means the search ended without one.</p>
       <p>The name belongs to the user inside <code>Some</code>. Match on the result to read that name in one branch and print <code>no user with id 3</code> in the other. An unconditional <code>unwrap()</code> would panic for user 3.</p>
-      <pre class="example"><code>match find_user(&amp;users, 3) {
-    Some(u) =&gt; println!("found {}", u.name),
-    None =&gt; println!("no user with id 3"),
+      <pre class="example"><code><span>match find_user(&amp;users, 3) {</span>
+<span style="--hang:6ch">    Some(u) =&gt; println!("found {}", u.name),</span>
+<span style="--hang:6ch">    None =&gt; println!("no user with id 3"),</span>
 }</code></pre>
     </div>
     <details class="practice">
@@ -717,8 +721,8 @@ assert_eq!(<wbr>scores.get(3), None);</code></pre>
     <h3><span class="ordinal">6.</span> Reporting a failure with Result</h3>
     <div class="prose">
       <p>A server reads its port from a file. If that fails, the caller needs to know why. <code>Result</code> holds either <code>Ok</code> with a value or <code>Err</code> with the cause. The <code>?</code> after each operation takes the success value or returns the error from the function early.</p>
-      <pre class="example"><code>let text = fs::read_to_string(<wbr>path)?;
-let port = text.trim()<wbr>.parse::&lt;u16&gt;()?;
+      <pre class="example"><code><span>let text = fs::read_to_string(<wbr>path)?;</span>
+<span>let port = text.trim()<wbr>.parse::&lt;u16&gt;()?;</span>
 Ok(port)</code></pre>
       <dl class="walk">
         <dt>Missing file</dt><dd>Reading fails. Parsing never starts.</dd>
@@ -799,7 +803,7 @@ Ok(port)</code></pre>
     <h3><span class="ordinal">7.</span> Enums and exhaustive matches</h3>
     <div class="prose">
       <p>A shape can be a circle, a rectangle or a triangle. Each variant of a Rust <code>enum</code> carries just the measurements it needs. The triangle carries a base and height. A <code>match</code> can name those two numbers in the triangle arm and compute half their product.</p>
-      <pre class="example"><code>Shape::Triangle { base, height } =&gt; 0.5 * base * height,</code></pre>
+      <pre class="example"><code><span>Shape::Triangle { base, height } =&gt; 0.5 * base * height,</span></code></pre>
       <p>Suppose the base is 3 and the height is 4. The answer should be 6. If you wrote only the circle and rectangle arms, Rust rejects the whole match at compile time. It needs a result for every possible shape, even ones you haven’t constructed yet.</p>
     </div>
     <details class="practice">
@@ -976,7 +980,7 @@ result Err("step failed")</code></pre>
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-rust">Rust</span>: on both success and early return, <code>process</code> drops the buffer first and the file second. Look for <code>freed buffer</code> followed by <code>closed file</code>. <code>{:?}</code> prints a value's debug form, here <code>Ok(())</code> and <code>Err("step failed")</code>.</li>
+      <li><span class="lang l-rust">Rust</span>: on both success and early return, <code>process</code> drops the buffer first and the file second. The output reads <code>freed buffer</code> followed by <code>closed file</code>. <code>{:?}</code> prints a value's debug form, here <code>Ok(())</code> and <code>Err("step failed")</code>.</li>
       <li>The standard library's <code>File</code> closes itself on drop, <code>Vec</code> frees its buffer, and a <code>MutexGuard</code> unlocks its mutex (lesson 9). <code>Noisy</code> is here only to make the drops visible.</li>
       <li><span class="lang l-c">C</span>: correct, but only as long as every new early return jumps to the right label. Adding a step means adding a label and checking every <code>goto</code>.</li>
     </ul>
@@ -988,7 +992,7 @@ result Err("step failed")</code></pre>
     <div class="prose">
       <p>Two workers each want to add one. If both read 7 before either writes, both could decide the next value is 8. One update would disappear. Safe Rust rejects overlapping mutable borrows of the counter.</p>
       <p>A mutex gives one worker at a time a guard for the counter. Keep the guard for the entire read, add and write. The first worker writes 8 and releases the guard. The second reads 8 and writes 9. <code>Arc</code> lets both workers share ownership of the mutex.</p>
-      <pre class="example"><code>*counter.lock()<wbr>.unwrap() += 1;</code></pre>
+      <pre class="example"><code><span>*counter.lock()<wbr>.unwrap() += 1;</span></code></pre>
       <details class="question">
         <summary>Would locking the read and the write separately work?</summary>
         <p>The memory accesses would be synchronized, but both reads could still happen before either write. To preserve both increments you need to protect the whole operation.</p>
@@ -1091,7 +1095,7 @@ result Err("step failed")</code></pre>
     <h3><span class="ordinal">10.</span> What unsafe allows</h3>
     <div class="prose">
       <p>A call to the C function <code>strlen</code> reads bytes until it finds a zero byte. Rust can’t check that a raw pointer leads to readable memory all the way to that terminator. At this call site the programmer must establish that fact. A C string literal such as <code>c"hello"</code> provides those bytes and the terminator.</p>
-      <pre class="example"><code>let len = unsafe { strlen(<wbr>c"hello".as_ptr()) };</code></pre>
+      <pre class="example"><code><span>let len = unsafe { strlen(<wbr>c"hello".as_ptr()) };</span></code></pre>
       <p>An <code>unsafe</code> block permits specific operations such as calling this function or reading through a raw pointer. Ordinary vector indexing still checks bounds there. Asking a three-element vector for item 10 still panics.</p>
     </div>
     <details class="practice">
@@ -1155,19 +1159,19 @@ result Err("step failed")</code></pre>
     <summary>Compare Rust and C</summary>
   <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Rust and C"><table class="sum">
     <tr><th><span class="lang l-rust">Rust</span></th><th><span class="lang l-c">C</span></th><th>What changes</th></tr>
-    <tr><td><code>rustc</code>, <code>cargo build</code>, <code>cargo run</code></td><td><code>gcc</code>, <code>make</code></td><td>Cargo builds, tests and fetches libraries</td></tr>
-    <tr><td><code>println!("{x}")</code></td><td><code>printf("%d", x)</code></td><td>Format strings checked while compiling</td></tr>
-    <tr><td><code>Box</code>, <code>Vec</code>, <code>String</code>, freed by <code>Drop</code></td><td><code>malloc</code> and <code>free</code></td><td>Freed once, when the owner goes out of scope</td></tr>
-    <tr><td>A move, a borrow (<code>&amp;</code>, <code>&amp;mut</code>) or <code>.clone()</code></td><td>Copying a pointer</td><td>Use after move or free is a compile error</td></tr>
-    <tr><td>Slice <code>&amp;[T]</code>, <code>Vec&lt;T&gt;</code></td><td>Array and a separate length</td><td>Indexes checked; a bad one panics</td></tr>
-    <tr><td><code>String</code>, <code>&amp;str</code> (<code>CString</code>, <code>CStr</code> for C)</td><td><code>char *</code> ending in NUL</td><td>Length stored, UTF-8</td></tr>
-    <tr><td><code>Option&lt;T&gt;</code></td><td><code>NULL</code></td><td>Must be handled before use</td></tr>
-    <tr><td><code>Result&lt;T, E&gt;</code> and <code>?</code></td><td>Return code and <code>errno</code></td><td>Ignoring one gets a warning</td></tr>
-    <tr><td><code>enum</code> and <code>match</code></td><td>Tag plus <code>union</code>, <code>switch</code></td><td>Every case must be handled</td></tr>
-    <tr><td><code>Drop</code> (RAII)</td><td><code>goto cleanup</code></td><td>Runs on ordinary scope exit, including early return, <code>?</code> and an unwinding panic (not after <code>mem::forget</code>, <code>process::exit</code> or an abort)</td></tr>
-    <tr><td><code>Mutex&lt;T&gt;</code>, <code>Arc&lt;T&gt;</code></td><td><code>pthread_mutex_t</code> beside the data</td><td>Unsynchronized sharing is a compile error</td></tr>
-    <tr><td>The compiler, at build time</td><td>Sanitizers, at run time</td><td>Most of these bugs never reach a run</td></tr>
-    <tr><td><code>unsafe { … }</code></td><td>Anything goes, anywhere</td><td>The unchecked parts are marked</td></tr>
+    <tr><th scope="row"><code>rustc</code>, <code>cargo build</code>, <code>cargo run</code></th><td><code>gcc</code>, <code>make</code></td><td>Cargo builds, tests and fetches libraries</td></tr>
+    <tr><th scope="row"><code>println!("{x}")</code></th><td><code>printf("%d", x)</code></td><td>Format strings checked while compiling</td></tr>
+    <tr><th scope="row"><code>Box</code>, <code>Vec</code>, <code>String</code>, freed by <code>Drop</code></th><td><code>malloc</code> and <code>free</code></td><td>Freed once, when the owner goes out of scope</td></tr>
+    <tr><th scope="row">A move, a borrow (<code>&amp;</code>, <code>&amp;mut</code>) or <code>.clone()</code></th><td>Copying a pointer</td><td>Use after move or free is a compile error</td></tr>
+    <tr><th scope="row">Slice <code>&amp;[T]</code>, <code>Vec&lt;T&gt;</code></th><td>Array and a separate length</td><td>Indexes checked; a bad one panics</td></tr>
+    <tr><th scope="row"><code>String</code>, <code>&amp;str</code> (<code>CString</code>, <code>CStr</code> for C)</th><td><code>char *</code> ending in NUL</td><td>Length stored, UTF-8</td></tr>
+    <tr><th scope="row"><code>Option&lt;T&gt;</code></th><td><code>NULL</code></td><td>Must be handled before use</td></tr>
+    <tr><th scope="row"><code>Result&lt;T, E&gt;</code> and <code>?</code></th><td>Return code and <code>errno</code></td><td>Ignoring one gets a warning</td></tr>
+    <tr><th scope="row"><code>enum</code> and <code>match</code></th><td>Tag plus <code>union</code>, <code>switch</code></td><td>Every case must be handled</td></tr>
+    <tr><th scope="row"><code>Drop</code> (RAII)</th><td><code>goto cleanup</code></td><td>Runs on ordinary scope exit, including early return, <code>?</code> and an unwinding panic (not after <code>mem::forget</code>, <code>process::exit</code> or an abort)</td></tr>
+    <tr><th scope="row"><code>Mutex&lt;T&gt;</code>, <code>Arc&lt;T&gt;</code></th><td><code>pthread_mutex_t</code> beside the data</td><td>Unsynchronized sharing is a compile error</td></tr>
+    <tr><th scope="row">The compiler, at build time</th><td>Sanitizers, at run time</td><td>Most of these bugs never reach a run</td></tr>
+    <tr><th scope="row"><code>unsafe { … }</code></th><td>Anything goes, anywhere</td><td>The unchecked parts are marked</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Rust is worth it when</h3><ul>

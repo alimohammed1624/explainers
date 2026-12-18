@@ -162,7 +162,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -215,6 +215,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -229,7 +230,7 @@ main:focus{outline:none}
 .lesson > .prose{font-size:18px}
 p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -258,9 +259,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -331,15 +335,15 @@ footer{padding:26px 0 54px}
     <li><a href="#l6">Build from a derivation</a></li>
     <li><a href="#l7">Describe a development shell</a></li>
     <li><a href="#l8">Pin the inputs</a></li>
-    <li><a href="#experimental">What’s experimental</a></li>
-    <li><a href="#summary">Summary</a></li>
+    <li class="reference"><a href="#experimental">What’s experimental</a></li>
+    <li class="reference"><a href="#summary">Summary</a></li>
   </ol></nav>
 </div></header>
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Tools and project environments</h2>
-  <p class="prose">Run simulated commands and evaluate small Nix expressions in your browser. Each run starts from the lesson’s original machine.</p>
+  <p class="prose playground-intro">Run simulated commands and evaluate small Nix expressions in your browser. Each run starts from the lesson’s original machine.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -394,7 +398,7 @@ footer{padding:26px 0 54px}
     <h3><span class="ordinal">2.</span> Use a tool for one command</h3>
     <div class="prose">
       <p>You want <code>cowsay</code> to print a greeting once. With <code>nix shell nixpkgs#cowsay -c cowsay hello</code>, Nix makes the package available to just that command. When it finishes, your usual shell still has its original search path.</p>
-      <pre class="example"><code>nix shell nixpkgs#cowsay -c cowsay "Hello from Nix"
+      <pre class="example"><code><span>nix shell nixpkgs#cowsay -c cowsay "Hello from Nix"</span>
 command -v cowsay</code></pre>
       <details class="question">
         <summary>Does the program disappear from disk when the command finishes?</summary>
@@ -484,8 +488,8 @@ command -v cowsay</code></pre>
     <h3><span class="ordinal">4.</span> Select a version per project</h3>
     <div class="prose">
       <p>Run <code>python3</code> inside a shell that includes Python 3.12. Now start a separate shell with Python 3.14. Both commands have the same spelling. Each shell searches its own directories in order, so each can find a different executable.</p>
-      <pre class="example"><code>nix shell nixpkgs#python312 -c python3 --version
-nix shell nixpkgs#python314 -c python3 --version</code></pre>
+      <pre class="example"><code><span>nix shell nixpkgs#python312 -c python3 --version</span>
+<span>nix shell nixpkgs#python314 -c python3 --version</span></code></pre>
       <p>A project can select a version without changing the other project. If you add both versions to one shell, search order matters again. The first matching <code>python3</code> on the path wins.</p>
     </div>
     <details class="practice">
@@ -523,7 +527,7 @@ nix shell nixpkgs#python314 -c python3 --version</code></pre>
       <p>A Nix file is an expression that produces a value. Here’s a shorter version of <code>app.nix</code>. The part before <code>in</code> defines a name and a function. The result groups two named values in an attribute set.</p>
       <pre class="example"><code>let
   appName = "hello";
-  greet = name: "Hello from ${name}";
+<span style="--hang:4ch">  greet = name: "Hello from ${name}";</span>
 in {
   greeting = greet appName;
   port = 8000 + 80;
@@ -636,7 +640,7 @@ in {
     <div class="prose">
       <p>A project imports the Python package <code>requests</code> and also runs <code>jq</code>. How do you give a new teammate the whole set of tools? A flake is a project whose <code>flake.nix</code> declares inputs and outputs. One output can be a development shell.</p>
       <pre class="example"><code>packages = [
-  (pkgs.python3<wbr>.withPackages (ps: [ ps.requests ]))
+<span style="--hang:4ch">  (pkgs.python3<wbr>.withPackages (ps: [ ps.requests ]))</span>
   pkgs.jq
 ];</code></pre>
       <p>Here the input is nixpkgs. The shell selects Python with <code>requests</code> plus <code>jq</code> from it. Enter with <code>nix develop</code> and both are available. Leave and your original environment is still there. This adds tools to your environment without isolating your files or hiding every other command.</p>
@@ -696,9 +700,9 @@ in {
     <div class="prose">
       <p>Your teammate enters the project in December. You last updated it in August. The branch named in the project has moved on. Which packages will they get?</p>
       <p>The file <code>flake.lock</code> records the exact revision and content hash of the input. With the August lock on a supported system, the project still selects Python 3.13.15. Run <code>nix flake update</code> to move to newer inputs. Review and commit the lock file change so teammates can make the same switch.</p>
-      <pre class="example"><code>nix develop -c python --version
+      <pre class="example"><code><span>nix develop -c python --version</span>
 nix flake update
-nix develop -c python --version</code></pre>
+<span>nix develop -c python --version</span></code></pre>
     </div>
     <details class="practice">
       <summary>Inspect and update the lock file <span>(Nix, venv and pip)</span></summary>
@@ -808,16 +812,16 @@ nix develop -c python --version</code></pre>
     <summary>Compare Nix with apt, Docker and pip</summary>
   <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Nix with apt, Docker and pip"><table>
     <tr><td></td><th><span class="lang l-nix">Nix</span></th><th><span class="lang l-deb">apt, Docker, pip</span></th></tr>
-    <tr><td>Where programs go</td><td>Their own folder in <code>/nix/store</code>, named by a hash of their inputs</td><td>Shared folders like <code>/usr/bin</code>, one version of each</td></tr>
-    <tr><td>Installing</td><td><code>nix profile add</code>, for your user, no root needed</td><td><code>sudo apt install</code>; on a Mac, <code>brew install</code></td></tr>
-    <tr><td>Trying something once</td><td><code>nix shell</code> or <code>nix run</code></td><td>Install it, then remove it</td></tr>
-    <tr><td>Undo</td><td><code>nix profile rollback</code> to any earlier version</td><td>Remove or reinstall by hand</td></tr>
-    <tr><td>Several versions</td><td>Side by side in the store, from nixpkgs or an older revision of it</td><td>Only when Debian packages them under separate names (<code>clang-18</code>, <code>clang-19</code>); otherwise other tools or containers</td></tr>
-    <tr><td>Describing a build</td><td>A derivation: a recipe in the Nix language</td><td>A Dockerfile: steps run in order</td></tr>
-    <tr><td>Same input, same output</td><td>The output path depends only on the inputs</td><td>Rebuilding usually gives a new image ID</td></tr>
-    <tr><td>Project environment</td><td><code>nix develop</code> with everything in one <code>flake.nix</code></td><td>A venv for Python packages; system tools separately</td></tr>
-    <tr><td>Pinning</td><td><code>flake.lock</code> pins everything, Python included</td><td><code>requirements.txt</code> pins Python packages</td></tr>
-    <tr><td>Learning curve</td><td>A new language, and docs spread over old and new commands</td><td>Familiar, well documented</td></tr>
+    <tr><th scope="row">Where programs go</th><td>Their own folder in <code>/nix/store</code>, named by a hash of their inputs</td><td>Shared folders like <code>/usr/bin</code>, one version of each</td></tr>
+    <tr><th scope="row">Installing</th><td><code>nix profile add</code>, for your user, no root needed</td><td><code>sudo apt install</code>; on a Mac, <code>brew install</code></td></tr>
+    <tr><th scope="row">Trying something once</th><td><code>nix shell</code> or <code>nix run</code></td><td>Install it, then remove it</td></tr>
+    <tr><th scope="row">Undo</th><td><code>nix profile rollback</code> to any earlier version</td><td>Remove or reinstall by hand</td></tr>
+    <tr><th scope="row">Several versions</th><td>Side by side in the store, from nixpkgs or an older revision of it</td><td>Only when Debian packages them under separate names (<code>clang-18</code>, <code>clang-19</code>); otherwise other tools or containers</td></tr>
+    <tr><th scope="row">Describing a build</th><td>A derivation: a recipe in the Nix language</td><td>A Dockerfile: steps run in order</td></tr>
+    <tr><th scope="row">Same input, same output</th><td>The output path depends only on the inputs</td><td>Rebuilding usually gives a new image ID</td></tr>
+    <tr><th scope="row">Project environment</th><td><code>nix develop</code> with everything in one <code>flake.nix</code></td><td>A venv for Python packages; system tools separately</td></tr>
+    <tr><th scope="row">Pinning</th><td><code>flake.lock</code> pins everything, Python included</td><td><code>requirements.txt</code> pins Python packages</td></tr>
+    <tr><th scope="row">Learning curve</th><td>A new language, and docs spread over old and new commands</td><td>Familiar, well documented</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Try Nix</h3><p>If projects need different versions of the same tools, set-up instructions keep drifting, or you want one file that gives every developer and CI machine the same environment. You can start with <code>nix shell</code> and one project’s <code>flake.nix</code>, on the system you already have.</p></div>

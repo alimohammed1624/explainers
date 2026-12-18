@@ -153,7 +153,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -206,6 +206,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -220,7 +221,7 @@ main:focus{outline:none}
 .lesson > .prose{font-size:18px}
 p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -249,9 +250,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -323,15 +327,15 @@ footer{padding:26px 0 54px}
     <li><a href="#l6">Lazy evaluation</a></li>
     <li><a href="#l7">Sequencing actions with IO</a></li>
     <li><a href="#l8">Sharing data and reclaiming memory</a></li>
-    <li><a href="#how">How Haskell works</a></li>
-    <li><a href="#summary">Summary</a></li>
+    <li class="reference"><a href="#how">How Haskell works</a></li>
+    <li class="reference"><a href="#summary">Summary</a></li>
   </ol></nav>
 </div></header>
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Functions, lists and evaluation</h2>
-  <p class="prose">Edit and run Haskell with GHC in your browser. The first Haskell run downloads about 50 MB.</p>
+  <p class="prose playground-intro">Edit and run Haskell with GHC in your browser. The first Haskell run downloads about 50 MB.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -347,8 +351,8 @@ footer{padding:26px 0 54px}
       <pre class="example"><code>square :: Int -&gt; Int
 square x = x * x
 
-average :: Int -&gt; Int -&gt; Double
-average a b = fromIntegral (a + b) / 2
+<span>average :: Int -&gt; Int -&gt; Double</span>
+<span>average a b = fromIntegral (a + b) / 2</span>
 
 main :: IO ()
 main = do
@@ -471,9 +475,9 @@ main = do
   | Triangle Double Double
 
 area :: Shape -&gt; Double
-area (Circle r)     = pi * r * r
+<span>area (Circle r)     = pi * r * r</span>
 area (Rect w h)     = w * h
-area (Triangle b h) = 0.5 * b * h</code></pre>
+<span>area (Triangle b h) = 0.5 * b * h</span></code></pre>
       <p>When <code>area</code> receives <code>Rect 2 3</code>, the pattern <code>Rect w h</code> binds <code>w</code> to 2 and <code>h</code> to 3. This equation gives 6. For <code>Triangle 4 5</code>, multiply the base by the height and divide by two to get 10. If you forget the triangle, GHC can warn you that a case is missing. Calling the incomplete function on a triangle will fail.</p>
     </div>
     <details class="practice">
@@ -550,7 +554,7 @@ area (Triangle b h) = 0.5 * b * h</code></pre>
       <pre class="example"><code>userName text = do
   uid &lt;- parseId text
   case findUser uid of
-    Nothing   -&gt; Left "no such user"
+<span style="--hang:6ch">    Nothing   -&gt; Left "no such user"</span>
     Just name -&gt; Right name</code></pre>
       <dl class="walk">
         <dt>“abc”</dt><dd>Parsing gives <code>Left "not a number"</code>. The lookup never runs.</dd>
@@ -719,7 +723,7 @@ in map (+ offset) xs</code></pre>
     <div class="prose">
       <p>A point and a temperature need different formatting. A type class gives the operation a shared name, <code>describe</code>. An instance supplies the rule for one type. For a point that rule prints coordinates. For a temperature it prints a number and a unit.</p>
       <p>A function called <code>shout</code> adds an exclamation mark to any description. Its constraint <code>Describable a =&gt;</code> says the input type must provide that operation. GHC uses the type at the call site to find the instance. Without one, the call fails to compile.</p>
-      <pre class="example"><code>shout :: Describable a =&gt; a -&gt; String
+      <pre class="example"><code><span>shout :: Describable a =&gt; a -&gt; String</span>
 shout x = describe x ++ "!"</code></pre>
     </div>
     <details class="practice">
@@ -800,7 +804,7 @@ shout x = describe x ++ "!"</code></pre>
     <div class="prose">
       <p>Start at 2 and keep the numbers that are prime. With the unbounded type <code>Integer</code>, the list <code>[2 ..]</code> has no last number. How far must you search to print the first ten primes? Haskell evaluates an expression when its result is needed. Here <code>isPrime</code> tests one number and <code>take</code> decides when to stop asking for more.</p>
       <pre class="example"><code>primes :: [Integer]
-primes = filter isPrime [2 ..]
+<span>primes = filter isPrime [2 ..]</span>
 
 firstTen = take 10 primes</code></pre>
       <dl class="walk">
@@ -1036,15 +1040,15 @@ in (xs', ys, xs)</code></pre>
     <summary>Compare Haskell and C</summary>
   <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Haskell and C"><table>
     <tr><td></td><th><span class="lang l-hs">Haskell</span></th><th><span class="lang l-c">C</span></th></tr>
-    <tr><td>Types</td><td class="good">Inferred; nothing converts unless you ask</td><td>Written out; numbers convert silently</td></tr>
-    <tr><td>Missing values</td><td class="good"><code>Maybe</code>, which you must handle</td><td class="meh"><code>NULL</code>, which any pointer can be</td></tr>
-    <tr><td>Errors</td><td class="good"><code>Either</code> in the type; exceptions for the unexpected</td><td class="meh">Return codes that can be ignored</td></tr>
-    <tr><td>Variants</td><td class="good"><code>data</code> types with pattern matching</td><td>Tag plus union, kept in sync by hand</td></tr>
-    <tr><td>Interfaces</td><td class="good">Type classes, checked by the compiler</td><td>Function pointer tables and <code>void *</code></td></tr>
-    <tr><td>Evaluation</td><td>Lazy: infinite lists are fine, but time and memory are harder to predict</td><td class="good">Eager and easy to predict</td></tr>
-    <tr><td>Side effects</td><td class="good">Only in <code>IO</code>, visible in the type</td><td>Anywhere</td></tr>
-    <tr><td>Memory</td><td>Garbage collected; no leaks from forgetting <code>free</code>, but GC pauses</td><td>Manual <code>malloc</code> and <code>free</code>; full control</td></tr>
-    <tr><td>Learning cost</td><td class="meh">New ideas: purity, laziness, type classes, monads</td><td class="good">Small language, familiar model</td></tr>
+    <tr><th scope="row">Types</th><td class="good">Inferred; nothing converts unless you ask</td><td>Written out; numbers convert silently</td></tr>
+    <tr><th scope="row">Missing values</th><td class="good"><code>Maybe</code>, which you must handle</td><td class="meh"><code>NULL</code>, which any pointer can be</td></tr>
+    <tr><th scope="row">Errors</th><td class="good"><code>Either</code> in the type; exceptions for the unexpected</td><td class="meh">Return codes that can be ignored</td></tr>
+    <tr><th scope="row">Variants</th><td class="good"><code>data</code> types with pattern matching</td><td>Tag plus union, kept in sync by hand</td></tr>
+    <tr><th scope="row">Interfaces</th><td class="good">Type classes, checked by the compiler</td><td>Function pointer tables and <code>void *</code></td></tr>
+    <tr><th scope="row">Evaluation</th><td>Lazy: infinite lists are fine, but time and memory are harder to predict</td><td class="good">Eager and easy to predict</td></tr>
+    <tr><th scope="row">Side effects</th><td class="good">Only in <code>IO</code>, visible in the type</td><td>Anywhere</td></tr>
+    <tr><th scope="row">Memory</th><td>Garbage collected; no leaks from forgetting <code>free</code>, but GC pauses</td><td>Manual <code>malloc</code> and <code>free</code>; full control</td></tr>
+    <tr><th scope="row">Learning cost</th><td class="meh">New ideas: purity, laziness, type classes, monads</td><td class="good">Small language, familiar model</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Haskell is worth it for</h3><ul><li>Compilers, interpreters and other programs that transform data</li><li>Business logic with many cases, where exhaustive checks pay off</li><li>Concurrent servers, using its lightweight threads and software transactional memory</li><li>Code you want to refactor fearlessly, with the type checker catching what broke</li></ul></div>

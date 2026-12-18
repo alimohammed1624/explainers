@@ -36,7 +36,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans)
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
-p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+p code,li code,:is(td,th[scope="row"]) code{background:var(--code);padding:.08em .35em;border-radius:4px}
 .wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
@@ -132,12 +132,14 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .ed-inner{width:auto}
   .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
   table{font-size:13.5px}
-  /* At 320px the pinned name and one full data column fit between the margins. */
-  .containers table{table-layout:fixed}
-  .containers td{hyphens:manual}
-  .containers th:first-child{width:132px}
+  .containers{--pinned:132px;scroll-snap-type:x mandatory;scroll-padding-left:var(--pinned)}
+  /* Each of the four data columns must fit next to the pinned row header. */
+  .containers table{table-layout:fixed;min-width:min(740px, 400% - 3 * var(--pinned))}
+  .containers tr:first-child th:not(:first-child){scroll-snap-align:start}
+  .containers :is(th,td){hyphens:manual}
+  .containers th:first-child{width:var(--pinned)}
   th,td{padding:7px 8px 7px 0;overflow-wrap:break-word;hyphens:auto}
-  td code{hyphens:none}
+  :is(td,th[scope="row"]) code{hyphens:none}
 }
 @media (max-width:760px){
   .sig-line{white-space:normal}
@@ -163,7 +165,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -216,6 +218,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -228,7 +231,7 @@ main:focus{outline:none}
 .ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
 .prose{max-width:70ch}
 .lesson > .prose{font-size:18px}
-p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+p code,li code,:is(td,th[scope="row"]) code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
 .walk dt{font-weight:600}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
@@ -259,9 +262,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -330,8 +336,8 @@ footer{padding:26px 0 54px}
       <li><a href="#l3">Count by key</a></li>
       <li><a href="#l4">Who frees a buffer?</a></li>
       <li><a href="#l5">Going past the end</a></li>
-      <li><a href="#how">How the STL is built</a></li>
-      <li><a href="#summary">Summary</a></li>
+      <li class="reference"><a href="#how">How the STL is built</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
     </ol>
   </nav>
 </div></header>
@@ -339,7 +345,7 @@ footer{padding:26px 0 54px}
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Containers and algorithms</h2>
-  <p class="prose">Edit and run the examples with Clang in your browser. This build targets WebAssembly and disables C++ exceptions.</p>
+  <p class="prose playground-intro">Edit and run the examples with Clang in your browser. This build targets WebAssembly and disables C++ exceptions.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -488,8 +494,8 @@ footer{padding:26px 0 54px}
     <h3><span class="ordinal">2.</span> Owning and viewing text</h3>
     <div class="prose">
       <p>Build “Hello, Ada Lovelace!” in a <code>std::string</code>. The string owns its characters and grows as you add text. After converting this greeting to capitals you can search for “LACE” anywhere in it.</p>
-      <pre class="example"><code>std::string greeting = "HELLO, ADA LOVELACE!";
-auto name = std::string_view(<wbr>greeting)<wbr>.substr(7, 3);</code></pre>
+      <pre class="example"><code><span>std::string greeting = "HELLO, ADA LOVELACE!";</span>
+<span>auto name = std::string_view(<wbr>greeting)<wbr>.substr(7, 3);</span></code></pre>
       <p>Suppose you want just “ADA”. A <code>std::string_view</code> starting at offset 7 with length 3 can read those characters directly. Keep the original string alive and its storage stable while using the view. If the name needs to outlive the greeting, make an owning copy.</p>
     </div>
     <details class="practice">
@@ -611,9 +617,9 @@ auto name = std::string_view(<wbr>greeting)<wbr>.substr(7, 3);</code></pre>
     <h3><span class="ordinal">3.</span> Sort and search</h3>
     <div class="prose">
       <p>Find the youngest person over 40. The people arrive in this order, aged 45, 41, 36 and 28. A search that stops at the first match would return 45. The order of the operations matters.</p>
-      <pre class="example"><code>std::ranges::sort(<wbr>people, {}, &amp;Person::age);
-auto found = std::ranges::find_if(<wbr>people,
-    [](const Person&amp; p) { return p.age &gt; 40; });</code></pre>
+      <pre class="example"><code><span>std::ranges::sort(<wbr>people, {}, &amp;Person::age);</span>
+<span>auto found = std::ranges::find_if(<wbr>people,</span>
+<span style="--hang:6ch">    [](const Person&amp; p) { return p.age &gt; 40; });</span></code></pre>
       <dl class="walk">
         <dt>Sort by age</dt><dd><code>std::ranges::sort</code> orders the records by the age field. The ages are now 28, 36, 41, 45.</dd>
         <dt>Search</dt><dd><code>find_if</code> stops at 41, Alan’s age. The result is an iterator, a position in the sequence.</dd>
@@ -740,10 +746,10 @@ auto found = std::ranges::find_if(<wbr>people,
 #include &lt;string&gt;
 
 int main() {
-    std::map&lt;std::string, int&gt; counts;
-    for (auto w : {"sat", "on", "sat"})
+<span style="--hang:6ch">    std::map&lt;std::string, int&gt; counts;</span>
+<span style="--hang:6ch">    for (auto w : {"sat", "on", "sat"})</span>
         ++counts[w];
-    std::println("{}", counts["sat"]);
+<span style="--hang:6ch">    std::println("{}", counts["sat"]);</span>
 }</code></pre>
       <p>On the first “sat”, <code>counts[w]</code> inserts a zero for the missing integer count. The increment takes it to 1. The next “sat” brings it to 2, the number printed here. Iterating over <code>std::map</code> visits the keys in order. To check for a word without inserting it, use <code>contains</code> or <code>find</code>.</p>
       <details class="question">
@@ -1020,7 +1026,7 @@ int main() {
     <ul class="takeaways">
       <li><span class="lang l-stl">C++ with STL</span>: <code>std::unique_ptr</code> gives any heap object one owner that deletes it, so you don't need a class per kind of resource. Returning it hands ownership to the caller: in the last call, <code>input</code> is freed when <code>process</code> returns, and <code>output</code> lives until the end of that pass of the loop. <code>std::shared_ptr</code> is for objects with several owners and frees them when the last one is gone. There is no <code>new</code> or <code>delete</code> in this column.</li>
       <li><span class="lang l-cpp">C++</span>: a destructor runs at every <code>return</code>, in the reverse order the objects were created. This is called RAII (resource acquisition is initialization), and it works the same way for files, locks and network connections. There is no cleanup code in <code>process</code> at all.</li>
-      <li><span class="lang l-c">C</span>: <code>goto done</code> is a common C pattern: every failure jumps to one place that frees everything in reverse order. It works, but each new resource and each new exit needs the same care. Delete one <code>free_buffer</code> line and the last line shows the leak.</li>
+      <li>In <span class="lang l-c">C</span>, <code>goto done</code> sends each failure to the same cleanup code. Two of the three calls to <code>process</code> allocate an output buffer. Without <code>free_buffer(output)</code>, the final count is <code>buffers still allocated: 2</code>.</li>
     </ul>
     </details>
   </section>
@@ -1029,8 +1035,8 @@ int main() {
     <h3><span class="ordinal">6.</span> Going past the end</h3>
     <div class="prose">
       <p>There are three scores, 90, 85 and 77. Count their positions from zero and the last one is at 2. The loop below has a bug. Which index will it try after it prints 77?</p>
-      <pre class="example"><code>for (std::size_t i = 0; i &lt;= scores.size(); i++)
-    std::println("{}", scores.at(i));</code></pre>
+      <pre class="example"><code><span>for (std::size_t i = 0; i &lt;= scores.size(); i++)</span>
+<span style="--hang:6ch">    std::println("{}", scores.at(i));</span></code></pre>
       <p>The test <code>i &lt;= scores.size()</code> lets 3 through. There is no fourth score. With exceptions enabled, <code>scores.at(3)</code> throws <code>std::out_of_range</code>. In this playground it reports the error and stops.</p>
       <p>Use <code>i &lt; scores.size()</code> to stop before 3. For an empty vector the first test is <code>0 &lt; 0</code>, so the loop skips its body. If you only need the values, <code>for (int s : scores)</code> handles the stopping point for you.</p>
     </div>
@@ -1118,13 +1124,13 @@ int main() {
   <p class="scroll-hint" id="containers-hint">On small screens, scroll sideways for all five columns. With a keyboard, focus the table and use the arrow keys.</p>
   <div class="tablewrap containers" role="region" aria-label="Containers" aria-describedby="containers-hint" tabindex="0"><table>
     <tr><th>Container</th><th>Typical storage</th><th>Find an element</th><th>Add or remove</th><th>Use it for</th></tr>
-    <tr><td><code>vector</code></td><td>A contiguous block that can be replaced as the vector grows</td><td>O(n); O(log n) if sorted</td><td>At the end: O(1) on average. Elsewhere: O(n)</td><td>The default choice</td></tr>
-    <tr><td><code>array</code></td><td>A fixed number of adjacent elements</td><td>O(n)</td><td>Fixed size</td><td>Small fixed sizes, no heap</td></tr>
-    <tr><td><code>string</code></td><td>Adjacent characters, often inside the object for short strings</td><td>O(n)</td><td>At the end: O(1) on average</td><td>Text</td></tr>
-    <tr><td><code>deque</code></td><td>An array of pointers to fixed-size blocks</td><td>O(n)</td><td>At either end: O(1)</td><td>Queues</td></tr>
-    <tr><td><code>list</code></td><td>A doubly linked list</td><td>O(n)</td><td>O(1) at a known position</td><td>Stable positions across insertions</td></tr>
-    <tr><td><code>map</code>, <code>set</code></td><td>A balanced binary tree</td><td>O(log n)</td><td>O(log n)</td><td>Keys in sorted order</td></tr>
-    <tr><td><code>unordered_map</code>, <code>unordered_set</code></td><td>A hash table</td><td>O(1) on average</td><td>O(1) on average</td><td>Fast lookup, order doesn't matter</td></tr>
+    <tr><th scope="row"><code>vector</code></th><td>A contiguous block that can be replaced as the vector grows</td><td>O(n); O(log n) if sorted</td><td>At the end: O(1) on average. Elsewhere: O(n)</td><td>The default choice</td></tr>
+    <tr><th scope="row"><code>array</code></th><td>A fixed number of adjacent elements</td><td>O(n)</td><td>Fixed size</td><td>Small fixed sizes, no heap</td></tr>
+    <tr><th scope="row"><code>string</code></th><td>Adjacent characters, often inside the object for short strings</td><td>O(n)</td><td>At the end: O(1) on average</td><td>Text</td></tr>
+    <tr><th scope="row"><code>deque</code></th><td>An array of pointers to fixed-size blocks</td><td>O(n)</td><td>At either end: O(1)</td><td>Queues</td></tr>
+    <tr><th scope="row"><code>list</code></th><td>A doubly linked list</td><td>O(n)</td><td>O(1) at a known position</td><td>Stable positions across insertions</td></tr>
+    <tr><th scope="row"><code>map</code>, <code>set</code></th><td>A balanced binary tree</td><td>O(log n)</td><td>O(log n)</td><td>Keys in sorted order</td></tr>
+    <tr><th scope="row"><code>unordered_map</code>, <code>unordered_set</code></th><td>A hash table</td><td>O(1) on average</td><td>O(1) on average</td><td>Fast lookup, order doesn't matter</td></tr>
   </table></div>
 
   <h3 class="sub">What to watch out for</h3>

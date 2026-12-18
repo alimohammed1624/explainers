@@ -177,7 +177,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -230,6 +230,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -244,7 +245,7 @@ main:focus{outline:none}
 .lesson > .prose{font-size:18px}
 p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -273,9 +274,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -345,8 +349,8 @@ footer{padding:26px 0 54px}
       <li><a href="#g3">On the wire</a></li>
       <li><a href="#g4">Streaming updates</a></li>
       <li><a href="#g5">Calling without a client library</a></li>
-      <li><a href="#how">How the calls work</a></li>
-      <li><a href="#summary">Summary</a></li>
+      <li class="reference"><a href="#how">How the calls work</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
     </ol>
   </nav>
 </div></header>
@@ -354,7 +358,7 @@ footer{padding:26px 0 54px}
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Calling a user service</h2>
-  <p class="prose">The playgrounds use real tRPC and protobuf libraries in your browser. The servers and network traffic are simulated. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
+  <p class="prose playground-intro">The playgrounds use real tRPC and protobuf libraries in your browser. The servers and network traffic are simulated. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -498,8 +502,8 @@ footer{padding:26px 0 54px}
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-trpc">tRPC</span>: the client imports only the router's <em>type</em>, <code>AppRouter</code>, so <code>tsc</code> knows the result type from the server's code. Look at the "tsc infers" row. Underneath, it's still an HTTP GET that returns JSON.</li>
-      <li><span class="lang l-grpc">gRPC</span>: <code>user.proto</code> is the contract. <code>protoLoader.loadSync</code> reads it when the program starts, and grpc-js builds the service and the client class (the <em>stub</em>) from it. In other languages, a code generator such as <code>protoc</code> writes this code from the same file. Ask for user 3 and the server crashes the call: lesson 3 is about errors.</li>
+      <li><span class="lang l-trpc">tRPC</span>: the client imports only the router's <em>type</em>, <code>AppRouter</code>, so <code>tsc</code> knows the result type from the server's code. The result can be a user record or <code>undefined</code> because the lookup can miss. The HTTP GET returns JSON.</li>
+      <li><span class="lang l-grpc">gRPC</span>: <code>user.proto</code> is the contract. <code>protoLoader.loadSync</code> reads it when the program starts, and grpc-js builds the service and the client class (the <em>stub</em>) from it. In other languages, a code generator such as <code>protoc</code> writes this code from the same file. User 3 is missing. The server tries to encode <code>undefined</code> as a user, so the call fails with status 13. Lesson 3 shows how to report a missing user.</li>
       <li><span class="lang l-rest">REST</span>: the route is a string, and the response is whatever <code>res.json</code> sends. On the client, <code>tsc</code> gives <code>user</code> the type <code>unknown</code>: it has no way to know what the server sends.</li>
     </ul>
     </details>
@@ -642,8 +646,8 @@ string name = 2;</code></pre>
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-trpc">tRPC</span>: <code>tsc</code> stops the run. The client's types come straight from the server's router, so the rename shows up in the client as an error, with no code generation step. Change it to <code>user.fullName</code> and it runs. The client must check against the updated router type. A separately deployed client built with an older type can still ask for the wrong property.</li>
-      <li><span class="lang l-grpc">gRPC</span>: the old client still works. Messages carry field <em>numbers</em>, not names, so field 2 is still read as <code>name</code>. This rename preserves the binary encoding. Clients using field names in JSON or regenerated source code can still break. Change <code>name = 2</code> to <code>name = 3</code> in <code>client.proto</code>: field 3 never arrives, and <code>defaults: true</code> fills in an empty string. A TypeScript client that regenerates its types from the new <code>.proto</code> (with <code>proto-loader-gen-types</code>) gets the error at compile time instead: <code>error TS2339: Property 'name' does not exist on type 'User__Output'.</code></li>
+      <li><span class="lang l-trpc">tRPC</span>: <code>tsc</code> stops the run. The client's types come straight from the server's router, so the rename shows up in the client as an error, with no code generation step. Reading <code>user.fullName</code> fixes the type error. The client must check against the updated router type. A separately deployed client built with an older type can still ask for the wrong property.</li>
+      <li><span class="lang l-grpc">gRPC</span>: the old client still works. Messages carry field <em>numbers</em>, not names, so field 2 is still read as <code>name</code>. This rename preserves the binary encoding. Clients using field names in JSON or regenerated source code can still break. If <code>client.proto</code> declares <code>name = 3</code>, field 3 never arrives and <code>defaults: true</code> fills in an empty string. A TypeScript client that regenerates its types from the new <code>.proto</code> (with <code>proto-loader-gen-types</code>) gets the error at compile time instead: <code>error TS2339: Property 'name' does not exist on type 'User__Output'.</code></li>
       <li><span class="lang l-rest">REST</span>: <code>tsc</code> finds nothing wrong, because the client's <code>User</code> type was written by hand and <code>as User</code> tells <code>tsc</code> to trust it. The program prints <code>Hello, undefined</code>. Nothing fails; the data is just wrong.</li>
     </ul>
     </details>
@@ -795,8 +799,8 @@ string name = 2;</code></pre>
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-trpc">tRPC</span>: each <code>TRPCError</code> code maps to an HTTP status (<code>BAD_REQUEST</code> 400, <code>UNAUTHORIZED</code> 401, <code>NOT_FOUND</code> 404, <code>INTERNAL_SERVER_ERROR</code> 500, and more), and the error body always has the same shape, with a JSON-RPC style number such as <code>-32004</code>. zod's message lists every problem it found. Try <code>trpc.user.byId.query("abc")</code>: <code>tsc</code> rejects it before anything runs.</li>
-      <li><span class="lang l-grpc">gRPC</span>: gRPC has its own 17 status codes, from <code>OK</code> (0) to <code>UNAUTHENTICATED</code> (16). On gRPC's normal path the HTTP status is 200 and the result travels in the <code>grpc-status</code> <em>trailer</em>: trailers are headers sent after the body. There are exceptions. A call that fails before any message is sent can get a "trailers-only" response, one HEADERS frame that holds both <code>:status: 200</code> and <code>grpc-status</code>. And a failure outside gRPC, such as a proxy answering 404, 503 or a gateway error, comes back as that HTTP status with no <code>grpc-status</code>; the client turns it into a gRPC code (503 becomes <code>UNAVAILABLE</code>). A handler that throws gets <code>UNKNOWN</code>, and a method the server doesn't implement gets <code>UNIMPLEMENTED</code>: try renaming <code>getUser</code> on the server.</li>
+      <li><span class="lang l-trpc">tRPC</span>: each <code>TRPCError</code> code maps to an HTTP status (<code>BAD_REQUEST</code> 400, <code>UNAUTHORIZED</code> 401, <code>NOT_FOUND</code> 404, <code>INTERNAL_SERVER_ERROR</code> 500, and more), and the error body always has the same shape, with a JSON-RPC style number such as <code>-32004</code>. zod's message lists every problem it found. <code>tsc</code> rejects <code>trpc.user.byId.query("abc")</code> before anything runs because the ID must be a number.</li>
+      <li><span class="lang l-grpc">gRPC</span>: gRPC has its own 17 status codes, from <code>OK</code> (0) to <code>UNAUTHENTICATED</code> (16). On gRPC's normal path the HTTP status is 200 and the result travels in the <code>grpc-status</code> <em>trailer</em>: trailers are headers sent after the body. There are exceptions. A call that fails before any message is sent can get a "trailers-only" response, one HEADERS frame that holds both <code>:status: 200</code> and <code>grpc-status</code>. And a failure outside gRPC, such as a proxy answering 404, 503 or a gateway error, comes back as that HTTP status with no <code>grpc-status</code>; the client turns it into a gRPC code (503 becomes <code>UNAVAILABLE</code>). A handler that throws gets <code>UNKNOWN</code>, and a method the server doesn’t implement gets <code>UNIMPLEMENTED</code>. This happens if only the server renames <code>getUser</code>.</li>
       <li><span class="lang l-rest">REST</span>: the status codes are HTTP's, here 404 and 400. The shape of the error body is up to you; this one is <code>{ error: "..." }</code>.</li>
     </ul>
     </details>
@@ -939,9 +943,9 @@ string name = 2;</code></pre>
     <h3><span class="ordinal">5.</span> Streaming updates</h3>
     <div class="prose">
       <p>The server reports a user’s status three times, half a second apart. The client wants to display each update as it arrives. With a server stream, one request can produce several messages before the server finishes the call.</p>
-      <pre class="example"><code>for (let n = 1; n &lt;= 3; n++) {
-  await new Promise(resolve =&gt; setTimeout(resolve, 500))
-  yield { n, status: "online" }
+      <pre class="example"><code><span>for (let n = 1; n &lt;= 3; n++) {</span>
+<span style="--hang:4ch">  await new Promise(resolve =&gt; setTimeout(resolve, 500))</span>
+<span style="--hang:4ch">  yield { n, status: "online" }</span>
 }</code></pre>
       <p>The tRPC subscription here sends a sequence of events over an open HTTP response. Each <code>yield</code> produces another update. The gRPC method declares a stream of status messages. Each message has its own length, so the client can process it before the next one arrives.</p>
     </div>
@@ -1069,7 +1073,7 @@ string name = 2;</code></pre>
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-trpc">tRPC</span>: this subscription uses server-sent events (SSE). Look for <code>event: connected</code>, then <code>data:</code> lines, then <code>event: return</code> when the generator finishes. Each <code>update</code> has the type of the value the generator yields. tRPC can also run subscriptions over WebSockets, with <code>wsLink</code>.</li>
+      <li><span class="lang l-trpc">tRPC</span>: this subscription uses server-sent events (SSE). The stream starts with <code>event: connected</code>, delivers updates on <code>data:</code> lines and ends with <code>event: return</code> when the generator finishes. Each <code>update</code> has the type of the value the generator yields. tRPC can also run subscriptions over WebSockets, with <code>wsLink</code>.</li>
       <li><span class="lang l-grpc">gRPC</span>: each update is one length-prefixed protobuf message in the same HTTP/2 stream, and the trailers end it. gRPC also has client streaming (<code>stream</code> on the request) and bidirectional streaming (<code>stream</code> on both). SSE can't do those; in a browser you'd use WebSockets.</li>
       <li><span class="lang l-rest">REST</span>: SSE is plain HTTP, and browsers have a built-in <code>EventSource</code> to read it. Node doesn't, so this uses the <code>eventsource</code> package. You define the event format yourself, and updates only flow from the server to the client.</li>
     </ul>
@@ -1226,14 +1230,14 @@ string name = 2;</code></pre>
     <summary>Compare tRPC, gRPC and REST</summary>
   <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of tRPC, gRPC and REST"><table class="sum">
     <tr><td></td><th><span class="lang l-trpc">tRPC</span></th><th><span class="lang l-grpc">gRPC</span></th><th><span class="lang l-rest">REST</span></th></tr>
-    <tr><td>The contract</td><td>The server's TypeScript</td><td>A <code>.proto</code> file</td><td>Docs or OpenAPI, if any</td></tr>
-    <tr><td>Client types</td><td class="good">Inferred, no codegen</td><td class="good">Generated from the <code>.proto</code></td><td class="meh">Written by hand, or generated from OpenAPI</td></tr>
-    <tr><td>A renamed field</td><td class="good">A type error</td><td class="good">Old clients keep working</td><td class="meh">Wrong data at run time</td></tr>
-    <tr><td>Errors</td><td>TRPCError codes, sent as HTTP statuses</td><td>17 gRPC codes, in trailers</td><td>HTTP status codes</td></tr>
-    <tr><td>On the wire</td><td>JSON over HTTP, calls batched</td><td>Protobuf over HTTP/2</td><td>JSON over HTTP</td></tr>
-    <tr><td>Streaming</td><td>Subscriptions over SSE or WebSockets</td><td class="good">Server, client and both ways</td><td>SSE or WebSockets</td></tr>
-    <tr><td>From a browser</td><td class="good">Yes</td><td class="meh">Only through gRPC-Web or Connect</td><td class="good">Yes</td></tr>
-    <tr><td>Languages</td><td class="meh">TypeScript</td><td class="good">Many</td><td class="good">Any</td></tr>
+    <tr><th scope="row">The contract</th><td>The server's TypeScript</td><td>A <code>.proto</code> file</td><td>Docs or OpenAPI, if any</td></tr>
+    <tr><th scope="row">Client types</th><td class="good">Inferred, no codegen</td><td class="good">Generated from the <code>.proto</code></td><td class="meh">Written by hand, or generated from OpenAPI</td></tr>
+    <tr><th scope="row">A renamed field</th><td class="good">A type error</td><td class="good">Old clients keep working</td><td class="meh">Wrong data at run time</td></tr>
+    <tr><th scope="row">Errors</th><td>TRPCError codes, sent as HTTP statuses</td><td>17 gRPC codes, in trailers</td><td>HTTP status codes</td></tr>
+    <tr><th scope="row">On the wire</th><td>JSON over HTTP, calls batched</td><td>Protobuf over HTTP/2</td><td>JSON over HTTP</td></tr>
+    <tr><th scope="row">Streaming</th><td>Subscriptions over SSE or WebSockets</td><td class="good">Server, client and both ways</td><td>SSE or WebSockets</td></tr>
+    <tr><th scope="row">From a browser</th><td class="good">Yes</td><td class="meh">Only through gRPC-Web or Connect</td><td class="good">Yes</td></tr>
+    <tr><th scope="row">Languages</th><td class="meh">TypeScript</td><td class="good">Many</td><td class="good">Any</td></tr>
   </table></div>
   <div class="three">
     <div><h3>Use tRPC for</h3><ul>

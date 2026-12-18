@@ -171,7 +171,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -224,6 +224,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -238,7 +239,7 @@ main:focus{outline:none}
 .lesson > .prose{font-size:18px}
 p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -267,9 +268,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -338,8 +342,8 @@ footer{padding:26px 0 54px}
       <li><a href="#t3">Keeping the item type with generics</a></li>
       <li><a href="#t4">Checking data at runtime</a></li>
       <li><a href="#t5">Check an existing JavaScript file</a></li>
-      <li><a href="#how">How TypeScript works</a></li>
-      <li><a href="#summary">Summary</a></li>
+      <li class="reference"><a href="#how">How TypeScript works</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
     </ol>
   </nav>
 </div></header>
@@ -347,7 +351,7 @@ footer{padding:26px 0 54px}
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>What the checker knows</h2>
-  <p class="prose">The TypeScript checker runs in your browser. The playgrounds simulate the Node.js runtime. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
+  <p class="prose playground-intro">The TypeScript checker runs in your browser. The playgrounds simulate the Node.js runtime. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -386,15 +390,15 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>A book costs 12 and a pen costs 3. Each item has a <code>name</code> and a <code>price</code>. TypeScript works out those fields from the items themselves. This is type inference.</p>
       <pre class="example"><code>const cart = [
-  { name: "Book", price: 12 },
-  { name: "Pen", price: 3 },
+<span style="--hang:4ch">  { name: "Book", price: 12 },</span>
+<span style="--hang:4ch">  { name: "Pen", price: 3 },</span>
 ]
 
 let total = 0
 for (const item of cart) {
   total += item.prce
 }
-console.log("Total:", total)</code></pre>
+<span>console.log("Total:", total)</span></code></pre>
       <p>The loop asks for <code>item.prce</code>. The checker, <code>tsc</code>, can point at that spelling without running the loop. Correct it to <code>item.price</code> and the total is 15. In this playground a failed check stops the program before it runs.</p>
     </div>
     <details class="practice">
@@ -438,9 +442,9 @@ console.log("Total:", total)</code></pre>
     <h3><span class="ordinal">2.</span> An optional field</h3>
     <div class="prose">
       <p>Ada has an email address. Grace has only a name. Both fit a <code>User</code> type with <code>email?: string</code>. Reading that property can give a string or <code>undefined</code>. Only the string has a method for turning it into lowercase.</p>
-      <pre class="example"><code>function label(user: User) {
-  const email = user.email<wbr>?.toLowerCase() ?? "no email"
-  return `${user.name} &lt;${email}&gt;`
+      <pre class="example"><code><span>function label(user: User) {</span>
+<span style="--hang:4ch">  const email = user.email<wbr>?.toLowerCase() ?? "no email"</span>
+<span style="--hang:4ch">  return `${user.name} &lt;${email}&gt;`</span>
 }</code></pre>
       <dl class="walk">
         <dt>Ada</dt><dd><code>email?.toLowerCase()</code> finds an address and returns it in lowercase.</dd>
@@ -479,7 +483,7 @@ console.log("Total:", total)</code></pre>
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-ts">TypeScript</span>: the type says <code>email</code> may be missing, so <code>tsc</code> won't let you use it as if it were always there. It also checks every call: try <code>label({ name: "Grace", mail: "g@example.com" })</code>.</li>
+      <li><span class="lang l-ts">TypeScript</span>: the type says <code>email</code> may be missing, so <code>tsc</code> won't let you use it as if it were always there. It also rejects <code>label({ name: "Grace", mail: "g@example.com" })</code> because the object literal has an unknown field, <code>mail</code>.</li>
       <li><span class="lang l-js">JavaScript</span>: the first user works. The second one crashes the program, and only when the code reaches a user without an email.</li>
     </ul>
     </details>
@@ -490,25 +494,25 @@ console.log("Total:", total)</code></pre>
     <div class="prose">
       <p>A shape can be a circle, a square or a triangle. A union type lists those possibilities. Checking the <code>kind</code> field narrows the list. In the circle branch the checker knows a radius exists. In the triangle branch you get a base and a height.</p>
       <pre class="example"><code>type Shape =
-  | { kind: "circle"; radius: number }
-  | { kind: "square"; size: number }
-  | { kind: "triangle"; base: number; height: number }
+<span style="--hang:4ch">  | { kind: "circle"; radius: number }</span>
+<span style="--hang:4ch">  | { kind: "square"; size: number }</span>
+<span style="--hang:4ch">  | { kind: "triangle"; base: number; height: number }</span>
 
-function area(shape: Shape): number {
+<span>function area(shape: Shape): number {</span>
   switch (shape.kind) {
     case "circle":
-      return Math.PI * shape.radius ** 2
+<span style="--hang:8ch">      return Math.PI * shape.radius ** 2</span>
     case "square":
-      return shape.size ** 2
+<span style="--hang:8ch">      return shape.size ** 2</span>
     default: {
-      const unhandled: never = shape
-      throw new Error(`Unknown shape: ${unhandled}`)
+<span style="--hang:8ch">      const unhandled: never = shape</span>
+<span style="--hang:8ch">      throw new Error(`Unknown shape: ${unhandled}`)</span>
     }
   }
 }</code></pre>
       <p>After the circle and square branches return, only a triangle can remain. You can ask the checker to verify that nothing remains by assigning the leftover value to <code>never</code>, a type with no values. The assignment fails because a triangle can still reach <code>default</code>. Add this branch before it and the check passes.</p>
       <pre class="example"><code>case "triangle":
-  return shape.base * shape.height / 2</code></pre>
+<span style="--hang:4ch">  return shape.base * shape.height / 2</span></code></pre>
       <details class="question">
         <summary>Would a return value of zero in <code>default</code> catch a missing case?</summary>
         <p>No. Zero is a valid number. The assignment to <code>never</code> is what asks the checker to prove that no shape can reach that branch.</p>
@@ -532,7 +536,7 @@ function area(shape: Shape): number {
             case "square":
               return shape.size ** 2
             default: {
-              // Every kind is handled above, so nothing is left.
+              // This assignment fails if a shape can still reach this branch.
               const unhandled: never = shape
               throw new Error(`Unknown shape: ${unhandled}`)
             }
@@ -569,7 +573,7 @@ function area(shape: Shape): number {
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-ts">TypeScript</span>: the type <code>Shape</code> is a <em>union</em>, one of several object types. Inside each <code>case</code>, <code>tsc</code> knows which kind you have, so <code>shape.radius</code> is only allowed for circles. The assignment to <code>never</code> checks that the switch covers every kind. Add another kind to <code>Shape</code> and <code>tsc</code> flags that assignment until you handle the new case.</li>
+      <li><span class="lang l-ts">TypeScript</span>: the type <code>Shape</code> is a <em>union</em>, one of several object types. Inside each <code>case</code>, <code>tsc</code> knows which kind you have, so <code>shape.radius</code> is only allowed for circles. The assignment to <code>never</code> checks that the switch covers every kind. Adding a kind to <code>Shape</code> makes that assignment fail until the switch handles the new case.</li>
       <li><span class="lang l-js">JavaScript</span>: <code>area</code> falls out of the <code>switch</code> and returns <code>undefined</code>, which turns the total into <code>NaN</code>. Nothing says which case was missed.</li>
     </ul>
     </details>
@@ -579,12 +583,12 @@ function area(shape: Shape): number {
     <h3><span class="ordinal">4.</span> Keeping the item type with generics</h3>
     <div class="prose">
       <p>The first item of a list of scores should be a number if it exists. For a list of names it should be a string. A generic function uses a type parameter, <code>T</code>, to carry that relationship from the input to the result.</p>
-      <pre class="example"><code>function first&lt;T&gt;(items: T[]): T | undefined {
+      <pre class="example"><code><span>function first&lt;T&gt;(items: T[]): T | undefined {</span>
   return items[0]
 }
 
 const guests: string[] = []
-console.log(<wbr>first([90, 72, 85]))
+<span>console.log(<wbr>first([90, 72, 85]))</span>
 console.log(<wbr>first(guests))</code></pre>
       <dl class="walk">
         <dt>Scores</dt><dd>For <code>[90, 72, 85]</code>, the checker infers <code>T</code> as <code>number</code>. The first value is 90.</dd>
@@ -637,8 +641,8 @@ console.log(<wbr>first(guests))</code></pre>
     <h3><span class="ordinal">5.</span> Checking data at runtime</h3>
     <div class="prose">
       <p>An order arrives with its total written as <code>"12.50"</code>. The quotes make it a string. A type assertion, <code>as Order</code>, tells the checker to accept your description. The assertion disappears before the program runs. The value is still a string.</p>
-      <pre class="example"><code>const text = '{ "id": 7, "total": "12.50" }'
-const order = JSON.parse(text) as Order
+      <pre class="example"><code><span>const text = '{ "id": 7, "total": "12.50" }'</span>
+<span>const order = JSON.parse(text) as Order</span>
 order.total.toFixed(2)</code></pre>
       <p>When the program calls <code>toFixed</code> to format a number, it fails. Treat the input as <code>unknown</code> and check the fields as soon as the order arrives. The example’s <code>parseOrder</code> rejects a string total there, while a numeric total reaches the formatter.</p>
       <details class="question">
@@ -681,9 +685,9 @@ order.total.toFixed(2)</code></pre>
       </script></div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-ts">TypeScript</span> with <code>parseOrder</code>: the program stops where the data comes in, with a message that says what's wrong. <code>tsc</code> only accepts <code>data.total</code> as a number after the <code>typeof</code> check, so the check can't be skipped by accident: try deleting part of it. Libraries such as Zod write checks like this for you.</li>
+      <li><span class="lang l-ts">TypeScript</span> with <code>parseOrder</code>: the program stops where the data comes in, with a message that says what's wrong. <code>tsc</code> only accepts <code>data.total</code> as a number after the <code>typeof</code> check. Without it, the field still has type <code>unknown</code> and returning it as a number fails the type check. Libraries such as Zod write checks like this for you.</li>
       <li><span class="lang l-js">JavaScript</span> and <span class="lang l-ts">TypeScript</span> with <code>as</code>: a string reaches <code>toFixed</code> and the program crashes, far from where the bad data came in. Types only exist while <code>tsc</code> checks. By the time the code runs they have been removed, so they can't check data.</li>
-      <li><code>tsx</code> alone never checks types: it just removes them. Run <code>tsc</code> too (here, in your editor, or in CI) to get the checking.</li>
+      <li><code>tsx</code> removes types and runs the program. Running <code>tsc</code> first catches type errors before execution.</li>
     </ul>
     </details>
   </section>
@@ -761,12 +765,12 @@ Number(price) + 5  // 25</code></pre>
     <summary>Compare TypeScript and plain JavaScript</summary>
   <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of TypeScript and plain JavaScript"><table class="sum">
     <tr><td></td><th><span class="lang l-ts">TypeScript</span></th><th><span class="lang l-js">JavaScript</span></th></tr>
-    <tr><td>Typos and wrong properties</td><td class="good">Found before running</td><td class="meh">Found when that line runs, often as <code>undefined</code> or <code>NaN</code></td></tr>
-    <tr><td>Values that may be missing</td><td class="good">With strict null checks, handle a missing value before using it</td><td class="meh">Using a missing value can throw an error</td></tr>
-    <tr><td>A new kind of value</td><td class="good">A <code>never</code> check catches a missing case</td><td class="meh">A missing case can go unnoticed</td></tr>
-    <tr><td>Data from outside</td><td>Unchecked, unless you check it at runtime</td><td>Unchecked</td></tr>
-    <tr><td>Editor help</td><td class="good">Accurate completion and renames</td><td>Guesses</td></tr>
-    <tr><td>Setup</td><td class="meh">A <code>tsconfig.json</code>, and <code>tsc</code> in your editor or CI</td><td class="good">None</td></tr>
+    <tr><th scope="row">Typos and wrong properties</th><td class="good">Found before running</td><td class="meh">Found when that line runs, often as <code>undefined</code> or <code>NaN</code></td></tr>
+    <tr><th scope="row">Values that may be missing</th><td class="good">With strict null checks, handle a missing value before using it</td><td class="meh">Using a missing value can throw an error</td></tr>
+    <tr><th scope="row">A new kind of value</th><td class="good">A <code>never</code> check catches a missing case</td><td class="meh">A missing case can go unnoticed</td></tr>
+    <tr><th scope="row">Data from outside</th><td>Unchecked, unless you check it at runtime</td><td>Unchecked</td></tr>
+    <tr><th scope="row">Editor help</th><td class="good">Accurate completion and renames</td><td>Guesses</td></tr>
+    <tr><th scope="row">Setup</th><td class="meh">A <code>tsconfig.json</code>, and <code>tsc</code> in your editor or CI</td><td class="good">None</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Worth it for</h3><ul>

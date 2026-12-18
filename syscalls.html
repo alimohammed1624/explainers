@@ -36,7 +36,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans)
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
-p code,li code,td code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px}
+p code,li code,:is(td,th[scope="row"]) code,figcaption code{background:var(--code);padding:.08em .35em;border-radius:4px}
 kbd{font:500 .82em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 .3em;white-space:nowrap}
 .wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
@@ -146,7 +146,7 @@ footer p{margin:0 0 12px}
   th,td{padding:7px 6px 7px 0;overflow-wrap:anywhere;hyphens:auto}
   th:first-child,td:first-child{width:22%}
   th .lang{white-space:normal}
-  td code{hyphens:none}
+  :is(td,th[scope="row"]) code{hyphens:none}
   .sig-row{flex-direction:column;gap:2px}
 }
 @media (max-width:980px){
@@ -170,7 +170,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -223,6 +223,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -235,9 +236,9 @@ main:focus{outline:none}
 .ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
 .prose{max-width:70ch}
 .lesson > .prose{font-size:18px}
-p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+p code,li code,:is(td,th[scope="row"]) code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{border-left:3px solid var(--ink);padding:20px 22px}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -268,7 +269,7 @@ footer{padding:26px 0 54px}
   .lesson{padding-top:34px}
   .example{padding:14px}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -341,8 +342,8 @@ footer{padding:26px 0 54px}
       <li><a href="#l2">Buffering a thousand lines</a></li>
       <li><a href="#l3">Start another program</a></li>
       <li><a href="#l4">Ask for memory</a></li>
-      <li><a href="#how">How a system call works</a></li>
-      <li><a href="#summary">Summary</a></li>
+      <li class="reference"><a href="#how">How a system call works</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
     </ol>
   </nav>
 </div></header>
@@ -350,7 +351,7 @@ footer{padding:26px 0 54px}
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Reading a Linux trace</h2>
-  <p class="prose">The playgrounds show simulated Linux traces. Python and C run in your browser where possible. The direct system calls and the process example are simulated.</p>
+  <p class="prose playground-intro">The playgrounds show simulated Linux traces. Python and C run in your browser where possible. The direct system calls and the process example are simulated.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -664,16 +665,16 @@ footer{padding:26px 0 54px}
   <h3 class="sub">The system calls on this page</h3>
   <div class="tablewrap" role="region" aria-label="System calls on this page" tabindex="0"><table>
     <tr><th>Call</th><th>Number on x86-64</th><th>What it does</th></tr>
-    <tr><td><code>read</code>, <code>write</code></td><td>0, 1</td><td>Copy bytes from or to an open file descriptor</td></tr>
-    <tr><td><code>openat</code>, <code>close</code></td><td>257, 3</td><td>Open a file and get a file descriptor; give the descriptor back</td></tr>
-    <tr><td><code>fstat</code>, <code>lseek</code>, <code>ioctl</code></td><td>5, 8, 16</td><td>Ask about an open file, move its position, talk to a device such as a terminal</td></tr>
-    <tr><td><code>brk</code></td><td>12</td><td>Move the end of the heap</td></tr>
-    <tr><td><code>mmap</code>, <code>munmap</code></td><td>9, 11</td><td>Map memory into the address space, or a file; unmap it</td></tr>
-    <tr><td><code>clone</code>, <code>clone3</code>, <code>vfork</code></td><td>56, 435, 58</td><td>Start a new process (or thread)</td></tr>
-    <tr><td><code>execve</code></td><td>59</td><td>Replace the process's program with another</td></tr>
-    <tr><td><code>wait4</code></td><td>61</td><td>Wait for a child process to end and get its exit status</td></tr>
-    <tr><td><code>pipe2</code></td><td>293</td><td>Make a pipe: two file descriptors connected to each other</td></tr>
-    <tr><td><code>exit_group</code></td><td>231</td><td>End the process (all its threads)</td></tr>
+    <tr><th scope="row"><code>read</code>, <code>write</code></th><td>0, 1</td><td>Copy bytes from or to an open file descriptor</td></tr>
+    <tr><th scope="row"><code>openat</code>, <code>close</code></th><td>257, 3</td><td>Open a file and get a file descriptor; give the descriptor back</td></tr>
+    <tr><th scope="row"><code>fstat</code>, <code>lseek</code>, <code>ioctl</code></th><td>5, 8, 16</td><td>Ask about an open file, move its position, talk to a device such as a terminal</td></tr>
+    <tr><th scope="row"><code>brk</code></th><td>12</td><td>Move the end of the heap</td></tr>
+    <tr><th scope="row"><code>mmap</code>, <code>munmap</code></th><td>9, 11</td><td>Map memory into the address space, or a file; unmap it</td></tr>
+    <tr><th scope="row"><code>clone</code>, <code>clone3</code>, <code>vfork</code></th><td>56, 435, 58</td><td>Start a new process (or thread)</td></tr>
+    <tr><th scope="row"><code>execve</code></th><td>59</td><td>Replace the process's program with another</td></tr>
+    <tr><th scope="row"><code>wait4</code></th><td>61</td><td>Wait for a child process to end and get its exit status</td></tr>
+    <tr><th scope="row"><code>pipe2</code></th><td>293</td><td>Make a pipe: two file descriptors connected to each other</td></tr>
+    <tr><th scope="row"><code>exit_group</code></th><td>231</td><td>End the process (all its threads)</td></tr>
   </table></div>
 </div></section>
 
@@ -684,12 +685,12 @@ footer{padding:26px 0 54px}
     <summary>Compare the traces from direct calls, Python and the C library</summary>
   <div class="tablewrap comparison" role="region" aria-label="Comparison of the traces from direct calls, Python and the C library" tabindex="0"><table>
     <tr><td></td><th><span class="lang l-sys">System calls</span></th><th><span class="lang l-py">Python</span></th><th><span class="lang l-c">C library</span></th></tr>
-    <tr><td>Print</td><td><code>write(1, …)</code></td><td><code>print()</code></td><td><code>printf()</code></td></tr>
-    <tr><td>Buffering</td><td>None</td><td>8192 bytes; by line on a terminal</td><td>4096 bytes; by line on a terminal</td></tr>
-    <tr><td>Open a file</td><td><code>openat</code>, a number</td><td><code>open()</code>, a file object</td><td><code>fopen()</code>, a <code>FILE *</code></td></tr>
-    <tr><td>Errors</td><td>The kernel returns the error number negated (-2 for <code>ENOENT</code>); the C wrapper returns -1 and sets <code>errno</code></td><td>An exception</td><td><code>NULL</code> or -1, and <code>errno</code></td></tr>
-    <tr><td>Run a program</td><td><code>fork</code>, <code>execve</code>, <code>waitpid</code></td><td><code>subprocess.run</code></td><td><code>system()</code></td></tr>
-    <tr><td>Memory</td><td><code>brk</code>, <code>mmap</code>, <code>munmap</code></td><td>Automatic</td><td><code>malloc</code>, <code>free</code></td></tr>
+    <tr><th scope="row">Print</th><td><code>write(1, …)</code></td><td><code>print()</code></td><td><code>printf()</code></td></tr>
+    <tr><th scope="row">Buffering</th><td>None</td><td>8192 bytes; by line on a terminal</td><td>4096 bytes; by line on a terminal</td></tr>
+    <tr><th scope="row">Open a file</th><td><code>openat</code>, a number</td><td><code>open()</code>, a file object</td><td><code>fopen()</code>, a <code>FILE *</code></td></tr>
+    <tr><th scope="row">Errors</th><td>The kernel returns the error number negated (-2 for <code>ENOENT</code>); the C wrapper returns -1 and sets <code>errno</code></td><td>An exception</td><td><code>NULL</code> or -1, and <code>errno</code></td></tr>
+    <tr><th scope="row">Run a program</th><td><code>fork</code>, <code>execve</code>, <code>waitpid</code></td><td><code>subprocess.run</code></td><td><code>system()</code></td></tr>
+    <tr><th scope="row">Memory</th><td><code>brk</code>, <code>mmap</code>, <code>munmap</code></td><td>Automatic</td><td><code>malloc</code>, <code>free</code></td></tr>
   </table></div>
   <div class="two">
     <div><h3>Make the system call yourself when</h3><ul><li>You need something the library doesn't offer, such as <code>fork</code> on its own or a particular <code>open</code> flag</li><li>You need to know exactly when data reaches the kernel, as with a log written before a crash</li><li>You are debugging: <code>strace</code> shows what any program really asks the kernel, whatever language it is in</li></ul></div>

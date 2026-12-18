@@ -36,7 +36,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans)
 a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--ink)}
 code{font-family:var(--mono);font-size:.88em}
-p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+p code,li code,:is(td,th[scope="row"]) code{background:var(--code);padding:.08em .35em;border-radius:4px}
 .wrap{max-width:1224px;margin:0 auto;padding:0 32px}
 h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 
@@ -198,7 +198,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -251,6 +251,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -263,9 +264,9 @@ main:focus{outline:none}
 .ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
 .prose{max-width:70ch}
 .lesson > .prose{font-size:18px}
-p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+p code,li code,:is(td,th[scope="row"]) code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -294,9 +295,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 @media(max-width:760px){
   .comparison{overflow:visible}
@@ -357,15 +361,15 @@ footer{padding:26px 0 54px}
     <li><a href="#l8">Following an induction proof</a></li>
     <li><a href="#l9">Tactics and goals</a></li>
     <li><a href="#l10">An index with a proof</a></li>
-    <li><a href="#next">Where next</a></li>
-    <li><a href="#summary">Summary</a></li>
+    <li class="reference"><a href="#next">Where next</a></li>
+    <li class="reference"><a href="#summary">Summary</a></li>
   </ol></nav>
 </div></header>
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>From functions to proofs</h2>
-  <p class="prose">Running Lean sends that code to Compiler Explorer (godbolt.org), a public service. Keep private code out of the editor. Python runs in your browser.</p>
+  <p class="prose playground-intro">Running Lean sends that code to Compiler Explorer (godbolt.org), a public service. Keep private code out of the editor. Python runs in your browser.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -379,10 +383,10 @@ footer{padding:26px 0 54px}
     <h3><span class="ordinal">1.</span> Functions and #eval</h3>
     <div class="prose">
       <p>What does it mean to square a number? In this definition both the input and result have type <code>Nat</code>, the natural numbers 0, 1, 2 and so on. The expression after <code>:=</code> defines the result for any input.</p>
-      <pre class="example"><code>def square (x : Nat) : Nat := x * x
+      <pre class="example"><code><span>def square (x : Nat) : Nat := x * x</span>
 
 #eval square 7
-#eval ([1, 2, 3].map square).sum</code></pre>
+<span>#eval ([1, 2, 3].map square).sum</span></code></pre>
       <p>Give Lean <code>#eval square 7</code> and it reports 49 as it checks the file. Apply the same function to each item in <code>[1, 2, 3]</code> and you get <code>[1, 4, 9]</code>. Their sum is 14. These calculations answer specific questions about specific inputs.</p>
     </div>
     <details class="practice">
@@ -494,9 +498,9 @@ footer{padding:26px 0 54px}
         <dt>Start at −1</dt><dd>−1 → −2 → −3 → … . The same rule moves farther away.</dd>
       </dl>
       <p>Lean asks for a reason that each recursive call in an ordinary definition makes progress. Restrict the input to <code>Nat</code> and split it into zero and the successor of a smaller number. Calling the function on that smaller number must eventually reach zero.</p>
-      <pre class="example"><code>def countDown : Nat → List Nat
+      <pre class="example"><code><span>def countDown : Nat → List Nat</span>
   | 0 =&gt; [0]
-  | n + 1 =&gt; (n + 1) :: countDown n</code></pre>
+<span style="--hang:4ch">  | n + 1 =&gt; (n + 1) :: countDown n</span></code></pre>
       <p>Why does this matter for proofs? Lean represents proofs as terms. If a proof could just call itself forever, you could claim any conclusion by referring back to the very claim you were trying to prove. Lean allows <code>partial def</code> for programs that may loop, but the proof checker treats those definitions as opaque. It cannot unfold them to justify a proof.</p>
     </div>
     <details class="practice">
@@ -562,8 +566,8 @@ footer{padding:26px 0 54px}
     <ul class="takeaways">
       <li><span class="lang l-lean">Lean</span>: the rejected version says <code>fail to show termination</code> for <code>countDown</code>, and shows what it couldn't prove: <code>sizeOf (n - 1) &lt; sizeOf n</code>. Lean needs a size that shrinks on every call and can't shrink forever. Going down from a negative <code>n</code> (-1, -2, -3, …) never reaches 0, so there's no such size.</li>
       <li>The fixed <code>countDown</code> matches on <code>n + 1</code>, so the recursive call is on a smaller number. For <code>digits</code>, Lean proves <code>n / 10 &lt; n</code> itself, using the fact that <code>n &lt; 10</code> is false in that branch. When it can't, you say what gets smaller with <code>termination_by</code> and prove it with <code>decreasing_by</code>.</li>
-      <li><code>partial def</code> switches the check off, for code that really might loop, like a server. Add <code>#eval countDown (-1)</code> to that version and it recurses until Lean gives up with <code>deep recursion was detected</code>. The whole check stops, so even the earlier <code>[3, 2, 1, 0]</code> isn't shown.</li>
-      <li>Pattern matches must cover every case. Delete the <code>| [] =&gt; 0</code> line and Lean says <code>Missing cases</code>.</li>
+      <li><code>partial def</code> switches the check off, for code that really might loop, like a server. In that version, <code>#eval countDown (-1)</code> recurses until Lean gives up with <code>deep recursion was detected</code>. The whole check stops, so even the earlier <code>[3, 2, 1, 0]</code> isn't shown.</li>
+      <li>Pattern matches must cover every case. Without the <code>| [] =&gt; 0</code> line, Lean reports <code>Missing cases</code>.</li>
       <li><span class="lang l-py">Python</span>: <code>count_down(-1)</code> goes -1, -2, -3, … until Python gives up with <code>RecursionError: maximum recursion depth exceeded</code>. That's found when the bad call happens, not before.</li>
     </ul>
     </details>
@@ -574,13 +578,13 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>A <code>structure</code> groups fields under one name. A rectangle stores width and height. A square stores only its side. Can one function total the areas of a list of rectangles and also work on a list of squares?</p>
       <p>Declare a type class <code>HasArea</code> with an area operation. Supply an instance that multiplies width by height for a rectangle and another that squares the side for a square. Lean finds the right operation from the list’s element type. A list of strings needs an instance too, so the example fails on that call.</p>
-      <pre class="example"><code>class HasArea (α : Type) where
+      <pre class="example"><code><span>class HasArea (α : Type) where</span>
   area : α → Nat
 
 structure Square where
   side : Nat
 
-instance : HasArea Square where
+<span>instance : HasArea Square where</span>
   area s := s.side * s.side</code></pre>
     </div>
     <details class="practice">
@@ -677,7 +681,7 @@ instance : HasArea Square where
       <p>Reversing a list twice should bring back the original list. You could try a hundred lists, but what covers the next one? Use induction. Every finite list is empty or has a first element followed by a shorter list.</p>
       <pre class="example"><code>def rev : List α → List α
   | [] =&gt; []
-  | x :: xs =&gt; rev xs ++ [x]</code></pre>
+<span style="--hang:4ch">  | x :: xs =&gt; rev xs ++ [x]</span></code></pre>
       <dl class="walk">
         <dt>Empty list</dt><dd>Reversing it twice still gives the empty list.</dd>
         <dt>Shorter list</dt><dd>Assume reversing the tail twice restores it. This is the induction hypothesis.</dd>
@@ -844,7 +848,7 @@ instance : HasArea Square where
     <div class="prose">
       <p>Is <code>[1, 1, 2]</code> sorted? It is if each item may equal the next. A strictly increasing list rules out repeats. Lean can check both answers because <code>≤</code> and <code>&lt;</code> state different requirements.</p>
       <p>Conditions matter too. With natural numbers, <code>3 - 5</code> stops at zero. Adding 5 back gives 5. To prove that subtracting <code>b</code> from <code>a</code> and adding it back restores <code>a</code>, you need the assumption <code>b ≤ a</code>.</p>
-      <pre class="example"><code>theorem sub_add (a b : Nat) (h : b ≤ a) :
+      <pre class="example"><code><span>theorem sub_add (a b : Nat) (h : b ≤ a) :</span>
     a - b + b = a := by
   omega</code></pre>
     </div>
@@ -997,7 +1001,7 @@ instance : HasArea Square where
     <h3><span class="ordinal">9.</span> Tactics and goals</h3>
     <div class="prose">
       <p>A goal is the statement still to prove. A tactic is an instruction that changes a goal or closes it. For example, suppose the goal is “if both p and q hold, then both q and p hold”.</p>
-      <pre class="example"><code>example (p q : Prop) : p ∧ q → q ∧ p := by
+      <pre class="example"><code><span>example (p q : Prop) : p ∧ q → q ∧ p := by</span>
   intro ⟨hp, hq⟩
   exact ⟨hq, hp⟩</code></pre>
       <p>Use <code>intro</code> to take the premise as given. Separate it into two facts, one for p and one for q. The goal now asks for q and p. Supply those facts in that order with <code>exact</code>. When there are no goals left Lean can check the resulting proof.</p>
@@ -1010,13 +1014,13 @@ instance : HasArea Square where
         <summary>Look up a tactic by the proof step you need</summary>
         <div class="tablewrap" tabindex="0" role="region" aria-label="Phrases from paper proofs and the Lean tactics that do the same job"><table class="sum">
           <tr><th>On paper</th><th>Tactic</th><th>What it does</th></tr>
-          <tr><td>"by definition", "both sides are equal"</td><td><code>rfl</code></td><td>Closes a goal whose two sides compute to the same value</td></tr>
-          <tr><td>"checking every case", "by computation"</td><td><code>decide</code></td><td>Works out a yes-or-no question with no unknowns in it</td></tr>
-          <tr><td>"simplifying"</td><td><code>simp</code></td><td>Rewrites with a large set of known facts, plus any you list</td></tr>
-          <tr><td>"by arithmetic"</td><td><code>omega</code></td><td>Proves facts about <code>+</code>, <code>-</code>, <code>&lt;</code> and multiplying by constants, on <code>Nat</code> and <code>Int</code></td></tr>
-          <tr><td>"substituting"</td><td><code>rw [h]</code></td><td>Replaces the left side of the equation <code>h</code> with the right side</td></tr>
-          <tr><td>"suppose …", "then"</td><td><code>intro</code>, <code>exact</code></td><td>Assumes the left side of an "if … then", gives the finished term</td></tr>
-          <tr><td>"by induction on n"</td><td><code>induction n with</code></td><td>One goal for 0 or <code>[]</code>, one for the next step, with the assumption</td></tr>
+          <tr><th scope="row">"by definition", "both sides are equal"</th><td><code>rfl</code></td><td>Closes a goal whose two sides compute to the same value</td></tr>
+          <tr><th scope="row">"checking every case", "by computation"</th><td><code>decide</code></td><td>Works out a yes-or-no question with no unknowns in it</td></tr>
+          <tr><th scope="row">"simplifying"</th><td><code>simp</code></td><td>Rewrites with a large set of known facts, plus any you list</td></tr>
+          <tr><th scope="row">"by arithmetic"</th><td><code>omega</code></td><td>Proves facts about <code>+</code>, <code>-</code>, <code>&lt;</code> and multiplying by constants, on <code>Nat</code> and <code>Int</code></td></tr>
+          <tr><th scope="row">"substituting"</th><td><code>rw [h]</code></td><td>Replaces the left side of the equation <code>h</code> with the right side</td></tr>
+          <tr><th scope="row">"suppose …", "then"</th><td><code>intro</code>, <code>exact</code></td><td>Assumes the left side of an "if … then", gives the finished term</td></tr>
+          <tr><th scope="row">"by induction on n"</th><td><code>induction n with</code></td><td>One goal for 0 or <code>[]</code>, one for the next step, with the assumption</td></tr>
         </table></div>
       </details>
     <div class="cmp" style="--cols:minmax(0,1fr)">
@@ -1089,15 +1093,15 @@ instance : HasArea Square where
     <h3><span class="ordinal">10.</span> An index with a proof</h3>
     <div class="prose">
       <p>An array holds three scores. What would let a function promise to return a score at position <code>i</code>? Give it a proof <code>h</code> that the index is in range. Lean uses that proof to allow the read <code>a[i]</code>.</p>
-      <pre class="example"><code>def get (a : Array Nat) (i : Nat)
-    (h : i &lt; a.size) : Nat := a[i]
+      <pre class="example"><code><span>def get (a : Array Nat) (i : Nat)</span>
+<span style="--hang:6ch">    (h : i &lt; a.size) : Nat := a[i]</span>
 
-def scores : Array Nat := #[90, 72, 85]
-#eval get scores 2 (by decide)
--- #eval get scores 3 (by decide)</code></pre>
+<span>def scores : Array Nat := #[90, 72, 85]</span>
+<span>#eval get scores 2 (by decide)</span>
+<span>-- #eval get scores 3 (by decide)</span></code></pre>
       <p>For index 2, <code>by decide</code> proves <code>2 &lt; 3</code> by computation. The call returns <code>85</code>. Uncomment the last line and Lean rejects the call before running it. No proof can establish <code>3 &lt; 3</code>.</p>
       <p>If you get the index from a user, you can ask for an optional result and handle either outcome.</p>
-      <pre class="example"><code>#eval scores[2]?  -- some 85
+      <pre class="example"><code><span>#eval scores[2]?  -- some 85</span>
 #eval scores[3]?  -- none</code></pre>
       <details class="question">
         <summary>Can an index of zero always be proved safe?</summary>
@@ -1185,16 +1189,16 @@ def scores : Array Nat := #[90, 72, 85]
     <summary>Compare Lean proofs, Python tests and written claims</summary>
   <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Lean proofs, Python tests and written claims"><table class="sum">
     <tr><th><span class="lang l-lean">Lean</span></th><th><span class="lang l-py">Python</span> or <span class="lang l-en">English</span></th><th>What changes</th></tr>
-    <tr><td><code>def f (x : Nat) : Nat :=</code></td><td><code>def f(x: int) -&gt; int:</code></td><td>Types are always checked, before each call runs</td></tr>
-    <tr><td><code>#eval</code>, <code>#check</code></td><td><code>print(...)</code>, the interactive prompt</td><td>Results appear while the file is checked</td></tr>
-    <tr><td><code>Option</code>: <code>none</code> or <code>some x</code></td><td><code>None</code></td><td>Has to be handled before use</td></tr>
-    <tr><td>Recursion that must end; <code>termination_by</code>; <code>partial</code></td><td>Recursion, <code>RecursionError</code></td><td>A function that might not stop is rejected, or marked</td></tr>
-    <tr><td><code>structure</code>, <code>class</code>, <code>instance</code></td><td><code>@dataclass</code>, <code>Protocol</code>, <code>__add__</code></td><td>Instances are found while checking</td></tr>
-    <tr><td><code>theorem</code> with a proof</td><td><code>assert</code> on examples, property tests</td><td>Every input, not some</td></tr>
-    <tr><td>A proof that fails; <code>decide</code> on a counterexample</td><td>A test suite that passes</td><td>A false claim can't be proved</td></tr>
-    <tr><td>A definition</td><td>"Sorted", "the average" in a docstring</td><td>You pick the exact meaning</td></tr>
-    <tr><td><code>induction</code>, <code>rw</code>, <code>simp</code>, <code>omega</code>, <code>rfl</code>, <code>decide</code></td><td>A proof on paper</td><td>Every step is checked</td></tr>
-    <tr><td><code>a[i]</code> with a proof of <code>i &lt; a.size</code>; <code>a[i]?</code></td><td><code>IndexError</code></td><td>A bad index is caught while checking</td></tr>
+    <tr><th scope="row"><code>def f (x : Nat) : Nat :=</code></th><td><code>def f(x: int) -&gt; int:</code></td><td>Types are always checked, before each call runs</td></tr>
+    <tr><th scope="row"><code>#eval</code>, <code>#check</code></th><td><code>print(...)</code>, the interactive prompt</td><td>Results appear while the file is checked</td></tr>
+    <tr><th scope="row"><code>Option</code>: <code>none</code> or <code>some x</code></th><td><code>None</code></td><td>Has to be handled before use</td></tr>
+    <tr><th scope="row">Recursion that must end; <code>termination_by</code>; <code>partial</code></th><td>Recursion, <code>RecursionError</code></td><td>A function that might not stop is rejected, or marked</td></tr>
+    <tr><th scope="row"><code>structure</code>, <code>class</code>, <code>instance</code></th><td><code>@dataclass</code>, <code>Protocol</code>, <code>__add__</code></td><td>Instances are found while checking</td></tr>
+    <tr><th scope="row"><code>theorem</code> with a proof</th><td><code>assert</code> on examples, property tests</td><td>Every input, not some</td></tr>
+    <tr><th scope="row">A proof that fails; <code>decide</code> on a counterexample</th><td>A test suite that passes</td><td>A false claim can't be proved</td></tr>
+    <tr><th scope="row">A definition</th><td>"Sorted", "the average" in a docstring</td><td>You pick the exact meaning</td></tr>
+    <tr><th scope="row"><code>induction</code>, <code>rw</code>, <code>simp</code>, <code>omega</code>, <code>rfl</code>, <code>decide</code></th><td>A proof on paper</td><td>Every step is checked</td></tr>
+    <tr><th scope="row"><code>a[i]</code> with a proof of <code>i &lt; a.size</code>; <code>a[i]?</code></th><td><code>IndexError</code></td><td>A bad index is caught while checking</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Lean is worth it when</h3><ul>

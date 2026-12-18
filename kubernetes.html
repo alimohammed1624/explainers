@@ -183,7 +183,7 @@ main:focus{outline:none}
 
 /* Worked examples and optional playgrounds */
 @media(scripting:none){
-  .practice > noscript ~ :is(.prose,.try){display:none}
+  .playground-intro,.practice > noscript ~ :is(.prose,.try){display:none}
   .practice .cmp,.practice .col{display:block;border:0}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
@@ -236,6 +236,7 @@ main:focus{outline:none}
 .toc h2{margin:0 0 12px}
 .toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
 .toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
 .toc li::marker{color:var(--faint);font:13px var(--mono)}
 .toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
@@ -250,7 +251,7 @@ main:focus{outline:none}
 .lesson > .prose{font-size:18px}
 p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
 .walk{padding-block:18px;border-color:var(--rule)}
-.walk dt{font-weight:600}
+.tablewrap th[scope="row"]{font-weight:inherit}
 .example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
 .question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
 .question > summary::marker,.extra > summary::marker{color:var(--need)}
@@ -279,9 +280,12 @@ footer{padding:26px 0 54px}
   .toc{margin-top:30px}
   .part{padding-top:34px}
   .lesson{padding-top:34px}
-  .example{padding:14px;text-indent:2ch hanging each-line}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
   .question{padding:8px 14px}
-  .folio{font-size:11px;letter-spacing:.04em}
+  .folio{letter-spacing:.04em}
 }
 
 /* Use the full row for the topic on small screens. */
@@ -349,15 +353,15 @@ footer{padding:26px 0 54px}
     <li><a href="#l2">Run several copies</a></li>
     <li><a href="#l3">Ship a new version</a></li>
     <li><a href="#l4">Settings and secrets</a></li>
-    <li><a href="#how">How Kubernetes works</a></li>
-    <li><a href="#summary">Summary</a></li>
+    <li class="reference"><a href="#how">How Kubernetes works</a></li>
+    <li class="reference"><a href="#summary">Summary</a></li>
   </ol></nav>
 </div></header>
 
 <main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Running a web service</h2>
-  <p class="prose">Edit the commands and files in a simulated cluster with one machine. Each run starts fresh.</p>
+  <p class="prose playground-intro">Edit the commands and files in a simulated cluster with one machine. Each run starts fresh.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose">
@@ -511,7 +515,7 @@ kubectl get pods</code></pre>
     <h3><span class="ordinal">3.</span> Run several copies</h3>
     <div class="prose">
       <p>Start three Pods and give them the same label, <code>app: web</code>. A Service selects Pods with that label. The default Service type, <code>ClusterIP</code>, gives clients inside the cluster one stable address. A new connection can go to any ready destination behind it.</p>
-      <pre class="example"><code>kubectl scale deployment/web --replicas=5
+      <pre class="example"><code><span>kubectl scale deployment/web --replicas=5</span>
 sleep 3
 kubectl get pods -o wide
 kubectl get endpointslices</code></pre>
@@ -607,7 +611,7 @@ kubectl get endpointslices</code></pre>
     <div class="prose">
       <p>A rolling update replaces Pods in stages. For three replicas with the default limits, Kubernetes can start one extra Pod and must keep three available during the rollout. This leaves room to test whether the new one becomes ready before giving up an old one.</p>
       <p>First roll out <code>nginx:1.31</code>. Each new Pod becomes ready before the controller retires an old one. Now try an image the cluster can’t fetch.</p>
-      <pre class="example"><code>kubectl set image deployment/web web=nginx:1.299
+      <pre class="example"><code><span>kubectl set image deployment/web web=nginx:1.299</span>
 sleep 15
 kubectl get pods</code></pre>
       <p>Three Pods running 1.31 still show <code>1/1</code> ready. A fourth shows <code>0/1</code> and <code>ImagePullBackOff</code>. The rollout stalls. Run <code>kubectl rollout undo deployment/web</code> to restore the working version.</p>
@@ -827,15 +831,15 @@ kubectl get pods</code></pre>
     <summary>Compare Kubernetes, Docker and Compose</summary>
   <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Kubernetes, Docker and Compose"><table class="sum">
     <tr><td></td><th><span class="lang l-k8s">Kubernetes</span></th><th><span class="lang l-docker">Docker</span></th><th><span class="lang l-compose">Compose</span></th></tr>
-    <tr><td>What you write</td><td>YAML objects: Deployments, Services, ConfigMaps…</td><td>Commands with flags</td><td><code>compose.yaml</code></td></tr>
-    <tr><td>Machines</td><td>A cluster of nodes</td><td>One</td><td>One</td></tr>
-    <tr><td>A crashed process</td><td>Restarted by the node, waiting longer each time</td><td>Restart policy</td><td>Restart policy</td></tr>
-    <tr><td>A deleted container or Pod</td><td>A ReplicaSet replaces a deleted Pod to maintain its count. A standalone Pod stays gone.</td><td>Gone</td><td>Back on the next <code>up</code></td></tr>
-    <tr><td>More copies</td><td><code>replicas</code></td><td>Start each yourself</td><td><code>--scale</code> or <code>deploy.replicas</code></td></tr>
-    <tr><td>Spreading requests</td><td>A Service, built in</td><td>Your own load balancer</td><td>Your own load balancer</td></tr>
-    <tr><td>A new version</td><td>Rolling update, with undo</td><td>Stop, then start</td><td>Recreated on <code>up</code></td></tr>
-    <tr><td>Settings and secrets</td><td>ConfigMaps and Secrets</td><td><code>-e</code></td><td><code>environment:</code>, <code>secrets:</code></td></tr>
-    <tr><td>Learning cost</td><td>High</td><td>Low</td><td>Low</td></tr>
+    <tr><th scope="row">What you write</th><td>YAML objects: Deployments, Services, ConfigMaps…</td><td>Commands with flags</td><td><code>compose.yaml</code></td></tr>
+    <tr><th scope="row">Machines</th><td>A cluster of nodes</td><td>One</td><td>One</td></tr>
+    <tr><th scope="row">A crashed process</th><td>Restarted by the node, waiting longer each time</td><td>Restart policy</td><td>Restart policy</td></tr>
+    <tr><th scope="row">A deleted container or Pod</th><td>A ReplicaSet replaces a deleted Pod to maintain its count. A standalone Pod stays gone.</td><td>Gone</td><td>Back on the next <code>up</code></td></tr>
+    <tr><th scope="row">More copies</th><td><code>replicas</code></td><td>Start each yourself</td><td><code>--scale</code> or <code>deploy.replicas</code></td></tr>
+    <tr><th scope="row">Spreading requests</th><td>A Service, built in</td><td>Your own load balancer</td><td>Your own load balancer</td></tr>
+    <tr><th scope="row">A new version</th><td>Rolling update, with undo</td><td>Stop, then start</td><td>Recreated on <code>up</code></td></tr>
+    <tr><th scope="row">Settings and secrets</th><td>ConfigMaps and Secrets</td><td><code>-e</code></td><td><code>environment:</code>, <code>secrets:</code></td></tr>
+    <tr><th scope="row">Learning cost</th><td>High</td><td>Low</td><td>Low</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Kubernetes is worth it when</h3><ul>
