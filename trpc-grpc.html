@@ -298,6 +298,51 @@ footer{padding:26px 0 54px}
   .comparison{overflow:visible}
   .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
 }
+
+/* The small experiment runs locally, independently of the full editors. */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
+.experiment,.predict{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{font:500 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--need)}
+.eyeline b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;background:currentColor}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;color:var(--muted);font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.eyeline :is(a,button):hover{color:var(--need)}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;padding:9px 13px;min-height:42px;max-width:100%}
+.settings button:first-child{background:var(--ink);color:var(--paper)}
+.settings button:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.settings button[aria-disabled=true]{background:none;border-color:var(--rule);color:var(--muted);cursor:default;box-shadow:none}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.settings input{accent-color:var(--need);cursor:pointer;margin:0}
+.settings input[type=checkbox]{width:19px;height:19px;flex:none}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px;background:var(--code);border-left:3px solid var(--need)}
+.track{display:flex;align-items:stretch;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.track span{display:grid;place-items:center;min-width:0;max-width:100%;padding:7px 10px;font:500 14px/1.4 var(--mono);text-align:center;background:var(--paper);border:1px solid var(--ink)}
+.track .active,.choices [aria-pressed=true]{background:var(--need);border-color:var(--need);color:var(--paper)}
+.track .miss{color:var(--bad);border-color:currentColor}
+.track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
+.result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
+.result p{margin-top:6px}
+.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p{margin:0;font-weight:500}
+.predict .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.choices [role=status]{font-size:15px;font-weight:600}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
 </style>
 </head>
 <body>
@@ -333,6 +378,28 @@ footer{padding:26px 0 54px}
     </g></svg>
   </div>
 
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#g1">Lesson 2 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">Which client can still read Ada’s name?</h2>
+      <p>Both clients read a property called name. Only gRPC uses a field number. Change the server and keep the client code fixed.</p>
+      <form class="settings" aria-labelledby="experiment-title">
+        <label><input name="rename" type="checkbox">Rename the field</label>
+        <label><input name="renumber" type="checkbox">Send field 3 instead of 2</label>
+      </form>
+    </div>
+    <div class="result" role="status" aria-atomic="true">
+      <div class="track"></div>
+      <strong></strong>
+      <p></p>
+    </div>
+  </section>
+
   <figure class="sig">
     <div class="sig-row"><span class="sig-tag">tRPC</span><div class="sig-line after">trpc.<span class="p t"><b>user.byId.query(1)</b><span>a server function, typed from its code</span></span></div></div>
     <div class="sig-row"><span class="sig-tag">gRPC</span><div class="sig-line after">rpc <span class="p g"><b>GetUser (GetUserRequest) returns (User)</b><span>a method in a .proto file</span></span>;</div></div>
@@ -340,7 +407,7 @@ footer{padding:26px 0 54px}
     <figcaption>Where does each side find the contract? A tRPC client gets its types from the server’s TypeScript definitions. A gRPC client and server share a file that describes the methods and messages. What if one of them still has yesterday’s contract?</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents">
+  <nav class="toc" id="contents" aria-label="Contents">
     <h2>Contents</h2>
     <ol>
       <li><a href="#g0">One call from start to finish</a></li>
@@ -522,7 +589,7 @@ string name = 2;</code></pre>
         <dt>Shared types</dt><dd>A tRPC client checked against the new router type gets an error before running. Its code still asks for the old property.</dd>
         <dt>Binary message</dt><dd>The gRPC example keeps the name in protobuf field 2. An older client reads field 2 under the name it already knows.</dd>
       </dl>
-      <details class="question">
+      <details class="question" data-choices="Ada Lovelace|An empty string" data-answer="2">
         <summary>What if the client starts reading field 3 instead?</summary>
         <p>The server still sends field 2. The example client finds no field 3 and supplies its default, an empty string. A successful call can still give the wrong result.</p>
       </details>
@@ -817,7 +884,7 @@ string name = 2;</code></pre>
         <dt><code>41 64 61</code></dt><dd>The three bytes spell “Ada”.</dd>
       </dl>
       <p>The field numbers let the receiver identify each part.</p>
-      <details class="question">
+      <details class="question" data-choices="7 bytes|12 bytes" data-answer="2">
         <summary>How long is the data for Ada’s message including its gRPC prefix?</summary>
         <p>The uncompressed message takes 7 bytes. gRPC adds a one-byte compression flag and a four-byte length, bringing the total to 12 bytes before HTTP/2 framing.</p>
       </details>
@@ -3106,7 +3173,7 @@ const COLS = {
 const setRunning = (btn, running) => {
   if (running) {
     if (btn.dataset.idle === undefined) { btn.dataset.idle = btn.textContent; btn.dataset.idleLabel = btn.getAttribute('aria-label') ?? '' }
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop')
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
   } else if (btn.dataset.idle !== undefined) {
     btn.textContent = btn.dataset.idle
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -3179,6 +3246,8 @@ function mountCmp(root, lessonTitle) {
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run all three')
   const resetCode = el('button', 'btn', 'Reset code')
+  runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${lessonTitle}`)
+  resetCode.setAttribute('aria-label', `Reset code, lesson: ${lessonTitle}`)
   actions.append(runAll, resetCode)
   root.before(actions)
   root.innerHTML = ''
@@ -3318,6 +3387,83 @@ function mountCmp(root, lessonTitle) {
   }
 }
 $$('.cmp').forEach((root) => mountCmp(root, root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')))
+</script>
+<script>
+// The cover is a small model. It never runs code from the editors.
+;(() => {
+  const demo = document.getElementById('experiment')
+  const form = demo.querySelector('form')
+  const fields = form.elements
+  const result = demo.querySelector('.result')
+  function show(items, title, note) {
+    result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
+      const item = document.createElement('span')
+      item.textContent = label
+      if (style) item.className = style
+      return item
+    }))
+    result.querySelector('strong').textContent = title
+    result.querySelector('p').textContent = note
+  }
+  function change(action) {
+    const name = fields.rename.checked, tag = fields.renumber.checked
+    show([['tRPC · ' + (name ? 'type error' : 'Ada'), name ? 'miss' : 'active'],
+          ['gRPC · ' + (tag ? '""' : 'Ada'), tag ? 'miss' : 'active']],
+      'Server schema · ' + (name ? 'full_name' : 'name') + ' = ' + (tag ? 3 : 2),
+      (name ? 'The tRPC router now returns fullName. Checking the old client against that type flags name. ' : 'The tRPC property still matches. ') +
+      (tag ? 'The gRPC client finds no field 2 and uses the empty string.' : 'Protobuf still carries Ada in field 2.'))
+  }
+  for (const control of fields) {
+    const event = control.type === 'button' ? 'click' : 'input'
+    control.addEventListener(event, () => {
+      if (control.getAttribute('aria-disabled') !== 'true') change(control.name)
+    })
+  }
+  form.onsubmit = e => e.preventDefault()
+  const reset = () => { form.reset(); change('reset') }
+  demo.querySelector('.restart').onclick = reset
+  reset()
+  demo.hidden = false
+})()
+
+// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
+document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
+  const summary = question.querySelector('summary')
+  const panel = document.createElement('div')
+  panel.className = 'predict'
+  const prompt = document.createElement('p')
+  prompt.id = 'prediction-' + index
+  prompt.append(...summary.childNodes)
+  const choices = document.createElement('div')
+  choices.className = 'choices'
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const feedback = document.createElement('span')
+  feedback.setAttribute('role', 'status')
+  const label = () => {
+    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  question.addEventListener('toggle', label)
+  label()
+  const options = question.dataset.choices.split('|')
+  const answer = Number(question.dataset.answer) - 1
+  for (const [i, choice] of options.entries()) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = choice
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
+      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+      question.open = true
+    }
+    choices.append(button)
+  }
+  choices.append(feedback)
+  question.before(panel)
+  panel.append(prompt, choices, question)
+})
 </script>
 </body>
 </html>

@@ -292,6 +292,54 @@ footer{padding:26px 0 54px}
   .comparison{overflow:visible}
   .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
 }
+
+/* The small experiment runs locally, independently of the full editors. */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
+.experiment,.predict{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{font:500 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--need)}
+.eyeline b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;background:currentColor}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;color:var(--muted);font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.eyeline :is(a,button):hover{color:var(--need)}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;padding:9px 13px;min-height:42px;max-width:100%}
+.settings button:first-child{background:var(--ink);color:var(--paper)}
+.settings button:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.settings button[aria-disabled=true]{background:none;border-color:var(--rule);color:var(--muted);cursor:default;box-shadow:none}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.settings input{accent-color:var(--need);cursor:pointer;margin:0}
+.settings .dial{flex:1 1 170px;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.dial strong{font:500 15px var(--mono);color:var(--need)}
+.settings input[type=range]{grid-column:1/-1;width:100%;min-width:0;min-height:28px}
+.settings select{padding-inline:8px;cursor:pointer}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px;background:var(--code);border-left:3px solid var(--need)}
+.track{display:flex;align-items:stretch;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.track span{display:grid;place-items:center;min-width:0;max-width:100%;padding:7px 10px;font:500 14px/1.4 var(--mono);text-align:center;background:var(--paper);border:1px solid var(--ink)}
+.track .active,.choices [aria-pressed=true]{background:var(--need);border-color:var(--need);color:var(--paper)}
+.track .miss{color:var(--bad);border-color:currentColor}
+.track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
+.result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
+.result p{margin-top:6px}
+.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p{margin:0;font-weight:500}
+.predict .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.choices [role=status]{font-size:15px;font-weight:600}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
 </style>
 </head>
 <body>
@@ -327,13 +375,35 @@ footer{padding:26px 0 54px}
     </g></svg>
   </div>
 
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#e2">Lesson 3 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">How long can a lookup with retries take?</h2>
+      <p>Set a limit per attempt. In this example, the first request needs 3.5 seconds, the second 2.5 and the third 1.5.</p>
+      <form class="settings" aria-labelledby="experiment-title">
+        <label class="dial">Time limit <strong aria-hidden="true"></strong><input name="seconds" type="range" min="1" max="4" value="2"></label>
+        <label>Retries <select name="retries"><option value="2">2</option><option value="1">1</option><option value="0">0</option></select></label>
+      </form>
+    </div>
+    <div class="result" role="status" aria-atomic="true">
+      <div class="track"></div>
+      <strong></strong>
+      <p></p>
+    </div>
+  </section>
+
   <figure class="sig">
     <div class="sig-line after"><span class="g">getUser(id):&nbsp;</span><span class="g">Effect&lt;<span class="p a"><b>User</b><span>result</span></span>,&nbsp;</span><span class="g"><span class="p e"><b>NotFound</b><span>failure</span></span>,&nbsp;</span><span class="g"><span class="p r"><b>Database</b><span>what it needs</span></span>&gt;</span></div>
     <ul class="sig-legend"><li class="a"><b>User</b> is the result.</li><li class="e"><b>NotFound</b> is the expected failure.</li><li class="r"><b>Database</b> is what it needs.</li></ul>
     <figcaption>Here is the type of a lookup. Supply a <code>Database</code> and you can get a <code>User</code> or an expected failure called <code>NotFound</code>. If you supply a guest account when the user is missing, you’ve dealt with that failure. The caller now has one fewer case to handle.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents">
+  <nav class="toc" id="contents" aria-label="Contents">
     <h2>Contents</h2>
     <ol>
       <li><a href="#e0">When the work starts</a></li><li><a href="#e1">Expected failures</a></li>
@@ -445,7 +515,7 @@ footer{padding:26px 0 54px}
 <span style="--hang:6ch">    Effect.succeed({ id: e.id, name: "Guest" }))</span>
 )</code></pre>
       <p>The handler <code>Effect.catchTag("NotFound", …)</code> supplies a guest user in that case. The expected error type is now <code>never</code>, meaning no expected failures remain in this example. An unexpected exception can still make the run fail. Effect calls this a <em>defect</em>.</p>
-      <details class="question">
+      <details class="question" data-choices="The real user|A guest account" data-answer="1">
         <summary>What should the caller expect for user 42?</summary>
         <p>The lookup succeeds. The handler runs only on a <code>NotFound</code> failure, so the caller gets the actual user.</p>
       </details>
@@ -536,7 +606,7 @@ footer{padding:26px 0 54px}
   })
 )</code></pre>
       <p>Timing out stops the wait. To stop the request as well, this Effect passes a cancellation signal to <code>fetch</code>. When the timeout interrupts the work, the signal tells <code>fetch</code> to abort.</p>
-      <details class="question">
+      <details class="question" data-choices="Yes|No" data-answer="1">
         <summary>Can the whole lookup take longer than two seconds?</summary>
         <p>Yes. Two seconds applies to one attempt. The waits between attempts also take time. To limit the whole operation, wrap the entire retry policy in a timeout.</p>
       </details>
@@ -2730,7 +2800,7 @@ function setRunning(btn, on) {
   if (on) {
     btn.dataset.idle = btn.textContent
     if (btn.hasAttribute('aria-label')) btn.dataset.idleLabel = btn.getAttribute('aria-label')
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop')
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
   } else {
     btn.textContent = btn.dataset.idle ?? btn.textContent
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -2755,12 +2825,15 @@ function mountCmp(root) {
   root.style.setProperty('--rows', rows)
   root.style.setProperty('--cols', cols.length)
 
+  const lesson = root.closest('.lesson')?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '') ?? ''
   const ctx = { mode: root.dataset.server || 'fast' }
   const cfg = () => SERVER[ctx.mode]
 
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run all three')
   const resetCode = el('button', 'btn', 'Reset code')
+  runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${lesson}`)
+  resetCode.setAttribute('aria-label', `Reset code, lesson: ${lesson}`)
   actions.append(runAll, resetCode)
   if (root.dataset.server) {
     const label = el('span', 'seg-label', 'Fake server')
@@ -2779,7 +2852,6 @@ function mountCmp(root) {
     actions.append(label, seg, desc); sync()
   }
   root.before(actions)
-  const lesson = root.closest('.lesson')?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '') ?? ''
 
   root.innerHTML = ''
   for (const c of cols) {
@@ -2788,7 +2860,7 @@ function mountCmp(root) {
     const head = el('div', 'col-head')
     head.append(el('span', 'name', esc(c.label)))
     c.runBtn = el('button', 'run', 'Run')
-    c.runBtn.setAttribute('aria-label', `Run ${c.label}`)
+    c.runBtn.setAttribute('aria-label', `Run ${c.label}, lesson: ${lesson}`)
     c.runBtn.onclick = () => c.current ? c.current.stop('user') : runCol(c)
     head.append(c.runBtn)
     col.append(head)
@@ -2974,6 +3046,92 @@ else {
     finally { onSlowLoads = null; slowWanted = null; con.flush(); send({ type: 'done' }) }
   }
 }
+</script>
+<script>
+// The cover is a small model. It never runs code from the editors.
+;(() => {
+  const demo = document.getElementById('experiment')
+  const form = demo.querySelector('form')
+  const fields = form.elements
+  const result = demo.querySelector('.result')
+  function show(items, title, note) {
+    result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
+      const item = document.createElement('span')
+      item.textContent = label
+      if (style) item.className = style
+      return item
+    }))
+    result.querySelector('strong').textContent = title
+    result.querySelector('p').textContent = note
+  }
+  function change(action) {
+    const limit = Number(fields.seconds.value)
+    fields.seconds.previousElementSibling.textContent = limit + ' s'
+    fields.seconds.setAttribute('aria-valuetext', limit + (limit === 1 ? ' second' : ' seconds'))
+    const attempts = [], waits = [0, 0.1, 0.2]
+    let elapsed = 0, success = false
+    for (const [i, duration] of [3.5, 2.5, 1.5].entries()) {
+      if (i > Number(fields.retries.value)) break
+      success = duration < limit
+      elapsed += waits[i] + Math.min(duration, limit)
+      attempts.push([Math.min(duration, limit) + (success ? 's done' : 's timeout'), success ? 'active' : 'miss'])
+      if (success) break
+    }
+    const gap = ['', ' A retry adds a 0.1 s wait.', ' The two waits add 0.1 s and 0.2 s.'][attempts.length - 1]
+    show(attempts, (success ? 'Success in ' : 'Timed out after ') + elapsed.toFixed(1) + ' s',
+      (attempts.length === 1 ? 'Only one attempt ran.' : 'Each retry gets a fresh time limit.') + gap)
+  }
+  for (const control of fields) {
+    const event = control.type === 'button' ? 'click' : 'input'
+    control.addEventListener(event, () => {
+      if (control.getAttribute('aria-disabled') !== 'true') change(control.name)
+    })
+  }
+  form.onsubmit = e => e.preventDefault()
+  const reset = () => { form.reset(); change('reset') }
+  demo.querySelector('.restart').onclick = reset
+  reset()
+  demo.hidden = false
+})()
+
+// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
+document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
+  const summary = question.querySelector('summary')
+  const panel = document.createElement('div')
+  panel.className = 'predict'
+  const prompt = document.createElement('p')
+  prompt.id = 'prediction-' + index
+  prompt.append(...summary.childNodes)
+  const choices = document.createElement('div')
+  choices.className = 'choices'
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const feedback = document.createElement('span')
+  feedback.setAttribute('role', 'status')
+  const label = () => {
+    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  question.addEventListener('toggle', label)
+  label()
+  const options = question.dataset.choices.split('|')
+  const answer = Number(question.dataset.answer) - 1
+  for (const [i, choice] of options.entries()) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = choice
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
+      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+      question.open = true
+    }
+    choices.append(button)
+  }
+  choices.append(feedback)
+  question.before(panel)
+  panel.append(prompt, choices, question)
+})
 </script>
 </body>
 </html>

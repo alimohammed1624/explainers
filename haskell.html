@@ -274,6 +274,53 @@ footer{padding:26px 0 54px}
   .comparison{overflow:visible}
   .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
 }
+
+/* The small experiment runs locally, independently of the full editors. */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
+.experiment,.predict{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{font:500 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--need)}
+.eyeline b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;background:currentColor}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;color:var(--muted);font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.eyeline :is(a,button):hover{color:var(--need)}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;padding:9px 13px;min-height:42px;max-width:100%}
+.settings button:first-child{background:var(--ink);color:var(--paper)}
+.settings button:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.settings button[aria-disabled=true]{background:none;border-color:var(--rule);color:var(--muted);cursor:default;box-shadow:none}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.settings input{accent-color:var(--need);cursor:pointer;margin:0}
+.settings .dial{flex:1 1 170px;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.dial strong{font:500 15px var(--mono);color:var(--need)}
+.settings input[type=range]{grid-column:1/-1;width:100%;min-width:0;min-height:28px}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px;background:var(--code);border-left:3px solid var(--need)}
+.track{display:flex;align-items:stretch;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.track span{display:grid;place-items:center;min-width:0;max-width:100%;padding:7px 10px;font:500 14px/1.4 var(--mono);text-align:center;background:var(--paper);border:1px solid var(--ink)}
+.track .active,.choices [aria-pressed=true]{background:var(--need);border-color:var(--need);color:var(--paper)}
+.track .miss{color:var(--bad);border-color:currentColor}
+.track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
+.result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
+.result p{margin-top:6px}
+.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p{margin:0;font-weight:500}
+.predict .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.choices [role=status]{font-size:15px;font-weight:600}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
 </style>
 </head>
 <body>
@@ -287,7 +334,7 @@ footer{padding:26px 0 54px}
   <div class="cover">
     <div>
       <h1>Haskell</h1>
-      <p class="lede">In Haskell, you can learn a lot about a function before reading its body. Start with a lookup. What do you give it, and what are the possible answers?</p>
+      <p class="lede">An infinite list of primes fits in a Haskell program. When you print the first ten, Haskell only does the work needed for those ten. This is called lazy evaluation.</p>
     </div>
     <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
       <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
@@ -309,13 +356,34 @@ footer{padding:26px 0 54px}
     </g></svg>
   </div>
 
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#l6">Lesson 7 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">How far does a lazy list need to go?</h2>
+      <p>Ask for the first few primes. The list starts testing at 2 and has no upper bound. Move the slider to change how much you need.</p>
+      <form class="settings" aria-labelledby="experiment-title">
+        <label class="dial">Primes to take <strong aria-hidden="true"></strong><input name="take" type="range" min="0" max="10" value="5"></label>
+      </form>
+    </div>
+    <div class="result" role="status" aria-atomic="true">
+      <div class="track"></div>
+      <strong></strong>
+      <p></p>
+    </div>
+  </section>
+
   <figure class="sig">
     <div class="sig-row"><span class="sig-tag">Haskell</span><div class="sig-line after">findUser :: <span class="p r"><b>Int</b><span>input</span></span> -&gt; <span class="p e"><b>Maybe</b><span>optional</span></span> <span class="p a"><b>User</b><span>value</span></span></div></div>
     <p class="sig-legend"><span class="r"><b>Int</b></span> is the input. <span class="e"><b>Maybe</b></span> makes the result optional. <span class="a"><b>User</b></span> is the value when present.</p>
     <figcaption>Give <code>findUser</code> an integer. A match comes back as <code>Just user</code>. A miss comes back as <code>Nothing</code>. Both are values of the same type, <code>Maybe User</code>. That one word, <code>Maybe</code>, tells you to plan for an empty result.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents">
+  <nav class="toc" id="contents" aria-label="Contents">
     <h2>Contents</h2>
     <ol>
     <li><a href="#l0">Functions and types</a></li>
@@ -415,7 +483,7 @@ main = do
         <dt>Add them</dt><dd><code>sum</code> gives 220.</dd>
       </dl>
       <p>You can also define the result recursively. An empty list contributes zero. For a list with a first item and a rest, add the first item’s square if it’s even and ask the same question of the rest. The list gets shorter on every call.</p>
-      <details class="question">
+      <details class="question" data-choices="The sum stays 220|The sum rises to 341" data-answer="1">
         <summary>What changes if the list ends at 11?</summary>
         <p>The sum stays 220. The filter discards 11 before the squaring step. Extending the list to 12 would add 144.</p>
       </details>
@@ -561,7 +629,7 @@ area (Rect w h)     = w * h
         <dt>“7”</dt><dd>Parsing succeeds. The lookup gives <code>Nothing</code>, which the form turns into <code>Left "no such user"</code>.</dd>
         <dt>“2”</dt><dd>The lookup gives <code>Just "grace"</code>. The form returns <code>Right "grace"</code>.</dd>
       </dl>
-      <details class="question">
+      <details class="question" data-choices="Yes|No" data-answer="1">
         <summary>Could a missing user and a bad number both look like <code>Nothing</code>?</summary>
         <p>Yes. With only an optional result, you lose the reason. Here the two <code>Left</code> values let the form show a different message for each failure.</p>
       </details>
@@ -812,9 +880,9 @@ firstTen = take 10 primes</code></pre>
         <dt>Third result</dt><dd>After 2 and 3, skip 4 and keep 5.</dd>
         <dt>Tenth result</dt><dd>29 fills the last spot. Printing <code>take 10 primes</code> needs no candidates beyond 29.</dd>
       </dl>
-      <details class="question">
-        <summary>What happens if a function ignores a failing argument?</summary>
-        <p>If <code>first a b = a</code>, the expression <code>first 42 (error "oops")</code> evaluates to 42. The second argument is never needed. Swap the two arguments and the error becomes unavoidable.</p>
+      <details class="question" data-choices="The call fails|It returns 42" data-answer="2">
+        <summary>Given <code>first a b = a</code>, what happens when you evaluate <code>first 42 (error "oops")</code>?</summary>
+        <p>The function returns its first argument, 42. The second argument is never needed. Swap the two arguments and the error becomes unavoidable.</p>
       </details>
     </div>
     <details class="practice">
@@ -1588,7 +1656,7 @@ class StatusLine {
 }
 // A button that reads "Stop" while its run is on.
 const setStop = (btn, on) => {
-  if (on) { btn.dataset.idle = btn.textContent; btn.dataset.label = btn.getAttribute('aria-label') || ''; btn.textContent = 'Stop'; btn.setAttribute('aria-label', 'Stop') }
+  if (on) { btn.dataset.idle = btn.textContent; btn.dataset.label = btn.getAttribute('aria-label') || ''; btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.label.replace(/^Run/, 'Stop')) }
   else {
     btn.textContent = btn.dataset.idle || btn.textContent
     if (btn.dataset.label) btn.setAttribute('aria-label', btn.dataset.label); else btn.removeAttribute('aria-label')
@@ -1603,6 +1671,8 @@ function mountCmp(root) {
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run both')
   const resetCode = el('button', 'btn', 'Reset code')
+  runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${lesson}`)
+  resetCode.setAttribute('aria-label', `Reset code, lesson: ${lesson}`)
   actions.append(runAll, resetCode)
   root.before(actions)
 
@@ -1613,13 +1683,13 @@ function mountCmp(root) {
     const head = el('div', 'col-head')
     head.append(el('span', 'name', esc(c.label)), el('span', 'file', esc(c.file)))
     c.runBtn = el('button', 'run', 'Run')
-    c.runBtn.setAttribute('aria-label', `Run ${c.label}`)
+    c.runBtn.setAttribute('aria-label', `Run ${c.label}, lesson: ${lesson}`)
     c.runBtn.onclick = () => { if (c.run) stopCol(c); else runCol(c) }
     head.append(c.runBtn)
     col.append(head)
     // Ctrl+Enter only starts a run; it never stops one.
     c.editor = makeEditor(c.original, c.lang, () => { if (!c.run) runCol(c) })
-    c.editor.label(`${c.label} code, ${c.file}`)
+    c.editor.label(`${c.label} code, ${c.file}, lesson: ${lesson}`)
     col.append(c.editor.wrap)
     const status = el('div', 'col-status'); status.setAttribute('role', 'status')
     col.append(status)
@@ -1665,6 +1735,88 @@ function mountCmp(root) {
   })
 }
 $$('.cmp').forEach(mountCmp)
+</script>
+<script>
+// The cover is a small model. It never runs code from the editors.
+;(() => {
+  const demo = document.getElementById('experiment')
+  const form = demo.querySelector('form')
+  const fields = form.elements
+  const result = demo.querySelector('.result')
+  function show(items, title, note) {
+    result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
+      const item = document.createElement('span')
+      item.textContent = label
+      if (style) item.className = style
+      return item
+    }))
+    result.querySelector('strong').textContent = title
+    result.querySelector('p').textContent = note
+  }
+  function change(action) {
+    const n = Number(fields.take.value)
+    fields.take.previousElementSibling.textContent = n
+    const found = []
+    for (let candidate = 2; found.length < n; candidate++) {
+      if (found.every(p => candidate % p !== 0)) found.push(candidate)
+    }
+    const last = found.at(-1)
+    show(found.length ? found.map(p => [p, p === last ? 'active' : '']) : [['[ ]', 'empty']],
+      'take ' + n + ' primes', n
+      ? 'Printing this result only needs candidates through ' + last + '. There is no need to test ' + (last + 1) + '.'
+      : 'The result is empty. The program does not even need to test 2.')
+  }
+  for (const control of fields) {
+    const event = control.type === 'button' ? 'click' : 'input'
+    control.addEventListener(event, () => {
+      if (control.getAttribute('aria-disabled') !== 'true') change(control.name)
+    })
+  }
+  form.onsubmit = e => e.preventDefault()
+  const reset = () => { form.reset(); change('reset') }
+  demo.querySelector('.restart').onclick = reset
+  reset()
+  demo.hidden = false
+})()
+
+// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
+document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
+  const summary = question.querySelector('summary')
+  const panel = document.createElement('div')
+  panel.className = 'predict'
+  const prompt = document.createElement('p')
+  prompt.id = 'prediction-' + index
+  prompt.append(...summary.childNodes)
+  const choices = document.createElement('div')
+  choices.className = 'choices'
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const feedback = document.createElement('span')
+  feedback.setAttribute('role', 'status')
+  const label = () => {
+    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  question.addEventListener('toggle', label)
+  label()
+  const options = question.dataset.choices.split('|')
+  const answer = Number(question.dataset.answer) - 1
+  for (const [i, choice] of options.entries()) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = choice
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
+      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+      question.open = true
+    }
+    choices.append(button)
+  }
+  choices.append(feedback)
+  question.before(panel)
+  panel.append(prompt, choices, question)
+})
 </script>
 </body>
 </html>

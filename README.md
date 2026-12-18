@@ -2,6 +2,8 @@
 
 Programming languages and developer tools explained through worked examples. Follow a request, trace a changing value or test a claim. The lessons assume basic programming knowledge. You can read them without knowing a second language or tool.
 
+Each guide opens with a small interactive model. Change an input or choose the next step to see how the result changes. These experiments run locally without downloading any tools. In the lessons, you can make a prediction and get feedback or go straight to the explanation. The worked examples and explanations are also available without JavaScript.
+
 Open a playground to edit and run an example. Where comparing approaches helps, you can run them side by side. The index says where each example runs.
 
 **Live site:** https://alimohammed1624.github.io/explainers/

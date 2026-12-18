@@ -273,6 +273,50 @@ footer{padding:26px 0 54px}
   .comparison{overflow:visible}
   .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
 }
+
+/* The small experiment runs locally, independently of the full editors. */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
+.experiment,.predict{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{font:500 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--need)}
+.eyeline b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;background:currentColor}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;color:var(--muted);font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.eyeline :is(a,button):hover{color:var(--need)}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;padding:9px 13px;min-height:42px;max-width:100%}
+.settings button:first-child{background:var(--ink);color:var(--paper)}
+.settings button:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.settings button[aria-disabled=true]{background:none;border-color:var(--rule);color:var(--muted);cursor:default;box-shadow:none}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.settings select{padding-inline:8px;cursor:pointer}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px;background:var(--code);border-left:3px solid var(--need)}
+.track{display:flex;align-items:stretch;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.track span{display:grid;place-items:center;min-width:0;max-width:100%;padding:7px 10px;font:500 14px/1.4 var(--mono);text-align:center;background:var(--paper);border:1px solid var(--ink)}
+.track .active,.choices [aria-pressed=true]{background:var(--need);border-color:var(--need);color:var(--paper)}
+.track .miss{color:var(--bad);border-color:currentColor}
+.track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
+.result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
+.result p{margin-top:6px}
+.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p{margin:0;font-weight:500}
+.predict .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.choices [role=status]{font-size:15px;font-weight:600}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
 </style>
 </head>
 <body>
@@ -286,7 +330,7 @@ footer{padding:26px 0 54px}
   <div class="cover">
     <div>
       <h1>Rust</h1>
-      <p class="lede">Suppose you want the first word of a sentence without copying it. You can borrow a piece of the original text. Rust checks that the text stays available for as long as you use that piece.</p>
+      <p class="lede">You can borrow the first item in a list or the first word of a sentence without copying it. Rust checks that the original data stays available for as long as you use the reference.</p>
     </div>
     <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
       <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
@@ -308,13 +352,34 @@ footer{padding:26px 0 54px}
     </g></svg>
   </div>
 
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#l3">Lesson 3 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">When can you grow a borrowed list?</h2>
+      <p>Borrow the first element of a vector. Choose when to print that reference relative to appending a new element.</p>
+      <form class="settings" aria-labelledby="experiment-title">
+        <label>Print <select name="lastUse"><option value="after">After the append</option><option value="before">Before the append</option><option value="never">Never</option></select></label>
+      </form>
+    </div>
+    <div class="result" role="status" aria-atomic="true">
+      <div class="track"></div>
+      <strong></strong>
+      <p></p>
+    </div>
+  </section>
+
   <figure class="sig">
     <div class="sig-row"><span class="sig-tag">Rust</span><div class="sig-line after">fn first_word(s: <span class="p b"><b>&amp;str</b><span>borrowed</span></span>) -&gt; <span class="p o"><b>Option&lt;&amp;str&gt;</b><span>optional result</span></span></div></div>
     <p class="sig-legend"><span class="b">&amp;str</span> borrows text. <span class="o">Option&lt;&amp;str&gt;</span> can hold a borrowed word or be empty.</p>
     <figcaption>Given “red boat”, this function can return a view of “red”. Given an empty sentence, it can return <code>None</code>. The signature ties the lifetime of the returned view to the input, so you can’t discard the sentence and keep using the view.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents">
+  <nav class="toc" id="contents" aria-label="Contents">
     <h2>Contents</h2>
     <ol>
     <li><a href="#l1">Build and run</a></li>
@@ -418,7 +483,7 @@ println!("{}", b.text);</code></pre>
         <dt>Leave the block</dt><dd>Rust drops <code>b</code>. The buffer releases the storage once.</dd>
       </dl>
       <p>This buffer moves because it doesn’t implement <code>Copy</code>. A small value like an integer does, so assigning it leaves both names usable. To make a second independent copy of a <code>String</code>, explicitly call <code>clone()</code>.</p>
-      <details class="question">
+      <details class="question" data-choices="Yes|No" data-answer="2">
         <summary>Can you still print <code>a</code> if you never use <code>b</code>?</summary>
         <p>No. The assignment transferred ownership. Leaving the new owner unused does not give the old owner its value back.</p>
       </details>
@@ -515,7 +580,7 @@ println!("{}", b.text);</code></pre>
         <dt>Append</dt><dd><code>nums.push(30)</code> needs exclusive access. It could invalidate <code>first</code>.</dd>
         <dt>Print <code>first</code></dt><dd>This later use keeps the shared borrow active across the append. Rust rejects the append.</dd>
       </dl>
-      <details class="question">
+      <details class="question" data-choices="Yes, if that is its last use|No, even then" data-answer="1">
         <summary>Would it work if you printed the value before appending?</summary>
         <p>Yes, if that print is the last use of the reference. The shared borrow can end there. You can have several shared borrows at once or one exclusive borrow. Even if the vector has spare capacity, that rule still applies.</p>
       </details>
@@ -905,7 +970,7 @@ closed file
 result Err("step failed")</code></pre>
       <p>Both owners leave scope on return. Rust drops these locals in reverse order of declaration. The caller prints the result only after both are gone.</p>
       <p>The same cleanup runs on an ordinary return and an early return through <code>?</code>. A type can implement <code>Drop</code> to supply its cleanup. An unwinding panic also drops these locals. Calling <code>std::mem::forget</code> on a value skips its destructor. Calling <code>std::process::exit</code> or aborting skips cleanup of the active stack.</p>
-      <details class="question">
+      <details class="question" data-choices="Both are dropped|Only the file is dropped" data-answer="2">
         <summary>What if the function returns before it creates the buffer?</summary>
         <p>Only the file needs cleanup. Rust drops the locals that have been initialized and are still owned here.</p>
       </details>
@@ -993,8 +1058,8 @@ result Err("step failed")</code></pre>
       <p>Two workers each want to add one. If both read 7 before either writes, both could decide the next value is 8. One update would disappear. Safe Rust rejects overlapping mutable borrows of the counter.</p>
       <p>A mutex gives one worker at a time a guard for the counter. Keep the guard for the entire read, add and write. The first worker writes 8 and releases the guard. The second reads 8 and writes 9. <code>Arc</code> lets both workers share ownership of the mutex.</p>
       <pre class="example"><code><span>*counter.lock()<wbr>.unwrap() += 1;</span></code></pre>
-      <details class="question">
-        <summary>Would locking the read and the write separately work?</summary>
+      <details class="question" data-choices="Both updates are safe|An update can still be lost" data-answer="2">
+        <summary>If you lock each read and each write separately, what happens to the two increments?</summary>
         <p>The memory accesses would be synchronized, but both reads could still happen before either write. To preserve both increments you need to protect the whole operation.</p>
       </details>
     </div>
@@ -1433,6 +1498,8 @@ function mountCmp(root) {
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run both')
   const reset = el('button', 'btn', 'Reset code')
+  runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${lesson}`)
+  reset.setAttribute('aria-label', `Reset code, lesson: ${lesson}`)
   actions.append(runAll, reset, el('span', 'note', 'Compiles and runs on godbolt.org.'))
   root.before(actions)
   root.innerHTML = ''
@@ -1440,12 +1507,13 @@ function mountCmp(root) {
     const col = el('div', 'col'); col.style.setProperty('--c', `var(--${c.lang === 'c' ? 'clang' : 'rust'})`)
     const head = el('div', 'col-head'); head.append(el('span', 'name', esc(c.compiler.label)))
     c.label = `Run: compile and run the ${c.compiler.label} code`
+    c.label += `, lesson: ${lesson}`
     c.run = el('button', 'run', 'Run'); c.run.setAttribute('aria-label', c.label)
     head.append(c.run)
     col.append(head)
     const bar = el('div', 'bar')
     if (c.variants.length > 1) {
-      const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `${c.compiler.label} versions`)
+      const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `${c.compiler.label} versions, lesson: ${lesson}`)
       c.segBtns = c.variants.map((v, i) => {
         const b = el('button', '', esc(v.name)); b.type = 'button'
         b.setAttribute('aria-pressed', String(i === 0))
@@ -1457,7 +1525,7 @@ function mountCmp(root) {
     c.build = el('div', 'build')
     bar.append(c.build)
     col.append(bar)
-    c.editor = makeEditor(c.variants[0].text, c.lang, () => runCol(c), `${c.compiler.label} code`)
+    c.editor = makeEditor(c.variants[0].text, c.lang, () => runCol(c), `${c.compiler.label} code, lesson: ${lesson}`)
     col.append(c.editor.wrap)
     c.status = el('div', 'status'); c.status.setAttribute('role', 'status')
     col.append(c.status)
@@ -1485,11 +1553,11 @@ function mountCmp(root) {
     c.busy = v
     // While it runs, the Run button is a Stop button. The accessible name starts with the visible text.
     c.run.textContent = v ? 'Stop' : 'Run'
-    c.run.setAttribute('aria-label', v ? 'Stop' : c.label)
+    c.run.setAttribute('aria-label', v ? `Stop ${c.compiler.label}, lesson: ${lesson}` : c.label)
     for (const b of c.segBtns || []) b.setAttribute('aria-disabled', String(v))
     const any = cols.some((x) => x.busy)
     runAll.textContent = any ? 'Stop' : 'Run both'
-    if (any) runAll.setAttribute('aria-label', 'Stop'); else runAll.removeAttribute('aria-label')
+    runAll.setAttribute('aria-label', `${any ? 'Stop all' : runAll.textContent}, lesson: ${lesson}`)
   }
   // Stops the run in progress: the request is dropped, and a result that arrives later is
   // ignored. `note` goes in the status line ('' for none).
@@ -1544,6 +1612,84 @@ function mountCmp(root) {
   }
 }
 $$('.cmp').forEach(mountCmp)
+</script>
+<script>
+// The cover is a small model. It never runs code from the editors.
+;(() => {
+  const demo = document.getElementById('experiment')
+  const form = demo.querySelector('form')
+  const fields = form.elements
+  const result = demo.querySelector('.result')
+  function show(items, title, note) {
+    result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
+      const item = document.createElement('span')
+      item.textContent = label
+      if (style) item.className = style
+      return item
+    }))
+    result.querySelector('strong').textContent = title
+    result.querySelector('p').textContent = note
+  }
+  function change(action) {
+    const order = fields.lastUse.value
+    const read = ['Print'], push = ['Append', order === 'after' ? 'miss' : 'active']
+    const steps = order === 'before' ? [read, push] : order === 'after' ? [push, read] : [push]
+    show([['Borrow'], ...steps], order === 'after' ? 'Borrow error · E0502' : 'Borrow check passes',
+      order === 'after' ? 'The append might move the elements. The reference is still needed for the later print.'
+      : order === 'before' ? 'The print is the last use of the reference. The shared borrow can end before the append.'
+      : 'Nothing reads the reference later. The append is allowed, though the unused binding may produce a warning.')
+  }
+  for (const control of fields) {
+    const event = control.type === 'button' ? 'click' : 'input'
+    control.addEventListener(event, () => {
+      if (control.getAttribute('aria-disabled') !== 'true') change(control.name)
+    })
+  }
+  form.onsubmit = e => e.preventDefault()
+  const reset = () => { form.reset(); change('reset') }
+  demo.querySelector('.restart').onclick = reset
+  reset()
+  demo.hidden = false
+})()
+
+// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
+document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
+  const summary = question.querySelector('summary')
+  const panel = document.createElement('div')
+  panel.className = 'predict'
+  const prompt = document.createElement('p')
+  prompt.id = 'prediction-' + index
+  prompt.append(...summary.childNodes)
+  const choices = document.createElement('div')
+  choices.className = 'choices'
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const feedback = document.createElement('span')
+  feedback.setAttribute('role', 'status')
+  const label = () => {
+    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  question.addEventListener('toggle', label)
+  label()
+  const options = question.dataset.choices.split('|')
+  const answer = Number(question.dataset.answer) - 1
+  for (const [i, choice] of options.entries()) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = choice
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
+      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+      question.open = true
+    }
+    choices.append(button)
+  }
+  choices.append(feedback)
+  question.before(panel)
+  panel.append(prompt, choices, question)
+})
 </script>
 </body>
 </html>

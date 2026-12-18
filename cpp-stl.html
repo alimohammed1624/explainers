@@ -286,6 +286,52 @@ footer{padding:26px 0 54px}
   .comparison{overflow:visible}
   .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
 }
+
+/* The small experiment runs locally, independently of the full editors. */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
+.experiment,.predict{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{font:500 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--need)}
+.eyeline b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;background:currentColor}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;color:var(--muted);font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.eyeline :is(a,button):hover{color:var(--need)}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;padding:9px 13px;min-height:42px;max-width:100%}
+.settings button:first-child{background:var(--ink);color:var(--paper)}
+.settings button:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.settings button[aria-disabled=true]{background:none;border-color:var(--rule);color:var(--muted);cursor:default;box-shadow:none}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px;background:var(--code);border-left:3px solid var(--need)}
+.track{display:flex;align-items:stretch;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.track span{display:grid;place-items:center;min-width:0;max-width:100%;padding:7px 10px;font:500 14px/1.4 var(--mono);text-align:center;background:var(--paper);border:1px solid var(--ink)}
+.track .active,.choices [aria-pressed=true]{background:var(--need);border-color:var(--need);color:var(--paper)}
+.track .miss{color:var(--bad);border-color:currentColor}
+.track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
+.result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
+.result p{margin-top:6px}
+.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p{margin:0;font-weight:500}
+.predict .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.choices [role=status]{font-size:15px;font-weight:600}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
+.experiment .track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.experiment .track span{padding:6px 0}
+@media(min-width:940px){.experiment .track{grid-template-columns:repeat(8,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -321,13 +367,35 @@ footer{padding:26px 0 54px}
     </g></svg>
   </div>
 
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#l0">Lesson 1 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">What changes when you append 25?</h2>
+      <p>Push the next square or pop the last one. In this model, pushing past capacity doubles it. Try up to eight items.</p>
+      <form class="settings" aria-labelledby="experiment-title">
+        <button type="button" name="push">Push back</button>
+        <button type="button" name="pop">Pop back</button>
+      </form>
+    </div>
+    <div class="result" role="status" aria-atomic="true">
+      <div class="track"></div>
+      <strong></strong>
+      <p></p>
+    </div>
+  </section>
+
   <figure class="sig">
     <div class="sig-line after"><span class="p a"><b>std::vector&lt;int&gt;</b><span>owns the storage</span></span> v(<span class="p r"><b>n</b><span>initial size</span></span>);</div>
     <ul class="sig-legend"><li class="a"><b>std::vector&lt;int&gt;</b>: owns the storage</li><li class="r"><b>n</b>: initial size</li></ul>
     <figcaption>This vector starts with <code>n</code> integers. You can ask for its size, append another integer and pass its contents to a sorting algorithm. When the vector goes out of scope, it releases its storage.</figcaption>
   </figure>
 
-  <nav class="toc" aria-label="Contents">
+  <nav class="toc" id="contents" aria-label="Contents">
     <h2>Contents</h2>
     <ol>
       <li><a href="#l0">A list that grows</a></li>
@@ -372,7 +440,7 @@ footer{padding:26px 0 54px}
         <dt>Five items</dt><dd>Three slots are spare capacity. Only positions 0 through 4 contain elements.</dd>
       </dl>
       <p>The growth factor depends on the library. Growing in chunks keeps the average cost of appending low.</p>
-      <details class="question">
+      <details class="question" data-choices="Yes|No" data-answer="2">
         <summary>Can you keep using a pointer to the first item after that move?</summary>
         <p>No. Reallocation invalidates pointers, references and iterators into the old storage. Keep an index and look up the element again if the vector might grow.</p>
       </details>
@@ -752,7 +820,7 @@ int main() {
 <span style="--hang:6ch">    std::println("{}", counts["sat"]);</span>
 }</code></pre>
       <p>On the first “sat”, <code>counts[w]</code> inserts a zero for the missing integer count. The increment takes it to 1. The next “sat” brings it to 2, the number printed here. Iterating over <code>std::map</code> visits the keys in order. To check for a word without inserting it, use <code>contains</code> or <code>find</code>.</p>
-      <details class="question">
+      <details class="question" data-choices="It adds fox|No change" data-answer="1">
         <summary>Does reading <code>counts["fox"]</code> leave this map unchanged?</summary>
         <p>No. Since “fox” is missing, the lookup adds a key with count zero. Use <code>counts.contains("fox")</code> to ask without inserting.</p>
       </details>
@@ -1554,6 +1622,8 @@ function mountCmp(root) {
   const lessonId = lesson?.id || `cmp${$$('.cmp').indexOf(root)}`
   const title = lesson?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '') || ''
   const inLesson = title ? `, lesson: ${title}` : ''
+  runAll.setAttribute('aria-label', runAll.textContent + inLesson)
+  resetCode.setAttribute('aria-label', 'Reset code' + inLesson)
   runAll.dataset.stopLabel = `Stop all${inLesson}`
   for (const c of cols) {
     const label = LABEL[c.lang], col = el('div', 'col')
@@ -1562,12 +1632,12 @@ function mountCmp(root) {
     const head = el('div', 'col-head')
     head.append(el('span', 'name', esc(label)), el('span', 'file', esc(TOOL[c.lang].file)))
     c.runBtn = el('button', 'run', 'Run')
-    c.runBtn.setAttribute('aria-label', `Run ${label}`)
+    c.runBtn.setAttribute('aria-label', `Run ${label}${inLesson}`)
     c.runBtn.dataset.stopLabel = `Stop ${label}${inLesson}`
     c.runBtn.onclick = () => { if (c.ctl) stopCol(c, true); else runCol(c) }
     head.append(c.runBtn)
     c.editor = makeEditor(c.original, () => runCol(c))
-    c.editor.label(`${label} code`)
+    c.editor.label(`${label} code${inLesson}`)
     const out = el('pre', 'out')
     out.setAttribute('aria-live', 'polite'); out.setAttribute('role', 'region')
     out.setAttribute('aria-label', title ? `${label} output, lesson: ${title}` : `${label} output`)
@@ -1661,6 +1731,91 @@ function mountCmp(root) {
   }
 }
 $$('.cmp').forEach(mountCmp)
+</script>
+<script>
+// The cover is a small model. It never runs code from the editors.
+;(() => {
+  const demo = document.getElementById('experiment')
+  const form = demo.querySelector('form')
+  const fields = form.elements
+  const result = demo.querySelector('.result')
+  function show(items, title, note) {
+    result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
+      const item = document.createElement('span')
+      item.textContent = label
+      if (style) item.className = style
+      return item
+    }))
+    result.querySelector('strong').textContent = title
+    result.querySelector('p').textContent = note
+  }
+  let size, capacity
+  function change(action) {
+    if (action === 'reset') { size = 4; capacity = 4 }
+    if (action === 'push' && size < 8) size++
+    if (action === 'pop' && size > 0) size--
+    const moved = size > capacity
+    if (moved) capacity *= 2
+    fields.push.setAttribute('aria-disabled', String(size === 8))
+    fields.pop.setAttribute('aria-disabled', String(!size))
+    const slots = Array.from({ length: capacity }, (_, i) => i < size ? [(i + 1) ** 2, 'active'] : ['·', 'empty'])
+    show(slots, 'Size ' + size + ' · Capacity ' + capacity, moved
+      ? 'All four elements moved to a larger block. Old references are invalid.'
+      : size === 8 ? 'All eight slots are full. Pop an item to see whether capacity shrinks.'
+      : size === capacity ? 'No spare slots. The next append needs new storage.'
+      : (capacity - size === 1 ? 'One unused slot.' : (capacity - size) + ' unused slots.') + ' Removing an item keeps the storage.')
+  }
+  for (const control of fields) {
+    const event = control.type === 'button' ? 'click' : 'input'
+    control.addEventListener(event, () => {
+      if (control.getAttribute('aria-disabled') !== 'true') change(control.name)
+    })
+  }
+  form.onsubmit = e => e.preventDefault()
+  const reset = () => { form.reset(); change('reset') }
+  demo.querySelector('.restart').onclick = reset
+  reset()
+  demo.hidden = false
+})()
+
+// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
+document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
+  const summary = question.querySelector('summary')
+  const panel = document.createElement('div')
+  panel.className = 'predict'
+  const prompt = document.createElement('p')
+  prompt.id = 'prediction-' + index
+  prompt.append(...summary.childNodes)
+  const choices = document.createElement('div')
+  choices.className = 'choices'
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const feedback = document.createElement('span')
+  feedback.setAttribute('role', 'status')
+  const label = () => {
+    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  question.addEventListener('toggle', label)
+  label()
+  const options = question.dataset.choices.split('|')
+  const answer = Number(question.dataset.answer) - 1
+  for (const [i, choice] of options.entries()) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = choice
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
+      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+      question.open = true
+    }
+    choices.append(button)
+  }
+  choices.append(feedback)
+  question.before(panel)
+  panel.append(prompt, choices, question)
+})
 </script>
 </body>
 </html>
