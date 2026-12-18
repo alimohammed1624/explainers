@@ -801,7 +801,7 @@ kubectl get pods</code></pre>
       </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-k8s">Kubernetes</span>: a ConfigMap holds settings and a Secret holds sensitive values, as separate objects that many Pods can use. A Secret's values are only base64-encoded (<code>czNjcjN0</code> is <code>s3cr3t</code>), not encrypted, unless the cluster turns on encryption at rest. Who may read them is controlled with RBAC permissions. A Pod reads these values when it starts, so after changing them, restart the Pods with <code>kubectl rollout restart deployment/web</code>.</li>
+      <li><span class="lang l-k8s">Kubernetes</span>: a ConfigMap holds settings and a Secret holds sensitive values, as separate objects that many Pods can use. A Secret's values are only base64-encoded (<code>czNjcjN0</code> is <code>s3cr3t</code>), not encrypted, unless the cluster turns on encryption at rest. Who may read them is controlled with RBAC permissions. Each container reads these values when it starts. To pick up changes across the Deployment, run <code>kubectl rollout restart deployment/web</code>.</li>
       <li><span class="lang l-docker">Docker</span>: <code>-e</code> sets environment variables when the container is created. Anyone who can inspect the container can read them.</li>
       <li><span class="lang l-compose">Compose</span>: <code>environment:</code> in the file does the same. Compose also has <code>secrets:</code>, which puts each secret in a file inside the container instead (not simulated here).</li>
     </ul>
@@ -1883,16 +1883,27 @@ class Cluster {
   deletePod(p) {
     if (!p.deleting) { p.deleting = { at: this.t }; this.changed(p); this.podCountsChanged(p) }
   }
-  envProblem(p) {
-    for (const c of p.spec.containers) for (const e of c.env || []) {
+  // ConfigMap and Secret references are resolved once per container start.
+  // A running process keeps its own environment even if the source is deleted.
+  startContainer(p) {
+    const ct = p.ct
+    const env = { ...IMAGE_ENV(ct.image), HOSTNAME: p.name }
+    for (const e of p.spec.containers[0].env || []) {
       const vf = e.valueFrom
-      if (!vf) continue
+      if (!vf) { env[e.name] = String(e.value ?? ''); continue }
       const ref = vf.configMapKeyRef || vf.secretKeyRef
       const store = vf.configMapKeyRef ? this.objs.ConfigMap : this.objs.Secret
-      const o = store.get(ref.name)
-      if (!o || !(ref.key in (o.data || {}))) return true
+      const data = store.get(ref.name)?.data
+      if (!data || !Object.hasOwn(data, ref.key)) {
+        ct.state = 'waiting'; ct.reason = 'CreateContainerConfigError'
+        return
+      }
+      env[e.name] = vf.secretKeyRef ? b64decode(data[ref.key]).value : data[ref.key]
     }
-    return false
+    ct.env = env
+    ct.state = 'running'; ct.reason = null; ct.started = this.t
+    this.images.add(imageKey(ct.image))
+    if (ct.replaced) { ct.restarts++; ct.replaced = false }
   }
   kubelet(p) {
     const t = this.t, ct = p.ct
@@ -1907,7 +1918,6 @@ class Cluster {
       // the kubelet checks the image before it builds the container's settings
       if (ist === 'invalid') { ct.state = 'waiting'; ct.reason = 'InvalidImageName'; return }
       if (p.pullPolicies?.[0] === 'Never' && !(ist === 'ok' && this.images.has(imageKey(img)))) { ct.state = 'waiting'; ct.reason = 'ErrImageNeverPull'; return }
-      if (this.envProblem(p)) { ct.state = 'waiting'; ct.reason = 'CreateContainerConfigError'; return }
       if (ist === 'missing') {
         // the registry lookup takes a moment to fail, then kubelet backs off and retries
         if (age < 3) return
@@ -1919,21 +1929,18 @@ class Cluster {
         ct.reason = since - tries[k] < 12 ? 'ErrImagePull' : 'ImagePullBackOff'
         return
       }
-      if (age >= 2) {
-        ct.state = 'running'; ct.reason = null; ct.started = t; this.images.add(imageKey(img))
-        if (ct.replaced) { ct.restarts++; ct.replaced = false }   // the replacement container finally started
-      }
-      return
-    }
-    if (ct.state === 'terminated' && ct.restartAt != null && t >= ct.restartAt - 1e-9 && ct.pendingImage && !this.canStart(p, ct.pendingImage)) {
-      // a new image the kubelet can't get: it reports why, as for a new Pod
-      ct.image = ct.pendingImage; ct.pendingImage = null; ct.restartAt = null; ct.replaced = true
-      ct.state = 'waiting'; ct.reason = 'ContainerCreating'; ct.attemptAt = t - 1
+      if (age >= 2) this.startContainer(p)
       return
     }
     if (ct.state === 'terminated' && ct.restartAt != null && t >= ct.restartAt - 1e-9) {
-      ct.state = 'running'; ct.reason = null; ct.started = t; ct.restarts++; ct.restartAt = null
-      if (ct.pendingImage) { ct.image = ct.pendingImage; ct.pendingImage = null; this.images.add(imageKey(ct.image)) }
+      if (ct.pendingImage) { ct.image = ct.pendingImage; ct.pendingImage = null }
+      ct.restartAt = null; ct.replaced = true
+      if (this.canStart(p, ct.image)) this.startContainer(p)
+      else {
+        // Retry a missing replacement image just as for a new Pod.
+        ct.state = 'waiting'; ct.reason = 'ContainerCreating'; ct.attemptAt = t - 1
+      }
+      return
     }
     if (ct.state === 'terminated' && ct.restartAt != null && t - ct.lastFinished >= 1) ct.reason = 'CrashLoopBackOff'
   }
@@ -1963,19 +1970,6 @@ class Cluster {
     return ct.reason
   }
   restartsText(p) { return p.ct.restarts ? `${p.ct.restarts} (${kAge(this.t - p.ct.lastFinished)} ago)` : '0' }
-  podEnv(p) {
-    const c = p.spec.containers[0]
-    const env = { ...IMAGE_ENV(p.ct.image) , HOSTNAME: p.name }
-    for (const e of c.env || []) {
-      if (e.value != null) env[e.name] = String(e.value)
-      else if (e.valueFrom) {
-        const ref = e.valueFrom.configMapKeyRef || e.valueFrom.secretKeyRef
-        const o = (e.valueFrom.configMapKeyRef ? this.objs.ConfigMap : this.objs.Secret).get(ref.name)
-        env[e.name] = e.valueFrom.secretKeyRef ? b64decode(o.data[ref.key]).value : o.data[ref.key]
-      } else env[e.name] = ''
-    }
-    return env
-  }
   matches(sel, labels) { return sel && Object.keys(sel).length > 0 && Object.entries(sel).every(([k, v]) => labels[k] === v) }
   endpoints(svc) { return [...this.objs.Pod.values()].filter((p) => this.matches(svc.spec.selector, p.labels) && this.podReady(p)) }
   serving() {
@@ -3327,7 +3321,7 @@ function kExec(c, p, o) {
   if (p.dashAt !== 1) throw new Note('kubectl exec needs exactly one Pod before --.')
   const pod = podFor(c, p.pos[0], o, 'exec')
   if (!c.podReady(pod)) throw new Note(`${pod.name} isn't running (${c.podStatus(pod)}), and the playground doesn't model kubectl's message for that.`)
-  execPrintenv(p.pos.slice(1), () => c.podEnv(pod), o, true)
+  execPrintenv(p.pos.slice(1), () => pod.ct.env, o, true)
 }
 
 // ---------------------------------------------------------------- shell + script runner

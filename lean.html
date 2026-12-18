@@ -933,7 +933,7 @@ structure Square where
     <details class="practice">
       <summary>Follow each rewrite in the proof <span>(Lean and a written proof)</span></summary>
       <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
-      <p class="prose">Run <em>Proof</em>, then choose <em>With the goals shown</em> and run again. Find where <code>2 * sumTo k</code> disappears from the goal.</p>
+      <p class="prose">Run <em>Proof</em>, then <em>With the goals shown</em>. Compare the last two lines marked <code>⊢</code>. What does the rewrite with <code>ih</code> put in place of <code>2 * sumTo k</code>?</p>
     <div class="cmp">
       <div class="col" data-lang="lean"><script type="text/plain" data-variant="Proof">
         -- S(n) = 0 + 1 + ... + n
@@ -968,7 +968,9 @@ structure Square where
             trace_state
             rw [sumTo]
             trace_state
-            rw [Nat.mul_add, ih]
+            rw [Nat.mul_add]
+            trace_state
+            rw [ih]
             trace_state
             rw [Nat.mul_comm k, Nat.mul_comm 2, ← Nat.mul_add]
       </script></div>
@@ -990,7 +992,7 @@ structure Square where
     </div>
     <ul class="takeaways">
       <li><span class="lang l-lean">Lean</span>: <code>rw</code> rewrites the goal with an equation, left to right (<code>←</code> means right to left). <code>Nat.mul_add</code> is a · (b + c) = a · b + a · c and <code>Nat.mul_comm</code> is a · b = b · a, both from Lean's library. After the last rewrite both sides compute to the same thing, and <code>rw</code> closes the goal.</li>
-      <li>The <em>goals</em> version prints the goal before each rewrite, starting with <code>⊢ 2 * sumTo (k + 1) = (k + 1) * (k + 1 + 1)</code> and ending at <code>⊢ k * (k + 1) + 2 * (k + 1) = (k + 1) * (k + 1 + 1)</code>, the paper's last line but one. The lines above <code>⊢</code> are what's known: <code>k</code> and <code>ih</code>.</li>
+      <li>The <em>goals</em> version prints the goal before each <code>rw</code> command, starting with <code>⊢ 2 * sumTo (k + 1) = (k + 1) * (k + 1 + 1)</code> and ending at <code>⊢ k * (k + 1) + 2 * (k + 1) = (k + 1) * (k + 1 + 1)</code>, the paper's last line but one. The hypothesis <code>ih</code> replaces <code>2 * sumTo k</code> with <code>k * (k + 1)</code>. The lines above <code>⊢</code> list <code>k</code> and the hypothesis <code>ih</code>.</li>
       <li>You don't have to write every step. <code>simp only [sumTo]; grind</code> proves the whole step case: <code>grind</code> is a tactic in Lean 4.29 that, among other things, does this kind of algebra. With Mathlib, <code>ring</code> can finish the algebra once you've rewritten with <code>ih</code>.</li>
       <li><span class="lang l-en">Paper</span>: the step "taking out k + 1" is where a reader has to stop and check: k(k + 1) + 2(k + 1) is (k + 1) · k + (k + 1) · 2, which is (k + 1)(k + 2).</li>
     </ul>
@@ -1198,7 +1200,7 @@ structure Square where
     <tr><th scope="row">A proof that fails; <code>decide</code> on a counterexample</th><td>A test suite that passes</td><td>A false claim can't be proved</td></tr>
     <tr><th scope="row">A definition</th><td>"Sorted", "the average" in a docstring</td><td>You pick the exact meaning</td></tr>
     <tr><th scope="row"><code>induction</code>, <code>rw</code>, <code>simp</code>, <code>omega</code>, <code>rfl</code>, <code>decide</code></th><td>A proof on paper</td><td>Every step is checked</td></tr>
-    <tr><th scope="row"><code>a[i]</code> with a proof of <code>i &lt; a.size</code>; <code>a[i]?</code></th><td><code>IndexError</code></td><td>A bad index is caught while checking</td></tr>
+    <tr><th scope="row"><code>a[i]</code> with a proof of <code>i &lt; a.size</code>; <code>a[i]?</code></th><td><code>IndexError</code></td><td><code>a[i]</code> needs a proof that the index is valid. <code>a[i]?</code> returns <code>none</code> for an invalid index.</td></tr>
   </table></div>
   <div class="two">
     <div><h3>Lean is worth it when</h3><ul>
