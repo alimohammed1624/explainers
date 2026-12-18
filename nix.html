@@ -337,7 +337,8 @@ footer{padding:26px 0 54px}
 </div></header>
 
 <main id="main" tabindex="-1">
-<section class="part"><div class="wrap">
+<section class="part" id="lessons"><div class="wrap">
+  <h2>Tools and project environments</h2>
   <p class="prose">Run simulated commands and evaluate small Nix expressions in your browser. Each run starts from the lesson’s original machine.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
@@ -348,7 +349,7 @@ footer{padding:26px 0 54px}
   <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l1">
-    <h2><span class="ordinal">1.</span> Finding an installed program</h2>
+    <h3><span class="ordinal">1.</span> Finding an installed program</h3>
     <div class="prose">
       <p>Install <code>jq</code> for your own account with <code>nix profile add nixpkgs#jq</code>. The name <code>nixpkgs</code> identifies a collection of packages. Your profile is a collection of links to the packages you selected.</p>
       <dl class="walk">
@@ -390,7 +391,7 @@ footer{padding:26px 0 54px}
   </section>
 
   <section class="lesson" id="l2">
-    <h2><span class="ordinal">2.</span> Use a tool for one command</h2>
+    <h3><span class="ordinal">2.</span> Use a tool for one command</h3>
     <div class="prose">
       <p>You want <code>cowsay</code> to print a greeting once. With <code>nix shell nixpkgs#cowsay -c cowsay hello</code>, Nix makes the package available to just that command. When it finishes, your usual shell still has its original search path.</p>
       <pre class="example"><code>nix shell nixpkgs#cowsay -c cowsay "Hello from Nix"
@@ -431,7 +432,7 @@ command -v cowsay</code></pre>
   </section>
 
   <section class="lesson" id="l3">
-    <h2><span class="ordinal">3.</span> Roll back a profile</h2>
+    <h3><span class="ordinal">3.</span> Roll back a profile</h3>
     <div class="prose">
       <p>Every change to a profile creates a new version called a generation. Rolling back selects an older generation. The programs it points to are still in the store while that generation is retained.</p>
       <dl class="walk">
@@ -480,7 +481,7 @@ command -v cowsay</code></pre>
   </section>
 
   <section class="lesson" id="l4">
-    <h2><span class="ordinal">4.</span> Select a version per project</h2>
+    <h3><span class="ordinal">4.</span> Select a version per project</h3>
     <div class="prose">
       <p>Run <code>python3</code> inside a shell that includes Python 3.12. Now start a separate shell with Python 3.14. Both commands have the same spelling. Each shell searches its own directories in order, so each can find a different executable.</p>
       <pre class="example"><code>nix shell nixpkgs#python312 -c python3 --version
@@ -517,10 +518,21 @@ nix shell nixpkgs#python314 -c python3 --version</code></pre>
   </section>
 
   <section class="lesson" id="l5">
-    <h2><span class="ordinal">5.</span> Evaluate a Nix expression</h2>
+    <h3><span class="ordinal">5.</span> Evaluate a Nix expression</h3>
     <div class="prose">
-      <p>A Nix file is an expression that produces a value. In <code>let appName = "hello"; in appName</code>, the part before <code>in</code> gives the name a value and the part after it uses that name.</p>
-      <p>Group named values in an attribute set such as <code>{ port = 8000 + 80; greeting = "Hi"; }</code>. Asking for <code>port</code> produces 8080. Nix evaluates fields on demand. It can answer that question without computing the greeting. A function such as <code>name: "Hello from ${name}"</code> lets you build a greeting from an argument.</p>
+      <p>A Nix file is an expression that produces a value. Here’s a shorter version of <code>app.nix</code>. The part before <code>in</code> defines a name and a function. The result groups two named values in an attribute set.</p>
+      <pre class="example"><code>let
+  appName = "hello";
+  greet = name: "Hello from ${name}";
+in {
+  greeting = greet appName;
+  port = 8000 + 80;
+}</code></pre>
+      <p><code>nix eval -f app.nix greeting</code> calls <code>greet</code> with the value of <code>appName</code> and prints <code>"Hello from hello"</code>. Asking for <code>port</code> produces <code>8080</code>. Nix evaluates fields on demand, so it can answer the second question without computing the greeting.</p>
+      <details class="question">
+        <summary>What if evaluating the greeting throws an error?</summary>
+        <p>If you replace the greeting’s value with <code>throw "no greeting"</code>, asking for <code>greeting</code> fails. Asking for <code>port</code> alone still gives <code>8080</code>.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Change a value and evaluate one field <span>(Nix and Docker)</span></summary>
@@ -569,7 +581,7 @@ nix shell nixpkgs#python314 -c python3 --version</code></pre>
   </section>
 
   <section class="lesson" id="l6">
-    <h2><span class="ordinal">6.</span> Build from a derivation</h2>
+    <h3><span class="ordinal">6.</span> Build from a derivation</h3>
     <div class="prose">
       <p>A derivation describes a build. It names the system, builder, arguments and inputs. Here the builder runs a shell command that writes “hello” to the output path Nix provides as <code>$out</code>.</p>
       <dl class="walk">
@@ -620,7 +632,7 @@ nix shell nixpkgs#python314 -c python3 --version</code></pre>
   </section>
 
   <section class="lesson" id="l7">
-    <h2><span class="ordinal">7.</span> Describe a development shell</h2>
+    <h3><span class="ordinal">7.</span> Describe a development shell</h3>
     <div class="prose">
       <p>A project imports the Python package <code>requests</code> and also runs <code>jq</code>. How do you give a new teammate the whole set of tools? A flake is a project whose <code>flake.nix</code> declares inputs and outputs. One output can be a development shell.</p>
       <pre class="example"><code>packages = [
@@ -680,7 +692,7 @@ nix shell nixpkgs#python314 -c python3 --version</code></pre>
   </section>
 
   <section class="lesson" id="l8">
-    <h2><span class="ordinal">8.</span> Pin the inputs</h2>
+    <h3><span class="ordinal">8.</span> Pin the inputs</h3>
     <div class="prose">
       <p>Your teammate enters the project in December. You last updated it in August. The branch named in the project has moved on. Which packages will they get?</p>
       <p>The file <code>flake.lock</code> records the exact revision and content hash of the input. With the August lock on a supported system, the project still selects Python 3.13.15. Run <code>nix flake update</code> to move to newer inputs. Review and commit the lock file change so teammates can make the same switch.</p>
@@ -6358,7 +6370,7 @@ function renderLine(l) {
   return d
 }
 function mountCmp(root) {
-  const lesson = root.closest('.lesson').querySelector('h2').textContent.replace(/^\d+\.\s*/, '')
+  const lesson = root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')
   const cols = $$(':scope > .col', root).map((node) => ({
     tool: node.dataset.tool, label: node.dataset.label,
     seed: node.querySelector('script[data-seed]') ? dedent(node.querySelector('script[data-seed]').textContent) : '',

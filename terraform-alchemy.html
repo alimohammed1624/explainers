@@ -136,7 +136,7 @@ th{font-weight:600}
 .account td:first-child{font-family:var(--mono);font-size:13px}
 .good{color:var(--ok)} .meh{color:var(--bad)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:980px}
-.two h4{margin:18px 0 6px;font-size:17px}
+.two h3{margin:18px 0 6px;font-size:17px}
 .two ul{margin:0;padding-left:20px}
 .two p{margin:0}
 .steps{max-width:68ch;padding-left:22px}
@@ -444,11 +444,16 @@ footer{padding:26px 0 54px}
   <section class="lesson" id="i2">
     <h3><span class="ordinal">2.</span> Rename or replace a resource</h3>
     <div class="prose">
-      <p>A bucket has a name in your project and a name in the cloud. Changing the cloud name in this example requires a replacement. The plan can include a deletion even though the change in the file is just a few letters.</p>
+      <p>A bucket has a name in the cloud and an identifier in your project. Which one are you changing?</p>
+      <p><strong>Change the cloud name.</strong> In Terraform, the resource is still called <code>uploads</code> in the project. Change its <code>name</code> from <code>"uploads-tf"</code> to <code>"uploads-tf-v2"</code>. The plan includes these two lines.</p>
+      <pre class="example"><code>-/+ destroy and then create replacement
+Plan: 1 to add, 0 to change, 1 to destroy.</code></pre>
+      <p>The provider can’t rename this bucket in place. The minus sign comes first because this plan destroys the original before creating its replacement.</p>
+      <p><strong>Change the project identifier.</strong> In the Alchemy example, keep the cloud name <code>"uploads-alchemy"</code>. To rename the project entry from <code>Uploads</code> to <code>Files</code>, tell Alchemy which record to reuse.</p>
       <pre class="example"><code>const bucket = yield* Cloudflare.R2.Bucket(<wbr>"Files", {
   name: "uploads-alchemy",
 }).pipe(<wbr>Alchemy.renamedFrom(<wbr>"Uploads"))</code></pre>
-      <p>To change the project’s identifier while keeping the bucket, tell the tool which old record to reuse. Terraform has a <code>moved</code> block for this. Alchemy uses <code>renamedFrom</code>. Removing a managed declaration altogether can tell the tool to delete the resource. Always check what the plan would remove.</p>
+      <p>With <code>renamedFrom</code>, the plan says <code>[Files] update (renamed from Uploads)</code>. The same bucket survives. In Terraform a <code>moved</code> block records a change of resource address. Check the plan for deletions before applying either kind of edit.</p>
       <details class="question">
         <summary>Does replacing a bucket move the files?</summary>
         <p>A plan that creates a new bucket and deletes the old one says nothing about copying data. You need a migration plan for the files. A provider may also refuse to delete a nonempty bucket.</p>
@@ -712,44 +717,44 @@ footer{padding:26px 0 54px}
     </ul>
     </details>
   </section>
+</div></section>
 
-  <section class="lesson" id="i-how">
-    <h3>How both work</h3>
-    <div class="prose"><p>Terraform and Alchemy run the same loop:</p></div>
-    <ol class="steps">
-      <li>Read your code <span>to learn what should exist.</span></li>
-      <li>Read the state <span>to learn what it created last time.</span></li>
-      <li>Compare the two <span>to get a list of things to create, update and delete.</span></li>
-      <li>Call the cloud’s APIs <span>to make those changes.</span></li>
-      <li>Save the new state <span>for next time.</span></li>
-    </ol>
-    <div class="prose">
-      <p>Why keep state if the cloud can list every bucket? State ties a name in your code to the particular bucket this deployment manages. When that name disappears from the code, the tool still has a record of which bucket it may need to remove.</p>
-      <p><span class="lang l-tf">Terraform</span> plans everything at once and shows you the whole plan: <code>terraform plan</code> only previews, and <code>terraform apply</code> prints the plan and then makes the changes. Its state lives in <code>terraform.tfstate</code>, which teams usually store remotely, for example in S3.</p>
-      <p><span class="lang l-alc">Alchemy</span> also plans everything first: <code>alchemy plan</code> prints the plan without changing anything, and <code>alchemy deploy</code> prints it and then applies it. With <code>Cloudflare.state()</code> its state is kept in your Cloudflare account; <code>State.localState()</code> from <code>alchemy/State</code> keeps it in <code>.alchemy/</code> on disk instead.</p>
-    </div>
-  </section>
+<section class="part" id="i-how"><div class="wrap">
+  <h2>How both work</h2>
+  <div class="prose"><p>Terraform and Alchemy run the same loop:</p></div>
+  <ol class="steps">
+    <li>Read your code <span>to learn what should exist.</span></li>
+    <li>Read the state <span>to learn what it created last time.</span></li>
+    <li>Compare the two <span>to get a list of things to create, update and delete.</span></li>
+    <li>Call the cloud’s APIs <span>to make those changes.</span></li>
+    <li>Save the new state <span>for next time.</span></li>
+  </ol>
+  <div class="prose">
+    <p>Why keep state if the cloud can list every bucket? State ties a name in your code to the particular bucket this deployment manages. When that name disappears from the code, the tool still has a record of which bucket it may need to remove.</p>
+    <p><span class="lang l-tf">Terraform</span> plans everything at once and shows you the whole plan: <code>terraform plan</code> only previews, and <code>terraform apply</code> prints the plan and then makes the changes. Its state lives in <code>terraform.tfstate</code>, which teams usually store remotely, for example in S3.</p>
+    <p><span class="lang l-alc">Alchemy</span> also plans everything first: <code>alchemy plan</code> prints the plan without changing anything, and <code>alchemy deploy</code> prints it and then applies it. With <code>Cloudflare.state()</code> its state is kept in your Cloudflare account; <code>State.localState()</code> from <code>alchemy/State</code> keeps it in <code>.alchemy/</code> on disk instead.</p>
+  </div>
+</div></section>
 
-  <section class="lesson" id="i-sum">
-    <h3>Summary</h3>
-    <p class="prose">Read the plan before applying it. Check which resources the tool has matched to its records, which it will replace or remove and what depends on them. An empty plan means the current description calls for no changes.</p>
-    <details class="extra">
-      <summary>Compare Terraform, Alchemy and deployment scripts</summary>
-    <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Terraform, Alchemy and deployment scripts"><table>
-      <tr><td></td><th><span class="lang l-tf">Terraform</span></th><th><span class="lang l-alc">Alchemy</span></th><th><span class="lang l-js">Scripts</span></th></tr>
-      <tr><td>Language</td><td>HCL, its own language</td><td>TypeScript, with Effect</td><td>JavaScript, Python</td></tr>
-      <tr><td>Safe to run twice</td><td class="good">Yes, built in</td><td class="good">Yes, built in</td><td>Only if you write the checks</td></tr>
-      <tr><td>Remembers what it made</td><td class="good">State file</td><td class="good">State store</td><td class="meh">No, unless you build that</td></tr>
-      <tr><td>Preview before changes</td><td class="good"><code>terraform plan</code></td><td class="good"><code>alchemy plan</code></td><td class="meh">Only if you write it</td></tr>
-      <tr><td>Ecosystem</td><td class="good">Huge, industry standard</td><td>Small and newer; v2 is in beta</td><td></td></tr>
-      <tr><td>Custom resources</td><td>Write a provider in Go</td><td class="good">Write a provider in TypeScript</td><td></td></tr>
-    </table></div>
-    <div class="two">
-      <div><h4>Pick Terraform</h4><p>The safe default, especially on AWS, GCP or Azure, or on teams where ops people already know it.</p></div>
-      <div><h4>Pick Alchemy</h4><p>TypeScript projects, especially on Cloudflare, where you want infrastructure in the same language as your app and are comfortable with <a href="effect.html">Effect</a>.</p></div>
-    </div>
-    </details>
-  </section>
+<section class="part" id="i-sum"><div class="wrap">
+  <h2>Summary</h2>
+  <p class="prose">Read the plan before applying it. Check which resources the tool has matched to its records, which it will replace or remove and what depends on them. An empty plan means the current description calls for no changes.</p>
+  <details class="extra">
+    <summary>Compare Terraform, Alchemy and deployment scripts</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of Terraform, Alchemy and deployment scripts"><table>
+    <tr><td></td><th><span class="lang l-tf">Terraform</span></th><th><span class="lang l-alc">Alchemy</span></th><th><span class="lang l-js">Scripts</span></th></tr>
+    <tr><td>Language</td><td>HCL, its own language</td><td>TypeScript, with Effect</td><td>JavaScript, Python</td></tr>
+    <tr><td>Safe to run twice</td><td class="good">Yes, built in</td><td class="good">Yes, built in</td><td>Only if you write the checks</td></tr>
+    <tr><td>Remembers what it made</td><td class="good">State file</td><td class="good">State store</td><td class="meh">No, unless you build that</td></tr>
+    <tr><td>Preview before changes</td><td class="good"><code>terraform plan</code></td><td class="good"><code>alchemy plan</code></td><td class="meh">Only if you write it</td></tr>
+    <tr><td>Ecosystem</td><td class="good">Huge, industry standard</td><td>Small and newer; v2 is in beta</td><td></td></tr>
+    <tr><td>Custom resources</td><td>Write a provider in Go</td><td class="good">Write a provider in TypeScript</td><td></td></tr>
+  </table></div>
+  <div class="two">
+    <div><h3>Pick Terraform</h3><p>The safe default, especially on AWS, GCP or Azure, or on teams where ops people already know it.</p></div>
+    <div><h3>Pick Alchemy</h3><p>TypeScript projects, especially on Cloudflare, where you want infrastructure in the same language as your app and are comfortable with <a href="effect.html">Effect</a>.</p></div>
+  </div>
+  </details>
 </div></section>
 </main>
 

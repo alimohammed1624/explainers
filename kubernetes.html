@@ -114,7 +114,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .status:empty{border-top:0;padding:0}
 kbd{font:500 .8em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:.05em .35em;background:var(--code)}
 .panel{border-top:1px solid var(--rule);padding:10px 16px 14px;background:var(--paper);font-size:14px}
-.panel h3{font:600 13px/1.4 var(--sans);color:var(--muted);margin:0 0 6px}
+.panel h4{font:600 13px/1.4 var(--sans);color:var(--muted);margin:0 0 6px}
 .panel p{margin:4px 0;color:var(--muted)}
 .panel .list{overflow-x:auto}
 .panel table{border-collapse:collapse;width:100%;font:12.5px/1.5 var(--mono)}
@@ -355,7 +355,8 @@ footer{padding:26px 0 54px}
 </div></header>
 
 <main id="main" tabindex="-1">
-<section class="part"><div class="wrap">
+<section class="part" id="lessons"><div class="wrap">
+  <h2>Running a web service</h2>
   <p class="prose">Edit the commands and files in a simulated cluster with one machine. Each run starts fresh.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
@@ -367,7 +368,7 @@ footer{padding:26px 0 54px}
   <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l0">
-    <h2><span class="ordinal">1.</span> Run one web server</h2>
+    <h3><span class="ordinal">1.</span> Run one web server</h3>
     <div class="prose">
       <p>Start with a Pod named <code>web</code>. It describes a container that should run version 1.30 of the nginx web server. Sending the description with <code>kubectl apply</code> gives the cluster a job. You can ask how far it has got with <code>kubectl get pods</code>.</p>
       <pre class="example"><code>kubectl apply -f pod.yaml
@@ -432,7 +433,7 @@ kubectl get pods</code></pre>
   </section>
 
   <section class="lesson" id="l1" data-actions>
-    <h2><span class="ordinal">2.</span> Keep it running</h2>
+    <h3><span class="ordinal">2.</span> Keep it running</h3>
     <div class="prose">
       <p>Ask a Deployment to maintain one copy. A container crash and a deleted Pod can both make the server disappear, but they need different repairs.</p>
       <dl class="walk">
@@ -507,7 +508,7 @@ kubectl get pods</code></pre>
   </section>
 
   <section class="lesson" id="l2">
-    <h2><span class="ordinal">3.</span> Run several copies</h2>
+    <h3><span class="ordinal">3.</span> Run several copies</h3>
     <div class="prose">
       <p>Start three Pods and give them the same label, <code>app: web</code>. A Service selects Pods with that label. The default Service type, <code>ClusterIP</code>, gives clients inside the cluster one stable address. A new connection can go to any ready destination behind it.</p>
       <pre class="example"><code>kubectl scale deployment/web --replicas=5
@@ -602,10 +603,18 @@ kubectl get endpointslices</code></pre>
   </section>
 
   <section class="lesson" id="l3" data-strip>
-    <h2><span class="ordinal">4.</span> Ship a new version</h2>
+    <h3><span class="ordinal">4.</span> Ship a new version</h3>
     <div class="prose">
       <p>A rolling update replaces Pods in stages. For three replicas with the default limits, Kubernetes can start one extra Pod and must keep three available during the rollout. This leaves room to test whether the new one becomes ready before giving up an old one.</p>
-      <p>Version 1.31 starts, becomes ready and takes the place of an old copy. Version 1.299 does not exist. The cluster can’t fetch it, so the rollout stalls with the old copies still serving. Undo the rollout to return to the working version.</p>
+      <p>First roll out <code>nginx:1.31</code>. Each new Pod becomes ready before the controller retires an old one. Now try an image the cluster can’t fetch.</p>
+      <pre class="example"><code>kubectl set image deployment/web web=nginx:1.299
+sleep 15
+kubectl get pods</code></pre>
+      <p>Three Pods running 1.31 still show <code>1/1</code> ready. A fourth shows <code>0/1</code> and <code>ImagePullBackOff</code>. The rollout stalls. Run <code>kubectl rollout undo deployment/web</code> to restore the working version.</p>
+      <details class="question">
+        <summary>Why doesn’t the controller start a fifth Pod?</summary>
+        <p>The fourth Pod occupies the one extra slot. Removing a healthy Pod to make room would leave only two available, below the required three.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Roll out a working image and then a missing one <span>(Kubernetes, Docker and Compose)</span></summary>
@@ -696,7 +705,7 @@ kubectl get endpointslices</code></pre>
   </section>
 
   <section class="lesson" id="l4">
-    <h2><span class="ordinal">5.</span> Settings and secrets</h2>
+    <h3><span class="ordinal">5.</span> Settings and secrets</h3>
     <div class="prose">
       <p>A web server needs a greeting and a password. Keep the greeting in a ConfigMap and the password in a Secret. The Pod can read both into environment variables at startup, so a change to the greeting doesn’t require a new image.</p>
       <pre class="example"><code>- name: GREETING
@@ -3510,8 +3519,8 @@ function buildPanel(c) {
   const p = c.panel
   p.innerHTML = ''
   const w = c.world
-  if (!w) { p.append(el('h3', '', 'Running now'), el('p', '', 'Nothing yet. Press Run.')); return }
-  p.append(el('h3', '', `Running now, after ${esc(fmtClock(w.t))}`))
+  if (!w) { p.append(el('h4', '', 'Running now'), el('p', '', 'Nothing yet. Press Run.')); return }
+  p.append(el('h4', '', `Running now, after ${esc(fmtClock(w.t))}`))
   if (w.docker) {
     const d = w.docker
     const list = c.key === 'compose' ? d.containers.filter((x) => x.project === 'myapp') : d.containers
@@ -3602,7 +3611,7 @@ function clearOutput(c) { c.out.innerHTML = ''; c.status.innerHTML = ''; c.inlin
 let seedCounter = 1
 function mountCmp(root, lessonIndex) {
   const lesson = root.closest('.lesson')
-  const lessonTitle = lesson.querySelector('h2').textContent.replace(/^\d+\.\s*/, '')
+  const lessonTitle = lesson.querySelector('h3').textContent.replace(/^\d+\.\s*/, '')
   const hasStrip = lesson.hasAttribute('data-strip')
   const hasActions = lesson.hasAttribute('data-actions')
   const cols = $$(':scope > .col', root).map((node) => {

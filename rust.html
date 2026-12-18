@@ -328,7 +328,8 @@ footer{padding:26px 0 54px}
 </div></header>
 
 <main id="main" tabindex="-1">
-<section class="part"><div class="wrap">
+<section class="part" id="lessons"><div class="wrap">
+  <h2>Owning and borrowing values</h2>
   <p class="prose">Running an example sends the code you run to Compiler Explorer (godbolt.org), a public service. Keep private code out of the editors.</p>
   <details class="extra">
     <summary>How the playgrounds work</summary>
@@ -340,7 +341,7 @@ footer{padding:26px 0 54px}
   <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
 
   <section class="lesson" id="l1">
-    <h2><span class="ordinal">1.</span> Build and run</h2>
+    <h3><span class="ordinal">1.</span> Build and run</h3>
     <div class="prose">
       <p>The function <code>square</code> takes a signed 32-bit integer and returns one. Its last expression supplies the result. Put a semicolon after <code>x * x</code> and the block no longer returns that number.</p>
       <pre class="example"><code>fn square(x: i32) -&gt; i32 { x * x }
@@ -401,7 +402,7 @@ fn main() {
   </section>
 
   <section class="lesson" id="l2">
-    <h2><span class="ordinal">2.</span> Ownership and moves</h2>
+    <h3><span class="ordinal">2.</span> Ownership and moves</h3>
     <div class="prose">
       <p>A buffer owns the storage for the word “hello”. Which name can you use to read the buffer, and who releases the storage?</p>
       <pre class="example"><code>let a = Buffer { text: String::from("hello") };
@@ -496,7 +497,7 @@ println!("{}", b.text);</code></pre>
   </section>
 
   <section class="lesson" id="l3">
-    <h2><span class="ordinal">3.</span> Borrowing and the last use</h2>
+    <h3><span class="ordinal">3.</span> Borrowing and the last use</h3>
     <div class="prose">
       <p>A vector holds 10 and 20. You borrow its first element, so <code>first</code> refers to the 10 in the vector. Appending 30 might move the elements to a larger allocation. What happens if you still need that reference?</p>
       <pre class="example"><code>fn main() {
@@ -565,7 +566,7 @@ println!("{}", b.text);</code></pre>
   </section>
 
   <section class="lesson" id="l4">
-    <h2><span class="ordinal">4.</span> Slices and bounds</h2>
+    <h3><span class="ordinal">4.</span> Slices and bounds</h3>
     <div class="prose">
       <p>A slice borrows a stretch of data and carries its length. For three scores, the valid positions are 0, 1 and 2. Position 3 is already outside the slice. Indexing there panics. If a missing score is expected, <code>scores.get(3)</code> gives <code>None</code>.</p>
       <pre class="example"><code>let scores = [90, 85, 77];
@@ -630,7 +631,7 @@ assert_eq!(<wbr>scores.get(3), None);</code></pre>
   </section>
 
   <section class="lesson" id="l5">
-    <h2><span class="ordinal">5.</span> Optional results with Option</h2>
+    <h3><span class="ordinal">5.</span> Optional results with Option</h3>
     <div class="prose">
       <p>Only users 1 and 2 exist. A lookup returns <code>Option&lt;&amp;User&gt;</code>, which has two possible forms. <code>Some(user)</code> holds a reference to a match. <code>None</code> means the search ended without one.</p>
       <p>The name belongs to the user inside <code>Some</code>. Match on the result to read that name in one branch and print <code>no user with id 3</code> in the other. An unconditional <code>unwrap()</code> would panic for user 3.</p>
@@ -713,7 +714,7 @@ assert_eq!(<wbr>scores.get(3), None);</code></pre>
   </section>
 
   <section class="lesson" id="l6">
-    <h2><span class="ordinal">6.</span> Reporting a failure with Result</h2>
+    <h3><span class="ordinal">6.</span> Reporting a failure with Result</h3>
     <div class="prose">
       <p>A server reads its port from a file. If that fails, the caller needs to know why. <code>Result</code> holds either <code>Ok</code> with a value or <code>Err</code> with the cause. The <code>?</code> after each operation takes the success value or returns the error from the function early.</p>
       <pre class="example"><code>let text = fs::read_to_string(<wbr>path)?;
@@ -795,7 +796,7 @@ Ok(port)</code></pre>
   </section>
 
   <section class="lesson" id="l7">
-    <h2><span class="ordinal">7.</span> Enums and exhaustive matches</h2>
+    <h3><span class="ordinal">7.</span> Enums and exhaustive matches</h3>
     <div class="prose">
       <p>A shape can be a circle, a rectangle or a triangle. Each variant of a Rust <code>enum</code> carries just the measurements it needs. The triangle carries a base and height. A <code>match</code> can name those two numbers in the triangle arm and compute half their product.</p>
       <pre class="example"><code>Shape::Triangle { base, height } =&gt; 0.5 * base * height,</code></pre>
@@ -890,9 +891,15 @@ Ok(port)</code></pre>
   </section>
 
   <section class="lesson" id="l8">
-    <h2><span class="ordinal">8.</span> Cleanup on an early return</h2>
+    <h3><span class="ordinal">8.</span> Cleanup on an early return</h3>
     <div class="prose">
-      <p>Open a file, then allocate a buffer. Halfway through processing, an error sends you out of the function. Both local owners leave scope. Rust drops these locals in reverse order of declaration, so the buffer goes first and the file closes second.</p>
+      <p>Open a file, then allocate a buffer. An error sends you out of the function halfway through. Does the caller see the error before or after cleanup?</p>
+      <p>In this example, two values stand in for the file and buffer. Each prints a message when Rust drops it. Here’s the output for the failing call.</p>
+      <pre class="example"><code>step failed
+freed buffer
+closed file
+result Err("step failed")</code></pre>
+      <p>Both owners leave scope on return. Rust drops these locals in reverse order of declaration. The caller prints the result only after both are gone.</p>
       <p>The same cleanup runs on an ordinary return and an early return through <code>?</code>. A type can implement <code>Drop</code> to supply its cleanup. An unwinding panic also drops these locals. Calling <code>std::mem::forget</code> on a value skips its destructor. Calling <code>std::process::exit</code> or aborting skips cleanup of the active stack.</p>
       <details class="question">
         <summary>What if the function returns before it creates the buffer?</summary>
@@ -977,7 +984,7 @@ Ok(port)</code></pre>
   </section>
 
   <section class="lesson" id="l9">
-    <h2><span class="ordinal">9.</span> Threads and shared access</h2>
+    <h3><span class="ordinal">9.</span> Threads and shared access</h3>
     <div class="prose">
       <p>Two workers each want to add one. If both read 7 before either writes, both could decide the next value is 8. One update would disappear. Safe Rust rejects overlapping mutable borrows of the counter.</p>
       <p>A mutex gives one worker at a time a guard for the counter. Keep the guard for the entire read, add and write. The first worker writes 8 and releases the guard. The second reads 8 and writes 9. <code>Arc</code> lets both workers share ownership of the mutex.</p>
@@ -1081,7 +1088,7 @@ Ok(port)</code></pre>
   </section>
 
   <section class="lesson" id="l10">
-    <h2><span class="ordinal">10.</span> What unsafe allows</h2>
+    <h3><span class="ordinal">10.</span> What unsafe allows</h3>
     <div class="prose">
       <p>A call to the C function <code>strlen</code> reads bytes until it finds a zero byte. Rust can’t check that a raw pointer leads to readable memory all the way to that terminator. At this call site the programmer must establish that fact. A C string literal such as <code>c"hello"</code> provides those bytes and the terminator.</p>
       <pre class="example"><code>let len = unsafe { strlen(<wbr>c"hello".as_ptr()) };</code></pre>
@@ -1418,7 +1425,7 @@ function mountCmp(root) {
     return { lang, compiler, variants, cur: 0, busy: false }
   })
   // "1. Build and run" becomes "Build and run", for the output regions' names.
-  const lesson = (root.closest('.lesson')?.querySelector('h2')?.textContent || '').replace(/^\d+\.\s*/, '').trim()
+  const lesson = (root.closest('.lesson')?.querySelector('h3')?.textContent || '').replace(/^\d+\.\s*/, '').trim()
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run both')
   const reset = el('button', 'btn', 'Reset code')
