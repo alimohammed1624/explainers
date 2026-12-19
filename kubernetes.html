@@ -72,7 +72,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn:hover{border-color:var(--faint)}
 .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .btn.primary:hover{background:var(--ink-hover)}
-.btn[aria-disabled="true"]{opacity:.55;cursor:progress}
+.btn[aria-disabled="true"],.run[aria-disabled="true"]{opacity:.55;cursor:progress}
 .cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(var(--rows,5),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
 .col{display:grid;grid-row:span var(--rows,5);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
 .col:first-child{border-left:0}
@@ -224,7 +224,7 @@ main:focus{outline:none}
 }
 @media(forced-colors:active){.illustration{display:none}}
 /* Guide cover and reading layout */
-.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding:0 0 36px}
+.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding-bottom:36px}
 .folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
 .cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
 .cover > div{min-width:0}
@@ -242,7 +242,7 @@ main:focus{outline:none}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
 .part{padding-block:48px 12px}
 /* Keep the linked heading in view when the preceding section reflows as fonts load. */
-.top:has(+ main:target),.top:has(+ main > .part:target),
+header:has(+ main:target),.top:has(~ .part:target),
 .part:has(+ .part:target){overflow-anchor:none}
 .lesson{padding-top:48px;padding-bottom:20px}
 .lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
@@ -360,11 +360,15 @@ footer{padding:26px 0 54px}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top"><div class="wrap">
+<header class="wrap">
   <div class="mast">
     <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
     <span class="folio">Guide 03 / 14</span>
   </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="top wrap">
   <div class="cover">
     <div>
       <h1>Kubernetes</h1>
@@ -430,9 +434,8 @@ footer{padding:26px 0 54px}
     <li class="reference"><a href="#how">How Kubernetes works</a></li>
     <li class="reference"><a href="#summary">Summary</a></li>
   </ol></nav>
-</div></header>
+</div>
 
-<main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Running a web service</h2>
   <p class="prose playground-intro">Edit the commands and files in a simulated cluster with one machine. Each run starts fresh.</p>
@@ -3389,8 +3392,7 @@ function kLogs(c, p, o) {
     if (ct.state === 'creating' || ct.reason === 'ContainerCreating') waiting('ContainerCreating')
     if (ct.reason === 'ErrImagePull') waiting('image can\'t be pulled')
     if (ct.reason === 'ImagePullBackOff') waiting('trying and failing to pull image')
-    if (ct.reason === 'InvalidImageName') waiting('InvalidImageName')
-    if (ct.reason === 'ErrImageNeverPull') waiting('ErrImageNeverPull')
+    if (ct.state === 'waiting' && ct.reason) waiting(ct.reason)
     throw new Note(`The container in ${pod.name} hasn't started (${c.podStatus(pod)}), and the playground doesn't model kubectl's message for that.`)
   }
   if (ct.replaced && ct.state !== 'running') throw new Note(`The container in ${pod.name} was stopped for the new image, and the new one hasn't started (${c.podStatus(pod)}). kubectl logs would show the old container's log, which the playground doesn't simulate.`)
@@ -3779,7 +3781,11 @@ function mountCmp(root, lessonIndex) {
   }))
   // ---------- "Keep it running": things that happen to a running app
   let busy = false
-  const setBusy = (v) => { busy = v; for (const b of [...actionBtns, runAll, reset]) b.setAttribute('aria-disabled', String(v)) }
+  const controls = [...actionBtns, runAll, reset, ...$$('.run', root)]
+  function setBusy(v) {
+    busy = v
+    for (const b of controls) b.setAttribute('aria-disabled', String(v))
+  }
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   function animate(sec, done) {
     const steps = Math.round(sec * 10)
@@ -3876,7 +3882,7 @@ $$('.cmp').forEach(mountCmp)
     while (marks.length < wanted) marks.push(['–', 'empty'])
     const count = Math.abs(gap) + (Math.abs(gap) === 1 ? ' Pod' : ' Pods')
     show(marks, pods.length + ' running · ' + wanted + ' requested',
-      gap > 0 ? 'The controller needs to create ' + count + '. Each replacement gets a new identity.'
+      gap > 0 ? 'The controller needs to create ' + count + '. Each new Pod gets its own identity.'
       : gap < 0 ? 'The controller needs to remove ' + count + '. In this model the last Pods go first.'
       : 'The count matches. Reconciling again keeps these same Pods.')
   }

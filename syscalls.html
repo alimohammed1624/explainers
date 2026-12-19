@@ -211,7 +211,7 @@ main:focus{outline:none}
 }
 @media(forced-colors:active){.illustration{display:none}}
 /* Guide cover and reading layout */
-.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding:0 0 36px}
+.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding-bottom:36px}
 .folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
 .cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
 .cover > div{min-width:0}
@@ -229,7 +229,7 @@ main:focus{outline:none}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
 .part{padding-block:48px 12px}
 /* Keep the linked heading in view when the preceding section reflows as fonts load. */
-.top:has(+ main:target),.top:has(+ main > .part:target),
+header:has(+ main:target),.top:has(~ .part:target),
 .part:has(+ .part:target){overflow-anchor:none}
 .lesson{padding-top:48px;padding-bottom:20px}
 .lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
@@ -345,11 +345,15 @@ footer{padding:26px 0 54px}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top"><div class="wrap">
+<header class="wrap">
   <div class="mast">
     <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
     <span class="folio">Guide 06 / 14</span>
   </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="top wrap">
   <div class="cover">
     <div>
       <h1>System calls</h1>
@@ -420,9 +424,8 @@ footer{padding:26px 0 54px}
       <li class="reference"><a href="#summary">Summary</a></li>
     </ol>
   </nav>
-</div></header>
+</div>
 
-<main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Reading a Linux trace</h2>
   <p class="prose playground-intro">The playgrounds show simulated Linux traces. Python and C run in your browser where possible. The direct system calls and the process example are simulated.</p>
@@ -3831,8 +3834,11 @@ $$('.cmp').forEach(mountCmp)
     if (file) {
       for (let left = bytes; left > 0; left -= 4096) marks.push([Math.min(left, 4096) + ' B', 'active'])
     } else marks.push(['1 line', 'active'], ['× ' + n])
+    const buffering = count === 1
+      ? 'All the lines fit in the buffer. A normal exit flushes them in one write.'
+      : 'Each full block goes out in one write. A normal exit flushes the remaining bytes.'
     show(marks, count + (count === 1 ? ' write' : ' writes') + ' · ' + bytes + ' bytes', file
-      ? 'Full blocks go out immediately. A normal exit flushes any bytes left in the buffer.'
+      ? buffering
       : fields.destination.value === 'tty' ? 'Each newline sends the current line to the terminal.'
       : 'Flushing after every line prevents the library from grouping lines into blocks.')
   }

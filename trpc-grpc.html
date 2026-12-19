@@ -218,7 +218,7 @@ main:focus{outline:none}
 }
 @media(forced-colors:active){.illustration{display:none}}
 /* Guide cover and reading layout */
-.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding:0 0 36px}
+.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding-bottom:36px}
 .folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
 .cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
 .cover > div{min-width:0}
@@ -236,7 +236,7 @@ main:focus{outline:none}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
 .part{padding-block:48px 12px}
 /* Keep the linked heading in view when the preceding section reflows as fonts load. */
-.top:has(+ main:target),.top:has(+ main > .part:target),
+header:has(+ main:target),.top:has(~ .part:target),
 .part:has(+ .part:target){overflow-anchor:none}
 .lesson{padding-top:48px;padding-bottom:20px}
 .lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
@@ -352,11 +352,15 @@ footer{padding:26px 0 54px}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top"><div class="wrap">
+<header class="wrap">
   <div class="mast">
     <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
     <span class="folio">Guide 07 / 14</span>
   </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="top wrap">
   <div class="cover">
     <div>
       <h1>tRPC and gRPC</h1>
@@ -424,9 +428,8 @@ footer{padding:26px 0 54px}
       <li class="reference"><a href="#summary">Summary</a></li>
     </ol>
   </nav>
-</div></header>
+</div>
 
-<main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Calling a user service</h2>
   <p class="prose playground-intro">The playgrounds use real tRPC and protobuf libraries in your browser. The servers and network traffic are simulated. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
@@ -3231,7 +3234,7 @@ class Runner {
   kill() { this.worker?.terminate(); this.worker = null }
   warm(kind) { this.ensure().postMessage({ t: 'warm', kind }) }
   // Runs one program and resolves with how it ended: { loadError }, { limit }, { crash } or { cancelled }.
-  run(c, code, file) {
+  run(c, code, sources) {
     const id = ++runIds
     const w = this.ensure()
     return new Promise((resolve) => {
@@ -3255,7 +3258,7 @@ class Runner {
         lastCheck = now
         if (now > deadline) { this.kill(); finish({ limit: true }) }
       }, 100)
-      w.postMessage({ t: 'run', id, code, file, sources: c.sources.map((s) => ({ file: s.file, text: s.editor.value })) })
+      w.postMessage({ t: 'run', id, code, file: c.entry, sources })
     })
   }
 }
@@ -3318,8 +3321,10 @@ function mountCmp(root, lessonTitle) {
   async function execute(c, tok) {
     const con = c.con
     con.cmd(`$ ${c.command}`)
-    const entry = c.sources.find((s) => s.file === c.entry)
-    let code = entry.editor.value
+    // Check and run the same files, even if the reader edits them while the tools load.
+    const sources = c.sources.map((s) => ({ file: s.file, text: s.editor.value }))
+    const entry = sources.find((s) => s.file === c.entry)
+    let code = entry.text
     if (c.lang === 'ts') {
       let slow
       if (!tsLoaded) {
@@ -3335,13 +3340,13 @@ function mountCmp(root, lessonTitle) {
       con.status('')
       await sleep(0)
       if (tok.cancelled) return
-      const r = runTsc(ts, files, { files: { 'tsconfig.json': TSCONFIG, 'package.json': PACKAGE_JSON, [entry.file]: entry.editor.value }, args: ['--noEmit'], typeFile: entry.file, types: c.types })
+      const r = runTsc(ts, files, { files: { 'tsconfig.json': TSCONFIG, 'package.json': PACKAGE_JSON, [entry.file]: entry.text }, args: ['--noEmit'], typeFile: entry.file, types: c.types })
       if (c.types) showTypes(c, r.types ?? [])
       if (r.output) con.ansi(r.output)
       if (r.exitCode !== 0) { con.note(`tsc exited with code ${r.exitCode}, so tsx didn’t run.`); return }
       code = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: false }, reportDiagnostics: false }).outputText
     }
-    const r = await c.runner.run(c, code, entry.file)
+    const r = await c.runner.run(c, code, sources)
     if (tok.cancelled || r.cancelled) return
     if (r.loadError) throw new LoadError(r.loadError)
     if (r.limit) con.note(LIMIT_NOTE)

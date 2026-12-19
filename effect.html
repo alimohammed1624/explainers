@@ -212,7 +212,7 @@ main:focus{outline:none}
 }
 @media(forced-colors:active){.illustration{display:none}}
 /* Guide cover and reading layout */
-.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding:0 0 36px}
+.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding-bottom:36px}
 .folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
 .cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
 .cover > div{min-width:0}
@@ -230,7 +230,7 @@ main:focus{outline:none}
 .toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
 .part{padding-block:48px 12px}
 /* Keep the linked heading in view when the preceding section reflows as fonts load. */
-.top:has(+ main:target),.top:has(+ main > .part:target),
+header:has(+ main:target),.top:has(~ .part:target),
 .part:has(+ .part:target){overflow-anchor:none}
 .lesson{padding-top:48px;padding-bottom:20px}
 .lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
@@ -349,11 +349,15 @@ footer{padding:26px 0 54px}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top"><div class="wrap">
+<header class="wrap">
   <div class="mast">
     <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
     <span class="folio">Guide 01 / 14</span>
   </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="top wrap">
   <div class="cover">
     <div>
       <h1>Effect</h1>
@@ -414,9 +418,8 @@ footer{padding:26px 0 54px}
       <li><a href="#e2">Retry, timeout and cancellation</a></li><li><a href="#e3">Providing a dependency</a></li><li class="reference"><a href="#e-sum">Summary</a></li>
     </ol>
   </nav>
-</div></header>
+</div>
 
-<main id="main" tabindex="-1">
 <section class="part" id="lessons"><div class="wrap">
   <h2>Running a user lookup</h2>
   <p class="prose playground-intro">Run Effect 4 in your browser against a simulated server. The type notes describe the original examples. The page runs your edits without type-checking them. Tools can start downloading when you point at a Run button or editor, or move keyboard focus there.</p>
@@ -2916,7 +2919,9 @@ function mountCmp(root) {
     if (!timeout) return
     const now = performance.now()
     const recs = cols.map((c) => c.rec).filter(Boolean)
-    const ends = recs.flatMap((r) => [...r.reqs.map((q) => q.end ?? now - r.start), r.end ?? now - r.start])
+    // A terminated worker cannot report another response. Freeze unfinished bars at the end of the run.
+    const elapsed = (r) => r.end ?? now - r.start
+    const ends = recs.flatMap((r) => [...r.reqs.map((q) => q.end ?? elapsed(r)), elapsed(r)])
     const total = Math.max(4000, ...ends) * 1.03
     const pct = (ms) => (Math.max(0, ms) / total * 100).toFixed(2) + '%'
     for (const c of cols) {
@@ -2927,7 +2932,7 @@ function mountCmp(root) {
       h += '</div>'
       if (!rec.reqs.length) h += `<p class="tl-empty">${rec.end == null ? 'Waiting…' : 'No requests.'}</p>`
       for (const q of rec.reqs) {
-        const end = q.end ?? now - rec.start
+        const end = q.end ?? elapsed(rec)
         const cls = q.state === 'pending' ? 'pending' : q.state === 'cancelled' ? 'cancelled' : 's' + q.state
         const at = (t) => (t / 1000).toFixed(1) + 's'
         const answered = /^\d+$/.test(q.state)
@@ -2948,7 +2953,7 @@ function mountCmp(root) {
       }
       box.innerHTML = h
     }
-    const active = recs.some((r) => r.end == null || r.reqs.some((q) => q.end == null))
+    const active = recs.some((r) => r.end == null)
     if (active && !tlTimer) tlTimer = setInterval(renderTimelines, 60)
     if (!active && tlTimer) { clearInterval(tlTimer); tlTimer = 0 }
   }
@@ -2993,6 +2998,7 @@ function mountCmp(root) {
     }
     c.busy = true; setRunning(c.runBtn, true)
     c.con.reset(); c.notes.clear()
+    if (timeout) { c.rec = null; renderTimelines() }
     try { await Promise.race([execute(c, draws, run), stopped]) }
     catch (e) {
       if (e instanceof RunStopped) run.stopped ||= e.reason
