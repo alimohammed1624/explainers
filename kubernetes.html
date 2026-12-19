@@ -319,7 +319,6 @@ footer{padding:26px 0 54px}
 .eyeline :is(a,button):hover{color:var(--need)}
 .settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
 .settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;padding:9px 13px;min-height:42px;max-width:100%}
-.settings button:first-child{background:var(--ink);color:var(--paper)}
 .settings button:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
 .settings button[aria-disabled=true]{background:none;border-color:var(--rule);color:var(--muted);cursor:default;box-shadow:none}
 .settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
@@ -460,7 +459,7 @@ kubectl get pods</code></pre>
         <dt>Running</dt><dd>The Pod has an address inside the cluster. That alone doesn’t expose it to people outside the cluster.</dd>
       </dl>
       <details class="question" data-choices="Public by default|Always blocked|You need more information" data-answer="3">
-        <summary>A Pod is running with a cluster IP. What does that tell you about access from the public internet?</summary>
+        <summary>A running Pod has its own IP address. What does that tell you about access from the public internet?</summary>
         <p>The address lets the cluster locate the Pod. To judge public access, check how traffic from outside the cluster is routed to it.</p>
       </details>
     </div>
@@ -811,7 +810,8 @@ kubectl get pods</code></pre>
     <details class="practice">
       <summary>Inspect the settings a container received <span>(Kubernetes, Docker and Compose)</span></summary>
       <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
-      <p class="prose">Look at what <code>printenv PASSWORD</code> prints inside the container. How does that value differ from the one in the last line of output?</p>
+      <p class="prose">Run the Kubernetes column and find the three greetings. The <code>sed</code> command changes the file and <code>kubectl apply</code> updates the ConfigMap. Replace <code>hi</code> with <code>bonjour</code> on the <code>sed</code> line and run again. Which greeting changes?</p>
+      <p class="prose">Now compare <code>printenv PASSWORD</code> with the last line of Kubernetes output. Can you tell which value the container received?</p>
     <div class="cmp">
       <div class="col" data-col="k8s">
         <script type="text/plain" data-file="app.yaml">
@@ -862,6 +862,17 @@ kubectl get pods</code></pre>
           kubectl apply -f app.yaml
           sleep 2
           kubectl exec deploy/web -- printenv GREETING
+
+          # Update the ConfigMap and ask the same Pod.
+          sed -i 's/GREETING: hello/GREETING: hi/' app.yaml
+          kubectl apply -f app.yaml
+          kubectl exec deploy/web -- printenv GREETING
+
+          # Wait for the replacement and ask again.
+          kubectl rollout restart deploy/web
+          kubectl rollout status deploy/web
+          kubectl exec deploy/web -- printenv GREETING
+
           kubectl exec deploy/web -- printenv PASSWORD
           kubectl get secret web-secret -o jsonpath='{.data.PASSWORD}'
         </script>

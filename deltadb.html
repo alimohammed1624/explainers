@@ -290,7 +290,6 @@ footer{padding:26px 0 54px}
 .eyeline :is(a,button):hover{color:var(--need)}
 .settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
 .settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;padding:9px 13px;min-height:42px;max-width:100%}
-.settings button:first-child{background:var(--ink);color:var(--paper)}
 .settings button:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
 .settings button[aria-disabled=true]{background:none;border-color:var(--rule);color:var(--muted);cursor:default;box-shadow:none}
 .settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
@@ -983,6 +982,7 @@ function describeDelta(d) {
   if (d.inserted) return `insert ${quote(d.inserted)}${at}`
   return `delete ${quote(d.removed)}${at}`
 }
+const countLabel = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's')
 function deltaLines(deltas, limit = 14) {
   const out = []
   const list = deltas.slice().reverse()
@@ -990,7 +990,7 @@ function deltaLines(deltas, limit = 14) {
   for (const d of list.slice(0, limit)) {
     out.push(`<span class="${d.author}">${esc(d.id.padEnd(w))}</span>  ${escHtml(describeDelta(d))}${d.base.length ? span('dim', `  after ${d.base.join(' + ')}`) : ''}`)
   }
-  if (list.length > limit) out.push(span('dim', `… ${list.length - limit} older deltas`))
+  if (list.length > limit) out.push(span('dim', `… ${countLabel(list.length - limit, 'older delta')}`))
   return out.join('\n')
 }
 
@@ -1236,7 +1236,7 @@ function lesson1() {
     cols.jj.note.innerHTML = `<p><strong>${snapshots} snapshot${snapshots === 1 ? '' : 's'}</strong> so far. ${pending ? 'Your latest edits will be snapshotted by the next jj command.' : 'The last snapshot matches the file.'}</p>`
     const edits = doc.deltas.filter((d) => d.kind === 'edit').length
     cols.ddb.term.innerHTML = deltaLines(doc.deltas)
-    cols.ddb.note.innerHTML = `<p><strong>${doc.deltas.length} deltas</strong>, ${edits} of them edits: ${doc.deltas.filter((d) => d.author === 'you' && d.kind === 'edit').length} by <span class="who-you">you</span>, ${doc.deltas.filter((d) => d.author === 'agent').length} by <span class="who-agent">agent</span>. Each records its author and the deltas it builds on.</p>`
+    cols.ddb.note.innerHTML = `<p><strong>${countLabel(doc.deltas.length, 'delta')}</strong>. ${countLabel(edits, 'edit')} in total, ${doc.deltas.filter((d) => d.author === 'you' && d.kind === 'edit').length} by <span class="who-you">you</span>, ${doc.deltas.filter((d) => d.author === 'agent').length} by <span class="who-agent">agent</span>. Each records its author and the deltas it builds on.</p>`
   }
   reset()
 }
@@ -1435,7 +1435,7 @@ function lesson3() {
     else cols.git.term.innerHTML = `${span('dim', 'Two branches:')}\n  main   ${youSame ? span('warn', ids.base.git) + ' ' + esc(baseLabel) : span('warn', ids.you.git) + ' Your edit'}\n  agent  ${agentSame ? span('warn', ids.base.git) + ' ' + esc(baseLabel) : span('warn', ids.agent.git) + ' Agent edit'}`
     if (jjText === null) cols.jj.term.innerHTML = span('dim', 'The working copy is the merge commit from the last round, which still holds the conflict.')
     else cols.jj.term.innerHTML = `${span('dim', 'Two changes on the same parent:')}\n  ${ids.you.change} Your edit\n  ${ids.agent.change} Agent edit`
-    cols.ddb.term.innerHTML = `${span('dim', 'Two replicas, each with its own deltas:')}\n<span class="you">you</span>    ${unsent(you, agent).length} deltas not yet sent\n<span class="agent">agent</span>  ${unsent(agent, you).length} deltas not yet sent`
+    cols.ddb.term.innerHTML = `${span('dim', 'Two replicas, each with its own deltas:')}\n<span class="you">you</span>    ${countLabel(unsent(you, agent).length, 'delta')} not yet sent\n<span class="agent">agent</span>  ${countLabel(unsent(agent, you).length, 'delta')} not yet sent`
   }
   // What Git prints when asked to merge again while the earlier conflict is unresolved
   // (checked against git 2.56.1), then the status that shows why.
@@ -1457,7 +1457,7 @@ function lesson3() {
           ? '<p>Nothing new to merge: both changes are already parents of the merge commit, which still holds the conflict. Running <code>jj new</code> again would only add another empty merge commit.</p>'
           : '<p>Nothing new to merge: both changes are already parents of the merge commit above. Running <code>jj new</code> again would only add another empty merge commit.</p>'
       }
-      cols.ddb.term.innerHTML = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receives 0: none\n<span class="agent">agent</span> receives 0: none\n\n${span('dim', 'Both replicas still read the same text:')}\n${esc(you.text())}`
+      cols.ddb.term.innerHTML = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receive 0: none\n<span class="agent">agent</span> receives 0: none\n\n${span('dim', 'Both replicas still read the same text:')}\n${esc(you.text())}`
       cols.ddb.note.innerHTML = '<p><span class="ok-t">Nothing to send.</span> Each replica already has every delta, so combining again changes nothing.</p>'
       return
     }
@@ -1575,7 +1575,7 @@ function lesson3() {
     const sentY = you.receive(agent), sentA = agent.receive(you)
     const a = you, b = agent
     const ta = a.text(), tb = b.text()
-    let h = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receives ${sentY}: ${esc(agentOnly.map((d) => d.id).join(', ') || 'none')}\n<span class="agent">agent</span> receives ${sentA}: ${esc(youOnly.map((d) => d.id).join(', ') || 'none')}\n\n`
+    let h = `${span('dim', 'Replicas exchange deltas:')}\n<span class="you">you</span> receive ${sentY}: ${esc(agentOnly.map((d) => d.id).join(', ') || 'none')}\n<span class="agent">agent</span> receives ${sentA}: ${esc(youOnly.map((d) => d.id).join(', ') || 'none')}\n\n`
     h += `${span('dim', 'Both replicas now read' + (ta === tb ? ' the same text:' : ' (mismatch!)'))}\n`
     h += a.visible().map((e) => roundStart.has(e.delta) ? esc(e.ch) : `<span class="${e.delta.split('/')[0]}">${esc(e.ch)}</span>`).join('')
     // explain the first place where both inserted after the same character this round
