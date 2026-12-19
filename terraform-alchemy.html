@@ -882,8 +882,8 @@ function bounded(promise, thing, host, seconds = LOAD_SECONDS) {
 function watchSlow(promise, thing, host, post) {
   const text = `Still loading ${thing} from ${host}…`
   let shown = false
-  const timer = setTimeout(() => { shown = true; post({ t: 'status', text }) }, SLOW_SECONDS * 1000)
-  return promise.finally(() => { clearTimeout(timer); if (shown) post({ t: 'unstatus', text }) })
+  const timer = setTimeout(() => { shown = true; post({ t: 'loading', text, on: true }) }, SLOW_SECONDS * 1000)
+  return promise.finally(() => { clearTimeout(timer); if (shown) post({ t: 'loading', text, on: false }) })
 }
 // Program output from a worker, capped so a runaway print loop can't flood the page.
 const MAX_LINES = 2000
@@ -1479,7 +1479,7 @@ function runPython(c, run, code, file) {
     let over = false, started = false, timer = null
     const starting = 'Starting Python in your browser. The first run takes a few seconds.'
     const slowText = `Still loading ${PY_THING} from ${PY_HOST}…`
-    const slow = setTimeout(() => run.say(slowText), SLOW_SECONDS * 1000)
+    const slow = setTimeout(() => run.loading(slowText, true), SLOW_SECONDS * 1000)
     // A run stopped while its code runs takes the worker with it; the next run loads a fresh one.
     const end = (then, kill = false) => {
       if (over) return
@@ -1488,9 +1488,9 @@ function runPython(c, run, code, file) {
       then()
     }
     run.cancel = () => end(resolve, started)
-    if (!h.loaded) run.say(starting)
+    if (!h.loaded) run.loading(starting, true)
     h.ready.then(() => {
-      clearTimeout(slow); run.unsay(starting); run.unsay(slowText)
+      clearTimeout(slow); run.loading(starting, false); run.loading(slowText, false)
       if (over) return
       h.w.onmessage = ({ data: m }) => {
         if (over) return
@@ -1512,7 +1512,7 @@ function runPython(c, run, code, file) {
       }
       h.w.onerror = (ev) => { ev.preventDefault(); end(() => reject(new Error(ev.message || 'the worker that runs Python stopped unexpectedly')), true) }
       h.w.postMessage({ t: 'run', code, file, buckets: [...run.A.buckets], workers: [...run.A.workers] })
-    }, (e) => end(() => { run.unsay(starting); run.unsay(slowText); reject(e) }))
+    }, (e) => end(() => { run.loading(starting, false); run.loading(slowText, false); reject(e) }))
   }))
   pyQ = job.catch(() => {})
   return job
@@ -4090,14 +4090,9 @@ function mountCmp(root) {
   const show = (c, lines, bad) => { c.status.textContent = lines.join('\n'); c.status.classList.toggle('bad', bad) }
   const say = (c, run, text, bad = false) => {
     if (!run.alive) return
-    run.status = text ? [...(run.status ?? []), text] : []
+    run.status = text ? [...run.status, text] : []
     run.bad = text ? run.bad || bad : false
-    show(c, run.status, run.bad)
-  }
-  const unsay = (c, run, text) => {
-    if (!run.alive || !run.status) return
-    run.status = run.status.filter((t) => t !== text)
-    show(c, run.status, run.bad)
+    show(c, [...run.status, ...run.pending], run.bad)
   }
   async function execute(c, run) {
     const v = c.variants[c.v], code = c.editor.value, con = run.con, A = run.A
@@ -4125,7 +4120,7 @@ function mountCmp(root) {
         else if (m.t === 'busy') startClock()
         else if (m.t === 'idle') stopClock()
         else if (m.t === 'status') say(c, run, m.text)
-        else if (m.t === 'unstatus') unsay(c, run, m.text)
+        else if (m.t === 'loading') run.loading(m.text, m.on)
         else if (m.t === 'capped') say(c, run, `The output passed ${MAX_LINES.toLocaleString('en')} lines, so the page stopped showing it.`)
         else if (m.t === 'api') {
           let r
@@ -4166,9 +4161,15 @@ function mountCmp(root) {
     if (c.busy) return
     // Each run gets a token. Stop, Start over, Reset code and switching language end it: its later
     // output is dropped and any account change it still tries to make is refused.
-    const run = { alive: true }
+    const run = { alive: true, status: [], pending: new Set() }
     run.say = (text, bad) => say(c, run, text, bad)
-    run.unsay = (text) => unsay(c, run, text)
+    // Progress belongs to the active run. Keep lasting notes, such as truncated output, on Stop.
+    run.loading = (text, on) => {
+      if (!run.alive) return
+      if (on) run.pending.add(text)
+      else run.pending.delete(text)
+      show(c, [...run.status, ...run.pending], run.bad)
+    }
     c.run = run; c.busy = true; syncRunButtons(c)
     c.con.reset(); show(c, [], false)
     run.con = c.con.view()
@@ -4193,7 +4194,7 @@ function mountCmp(root) {
     if (!r) return false
     r.alive = false; c.con.cut(); r.cancel?.()
     c.run = null; c.busy = false; syncRunButtons(c)
-    show(c, [...(r.status ?? []), note], r.bad)
+    show(c, [...r.status, note], r.bad)
     return true
   }
   // Start over, Reset code and switching language also clear the output.

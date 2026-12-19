@@ -433,6 +433,7 @@ snapshot working copy   args: jj status</pre></div>
   <details class="extra">
     <summary>How the playgrounds work</summary>
   <div class="prose"><p>The Git and jj simulations were checked against git 2.56.1 and jj 0.47.1. Each lesson has one shared file that you edit. The three columns show what each system records about the same edits.</p>
+  <p>The jj column uses <code>--ignore-working-copy</code> to read saved versions without taking a new snapshot. Press <em>jj st</em> to record your latest edits.</p>
   <p>About the text boxes: pasted text keeps its line endings, so Windows line endings (CRLF) reach Git, jj and DeltaDB unchanged, and the box shows each carriage return as ␍. Other invisible control characters are shown as symbols too, such as ␀ for a NUL byte. Undo and redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z; ⌘ on a Mac) are recorded like any other edit; they undo your own edits, including the ones the edit buttons make for you, one step at a time, and never the agent's. In the box, a real carriage return and the literal character ␍ look the same; the outputs show the literal character as ⟨U+240D⟩. Notes in <span style="font-style:italic;color:var(--muted)">italic</span> inside the outputs are explanations, not part of a command's output.</p></div>
   </details>
   <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
@@ -1118,7 +1119,7 @@ class JjRepo {
   }
   newWorkingCopy() { this.wc = { change: changeId(nextSeed('wc')), commit: hex(nextSeed('wcc'), 8), desc: '' } }
   op(desc, args) { this.ops.push({ id: hex(nextSeed('op'), 12), desc, args, at: Date.now() }) }
-  // Every jj command starts by snapshotting the working copy if files changed.
+  // The jj st and jj commit buttons snapshot any edits. The history views leave them alone.
   snapshot(text, args) {
     if (text === this.snapText) return false
     this.wc.commit = hex(nextSeed('snap' + text), 8)
@@ -1226,9 +1227,9 @@ function lesson1() {
     cols.git.term.innerHTML = `${span('cmd', '$ git log --oneline')}\n${git.logOneline()}\n\n${span('cmd', '$ git status --short')}\n${dirty ? ' M notes.txt' : anno('no output: nothing has changed since the last commit')}` + (lastGitOut ? `\n\n${lastGitOut}` : '')
     cols.git.note.innerHTML = `<p><strong>${git.commits.length} commit${git.commits.length === 1 ? '' : 's'}</strong>. ${dirty ? 'Your latest edits exist only in the file on disk.' : 'Everything is committed.'}</p>`
     const snapshots = jj.ops.filter((o) => o.desc === 'snapshot working copy').length
-    cols.jj.term.innerHTML = `${span('cmd', '$ jj op log --limit 4')}\n${jj.opLog(4)}` + (lastJjOut ? `\n\n${lastJjOut}` : '')
+    cols.jj.term.innerHTML = `${span('cmd', '$ jj op log --limit 4 --ignore-working-copy')}\n${jj.opLog(4)}` + (lastJjOut ? `\n\n${lastJjOut}` : '')
     const pending = t !== jj.snapText
-    cols.jj.note.innerHTML = `<p><strong>${snapshots} snapshot${snapshots === 1 ? '' : 's'}</strong> so far. ${pending ? 'Your latest edits will be snapshotted by the next jj command.' : 'The last snapshot matches the file.'}</p>`
+    cols.jj.note.innerHTML = `<p><strong>${snapshots} snapshot${snapshots === 1 ? '' : 's'}</strong> so far. ${pending ? 'Press <em>jj st</em> to snapshot your latest edits.' : 'The last snapshot matches the file.'}</p>`
     const edits = doc.deltas.filter((d) => d.kind === 'edit').length
     cols.ddb.term.innerHTML = deltaLines(doc.deltas)
     cols.ddb.note.innerHTML = `<p><strong>${countLabel(doc.deltas.length, 'delta')}</strong>. ${countLabel(edits, 'edit')} in total, ${doc.deltas.filter((d) => d.author === 'you' && d.kind === 'edit').length} by <span class="who-you">you</span>, ${doc.deltas.filter((d) => d.author === 'agent').length} by <span class="who-agent">agent</span>. Each records its author and the deltas it builds on.</p>`
@@ -1334,9 +1335,9 @@ function lesson2() {
       const body = ls.map((l, i) => i === line - 1 && cls ? `<span class="${cls}">${esc(l)}</span>` : esc(l)).join('\n')
       return body + (t.endsWith('\n') ? '' : '\n' + anno('the file has no newline at the end'))
     }
-    cols.jj.term.innerHTML = `${span('dim', 'Comment refers to change')} ${span('warn', jjChange)}${span('dim', ', line ' + line)}\n\n${anno('The latest version of the change. Line ' + line + ' is highlighted.')}\n${span('cmd', `$ jj file show -r ${jjChange} retry.js`)}\n${fileWithLine(jjSnap.text, jmoved ? 'hl' : 'hlok')}\n\n${anno('The exact commit that was reviewed. Line ' + line + ' is highlighted.')}\n${span('cmd', `$ jj file show -r ${jjCommitAtComment} retry.js`)}\n${fileWithLine(START, 'hlok')}`
+    cols.jj.term.innerHTML = `${span('dim', 'Comment refers to change')} ${span('warn', jjChange)}${span('dim', ', line ' + line)}\n\n${anno('The latest version of the change. Line ' + line + ' is highlighted.')}\n${span('cmd', `$ jj file show --ignore-working-copy -r ${jjChange} retry.js`)}\n${fileWithLine(jjSnap.text, jmoved ? 'hl' : 'hlok')}\n\n${anno('The exact commit that was reviewed. Line ' + line + ' is highlighted.')}\n${span('cmd', `$ jj file show --ignore-working-copy -r ${jjCommitAtComment} retry.js`)}\n${fileWithLine(START, 'hlok')}`
     cols.jj.note.innerHTML = jjSnap.text === START
-      ? `<p>You’re editing the working-copy change <code>${jjChange}</code>. Nothing is snapshotted until a jj command runs. Press <em>jj st</em>.</p>`
+      ? `<p>You’re editing the working-copy change <code>${jjChange}</code>. Press <em>jj st</em> to snapshot the file after you edit it.</p>`
       : `<p>The change ID follows the change as it’s rewritten, but line numbers don’t follow code. ${jmoved ? '<span class="bad-t">Line ' + line + ' is now different code.</span>' : 'Line ' + line + ' is still the same code.'} The old commit ID still shows the reviewed version.</p>`
     // DeltaDB: resolve the anchor through the characters
     const range = anchorRange(), live = range.filter((e) => !e.del)
@@ -1740,17 +1741,17 @@ function lesson4() {
     // jj
     const evo = jjSnaps.map((c) => ({ ...c, desc: c.text === '' ? '(empty) (no description set)' : '(no description set)', what: 'snapshot working copy' })).reverse()
       .concat({ ...jjEmpty, desc: '(empty) (no description set)', what: "add workspace 'default'" })
-    let j = `${span('cmd', '$ jj evolog')}\n` + evo.map((c, i) => {
+    let j = `${span('cmd', '$ jj evolog --ignore-working-copy')}\n` + evo.map((c, i) => {
       const last = i === evo.length - 1, bar = last ? ' ' : '│'
       return `${i === 0 ? '@' : '○'}  ${jjChange}${i ? '/' + i : ''} you@example.com ${c.at} ${span('warn', c.commit)}${i ? span('dim', ' (hidden)') : ''}\n${bar}  ${c.desc}\n${bar}  ${span('dim', `-- operation ${c.op} ${c.what}`)}`
     }).join('\n')
-    if (!jjSnaps.length) j += '\n' + anno('no snapshots yet: no jj command has run')
-    let jn = '<p>A snapshot is taken only when a jj command runs. Agents that only edit files don’t create any.</p>'
+    if (!jjSnaps.length) j += '\n' + anno('no edits snapshotted yet')
+    let jn = '<p>This view reads saved versions. Press <em>jj st</em> after a reply to snapshot the file at that point.</p>'
     if (lastAction) {
       j += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`
       if (lastAction.j) j += span('okc', `$ jj restore --from ${lastAction.j.commit}`)
       else j += span('err', 'No snapshot has that version.')
-      jn = lastAction.j ? '<p><span class="ok-t">Possible</span>, because a jj command ran at that moment and snapshotted it.</p>' : '<p><span class="bad-t">Not possible from jj.</span> No jj command ran while the file looked like that.</p>'
+      jn = lastAction.j ? '<p><span class="ok-t">Possible</span>, because <em>jj st</em> recorded this version.</p>' : '<p><span class="bad-t">Not possible from jj.</span> There’s no snapshot of this version.</p>'
     }
     cols.jj.term.innerHTML = j; cols.jj.note.innerHTML = jn
     // DeltaDB

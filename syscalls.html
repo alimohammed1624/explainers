@@ -439,7 +439,7 @@ footer{padding:26px 0 54px}
     </ul>
     <p>Under each program are two panes. <em>Output</em> is what the program prints. <em>System calls</em> is what <code>strace -f</code> shows on Linux: one line per system call, with its arguments and, after the <code>=</code>, what the kernel returned. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the column you are typing in. While a column runs, its Run button becomes Stop, and every run stops after 10 s.</p>
     <p>The Python column runs real Python in your browser (Pyodide), and the C column compiles your code with Clang to WebAssembly and runs it, the first time you press Run. Neither can show real Linux system calls: a browser has no Linux kernel. So the <em>System calls</em> panes are a simulation, a small model of what CPython, glibc and Linux do for this kind of program. It was checked against real <code>strace</code> runs of programs built with <code>gcc -std=gnu17 -O0</code>, without optimisation (see the end of the page). If you write something it doesn't model, it says so and stops there instead of guessing. If its output would differ from what your program printed in the browser, or the program didn't build, it shows no simulated trace. The <span class="lang l-sys">System calls</span> column is simulated completely, output included.</p>
-    <p>Each trace hides the calls that happen before your code starts, such as the dynamic loader loading the C library; press Show to see them for C. The switch above each lesson decides whether standard output is a terminal or a file in the traces, which matters in lesson 3. Addresses, process IDs and random bytes in the traces are those of one recorded run. On your machine they differ from run to run, because Linux places memory at random addresses.</p>
+    <p>Each trace hides the calls that happen before your code starts, such as the dynamic loader loading the C library; press Show to see them for C. The switch above each lesson decides whether standard output is a terminal or a file in the traces, which matters in lesson 3. <em>Reset code</em> restores the examples and selects the terminal again. Addresses, process IDs and random bytes in the traces are those of one recorded run. On your machine they differ from run to run, because Linux places memory at random addresses.</p>
   </div>
   </details>
   <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
@@ -3663,8 +3663,10 @@ function mountCmp(root) {
     if (!r) {
       const res = await simulateInWorker([{ lang: c.lang === 'py' ? 'py' : 'c', code: L.code, opts: { stdout: m, wasm: L.wasm } }], run || newRun())
       if (seq !== c.renderSeq || res.stopped) return
+      if (res.results) r = L.sims[m] = res.results[0]
+      // A busy column handles destination changes here, after its worker returns.
+      if (m !== stdoutMode()) return renderTrace(c, run)
       if (!res.results) { traceNote(c, res.timeout ? 'No trace: the simulator didn’t finish within 10 s.' : `No trace: ${res.error}.`); return }
-      r = L.sims[m] = res.results[0]
     }
     const build = c.lang === 'py' ? [] : [TRACE_BUILD]
     if (r.buildError) {
@@ -3798,6 +3800,7 @@ function mountCmp(root) {
     return Promise.allSettled(cols.map(runCol))
   }
   resetCode.onclick = () => {
+    mode.querySelector('input[value="tty"]').checked = true
     cols.forEach((c) => {
       if (c.run) { c.run.stop(); c.run = null; syncRunButtons(c) }
       c.renderSeq++
