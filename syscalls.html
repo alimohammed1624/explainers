@@ -3578,7 +3578,7 @@ const untilStopped = (p, run) => Promise.race([p, new Promise((r) => run.onStop(
 const setBusy = (btn, busy) => {
   if (busy) {
     btn.dataset.idle ??= btn.textContent; btn.dataset.idleLabel ??= btn.getAttribute('aria-label') || ''
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
   } else if (btn.dataset.idle != null) {
     btn.textContent = btn.dataset.idle
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -3613,6 +3613,7 @@ function mountCmp(root) {
   const runAll = el('button', 'btn primary', 'Run all three')
   const resetCode = el('button', 'btn', 'Reset code')
   runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${title}`)
+  runAll.dataset.stopLabel = `Stop all running examples, lesson: ${title}`
   resetCode.setAttribute('aria-label', `Reset code, lesson: ${title}`)
   const mode = el('fieldset', 'mode')
   mode.setAttribute('aria-label', `Standard output in the trace, lesson: ${title}`)
@@ -3823,21 +3824,22 @@ $$('.cmp').forEach(mountCmp)
     result.querySelector('strong').textContent = title
     result.querySelector('p').textContent = note
   }
+  const format = new Intl.NumberFormat('en-US').format
   function change(action) {
     const n = Number(fields.lines.value)
-    fields.lines.previousElementSibling.textContent = n
+    fields.lines.previousElementSibling.textContent = format(n)
     let bytes = 0
     for (let i = 0; i < n; i++) bytes += ('line ' + i + '\n').length
     const file = fields.destination.value === 'file'
     const count = file ? Math.ceil(bytes / 4096) : n
     const marks = []
     if (file) {
-      for (let left = bytes; left > 0; left -= 4096) marks.push([Math.min(left, 4096) + ' B', 'active'])
-    } else marks.push(['1 line', 'active'], ['× ' + n])
+      for (let left = bytes; left > 0; left -= 4096) marks.push([format(Math.min(left, 4096)) + ' B', 'active'])
+    } else marks.push(['1 line', 'active'], ['× ' + format(n)])
     const buffering = count === 1
       ? 'All the lines fit in the buffer. A normal exit flushes them in one write.'
       : 'Each full block goes out in one write. A normal exit flushes the remaining bytes.'
-    show(marks, count + (count === 1 ? ' write' : ' writes') + ' · ' + bytes + ' bytes', file
+    show(marks, format(count) + (count === 1 ? ' write' : ' writes') + ' · ' + format(bytes) + ' bytes', file
       ? buffering
       : fields.destination.value === 'tty' ? 'Each newline sends the current line to the terminal.'
       : 'Flushing after every line prevents the library from grouping lines into blocks.')

@@ -2145,7 +2145,7 @@ const COMMAND = { tsc: () => 'tsc --noEmit', node: (f) => `node ${f}`, tsx: (f) 
 const commandLine = (steps, file) => steps.map((s) => COMMAND[s](file)).join(' && ')
 // While something runs, its Run button becomes a Stop button in the same place.
 const showRunning = (btn, running) => {
-  if (running) { btn.dataset.idle ??= btn.textContent; btn.dataset.idleLabel ??= btn.getAttribute('aria-label') ?? ''; btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.idleLabel.replace(/^Run/, 'Stop')) }
+  if (running) { btn.dataset.idle ??= btn.textContent; btn.dataset.idleLabel ??= btn.getAttribute('aria-label') ?? ''; btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop')) }
   else if (btn.dataset.idle != null) {
     btn.textContent = btn.dataset.idle
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -2170,6 +2170,7 @@ function mountCmp(root) {
   const runAll = el('button', 'btn primary', cols.length === 2 ? 'Run both' : 'Run all')
   const resetCode = el('button', 'btn', 'Reset code')
   runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${lessonTitle}`)
+  runAll.dataset.stopLabel = `Stop all running examples, lesson: ${lessonTitle}`
   resetCode.setAttribute('aria-label', `Reset code, lesson: ${lessonTitle}`)
   actions.append(runAll, resetCode)
   const segs = []

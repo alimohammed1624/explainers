@@ -4313,7 +4313,7 @@ const setRunning = (btn, running) => {
   if (running) {
     btn.dataset.idleText = btn.textContent
     btn.dataset.idleLabel = btn.getAttribute('aria-label') || ''
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
+    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
   } else if ('idleText' in btn.dataset) {
     btn.textContent = btn.dataset.idleText
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -4343,6 +4343,7 @@ function mountCmp(root) {
   const runAll = el('button', 'btn primary', runnable.length > 1 ? 'Run all' : runnable[0].lang === 'tla' ? 'Run TLC' : 'Run')
   const resetCode = el('button', 'btn', 'Reset code')
   runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${title}`)
+  if (runnable.length > 1) runAll.dataset.stopLabel = `Stop all running examples, lesson: ${title}`
   resetCode.setAttribute('aria-label', `Reset code, lesson: ${title}`)
   actions.append(runAll, resetCode)
   root.before(actions)
