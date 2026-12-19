@@ -66,6 +66,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
 /* ---------- comparison grid ---------- */
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
 .actions .note{color:var(--muted);font-size:14px;margin-left:4px}
+.actions .note[role="status"]{flex-basis:100%;margin-left:0}
 .actions .sep{width:1px;align-self:stretch;background:var(--rule);margin:0 6px}
 button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px}
@@ -292,12 +293,13 @@ footer{padding:26px 0 54px}
 /* Use the full row for the topic on small screens. */
 @media(max-width:540px){
   .comparison table,.comparison tbody{display:block}
-  .comparison tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(104px,1fr);column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
   .comparison tr:first-child{padding-block:0 10px}
   .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
   .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
   .comparison tr > :first-child:not(:empty){padding-bottom:6px}
   .comparison tr > :not(:first-child){grid-row:2}
+  .comparison td code{hyphens:none}
   .comparison .lang{white-space:normal}
   .comparison .lang:before{display:block;margin-bottom:6px}
 }
@@ -935,7 +937,7 @@ kubectl get pods</code></pre>
     <tr><th scope="row">Machines</th><td>A cluster of nodes</td><td>One</td><td>One</td></tr>
     <tr><th scope="row">A crashed process</th><td>Restarted by the node, waiting longer each time</td><td>Restart policy</td><td>Restart policy</td></tr>
     <tr><th scope="row">A deleted container or Pod</th><td>A ReplicaSet replaces a deleted Pod to maintain its count. A standalone Pod stays gone.</td><td>Gone</td><td>Back on the next <code>up</code></td></tr>
-    <tr><th scope="row">More copies</th><td><code>replicas</code></td><td>Start each yourself</td><td><code>--scale</code> or <code>deploy.replicas</code></td></tr>
+    <tr><th scope="row">More copies</th><td><code>replicas</code></td><td>Start each yourself</td><td><code>--scale</code> or <code>deploy.<wbr>replicas</code></td></tr>
     <tr><th scope="row">Spreading requests</th><td>A Service, built in</td><td>Your own load balancer</td><td>Your own load balancer</td></tr>
     <tr><th scope="row">A new version</th><td>Rolling update, with undo</td><td>Stop, then start</td><td>Recreated on <code>up</code></td></tr>
     <tr><th scope="row">Settings and secrets</th><td>ConfigMaps and Secrets</td><td><code>-e</code></td><td><code>environment:</code>, <code>secrets:</code></td></tr>
@@ -3730,11 +3732,15 @@ function mountCmp(root, lessonIndex) {
   reset.setAttribute('aria-label', `Reset code, lesson: ${lessonTitle}`)
   actions.append(runAll, reset)
   const actionBtns = []
+  const eventStatus = hasActions ? el('span', 'note') : null
   if (hasActions) {
     actions.append(el('span', 'sep'))
     for (const [id, text] of [['crash', 'Make the app crash'], ['delete', 'Delete the container or Pod'], ['wait', 'Wait 10 seconds']]) {
       const b = el('button', 'btn', esc(text)); b.dataset.act = id; actions.append(b); actionBtns.push(b)
     }
+    eventStatus.setAttribute('role', 'status')
+    actions.append(eventStatus)
+    updateEventStatus()
   } else actions.append(el('span', 'note', 'Every run starts from an empty machine.'))
   root.before(actions)
   root.innerHTML = ''
@@ -3772,7 +3778,7 @@ function mountCmp(root, lessonIndex) {
     for (const c of list) { try { appendTranscript(c, [{ k: 'note', t: simErrorNote(e, 'Press Run to start this column again.') }]) } catch { /* nothing more to do */ } }
   }
   function guard(fn) {
-    return (...a) => { try { return fn(...a) } catch (e) { report(cols, e); try { setBusy(false) } catch { /* not set up yet */ } } }
+    return (...a) => { try { return fn(...a) } catch (e) { report(cols, e); try { setBusy(0) } catch { /* not set up yet */ } } }
   }
   function runCol(c) { try { runColNow(c) } catch (e) { report([c], e) } }
   function runColNow(c) {
@@ -3784,6 +3790,7 @@ function mountCmp(root, lessonIndex) {
     appendTranscript(c, r.transcript)
     if (c.world.edited) appendTranscript(c, [{ k: 'note', t: `${c.fileName} was changed by sed during this run. The editor still shows the version the run started from.` }])
     renderPanel(c); renderStrip(c)
+    updateEventStatus()
   }
   runAll.onclick = () => cols.forEach(runCol)
   reset.onclick = guard(() => {
@@ -3792,13 +3799,21 @@ function mountCmp(root, lessonIndex) {
       c.editor.set(c.cmds); if (c.fileEditor) c.fileEditor.set(c.fileCode)
       c.world = null; clearOutput(c); renderPanel(c); renderStrip(c)
     }
+    updateEventStatus()
   })
   // ---------- "Keep it running": things that happen to a running app
   let busy = false
   const controls = [...actionBtns, runAll, reset, ...$$('.run', root)]
-  function setBusy(v) {
-    busy = v
-    for (const b of controls) b.setAttribute('aria-disabled', String(v))
+  function updateEventStatus(seconds = 0) {
+    if (!eventStatus) return
+    const message = seconds ? `Advancing ${seconds} simulated seconds…`
+      : cols.some((c) => c.world) ? 'Ready for the next action.' : 'Run a script to start the simulation.'
+    if (eventStatus.textContent !== message) eventStatus.textContent = message
+  }
+  function setBusy(seconds) {
+    busy = seconds > 0
+    for (const b of controls) b.setAttribute('aria-disabled', String(busy))
+    updateEventStatus(seconds)
   }
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   function animate(sec, done) {
@@ -3820,7 +3835,8 @@ function mountCmp(root, lessonIndex) {
     const act = b.dataset.act
     const ready = cols.filter((c) => c.world)
     if (!ready.length) { cols.forEach((c) => appendTranscript(c, [{ k: 'note', t: 'Nothing is running yet. Press Run all three first.' }])); return }
-    setBusy(true)
+    const seconds = act === 'wait' ? 10 : 3
+    setBusy(seconds)
     for (const c of cols) {
       if (!c.world) { appendTranscript(c, [{ k: 'note', t: 'This column hasn\'t been run yet. Press Run first.' }]); continue }
       const w = c.world
@@ -3850,14 +3866,14 @@ function mountCmp(root, lessonIndex) {
       appendTranscript(c, [{ k: 'event', t: `Someone deleted it:` }])
       appendTranscript(c, runScript(w, cmd, c.key).transcript)
     }
-    animate(act === 'wait' ? 10 : 3, () => {
+    animate(seconds, () => {
       for (const c of cols) {
         if (!c.world) continue
         appendTranscript(c, [{ k: 'time', t: act === 'wait' ? 'Ten simulated seconds later:' : 'Three simulated seconds later:' }])
         appendTranscript(c, runScript(c.world, c.info.observe, c.key).transcript)
         renderPanel(c); renderStrip(c)
       }
-      setBusy(false)
+      setBusy(0)
     })
   })
 }
