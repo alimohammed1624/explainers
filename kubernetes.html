@@ -3833,12 +3833,17 @@ function mountCmp(root, lessonIndex) {
   for (const b of actionBtns) b.onclick = guard(() => {
     if (busy) return
     const act = b.dataset.act
-    const ready = cols.filter((c) => c.world)
-    if (!ready.length) { cols.forEach((c) => appendTranscript(c, [{ k: 'note', t: 'Nothing is running yet. Press Run all three first.' }])); return }
+    if (!cols.some((c) => c.world)) {
+      eventStatus.textContent = 'Nothing is running yet. Press Run first.'
+      return
+    }
     const seconds = act === 'wait' ? 10 : 3
     setBusy(seconds)
     for (const c of cols) {
-      if (!c.world) { appendTranscript(c, [{ k: 'note', t: 'This column hasn\'t been run yet. Press Run first.' }]); continue }
+      if (!c.world) {
+        if (!c.status.hasChildNodes()) addNote(c, 'This column hasn’t been run yet. Press Run first.')
+        continue
+      }
       const w = c.world
       if (act === 'wait') { appendTranscript(c, [{ k: 'event', t: 'You waited 10 seconds.' }]); continue }
       if (act === 'crash') {

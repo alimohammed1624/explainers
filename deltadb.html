@@ -105,6 +105,7 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .ok-t{color:var(--ok);font-weight:600} .bad-t{color:var(--bad);font-weight:600}
 
 /* thread */
+.pane .term{white-space:pre-wrap;overflow-wrap:anywhere}
 .thread{list-style:none;margin:0;padding:0}
 .thread li{padding:10px 14px;border-top:1px solid var(--rule);display:flex;gap:12px;align-items:flex-start}
 .thread li:first-child{border-top:0}
@@ -520,11 +521,11 @@ snapshot working copy   args: jj status</pre></div>
     <div class="prose">
       <p>An agent builds <code>retry()</code> over three replies. The simulation records each message alongside the edits it caused. Restoring a version adds new edits, so the history still shows what happened in between.</p>
       <div class="explore">
-        <p>You want three attempts with a pause after each failure and no logging. Which reply would you restore?</p>
+        <p>Start from the third reply. You want up to three attempts with a pause between them and no logging. Which reply would you restore?</p>
         <dl class="walk">
-          <dt>Reply 1</dt><dd>Three attempts, with no delay or logging. Restoring this point undoes both later additions.</dd>
-          <dt>Reply 2</dt><dd>Three attempts with a 100 ms pause after each failure. Restoring this point removes only the logging.</dd>
-          <dt>Reply 3</dt><dd>Three attempts with a log entry before each pause. The file already matches this reply.</dd>
+          <dt>Reply 1</dt><dd>Up to three attempts, with no delay or logging. Restoring this point undoes both later additions.</dd>
+          <dt>Reply 2</dt><dd>Up to three attempts with a 100 ms pause between them. Restoring this point removes only the logging.</dd>
+          <dt>Reply 3</dt><dd>Up to three attempts with a log entry for each failure. This version keeps both the delay and the logging.</dd>
         </dl>
       </div>
     </div>
@@ -1617,12 +1618,24 @@ function lesson3() {
 function lesson4() {
   const root = $('#demo4')
   const STEPS = [
-    { ask: 'Add a retry helper to retry.js.', reply: 'Added retry() with 3 attempts.',
-      edit: () => 'export async function retry(fn) {\n  for (let i = 0; i < 3; i++) {\n    try { return await fn() } catch (e) {}\n  }\n}\n' },
-    { ask: 'Wait a bit between attempts.', reply: 'Added a 100 ms pause after each failure.',
-      edit: (t) => t.replace('catch (e) {}', 'catch (e) { await sleep(100) }') },
-    { ask: 'Log every failure too.', reply: 'Each failure is now logged before the pause.',
-      edit: (t) => t.replace('catch (e) { await sleep(100) }', 'catch (e) {\n      console.warn(e)\n      await sleep(100)\n    }') },
+    { ask: 'Add a retry helper to retry.js.', reply: 'Added retry() with up to 3 attempts.',
+      edit: () => `export async function retry(fn) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await fn()
+    } catch (e) {
+      if (i === 2) throw e
+    }
+  }
+}
+` },
+    { ask: 'Wait a bit between attempts.', reply: 'Added a 100 ms pause between attempts.',
+      edit: (t) => t.replace('throw e', `throw e
+      await new Promise(done =>
+        setTimeout(done, 100)
+      )`) },
+    { ask: 'Log every failure too.', reply: 'Each failure is now logged.',
+      edit: (t) => t.replace('catch (e) {', 'catch (e) {\n      console.warn(e)') },
   ]
   let doc, states, pos, git, jjSnaps, lastAction, played, jjChange, jjEmpty, gitOut
   const box = el('div', 'shared')
