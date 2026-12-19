@@ -404,8 +404,8 @@ footer{padding:26px 0 54px}
   </section>
 
   <figure class="sig">
-    <div class="sig-line after"><span class="g">function first</span><span class="g"><span class="p a"><b>&lt;T&gt;</b><span>any type</span></span>(items:&nbsp;</span><span class="g"><span class="p e"><b>T[]</b><span>what it takes</span></span>):&nbsp;</span><span class="g"><span class="p r"><b>T | undefined</b><span>what it gives back</span></span></span></div>
-    <ul class="sig-legend"><li class="a"><b>&lt;T&gt;</b>: any type</li><li class="e"><b>T[]</b>: what it takes</li><li class="r"><b>T | undefined</b>: what it gives back</li></ul>
+    <div class="sig-line after"><span class="g">function first</span><span class="g"><span class="p a"><b>&lt;T&gt;</b><span>type parameter</span></span>(items:&nbsp;</span><span class="g"><span class="p e"><b>T[]</b><span>what it takes</span></span>):&nbsp;</span><span class="g"><span class="p r"><b>T | undefined</b><span>what it gives back</span></span></span></div>
+    <ul class="sig-legend"><li class="a"><b>&lt;T&gt;</b>: type parameter</li><li class="e"><b>T[]</b>: what it takes</li><li class="r"><b>T | undefined</b>: what it gives back</li></ul>
     <figcaption>The function declares a type parameter <code>T</code>. It connects the list’s item type to the result. Give <code>first</code> a list of names and it can return a name. Give it a list of scores and it can return a score. Either list might be empty, so both callers have to allow for <code>undefined</code>.</figcaption>
   </figure>
 
@@ -2144,8 +2144,8 @@ function runInWorker(c, ctl, job) {
 const COMMAND = { tsc: () => 'tsc --noEmit', node: (f) => `node ${f}`, tsx: (f) => `tsx ${f}` }
 const commandLine = (steps, file) => steps.map((s) => COMMAND[s](file)).join(' && ')
 // While something runs, its Run button becomes a Stop button in the same place.
-const showRunning = (btn, running) => {
-  if (running) { btn.dataset.idle ??= btn.textContent; btn.dataset.idleLabel ??= btn.getAttribute('aria-label') ?? ''; btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop')) }
+const showRunning = (btn, running, stopText = 'Stop') => {
+  if (running) { btn.dataset.idle ??= btn.textContent; btn.dataset.idleLabel ??= btn.getAttribute('aria-label') ?? ''; btn.textContent = stopText; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop')) }
   else if (btn.dataset.idle != null) {
     btn.textContent = btn.dataset.idle
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -2329,7 +2329,7 @@ function mountCmp(root) {
   function syncRunButtons(c) {
     const active = !!c.ctl
     showRunning(c.runBtn, active)
-    if (!cols.some((other) => other !== c && other.ctl)) showRunning(runAll, active)
+    if (!cols.some((other) => other !== c && other.ctl)) showRunning(runAll, active, 'Stop all')
   }
   runAll.onclick = () => {
     if (cols.some((c) => c.ctl)) { cols.forEach((c) => stopCol(c, 'Stopped.')); return }
@@ -2365,7 +2365,10 @@ if (IN_PAGE) $$('.cmp').forEach(mountCmp)
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -2396,6 +2399,10 @@ if (IN_PAGE) $$('.cmp').forEach(mountCmp)
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()

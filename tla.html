@@ -4309,11 +4309,11 @@ const queuedTLC = (tla, cfg, module, signal) => {
 // ================================================================ lesson grids
 const LABEL = { doc: 'Design doc', py: 'Python', tla: 'TLA+' }
 // While a run is in progress its button reads "Stop"; pressing it again stops the run.
-const setRunning = (btn, running) => {
+const setRunning = (btn, running, stopText = 'Stop') => {
   if (running) {
     btn.dataset.idleText = btn.textContent
     btn.dataset.idleLabel = btn.getAttribute('aria-label') || ''
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
+    btn.textContent = stopText; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
   } else if ('idleText' in btn.dataset) {
     btn.textContent = btn.dataset.idleText
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -4478,7 +4478,7 @@ function mountCmp(root) {
   function syncRunButtons(c) {
     const active = !!c.ctl
     setRunning(c.runBtn, active)
-    if (c.runBtn !== runAll && !runnable.some((other) => other !== c && other.ctl)) setRunning(runAll, active)
+    if (c.runBtn !== runAll && !runnable.some((other) => other !== c && other.ctl)) setRunning(runAll, active, 'Stop all')
   }
   if (runnable.length > 1) runAll.onclick = () => {
     if (runnable.some((c) => c.ctl)) { runnable.forEach((c) => stopCol(c, true)); return }
@@ -4506,7 +4506,10 @@ $$('pre.static-code[data-hl="tla"]').forEach((p) => { p.innerHTML = hlTla(p.text
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -4555,6 +4558,10 @@ $$('pre.static-code[data-hl="tla"]').forEach((p) => { p.innerHTML = hlTla(p.text
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()

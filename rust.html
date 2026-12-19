@@ -1590,7 +1590,7 @@ function mountCmp(root) {
     c.run.setAttribute('aria-label', v ? `Stop ${c.compiler.label}, lesson: ${lesson}` : c.label)
     for (const b of c.segBtns || []) b.setAttribute('aria-disabled', String(v))
     const any = cols.some((x) => x.busy)
-    runAll.textContent = any ? 'Stop' : 'Run both'
+    runAll.textContent = any ? 'Stop all' : 'Run both'
     runAll.setAttribute('aria-label', `${any ? 'Stop all running examples' : runAll.textContent}, lesson: ${lesson}`)
   }
   // Stops the run in progress: the request is dropped, and a result that arrives later is
@@ -1654,7 +1654,10 @@ $$('.cmp').forEach(mountCmp)
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -1682,6 +1685,10 @@ $$('.cmp').forEach(mountCmp)
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()

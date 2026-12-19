@@ -766,7 +766,7 @@ footer{padding:26px 0 54px}
     <tr><th scope="row"><code>execve</code></th><td>59</td><td>Replace the process's program with another</td></tr>
     <tr><th scope="row"><code>wait4</code></th><td>61</td><td>Wait for a child process to end and get its exit status</td></tr>
     <tr><th scope="row"><code>pipe2</code></th><td>293</td><td>Make a pipe: two file descriptors connected to each other</td></tr>
-    <tr><th scope="row"><code>exit_group</code></th><td>231</td><td>End the process (all its threads)</td></tr>
+    <tr><th scope="row"><code>exit_<wbr>group</code></th><td>231</td><td>End the process (all its threads)</td></tr>
   </table></div>
 </div></section>
 
@@ -3575,10 +3575,10 @@ function newRun() {
 }
 const untilStopped = (p, run) => Promise.race([p, new Promise((r) => run.onStop(() => r({ stopped: true })))])
 // While a run is going, its button reads Stop.
-const setBusy = (btn, busy) => {
+const setBusy = (btn, busy, stopText = 'Stop') => {
   if (busy) {
     btn.dataset.idle ??= btn.textContent; btn.dataset.idleLabel ??= btn.getAttribute('aria-label') || ''
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
+    btn.textContent = stopText; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
   } else if (btn.dataset.idle != null) {
     btn.textContent = btn.dataset.idle
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -3793,7 +3793,7 @@ function mountCmp(root) {
   function syncRunButtons(c) {
     const active = !!c.run
     setBusy(c.runBtn, active)
-    if (!cols.some((other) => other !== c && other.run)) setBusy(runAll, active)
+    if (!cols.some((other) => other !== c && other.run)) setBusy(runAll, active, 'Stop all')
   }
   runAll.onclick = () => {
     if (cols.some((c) => c.run)) { cols.forEach((c) => stopCol(c)); return }
@@ -3817,7 +3817,10 @@ $$('.cmp').forEach(mountCmp)
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -3856,6 +3859,10 @@ $$('.cmp').forEach(mountCmp)
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()

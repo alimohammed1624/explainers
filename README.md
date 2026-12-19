@@ -38,7 +38,9 @@ There is no build step and no server code of our own. The index lists the runtim
 
 ### Limits
 
-The same limits apply on every page that runs code. While a program runs, its **Run** button becomes **Stop**. A program still running after 10 s is stopped. A download that makes no progress (or, where no progress is reported, no response) for 60 s is given up, with a note naming the host; after 15 s the page says it is still loading. Rust and Lean use Compiler Explorer's own time limit, and the TLA+ checker stops after 20 s. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the editor you are typing in.
+While a program runs, its **Run** button becomes **Stop**. In a comparison, **Stop all** ends every active run in that lesson. Results from completed runs stay visible. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the editor you are typing in.
+
+Most programs stop after 10 seconds. The TLA+ checker allows 20 seconds. Rust and Lean use Compiler Explorer’s time limit. If a download is still in progress after 15 seconds, the page shows a loading message. After 60 seconds without progress or a response, it stops waiting and names the host.
 
 ### Third-party hosts
 

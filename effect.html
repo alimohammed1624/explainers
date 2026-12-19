@@ -2813,11 +2813,11 @@ function makeNotes(box) {
   }
 }
 // While a run is going on, its Run button becomes a Stop button in the same place.
-function setRunning(btn, on) {
+function setRunning(btn, on, stopText = 'Stop') {
   if (on) {
     btn.dataset.idle = btn.textContent
     if (btn.hasAttribute('aria-label')) btn.dataset.idleLabel = btn.getAttribute('aria-label')
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
+    btn.textContent = stopText; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
   } else {
     btn.textContent = btn.dataset.idle ?? btn.textContent
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -2998,7 +2998,7 @@ function mountCmp(root) {
       stopped: null, abort: null,
       stop(reason) { if (run.stopped) return; run.stopped = reason; run.abort?.(); release() },
     }
-    if (!running()) setRunning(runAll, true)
+    if (!running()) setRunning(runAll, true, 'Stop all')
     c.busy = true; setRunning(c.runBtn, true)
     c.con.reset(); c.notes.clear()
     if (timeout) { c.rec = null; renderTimelines() }
@@ -3073,7 +3073,10 @@ else {
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -3109,6 +3112,10 @@ else {
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()

@@ -3197,10 +3197,10 @@ const COLS = {
   grpc: { label: 'gRPC', lang: 'js', command: 'node app.js', entry: 'app.js' },
 }
 // While a run is going, its button turns into Stop, in the same place, so focus stays on it.
-const setRunning = (btn, running) => {
+const setRunning = (btn, running, stopText = 'Stop') => {
   if (running) {
     if (btn.dataset.idle === undefined) { btn.dataset.idle = btn.textContent; btn.dataset.idleLabel = btn.getAttribute('aria-label') ?? '' }
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
+    btn.textContent = stopText; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.idleLabel.replace(/^Run/, 'Stop'))
   } else if (btn.dataset.idle !== undefined) {
     btn.textContent = btn.dataset.idle
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -3390,7 +3390,7 @@ function mountCmp(root, lessonTitle) {
   function syncRunButtons(c) {
     const active = !!c.busy
     setRunning(c.runBtn, active)
-    if (!cols.some((other) => other !== c && other.busy)) setRunning(runAll, active)
+    if (!cols.some((other) => other !== c && other.busy)) setRunning(runAll, active, 'Stop all')
   }
   runAll.onclick = () => {
     if (cols.some((c) => c.busy)) { cols.forEach((c) => stopCol(c, 'stop')); return }
@@ -3429,7 +3429,10 @@ $$('.cmp').forEach((root) => mountCmp(root, root.closest('.lesson').querySelecto
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -3456,6 +3459,10 @@ $$('.cmp').forEach((root) => mountCmp(root, root.closest('.lesson').querySelecto
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()

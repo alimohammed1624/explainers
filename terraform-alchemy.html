@@ -4151,8 +4151,9 @@ function mountCmp(root) {
   }
   // While a run is going, its Run button reads Stop.
   const setBusy = (btn, busy, name) => {
-    btn.textContent = busy ? 'Stop' : btn === runAll ? 'Run all three' : 'Run'
-    const label = btn === runAll
+    const group = btn === runAll
+    btn.textContent = group ? (busy ? 'Stop all' : 'Run all three') : (busy ? 'Stop' : 'Run')
+    const label = group
       ? (busy ? 'Stop all running examples' : 'Run all three')
       : `${btn.textContent} ${name}`
     btn.setAttribute('aria-label', `${label}, lesson: ${lesson}`)
@@ -4232,7 +4233,10 @@ else workerMain()
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -4266,6 +4270,10 @@ else workerMain()
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()

@@ -533,7 +533,7 @@ snapshot working copy   args: jj status</pre></div>
     <details class="practice">
       <summary>Go back to an earlier reply <span>(DeltaDB, Git and jj)</span></summary>
       <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
-      <p class="prose">Play the conversation, then return to the file after the second reply. Watch the history as well as the file.</p>
+      <p class="prose">Play all three messages, then choose <em>Go back here</em> on the second reply. DeltaDB restores the file. The other columns show whether Git or jj could recover the same version from their own history. Their restore commands are examples only.</p>
     <div id="demo4"></div>
     <ul class="takeaways">
       <li><span class="lang c-ddb">DeltaDB</span> stores the messages and the edits they caused in the same history, so any message is a point you can go back to; Delta advertises reverting to any edit in a thread. In this simulation, going back adds new deltas, so nothing is erased.</li>
@@ -1065,7 +1065,7 @@ function makeShared(container, { title, hint, panes }) {
     const pane = el('div', 'pane')
     const id = 'ta-' + Math.random().toString(36).slice(2, 8)
     if (p.label) pane.append(el('label', '', `${esc(p.label)}`))
-    const ta = el('textarea', 'file'); ta.id = id; ta.spellcheck = false; setTxt(ta, p.value ?? ''); ta.rows = p.rows ?? 6
+    const ta = el('textarea', 'file'); ta.id = id; ta.autocomplete = 'off'; ta.spellcheck = false; setTxt(ta, p.value ?? ''); ta.rows = p.rows ?? 6
     ta.setAttribute('aria-label', p.aria ?? p.label ?? title)
     if (p.label) pane.querySelector('label').htmlFor = id
     pane.append(ta); body.append(pane)
@@ -1638,7 +1638,7 @@ function lesson4() {
     { ask: 'Log every failure too.', reply: 'Each failure is now logged.',
       edit: (t) => t.replace('catch (e) {', 'catch (e) {\n      console.warn(e)') },
   ]
-  let doc, states, pos, git, jjSnaps, lastAction, played, jjChange, jjEmpty, gitOut
+  let doc, states, pos, git, jjSnaps, restored, played, jjChange, jjEmpty, gitOut
   const box = el('div', 'shared')
   const head = el('div', 'shared-head', '<span class="title">Thread with a coding agent</span><span class="hint">retry.js doesn’t exist until the agent writes it.</span>')
   const body = el('div', 'shared-body'); body.style.setProperty('--panes', 2)
@@ -1659,7 +1659,7 @@ function lesson4() {
 
   function start() {
     doc = new Doc(); doc.note('you', 'open', 'open thread "retry helper"')
-    states = ['']; pos = 0; git = []; jjSnaps = []; lastAction = null; played = 0; gitOut = ''
+    states = ['']; pos = 0; git = []; jjSnaps = []; restored = false; played = 0; gitOut = ''
     jjChange = changeId(nextSeed('l4c')); jjEmpty = { commit: hex(nextSeed('l4e'), 8), op: hex(nextSeed('l4eo'), 12), at: stamp() }
     render()
   }
@@ -1670,7 +1670,7 @@ function lesson4() {
     const next = s.edit(doc.text())
     doc.setText('agent', next)
     doc.note('agent', 'message', s.reply)
-    pos++; states[pos] = doc.text(); lastAction = null
+    pos++; states[pos] = doc.text(); restored = false; gitOut = ''
     played = Math.max(played, pos)
     render()
   }
@@ -1699,12 +1699,14 @@ function lesson4() {
   }
   function revert(n) {
     const target = states[n]
-    const g = git.find((c) => c.text === target), j = jjSnaps.find((c) => c.text === target)
-    lastAction = { n, g: g ?? null, j: j ?? null }
+    restored = true; gitOut = ''
     doc.note('you', 'action', `revert worktree to message ${n}`)
     doc.setText('you', target, { note: 'revert' })
     pos = n
     render()
+  }
+  function restoreExample(command) {
+    return `\n\n${anno('Example only (not run)')}\n${span('okc', command)}`
   }
   function render() {
     // the list is rebuilt, so remember which of its buttons had keyboard focus
@@ -1726,16 +1728,18 @@ function lesson4() {
     if (fk) list.querySelector(`[data-fk="${fk}"]`)?.focus()
     // a disabled button can't keep focus: move it to the newest "Go back here"
     if (play.disabled && (document.activeElement === play || document.activeElement === document.body)) list.querySelector(`[data-fk="back-${played}"]`)?.focus()
-    file.innerHTML = doc.text() ? esc(doc.text()) : span('dim', "(no retry.js yet)")
+    const text = doc.text()
+    file.innerHTML = text ? esc(text) : span('dim', "(no retry.js yet)")
     // Git
     let g = `${span('cmd', '$ git log --oneline')}\n` + (git.length ? git.slice().reverse().map((c) => `${span('warn', c.short)} ${esc(c.msg)}`).join('\n') : "fatal: your current branch 'main' does not have any commits yet")
     if (gitOut) g += `\n\n${gitOut}`
     let gn = `<p>${git.length} commit${git.length === 1 ? '' : 's'}. The conversation itself lives in the agent’s chat, not in Git.</p>`
-    if (lastAction) {
-      g += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`
-      if (lastAction.g) g += span('okc', `$ git restore --source=${lastAction.g.short} retry.js`)
-      else g += span('err', 'No commit has that version.')
-      gn = lastAction.g ? '<p><span class="ok-t">Possible</span>, because you committed at that moment.</p>' : '<p><span class="bad-t">Not possible from Git.</span> Nobody committed at that moment, so you would rebuild it by hand.</p>'
+    if (restored) {
+      const saved = git.find((c) => c.text === text)
+      if (saved) g += restoreExample(`git restore --source=${saved.short} retry.js`)
+      gn = saved
+        ? `<p><span class="ok-t">Git can recover the file from reply ${pos}.</span> A commit contains this version.</p>`
+        : '<p><span class="bad-t">No commit contains this version.</span> Press <em>git commit</em> to save the file DeltaDB just restored.</p>'
     }
     cols.git.term.innerHTML = g; cols.git.note.innerHTML = gn
     // jj
@@ -1747,17 +1751,18 @@ function lesson4() {
     }).join('\n')
     if (!jjSnaps.length) j += '\n' + anno('no edits snapshotted yet')
     let jn = '<p>This view reads saved versions. Press <em>jj st</em> after a reply to snapshot the file at that point.</p>'
-    if (lastAction) {
-      j += `\n\n${span('dim', `Back to message ${lastAction.n}:`)}\n`
-      if (lastAction.j) j += span('okc', `$ jj restore --from ${lastAction.j.commit}`)
-      else j += span('err', 'No snapshot has that version.')
-      jn = lastAction.j ? '<p><span class="ok-t">Possible</span>, because <em>jj st</em> recorded this version.</p>' : '<p><span class="bad-t">Not possible from jj.</span> There’s no snapshot of this version.</p>'
+    if (restored) {
+      const saved = jjSnaps.find((c) => c.text === text)
+      if (saved) j += restoreExample(`jj restore --from ${saved.commit} retry.js`)
+      jn = saved
+        ? `<p><span class="ok-t">jj can recover the file from reply ${pos}.</span> A real <code>jj restore</code> would first snapshot any unsaved edits.</p>`
+        : '<p><span class="bad-t">No snapshot contains this version.</span> Press <em>jj st</em> to save the file DeltaDB just restored.</p>'
     }
     cols.jj.term.innerHTML = j; cols.jj.note.innerHTML = jn
     // DeltaDB
     cols.ddb.term.innerHTML = deltaLines(doc.deltas, 12)
-    cols.ddb.note.innerHTML = lastAction
-      ? `<p><span class="ok-t">Always possible.</span> Messages are deltas too, so every message marks a point in history. Going back to message ${lastAction.n} added new deltas; the later messages and edits are still in history.</p>`
+    cols.ddb.note.innerHTML = restored
+      ? `<p><span class="ok-t">Always possible.</span> Messages are deltas too, so every message marks a point in history. Going back to message ${pos} added to the history. You can still return to any reply you played.</p>`
       : '<p>Messages and the edits they caused sit in one history. Every message is a point you can go back to.</p>'
   }
   start()
@@ -1772,7 +1777,10 @@ lesson1(); lesson2(); lesson3(); lesson4()
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -1804,6 +1812,10 @@ lesson1(); lesson2(); lesson3(); lesson4()
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()

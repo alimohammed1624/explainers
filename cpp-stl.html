@@ -1620,11 +1620,11 @@ function trapText(r) {
 // ================================================================ lesson grids
 // While a run is in progress its button reads "Stop"; pressing it again stops the run.
 // Its accessible name says which run it stops, so no two Stop buttons share a name.
-const setRunning = (btn, running) => {
+const setRunning = (btn, running, stopText = 'Stop') => {
   if (running) {
     btn.dataset.idleText = btn.textContent
     btn.dataset.idleLabel = btn.getAttribute('aria-label') || ''
-    btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || 'Stop')
+    btn.textContent = stopText; btn.setAttribute('aria-label', btn.dataset.stopLabel || 'Stop')
   } else if ('idleText' in btn.dataset) {
     btn.textContent = btn.dataset.idleText
     if (btn.dataset.idleLabel) btn.setAttribute('aria-label', btn.dataset.idleLabel); else btn.removeAttribute('aria-label')
@@ -1746,7 +1746,7 @@ function mountCmp(root) {
   function syncRunButtons(c) {
     const active = !!c.ctl
     setRunning(c.runBtn, active)
-    if (!cols.some((other) => other !== c && other.ctl)) setRunning(runAll, active)
+    if (!cols.some((other) => other !== c && other.ctl)) setRunning(runAll, active, 'Stop all')
   }
   runAll.onclick = () => {
     if (cols.some((c) => c.ctl)) { cols.forEach((c) => stopCol(c, true)); return }

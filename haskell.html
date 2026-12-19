@@ -1689,8 +1689,8 @@ class StatusLine {
   note(text, bad) { const d = el('div', bad ? 'bad' : null); d.textContent = text; this.box.append(d) }
 }
 // A button that reads "Stop" while its run is on.
-const setStop = (btn, on) => {
-  if (on) { btn.dataset.idle = btn.textContent; btn.dataset.label = btn.getAttribute('aria-label') || ''; btn.textContent = 'Stop'; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.label.replace(/^Run/, 'Stop')) }
+const setStop = (btn, on, stopText = 'Stop') => {
+  if (on) { btn.dataset.idle = btn.textContent; btn.dataset.label = btn.getAttribute('aria-label') || ''; btn.textContent = stopText; btn.setAttribute('aria-label', btn.dataset.stopLabel || btn.dataset.label.replace(/^Run/, 'Stop')) }
   else {
     btn.textContent = btn.dataset.idle || btn.textContent
     if (btn.dataset.label) btn.setAttribute('aria-label', btn.dataset.label); else btn.removeAttribute('aria-label')
@@ -1761,7 +1761,7 @@ function mountCmp(root) {
   function syncRunButtons(c) {
     const active = !!c.run
     setStop(c.runBtn, active)
-    if (!cols.some((other) => other !== c && other.run)) setStop(runAll, active)
+    if (!cols.some((other) => other !== c && other.run)) setStop(runAll, active, 'Stop all')
   }
   runAll.onclick = () => {
     if (cols.some((c) => c.run)) { cols.forEach((c) => stopCol(c)); return }
@@ -1782,7 +1782,10 @@ $$('.cmp').forEach(mountCmp)
   const form = demo.querySelector('form')
   const fields = form.elements
   const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
   function show(items, title, note) {
+    shownInputs = inputs()
     result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
       const item = document.createElement('span')
       item.textContent = label
@@ -1814,6 +1817,10 @@ $$('.cmp').forEach(mountCmp)
   form.onsubmit = e => e.preventDefault()
   const reset = () => { form.reset(); change('reset') }
   demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change('reset')
+  })
   reset()
   demo.hidden = false
 })()
