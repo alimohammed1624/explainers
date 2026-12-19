@@ -3355,7 +3355,7 @@ function mountCmp(root, lessonTitle) {
     if (c.busy) return
     const tok = { cancelled: false }
     const cancelled = new Promise((resolve) => { tok.cancel = resolve })
-    c.tok = tok; c.busy = true; setRunning(c.runBtn, true)
+    c.tok = tok; c.busy = true; syncRunButtons(c)
     c.con.reset(); c.wire.reset()
     let guard
     try {
@@ -3371,7 +3371,7 @@ function mountCmp(root, lessonTitle) {
       }
     } finally {
       clearTimeout(guard)
-      if (c.tok === tok) { c.tok = null; c.busy = false; setRunning(c.runBtn, false) }
+      if (c.tok === tok) { c.tok = null; c.busy = false; syncRunButtons(c) }
     }
   }
   // End the run now and ignore anything it sends later.
@@ -3380,15 +3380,19 @@ function mountCmp(root, lessonTitle) {
     if (!tok) return
     tok.cancelled = true
     c.runner.cancel?.()
-    c.tok = null; c.busy = false; setRunning(c.runBtn, false)
+    c.tok = null; c.busy = false; syncRunButtons(c)
     if (why === 'stop') { c.con.status(''); c.con.note('Stopped.') }
     tok.cancel()
   }
-  let allBusy = false
-  runAll.onclick = async () => {
-    if (allBusy) { cols.forEach((c) => stopCol(c, 'stop')); return }
-    allBusy = true; setRunning(runAll, true)
-    try { await Promise.allSettled(cols.map(runCol)) } finally { allBusy = false; setRunning(runAll, false) }
+  // A comparison can start only when every column is ready.
+  function syncRunButtons(c) {
+    const active = !!c.busy
+    setRunning(c.runBtn, active)
+    if (!cols.some((other) => other !== c && other.busy)) setRunning(runAll, active)
+  }
+  runAll.onclick = () => {
+    if (cols.some((c) => c.busy)) { cols.forEach((c) => stopCol(c, 'stop')); return }
+    return Promise.allSettled(cols.map(runCol))
   }
   resetCode.onclick = () => cols.forEach((c) => {
     stopCol(c, 'reset')

@@ -496,7 +496,7 @@ footer{padding:26px 0 54px}
     <details class="practice">
       <summary>Put the correction into the first change <span>(jj and Git)</span></summary>
       <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
-      <p class="prose">Look for the number of descendant commits rebased by <code>jj squash</code>. Then check the spelling printed by <code>cat a.txt</code>.</p>
+      <p class="prose">Look for the number of descendant commits rebased by <code>jj squash</code>. Check the spelling printed by <code>cat a.txt</code>. Now change <code>hello</code> to <code>welcome</code> in the first command and run it again. Which IDs for B and C stay the same?</p>
     <div class="cmp">
       <div class="col" data-tool="jj" data-label="jj">
         <script type="text/plain" data-seed>
@@ -542,7 +542,7 @@ footer{padding:26px 0 54px}
       </div>
     </div>
     <ul class="takeaways">
-      <li><span class="lang l-jj">jj</span>: you put the change into the old commit directly, and jj rebases everything after it for you (<em>Rebased 2 descendant commits</em>). The change IDs in the history row stay the same, so you can keep referring to them.</li>
+      <li><span class="lang l-jj">jj</span>: you put the change into the old commit directly, and jj rebases everything after it for you (<em>Rebased 2 descendant commits</em>). A, B and C keep their change IDs and get new commit IDs. The correction used up the whole working-copy change, so <code>@</code> now points to a new empty change with its own ID.</li>
       <li><span class="lang l-git">Git</span>: you make a fixup commit, then an interactive rebase replays every commit after it. They all get new hashes, so any hash you wrote down earlier now points to the old version.</li>
     </ul>
     </details>
@@ -751,6 +751,13 @@ function makeIds(seed) {
   const r = mulberry32(seed)
   const pick = (alpha, n) => { let s = ''; for (let i = 0; i < n; i++) s += alpha[Math.floor(r() * alpha.length)]; return s }
   return { hex: (n) => pick('0123456789abcdef', n), change: () => pick('klmnopqrstuvwxyz', 32) }
+}
+// Keep the simulated IDs reproducible, but let an edited commit and its descendants
+// get different IDs even when the same commands run in the same order.
+function commitId(ids, parents, tree, message) {
+  const files = Object.keys(tree).sort().map((path) => [path, tree[path]])
+  const key = JSON.stringify([ids.hex(40), parents, files, message])
+  return makeIds(strHash(key)).hex(40)
 }
 function makeClock() {
   let t = Date.UTC(2026, 11, 2, 10, 0, 0)
@@ -1721,7 +1728,7 @@ class Git {
   // author: when the change was first written; amend and rebase keep it
   mk(parents, tree, msg, author) {
     const time = this.clock.tick()
-    const c = { id: this.ids.hex(40), parents, tree: { ...tree }, msg, subj: subject(msg), seq: ++this.seq, time, author: author ?? time }
+    const c = { id: commitId(this.ids, parents, tree, msg), parents, tree: { ...tree }, msg, subj: subject(msg), seq: ++this.seq, time, author: author ?? time }
     this.commits.set(c.id, c); return c
   }
   // Revision syntax: names, hashes, HEAD/@, ~N and ^ steps, HEAD@{N} (the reflog), @{-N}
@@ -3126,7 +3133,7 @@ class Jj {
   // author: when the change was written. jj keeps it through rewrites, except for an
   // empty commit with no description, which counts as new each time.
   mk({ parents, tree, desc, change, author }) {
-    const c = { id: this.ids.hex(40), change: change ?? this.ids.change(), parents, tree, desc, seq: ++this.seq, time: this.clock.now(), author: author ?? this.clock.now() }
+    const c = { id: commitId(this.ids, parents, tree, desc), change: change ?? this.ids.change(), parents, tree, desc, seq: ++this.seq, time: this.clock.now(), author: author ?? this.clock.now() }
     this.commits.set(c.id, c); return c
   }
   cloneView(v = this.view) { return { visible: new Set(v.visible), wc: v.wc, bookmarks: { ...v.bookmarks } } }

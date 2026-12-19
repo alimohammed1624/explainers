@@ -4167,7 +4167,7 @@ function mountCmp(root) {
     const run = { alive: true }
     run.say = (text, bad) => say(c, run, text, bad)
     run.unsay = (text) => unsay(c, run, text)
-    c.run = run; c.busy = true; setBusy(c.runBtn, true, c.label)
+    c.run = run; c.busy = true; syncRunButtons(c)
     c.con.reset(); show(c, [], false)
     run.con = c.con.view()
     run.A = guardAccount(ctx.account, run)
@@ -4181,7 +4181,7 @@ function mountCmp(root) {
       else con.raw(e instanceof Error ? `${e.name}: ${e.message}` : `Uncaught ${inspect(e)}`, 'err')
       if (e?.hint) con.note(e.hint)
     } finally {
-      if (c.run === run) { c.run = null; c.busy = false; setBusy(c.runBtn, false, c.label) }
+      if (c.run === run) { c.run = null; c.busy = false; syncRunButtons(c) }
     }
   }
   // Ends the run in progress, if any: the worker is stopped, and whatever it still prints or tries
@@ -4190,7 +4190,7 @@ function mountCmp(root) {
     const r = c.run
     if (!r) return false
     r.alive = false; c.con.cut(); r.cancel?.()
-    c.run = null; c.busy = false; setBusy(c.runBtn, false, c.label)
+    c.run = null; c.busy = false; syncRunButtons(c)
     show(c, [...(r.status ?? []), note], r.bad)
     return true
   }
@@ -4200,11 +4200,15 @@ function mountCmp(root) {
     if (r) stop(c, '')
     c.con.reset(); show(c, r ? [`The run in progress was stopped ${why}. Nothing it prints or changes from now on is kept.`] : [], false)
   }
-  let allRunning = false
-  runAll.onclick = async () => {
-    if (allRunning) { cols.forEach((c) => stop(c, 'Stopped.')); return }
-    allRunning = true; setBusy(runAll, true)
-    try { await Promise.allSettled(cols.map(runCol)) } finally { allRunning = false; setBusy(runAll, false) }
+  // A comparison can start only when every column is ready.
+  function syncRunButtons(c) {
+    const active = !!c.busy
+    setBusy(c.runBtn, active, c.label)
+    if (!cols.some((other) => other !== c && other.busy)) setBusy(runAll, active)
+  }
+  runAll.onclick = () => {
+    if (cols.some((c) => c.busy)) { cols.forEach((c) => stop(c, 'Stopped.')); return }
+    return Promise.allSettled(cols.map(runCol))
   }
   resetCode.onclick = () => cols.forEach((c) => {
     c.variants.forEach((v, i) => (v.code = c.original[i]))

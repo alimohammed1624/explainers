@@ -149,7 +149,7 @@ footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;colo
   .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
 }
 @media (max-width:760px){
-  .sig-line.after{padding-bottom:0}
+  .sig-line.after{padding-bottom:0;row-gap:14px}
   .sig-line .p span{display:none}
   .sig-legend{display:block}
 }
@@ -2300,7 +2300,7 @@ function mountCmp(root) {
     let stopped
     const ctl = c.ctl = { stopped: false, hooks: new Set(), done: new Promise((r) => { stopped = r }) }
     ctl.stop = () => { ctl.stopped = true; ctl.hooks.forEach((f) => f()); stopped() }
-    showRunning(c.runBtn, true)
+    syncRunButtons(c)
     c.con.reset(); clearStatus(c)
     const work = (async () => {
       try { await execute(c, ctl) }
@@ -2309,7 +2309,7 @@ function mountCmp(root) {
         if (e instanceof LoadError) { c.con.flush(); clearLoading(c); c.addNote(e.message, true) }
         else reportFailure(c.con, e, c.run)
       } finally {
-        if (c.ctl === ctl) { c.con.flush(); clearLoading(c); c.ctl = null; showRunning(c.runBtn, false) }
+        if (c.ctl === ctl) { c.con.flush(); clearLoading(c); c.ctl = null; syncRunButtons(c) }
       }
     })()
     return Promise.race([work, ctl.done])
@@ -2320,24 +2320,21 @@ function mountCmp(root) {
     if (!ctl) return
     c.ctl = null
     ctl.stop()
-    c.con.flush(); clearLoading(c); showRunning(c.runBtn, false)
+    c.con.flush(); clearLoading(c); syncRunButtons(c)
     if (note) c.addNote(note)
   }
-  let allRun = null
-  runAll.onclick = async () => {
-    if (allRun) {
-      allRun = null; showRunning(runAll, false)
-      cols.forEach((c) => stopCol(c, 'Stopped.'))
-      return
-    }
-    const mine = allRun = {}
-    showRunning(runAll, true)
-    await Promise.allSettled(cols.map(startCol))
-    if (allRun === mine) { allRun = null; showRunning(runAll, false) }
+  // A comparison can start only when every column is ready.
+  function syncRunButtons(c) {
+    const active = !!c.ctl
+    showRunning(c.runBtn, active)
+    if (!cols.some((other) => other !== c && other.ctl)) showRunning(runAll, active)
+  }
+  runAll.onclick = () => {
+    if (cols.some((c) => c.ctl)) { cols.forEach((c) => stopCol(c, 'Stopped.')); return }
+    return Promise.allSettled(cols.map(startCol))
   }
   resetCode.onclick = () => {
     segs.forEach((f) => f())
-    if (allRun) { allRun = null; showRunning(runAll, false) }
     cols.forEach((c) => { stopCol(c); c.editor.set(c.original); c.con.reset(); clearStatus(c); showTypes(c, null) })
   }
   // Reading the task or output should not start tool downloads.

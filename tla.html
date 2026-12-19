@@ -4418,7 +4418,7 @@ function mountCmp(root) {
   function stopCol(c, say) {
     if (!c.ctl) return
     c.ctl.abort(); c.ctl = null
-    setRunning(c.runBtn, false)
+    syncRunButtons(c)
     progress(c, null)
     c.term.endStreams()
     if (say) { note(c, 'Stopped.'); c.view.hidden = false }
@@ -4431,7 +4431,7 @@ function mountCmp(root) {
     const ctl = c.ctl = new AbortController(), live = () => !ctl.signal.aborted
     c.view.hidden = true
     c.term.node.removeAttribute('tabindex')
-    setRunning(c.runBtn, true)
+    syncRunButtons(c)
     const t = c.term
     t.reset(); clearStatus(c)
     const prog = (text) => { if (live()) progress(c, text) }
@@ -4467,23 +4467,24 @@ function mountCmp(root) {
     } finally {
       if (c.ctl === ctl) {
         c.ctl = null
-        setRunning(c.runBtn, false)
+        syncRunButtons(c)
         progress(c, null)
         c.view.hidden = false
       }
     }
   }
-  let allRun = null
-  const endAll = () => { allRun = null; setRunning(runAll, false) }
-  if (runnable.length > 1) runAll.onclick = async () => {
-    if (allRun) { endAll(); runnable.forEach((c) => stopCol(c, true)); return }
-    const me = allRun = {}
-    setRunning(runAll, true)
-    try { await Promise.allSettled(runnable.map(runCol)) } finally { if (allRun === me) endAll() }
+  // A comparison can start only when every column is ready.
+  function syncRunButtons(c) {
+    const active = !!c.ctl
+    setRunning(c.runBtn, active)
+    if (c.runBtn !== runAll && !runnable.some((other) => other !== c && other.ctl)) setRunning(runAll, active)
+  }
+  if (runnable.length > 1) runAll.onclick = () => {
+    if (runnable.some((c) => c.ctl)) { runnable.forEach((c) => stopCol(c, true)); return }
+    return Promise.allSettled(runnable.map(runCol))
   }
   // Reset code also stops any run in progress and throws away what it would still print.
   resetCode.onclick = () => {
-    if (allRun) endAll()
     for (const c of runnable) {
       stopCol(c, false)
       c.view.hidden = true

@@ -1696,7 +1696,7 @@ function mountCmp(root) {
   function stopCol(c, say) {
     if (!c.ctl) return
     c.ctl.abort(); c.ctl = null
-    setRunning(c.runBtn, false)
+    syncRunButtons(c)
     progress(c, null)
     c.term.endStreams()
     if (say) note(c, 'Stopped.')
@@ -1707,7 +1707,7 @@ function mountCmp(root) {
   }
   async function doRun(c) {
     const ctl = c.ctl = new AbortController(), live = () => !ctl.signal.aborted
-    setRunning(c.runBtn, true)
+    syncRunButtons(c)
     const t = c.term, { file, args } = TOOL[c.lang]
     t.reset(); clearStatus(c)
     const prog = (text) => { if (live()) progress(c, text) }
@@ -1739,20 +1739,21 @@ function mountCmp(root) {
     } catch (e) {
       say(`Something went wrong on this page: ${e.message}`, true)
     } finally {
-      if (c.ctl === ctl) { c.ctl = null; setRunning(c.runBtn, false); progress(c, null) }
+      if (c.ctl === ctl) { c.ctl = null; syncRunButtons(c); progress(c, null) }
     }
   }
-  let allRun = null
-  const endAll = () => { allRun = null; setRunning(runAll, false) }
-  runAll.onclick = async () => {
-    if (allRun) { endAll(); cols.forEach((c) => stopCol(c, true)); return }
-    const me = allRun = {}
-    setRunning(runAll, true)
-    try { await Promise.allSettled(cols.map(runCol)) } finally { if (allRun === me) endAll() }
+  // A comparison can start only when every column is ready.
+  function syncRunButtons(c) {
+    const active = !!c.ctl
+    setRunning(c.runBtn, active)
+    if (!cols.some((other) => other !== c && other.ctl)) setRunning(runAll, active)
+  }
+  runAll.onclick = () => {
+    if (cols.some((c) => c.ctl)) { cols.forEach((c) => stopCol(c, true)); return }
+    return Promise.allSettled(cols.map(runCol))
   }
   // Reset code also stops any run in progress and throws away what it would still print.
   resetCode.onclick = () => {
-    if (allRun) endAll()
     for (const c of cols) { stopCol(c, false); c.editor.set(c.original); c.term.reset(); clearStatus(c) }
   }
 }

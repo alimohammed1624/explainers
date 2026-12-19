@@ -3682,13 +3682,13 @@ function mountCmp(root) {
     if (!c.run) return
     c.run.stop(); c.run = null
     c.term.clearStatus(); c.term.note('Stopped.')
-    setBusy(c.runBtn, false)
+    syncRunButtons(c)
   }
   async function runCol(c) {
     if (c.run) return
     const run = c.run = newRun()
     c.renderSeq++
-    setBusy(c.runBtn, true)
+    syncRunButtons(c)
     const code = c.code = c.editor.value
     const t = c.term
     t.reset(); c.trace.textContent = ''; c.last = null
@@ -3782,22 +3782,23 @@ function mountCmp(root) {
     } catch (e) {
       if (!run.stopped) { t.clearStatus(); t.note(`Something went wrong on this page: ${e.message}`, 'o-err') }
     } finally {
-      if (c.run === run) { t.clearStatus(); c.run = null; setBusy(c.runBtn, false) }
+      if (c.run === run) { t.clearStatus(); c.run = null; syncRunButtons(c) }
     }
   }
   mode.addEventListener('change', () => { for (const c of cols) if (c.last && !c.run) renderTrace(c) })
-  let allRun = null
-  runAll.onclick = async () => {
-    if (allRun) { allRun.stop(); return }
-    const run = allRun = newRun()
-    run.onStop(() => cols.forEach(stopCol))
-    setBusy(runAll, true)
-    try { await Promise.allSettled(cols.map(runCol)) } finally { if (allRun === run) { allRun = null; setBusy(runAll, false) } }
+  // A comparison can start only when every column is ready.
+  function syncRunButtons(c) {
+    const active = !!c.run
+    setBusy(c.runBtn, active)
+    if (!cols.some((other) => other !== c && other.run)) setBusy(runAll, active)
+  }
+  runAll.onclick = () => {
+    if (cols.some((c) => c.run)) { cols.forEach((c) => stopCol(c)); return }
+    return Promise.allSettled(cols.map(runCol))
   }
   resetCode.onclick = () => {
-    if (allRun) { allRun = null; setBusy(runAll, false) }
     cols.forEach((c) => {
-      if (c.run) { c.run.stop(); c.run = null; setBusy(c.runBtn, false) }
+      if (c.run) { c.run.stop(); c.run = null; syncRunButtons(c) }
       c.renderSeq++
       c.editor.set(c.original); c.term.reset(); c.trace.textContent = ''; c.code = null; c.last = null
     })
