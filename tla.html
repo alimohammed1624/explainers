@@ -84,7 +84,8 @@ button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
 .out:focus-visible,.col-status:focus-visible{outline-offset:-2px}
 .col-head .name{font-weight:600}
 .col-head .file{font:12.5px var(--mono);color:var(--muted)}
-.col-head .run{margin-left:auto;min-width:5.9em;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.col-tools{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}
+.col-head .run{min-width:5.9em;min-height:26px;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;white-space:nowrap}
 .col-head .run:hover{border-color:var(--faint)}
 .body{display:flex;flex-direction:column;border-top:1px solid var(--rule);background:var(--code)}
 .editor{background:var(--code);overflow-x:auto}
@@ -212,7 +213,7 @@ main:focus{outline:none}
 }
 @media(forced-colors:active){.illustration{display:none}}
 /* Guide cover and reading layout */
-.top{padding:0 0 36px}
+.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding:0 0 36px}
 .folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
 .cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
 .cover > div{min-width:0}
@@ -4362,7 +4363,6 @@ function mountCmp(root) {
     const runLabel = c.lang === 'tla' ? `Run TLC on ${c.file}` : `Run ${c.file}`
     c.runBtn.setAttribute('aria-label', `${runLabel}, lesson: ${title}`)
     c.runBtn.onclick = () => { if (c.ctl) stopCol(c, true); else runCol(c) }
-    if (runnable.length > 1) head.append(c.runBtn)
     const body = el('div', 'body')
     c.editor = makeEditor(c.original, c.lang === 'py' ? hlPy : hlTla, () => runCol(c))
     c.editor.label(`${LABEL[c.lang]} code, ${c.file}, lesson: ${title}`)
@@ -4390,7 +4390,13 @@ function mountCmp(root) {
       target.focus({ preventScroll: true })
       target.scrollIntoView({ block: 'start' })
     }
-    c.runBtn.after(c.view)
+    if (runnable.length > 1) {
+      const tools = el('div', 'col-tools')
+      tools.append(c.runBtn, c.view)
+      head.append(tools)
+    } else {
+      c.runBtn.after(c.view)
+    }
     // The page's own messages, one per line: loading, stops and failures.
     c.status = el('div', 'col-status'); c.status.setAttribute('role', 'status')
     col.append(body, out, c.status)
