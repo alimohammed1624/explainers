@@ -1997,7 +1997,7 @@ function makeDraws(list = []) {
   draws.list = list
   return draws
 }
-function makeRecorder(getCfg, onChange, onNote, draws = makeDraws()) {
+function makeRecorder(cfg, onChange, onNote, draws = makeDraws()) {
   const rec = { start: performance.now(), end: null, reqs: [] }
   const note = (msg) => { const n = new PlaygroundNote(msg); n.reported = true; onNote?.(msg); return Promise.reject(n) }
   rec.fetch = (input, init) => {
@@ -2022,7 +2022,7 @@ function makeRecorder(getCfg, onChange, onNote, draws = makeDraws()) {
       return Promise.reject(nodeAbortReason(signal.reason))
     }
     onChange()
-    const cfg = getCfg(), d = draws(q.n)
+    const d = draws(q.n)
     const dur = cfg.latency * d.delay
     const failed = d.fail < cfg.fail
     return new Promise((resolve, reject) => {
@@ -2777,7 +2777,6 @@ function runInWorker(job, on, run) {
       finish(false)
     }
     w.postMessage({ type: 'run', id, ...job })
-    on.post = (msg) => { if (!done) w.postMessage(msg) }
   })
 }
 
@@ -2827,8 +2826,7 @@ function mountCmp(root) {
   root.style.setProperty('--cols', cols.length)
 
   const lesson = root.closest('.lesson')?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '') ?? ''
-  const ctx = { mode: root.dataset.server || 'fast' }
-  const cfg = () => SERVER[ctx.mode]
+  let serverMode = root.dataset.server || 'fast'
 
   const actions = el('div', 'actions')
   const runAll = el('button', 'btn primary', 'Run all three')
@@ -2841,15 +2839,15 @@ function mountCmp(root) {
     const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Fake server speed')
     const desc = el('div', 'server-desc')
     const sync = () => {
-      $$('button', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === ctx.mode)))
-      desc.textContent = cfg().text + ' When you run all three, request 1 in each column gets the same delay and result, request 2 the same, and so on.'
+      $$('button', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === serverMode)))
+      desc.textContent = SERVER[serverMode].text + ' Changes apply to the next run. With Run all three, each column gets the same sequence of simulated delays and failures.'
     }
     for (const [k, name] of [['fast', 'Fast'], ['slow', 'Slow'], ['unreliable', 'Unreliable']]) {
       const b = el('button', '', name); b.dataset.mode = k
-      b.onclick = () => { ctx.mode = k; sync(); cols.forEach((c) => c.post?.({ type: 'mode', mode: k })) }
+      b.onclick = () => { serverMode = k; sync() }
       seg.append(b)
     }
-    resetCode.addEventListener('click', () => { ctx.mode = root.dataset.server; sync() })
+    resetCode.addEventListener('click', () => { serverMode = root.dataset.server; sync() })
     actions.append(label, seg, desc); sync()
   }
   root.before(actions)
@@ -2943,13 +2941,15 @@ function mountCmp(root) {
 
   // ---------- running
   async function execute(c, draws, run) {
+    // Capture the setting before the runtimes load so all retries use the same server.
+    const mode = serverMode
     const code = c.editor.value, con = c.con
     con.raw(`$ ${COMMAND[c.lang]} ${c.file}`, 'cmd')
     c.run = con.run = { cmd: COMMAND[c.lang], file: c.file, lines: code.split('\n') }
     if (c.lang === 'py') {
       const startRec = () => {
         con.mark()
-        c.rec = makeRecorder(cfg, renderTimelines, (msg) => { if (!run.stopped) c.notes.add(msg) }, draws)
+        c.rec = makeRecorder(SERVER[mode], renderTimelines, (msg) => { if (!run.stopped) c.notes.add(msg) }, draws)
         renderTimelines()
         return c.rec
       }
@@ -2965,9 +2965,7 @@ function mountCmp(root) {
       rec: (m) => { c.rec = { start: m.start - performance.timeOrigin, end: m.end, reqs: m.reqs }; renderTimelines() },
       limit: () => run.stop('limit'),
     }
-    c.post = (msg) => on.post?.(msg)
-    try { await runInWorker({ lang: c.lang, code, file: c.file, mode: ctx.mode, timing: con.timing, draws: draws.list }, on, run) }
-    finally { c.post = null }
+    return runInWorker({ lang: c.lang, code, file: c.file, mode, timing: con.timing, draws: draws.list }, on, run)
   }
   // A run can be stopped (see RunStopped); anything it would still print is then dropped.
   async function runCol(c, draws = makeDraws()) {
@@ -3015,14 +3013,11 @@ if (IN_PAGE) {
 } else if (self.name === 'python') pyWorkerMain()
 else {
   // ---------------------------------------------------------------- inside a worker
-  let mode = 'fast'
   self.onmessage = async ({ data: m }) => {
     if (m.type === 'ping') return postMessage({ type: 'pong' })
-    if (m.type === 'mode') { mode = m.mode; return }
     if (m.type === 'warm') { for (const load of [loadNodeUtil, loadAcorn, loadEffect, () => stripTypes('')]) load().catch(() => {}); return }
     if (m.type !== 'run') return
     const send = (msg) => postMessage({ id: m.id, ...msg })
-    mode = m.mode
     const con = new Con({
       line: (kind, text, ts) => send({ type: 'line', kind, text, ts }),
       clear: () => send({ type: 'clear' }),
@@ -3035,7 +3030,7 @@ else {
     // The page's time limit counts from here, when the program itself starts, until it ends.
     const startRec = () => {
       con.mark()
-      const rec = makeRecorder(() => SERVER[mode], () => send({ type: 'rec', start: performance.timeOrigin + rec.start, end: rec.end, reqs: rec.reqs }), (msg) => con.sink.note(msg), draws)
+      const rec = makeRecorder(SERVER[m.mode], () => send({ type: 'rec', start: performance.timeOrigin + rec.start, end: rec.end, reqs: rec.reqs }), (msg) => con.sink.note(msg), draws)
       send({ type: 'rec', start: performance.timeOrigin + rec.start, end: null, reqs: [] })
       send({ type: 'clock', on: true })
       const finish = rec.finish

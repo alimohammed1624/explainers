@@ -1061,10 +1061,15 @@ function makeShared(container, { title, hint, panes }) {
   box.append(head, body, row); container.append(box)
   return { box, head, areas, row }
 }
+const lessonTitle = (container) => container.closest('.lesson')?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '')
+function labelActions(container, ...buttons) {
+  const title = lessonTitle(container)
+  for (const button of buttons) button.setAttribute('aria-label', `${button.textContent}, lesson: ${title}`)
+}
 function makeCmp(container) {
   const cmp = el('div', 'cmp')
   const cols = {}
-  const title = container.closest('.lesson')?.querySelector('h3')?.textContent.replace(/^\d+\.\s*/, '')
+  const title = lessonTitle(container)
   for (const [k, name] of [['ddb', 'DeltaDB'], ['git', 'Git'], ['jj', 'jj']]) {
     const col = el('div', `col c-${k}`)
     const head = el('div', 'col-head', `<span class="name">${name}</span>`)
@@ -1142,6 +1147,7 @@ function lesson1() {
   shared.row.append(agentBtn, resetBtn)
   const cols = makeCmp(root)
   const gitCommit = btn('git commit'), jjSt = btn('jj st'), jjCommit = btn('jj commit')
+  labelActions(root, resetBtn, gitCommit, jjSt)
   cols.git.head.append(gitCommit); cols.jj.head.append(jjSt, jjCommit)
   cols.ddb.head.append(el('span', 'dim', '<small style="color:var(--muted)">Nothing to press</small>'))
 
@@ -1230,6 +1236,7 @@ function lesson2() {
   shared.row.append(addTop, editIn, delLine, reset)
   const cols = makeCmp(root)
   const gitCommit = btn('git commit'), jjSt = btn('jj st')
+  labelActions(root, reset, gitCommit, jjSt)
   cols.git.head.append(gitCommit); cols.jj.head.append(jjSt)
 
   function anchorRange() {
@@ -1621,6 +1628,7 @@ function lesson4() {
   box.append(head, body, row); root.append(box)
   const cols = makeCmp(root)
   const gitCommit = btn('git commit'), jjSt = btn('jj st')
+  labelActions(root, reset, gitCommit, jjSt)
   cols.git.head.append(gitCommit); cols.jj.head.append(jjSt)
 
   function start() {
