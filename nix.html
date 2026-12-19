@@ -287,7 +287,7 @@ footer{padding:26px 0 54px}
 
 /* The small experiment runs locally, independently of the full editors. */
 .experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
-.experiment,.predict{overflow-wrap:anywhere}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
 .experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
 .experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
 .experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
@@ -310,16 +310,19 @@ footer{padding:26px 0 54px}
 .track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
 .result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
 .result p{margin-top:6px}
-.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
-.predict > p{margin:0;font-weight:500}
-.predict .choices{margin-top:12px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
 .predict .question{padding:0;margin:6px 0 0;background:none}
 .predict .question > summary{font-size:15px}
 .predict .question > p{margin:7px 0 0;font-size:16px}
-.choices [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
 @media(max-width:760px){
   .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
-  .result,.predict{padding:14px}
+  .result,.predict,.explore{padding:14px}
   .eyeline b{font-size:11px}
   .track{margin-bottom:12px}
 }
@@ -428,6 +431,10 @@ footer{padding:26px 0 54px}
         <dt>Find the command</dt><dd>The profile’s <code>bin</code> directory contains a link to the executable.</dd>
         <dt>Follow the link</dt><dd>The program lives under <code>/nix/store</code>. Another user can select a different build in their own profile.</dd>
       </dl>
+      <details class="question" data-choices="It scans the store|It installs jq|The search fails" data-answer="3">
+        <summary>You remove the profile’s <code>bin</code> directory from <code>PATH</code>. It was the only entry with <code>jq</code>. What happens when the shell searches again?</summary>
+        <p>A search through <code>PATH</code> can only find entries in the listed directories. A profile link makes the stored executable reachable by name.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Follow the link to the executable <span>(Nix and apt)</span></summary>
@@ -558,6 +565,10 @@ command -v cowsay</code></pre>
       <pre class="example"><code><span>nix shell nixpkgs#python312 -c python3 --version</span>
 <span>nix shell nixpkgs#python314 -c python3 --version</span></code></pre>
       <p>A project can select a version without changing the other project. If you add both versions to one shell, search order matters again. The first matching <code>python3</code> on the path wins.</p>
+      <details class="question" data-choices="3.12|3.14|It asks you" data-answer="1">
+        <summary>Both Python versions are installed. The first matching directory on <code>PATH</code> has 3.12. Which version does <code>python3</code> start?</summary>
+        <p>The shell stops at the first matching executable. Moving the directory with 3.14 ahead of it changes the result without reinstalling either version.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Ask three shells for their Python versions <span>(Nix and apt)</span></summary>
@@ -660,6 +671,14 @@ in {
         <dt>Build</dt><dd>Nix can reuse the output if it already exists, fetch it from a cache or run the builder.</dd>
         <dt>Inspect</dt><dd>The link <code>result</code> leads to the output. Change “hello” to “hi” in the recipe and you get a different path.</dd>
       </dl>
+      <div class="explore">
+        <p>You already built “hello”. What can Nix reuse when you build again?</p>
+        <dl class="walk">
+          <dt>Same recipe</dt><dd>The existing output has the requested path. Nix can use it without running the builder again.</dd>
+          <dt>Change to “hi”</dt><dd>The builder command changes, so this recipe gets a new output path. Nix now needs the “hi” output, from a cache or a build.</dd>
+          <dt>Change back</dt><dd>With the original inputs and command, you get the original path again. If “hello” is still in the store, Nix can reuse it.</dd>
+        </dl>
+      </div>
     </div>
     <details class="practice">
       <summary>Predict the output path before building <span>(Nix and Docker)</span></summary>
@@ -711,6 +730,10 @@ in {
   pkgs.jq
 ];</code></pre>
       <p>Here the input is nixpkgs. The shell selects Python with <code>requests</code> plus <code>jq</code> from it. Enter with <code>nix develop</code> and both are available. Leave and your original environment is still there. This adds tools to your environment without isolating your files or hiding every other command.</p>
+      <details class="question" data-choices="In the Nix store|In the project|It disappears" data-answer="2">
+        <summary>You create <code>notes.txt</code> in your project while inside <code>nix develop</code>. Where is it after you exit?</summary>
+        <p>The development shell changes the tools available to your commands. It still uses the project directory on your disk.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Add a tool to the project shell <span>(Nix, venv and pip)</span></summary>
@@ -770,6 +793,10 @@ in {
       <pre class="example"><code><span>nix develop -c python --version</span>
 nix flake update
 <span>nix develop -c python --version</span></code></pre>
+      <details class="question" data-choices="August’s|Your new revision|The latest on the branch" data-answer="1">
+        <summary>You update <code>flake.lock</code> locally. A teammate uses the unchanged August checkout. Which revision does their lock select?</summary>
+        <p>Their copy still names the August revision. Sharing the new lock file through version control lets them make the same update.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Inspect and update the lock file <span>(Nix, venv and pip)</span></summary>
@@ -6601,43 +6628,60 @@ if (IS_PAGE) {
   demo.hidden = false
 })()
 
-// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
-document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
-  const summary = question.querySelector('summary')
+// Keep the original questions and worked examples readable without JavaScript.
+document.querySelectorAll('details.question[data-choices], .explore').forEach((block, index) => {
+  const summary = block.querySelector('summary')
   const panel = document.createElement('div')
-  panel.className = 'predict'
   const prompt = document.createElement('p')
   prompt.id = 'prediction-' + index
-  prompt.append(...summary.childNodes)
   const choices = document.createElement('div')
   choices.className = 'choices'
   choices.setAttribute('role', 'group')
   choices.setAttribute('aria-labelledby', prompt.id)
-  const feedback = document.createElement('span')
+  const feedback = document.createElement('div')
   feedback.setAttribute('role', 'status')
-  const label = () => {
-    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
-    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
-  }
-  question.addEventListener('toggle', label)
-  label()
-  const options = question.dataset.choices.split('|')
-  const answer = Number(question.dataset.answer) - 1
-  for (const [i, choice] of options.entries()) {
+  panel.append(prompt, choices, feedback)
+
+  function option(text, show) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = choice
+    button.textContent = text
     button.setAttribute('aria-pressed', 'false')
     button.onclick = () => {
-      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
-      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
-      question.open = true
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
     }
     choices.append(button)
   }
-  choices.append(feedback)
-  question.before(panel)
-  panel.append(prompt, choices, question)
+
+  if (block.classList.contains('explore')) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    for (const term of block.querySelectorAll('dt')) {
+      const result = term.nextElementSibling
+      option(term.textContent, () => feedback.replaceChildren(...result.cloneNode(true).childNodes))
+    }
+    choices.firstElementChild.click()
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  prompt.append(...summary.childNodes)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|')
+  const answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
 })
 </script>
 </body>

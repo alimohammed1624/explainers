@@ -277,7 +277,7 @@ footer{padding:26px 0 54px}
 
 /* The small experiment runs locally, independently of the full editors. */
 .experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
-.experiment,.predict{overflow-wrap:anywhere}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
 .experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
 .experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
 .experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
@@ -301,16 +301,19 @@ footer{padding:26px 0 54px}
 .track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
 .result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
 .result p{margin-top:6px}
-.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
-.predict > p{margin:0;font-weight:500}
-.predict .choices{margin-top:12px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
 .predict .question{padding:0;margin:6px 0 0;background:none}
 .predict .question > summary{font-size:15px}
 .predict .question > p{margin:7px 0 0;font-size:16px}
-.choices [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
 @media(max-width:760px){
   .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
-  .result,.predict{padding:14px}
+  .result,.predict,.explore{padding:14px}
   .eyeline b{font-size:11px}
   .track{margin-bottom:12px}
 }
@@ -424,6 +427,10 @@ fn main() {
 <span style="--hang:6ch">    println!("total = {total}");</span>
 }</code></pre>
       <p>A program starts in <code>main</code>. To let a running total change, declare it with <code>let mut total = 0</code>. The range <code>1..=3</code> includes 3, so the total goes from 0 to 1 to 5 to 14. For a one-file program, <code>rustc main.rs</code> builds it. In a project, <code>cargo run</code> builds and runs it.</p>
+      <details class="question" data-choices="14|18|30" data-answer="3">
+        <summary>Extend the range to <code>1..=4</code>. What is the new total?</summary>
+        <p>The range includes 4. The loop adds its square, 16, to the previous total of 14.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Compile the sum of three squares <span>(Rust and C)</span></summary>
@@ -643,6 +650,10 @@ println!("{}", b.text);</code></pre>
 <span>assert_eq!(<wbr>scores.get(2), Some(&amp;77));</span>
 <span>assert_eq!(<wbr>scores.get(3), None);</span></code></pre>
       <p>A text slice, <code>&amp;str</code>, holds UTF-8. Its length counts bytes. The first three bytes of “Ferris” give “Fer”. A slice boundary inside a multi-byte character would be invalid.</p>
+      <details class="question" data-choices="Some(&amp;77)|None|It panics" data-answer="2">
+        <summary>You take a slice of just the first two scores. What does <code>slice.get(2)</code> return?</summary>
+        <p>Only positions 0 and 1 lie inside the slice. The original array still holds 77, but <code>get</code> checks the length of the slice it receives.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Find the extra iteration in a loop <span>(Rust and C)</span></summary>
@@ -709,6 +720,10 @@ println!("{}", b.text);</code></pre>
 <span style="--hang:6ch">    Some(u) =&gt; println!("found {}", u.name),</span>
 <span style="--hang:6ch">    None =&gt; println!("no user with id 3"),</span>
 }</code></pre>
+      <details class="question" data-choices="None|Some(user)|It panics" data-answer="1">
+        <summary>Delete user 2 and call <code>find_user(&amp;users, 2)</code> again. Which path does a match on the result take?</summary>
+        <p>The search finds no record with that ID, so the <code>None</code> arm handles the absence. A panic would require a different operation such as <code>unwrap()</code>.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Handle a missing user <span>(Rust and C)</span></summary>
@@ -795,6 +810,14 @@ Ok(port)</code></pre>
         <dt>File says “blue”</dt><dd>Reading succeeds, but parsing an unsigned integer fails.</dd>
         <dt>File says “8080”</dt><dd>Both steps succeed. The caller gets <code>Ok(8080)</code>.</dd>
       </dl>
+      <div class="explore">
+        <p>Which step ends the port lookup? Try three versions of the file.</p>
+        <dl class="walk">
+          <dt>Missing file</dt><dd>Reading returns an error. The first <code>?</code> passes it back to the caller before parsing begins.</dd>
+          <dt>Empty file</dt><dd>Reading succeeds. The empty string contains no digits, so the second <code>?</code> returns a parse error.</dd>
+          <dt>8080 + newline</dt><dd><code>trim()</code> removes the newline, the parser reads 8080 and the function returns <code>Ok(8080)</code>.</dd>
+        </dl>
+      </div>
     </div>
     <details class="practice">
       <summary>Run the missing file case <span>(Rust and C)</span></summary>
@@ -871,6 +894,10 @@ Ok(port)</code></pre>
       <p>A shape can be a circle, a rectangle or a triangle. Each variant of a Rust <code>enum</code> carries just the measurements it needs. The triangle carries a base and height. A <code>match</code> can name those two numbers in the triangle arm and compute half their product.</p>
       <pre class="example"><code><span>Shape::Triangle { base, height } =&gt; 0.5 * base * height,</span></code></pre>
       <p>Suppose the base is 3 and the height is 4. The answer should be 6. If you wrote only the circle and rectangle arms, Rust rejects the whole match at compile time. It needs a result for every possible shape, even ones you haven’t constructed yet.</p>
+      <details class="question" data-choices="At compile time|On the first triangle|Never" data-answer="1">
+        <summary>You remove the triangle arm and construct only circles. When does Rust flag the gap?</summary>
+        <p>The compiler checks the match against the whole <code>Shape</code> enum. Changing the sample inputs leaves the triangle variant in the type.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Find the missing match arm <span>(Rust and C)</span></summary>
@@ -1163,6 +1190,10 @@ result Err("step failed")</code></pre>
       <p>A call to the C function <code>strlen</code> reads bytes until it finds a zero byte. Rust can’t check that a raw pointer leads to readable memory all the way to that terminator. At this call site the programmer must establish that fact. A C string literal such as <code>c"hello"</code> provides those bytes and the terminator.</p>
       <pre class="example"><code><span>let len = unsafe { strlen(<wbr>c"hello".as_ptr()) };</span></code></pre>
       <p>An <code>unsafe</code> block permits specific operations such as calling this function or reading through a raw pointer. Ordinary vector indexing still checks bounds there. Asking a three-element vector for item 10 still panics.</p>
+      <details class="question" data-choices="Panics|Returns None|Reads past the end" data-answer="2">
+        <summary>A vector has three items. Inside <code>unsafe</code>, what does <code>v.get(10)</code> do?</summary>
+        <p>The method still checks the index and returns <code>None</code>. The bracket form <code>v[10]</code> would panic on the same index.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Call a C function and test an out-of-range index <span>(Rust and C)</span></summary>
@@ -1653,43 +1684,60 @@ $$('.cmp').forEach(mountCmp)
   demo.hidden = false
 })()
 
-// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
-document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
-  const summary = question.querySelector('summary')
+// Keep the original questions and worked examples readable without JavaScript.
+document.querySelectorAll('details.question[data-choices], .explore').forEach((block, index) => {
+  const summary = block.querySelector('summary')
   const panel = document.createElement('div')
-  panel.className = 'predict'
   const prompt = document.createElement('p')
   prompt.id = 'prediction-' + index
-  prompt.append(...summary.childNodes)
   const choices = document.createElement('div')
   choices.className = 'choices'
   choices.setAttribute('role', 'group')
   choices.setAttribute('aria-labelledby', prompt.id)
-  const feedback = document.createElement('span')
+  const feedback = document.createElement('div')
   feedback.setAttribute('role', 'status')
-  const label = () => {
-    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
-    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
-  }
-  question.addEventListener('toggle', label)
-  label()
-  const options = question.dataset.choices.split('|')
-  const answer = Number(question.dataset.answer) - 1
-  for (const [i, choice] of options.entries()) {
+  panel.append(prompt, choices, feedback)
+
+  function option(text, show) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = choice
+    button.textContent = text
     button.setAttribute('aria-pressed', 'false')
     button.onclick = () => {
-      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
-      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
-      question.open = true
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
     }
     choices.append(button)
   }
-  choices.append(feedback)
-  question.before(panel)
-  panel.append(prompt, choices, question)
+
+  if (block.classList.contains('explore')) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    for (const term of block.querySelectorAll('dt')) {
+      const result = term.nextElementSibling
+      option(term.textContent, () => feedback.replaceChildren(...result.cloneNode(true).childNodes))
+    }
+    choices.firstElementChild.click()
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  prompt.append(...summary.childNodes)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|')
+  const answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
 })
 </script>
 </body>

@@ -296,7 +296,7 @@ footer{padding:26px 0 54px}
 
 /* The small experiment runs locally, independently of the full editors. */
 .experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
-.experiment,.predict{overflow-wrap:anywhere}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
 .experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
 .experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
 .experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
@@ -321,16 +321,19 @@ footer{padding:26px 0 54px}
 .track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
 .result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
 .result p{margin-top:6px}
-.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
-.predict > p{margin:0;font-weight:500}
-.predict .choices{margin-top:12px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
 .predict .question{padding:0;margin:6px 0 0;background:none}
 .predict .question > summary{font-size:15px}
 .predict .question > p{margin:7px 0 0;font-size:16px}
-.choices [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
 @media(max-width:760px){
   .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
-  .result,.predict{padding:14px}
+  .result,.predict,.explore{padding:14px}
   .eyeline b{font-size:11px}
   .track{margin-bottom:12px}
 }
@@ -581,6 +584,10 @@ footer{padding:26px 0 54px}
         <dt>Bob takes 60</dt><dd>Balance −20. Both are <code>done</code>.</dd>
       </dl>
       <p>The bad decision is visible one state before the negative balance. Bob can still take money even though there is too little left. In a TLC trace the label above a state tells you which step produced it.</p>
+      <details class="question" data-choices="Alice|Bob|Both" data-answer="1">
+        <summary>Read the same trace with Bob taking 60 first, after both checks pass. Who is still at <code>debit</code> when the balance is 40?</summary>
+        <p>Bob’s counter advances to <code>done</code>. Alice already passed her check, so her next step can still take the balance to −20.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Replay the failing order <span>(TLA+ and Python)</span></summary>
@@ -861,6 +868,10 @@ footer{padding:26px 0 54px}
       </dl>
       <p>A <em>behaviour</em> follows one allowed choice after another. The first branch rules out the overdraft. The second makes it possible.</p>
       <p><code>Init</code> describes the possible starting states. <code>Next</code> describes how one state can lead to another. TLC follows the branches. If Alice and Bob both check, the result is the same whichever went first. For a safety check, TLC only needs to explore the future of that state once.</p>
+      <details class="question" data-choices="Zero|One|Two" data-answer="2">
+        <summary>Alice checks, then Bob checks. Reverse just those two steps. How many distinct final snapshots do the two paths reach?</summary>
+        <p>Both orders leave the balance at 100 and both counters at <code>debit</code>. The paths differ, but every variable in their final snapshots agrees.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Explore the state graph from the original design <span>(TLA+ and Python)</span></summary>
@@ -1005,6 +1016,14 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>Read a step as a test of two snapshots. <code>balance</code> refers to the first snapshot and <code>balance'</code> to the next. If the amount is 60, the condition <code>balance' = balance - Amount</code> accepts the pair 100 → 40. It rejects 100 → 100.</p>
       <p>A check should leave the balance alone. Write <code>UNCHANGED balance</code> to require that. If you omit the condition entirely, the formula leaves the next balance open. TLC needs a concrete successor, so it reports the missing value here.</p>
+      <div class="explore">
+        <p>Start at 100 and pay 60. Which rule accepts each proposed next balance?</p>
+        <dl class="walk">
+          <dt>40</dt><dd><code>balance' = balance - Amount</code> accepts 40 because 100 − 60 = 40. <code>UNCHANGED balance</code> rejects it.</dd>
+          <dt>100</dt><dd><code>UNCHANGED balance</code> accepts 100. This would fit a check, but it fails the debit rule.</dd>
+          <dt>60</dt><dd>Neither rule accepts 60. It is the amount being withdrawn. The next balance must be the amount left in the account.</dd>
+        </dl>
+      </div>
     </div>
     <details class="practice">
       <summary>Repair a step with an unspecified balance <span>(TLA+)</span></summary>
@@ -1182,6 +1201,10 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>A deadlock check asks whether any step is available. Imagine two workers waiting for each other to release a lock. Neither can proceed. Now imagine a batch of withdrawals that has finished. No one has any more work to do. Both can look like a state with no next step.</p>
       <p>The bank model allows a step called <code>Finished</code> that leaves everything unchanged once everyone is done. Without it, TLC reports a deadlock at normal completion. With <code>Finished</code> enabled only at completion, a deadlock report means the model got stuck while someone still had work to do.</p>
+      <details class="question" data-choices="A negative balance|A stuck worker|A syntax error" data-answer="2">
+        <summary>You allow <code>Finished</code> to leave every variable unchanged in <em>every</em> state. Which bug could this hide?</summary>
+        <p>The checker can always take that extra step, even with work outstanding. A deadlock check would pass while a worker was stuck. A negative balance would still violate the balance invariant.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Remove the last available step <span>(TLA+)</span></summary>
@@ -1245,6 +1268,10 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>A configuration fixes the people and amount for one check. With withdrawals of 30 in the repaired model, each person can be at check, debit or done. Two people give 3 × 3 = 9 distinct states. A third triples the count to 27. This rapid growth is called state explosion.</p>
       <p>These counts come from TLC with an amount of 30. Several paths can reach the same state, so the generated count includes repeats. The amount matters too. At 101 nobody reaches the debit step and three people give just 2 × 2 × 2 = 8 states.</p>
+      <details class="question" data-choices="8|16|81" data-answer="2">
+        <summary>With four people, 100 in the account and requests for 101, how many distinct states can the model reach?</summary>
+        <p>No check can pass. Each of four people can be waiting to check or done, giving 2 × 2 × 2 × 2 combinations. The balance stays at 100.</p>
+      </details>
     </div>
     <div class="tablewrap narrow" tabindex="0" role="region" aria-label="Number of states TLC finds for 2 to 12 people"><table>
       <tr><th>People</th><th class="num">States generated</th><th class="num">Distinct states</th></tr>
@@ -1423,6 +1450,10 @@ Debit:
 <span style="--hang:6ch">    balance := balance - 60;</span>
   end if;</code></pre>
       <p>Alice can pass <code>Check</code> and pause at <code>Debit</code>. Bob can pass the same check before either person withdraws anything. Remove the <code>Debit:</code> label and the subtraction becomes part of the same atomic step as the check. Now Bob sees the reduced balance if Alice gets there first.</p>
+      <details class="question" data-choices="−20|100|40" data-answer="3">
+        <summary>Remove <code>Debit:</code> and let Bob run first. If both request 60 from 100, what balance remains after both finish?</summary>
+        <p>Bob checks and pays in one step. Alice sees only 40 at her check, so her withdrawal cannot go ahead.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Read the labelled withdrawal algorithm <span>(PlusCal translation)</span></summary>
@@ -4518,43 +4549,60 @@ $$('pre.static-code[data-hl="tla"]').forEach((p) => { p.innerHTML = hlTla(p.text
   demo.hidden = false
 })()
 
-// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
-document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
-  const summary = question.querySelector('summary')
+// Keep the original questions and worked examples readable without JavaScript.
+document.querySelectorAll('details.question[data-choices], .explore').forEach((block, index) => {
+  const summary = block.querySelector('summary')
   const panel = document.createElement('div')
-  panel.className = 'predict'
   const prompt = document.createElement('p')
   prompt.id = 'prediction-' + index
-  prompt.append(...summary.childNodes)
   const choices = document.createElement('div')
   choices.className = 'choices'
   choices.setAttribute('role', 'group')
   choices.setAttribute('aria-labelledby', prompt.id)
-  const feedback = document.createElement('span')
+  const feedback = document.createElement('div')
   feedback.setAttribute('role', 'status')
-  const label = () => {
-    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
-    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
-  }
-  question.addEventListener('toggle', label)
-  label()
-  const options = question.dataset.choices.split('|')
-  const answer = Number(question.dataset.answer) - 1
-  for (const [i, choice] of options.entries()) {
+  panel.append(prompt, choices, feedback)
+
+  function option(text, show) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = choice
+    button.textContent = text
     button.setAttribute('aria-pressed', 'false')
     button.onclick = () => {
-      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
-      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
-      question.open = true
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
     }
     choices.append(button)
   }
-  choices.append(feedback)
-  question.before(panel)
-  panel.append(prompt, choices, question)
+
+  if (block.classList.contains('explore')) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    for (const term of block.querySelectorAll('dt')) {
+      const result = term.nextElementSibling
+      option(term.textContent, () => feedback.replaceChildren(...result.cloneNode(true).childNodes))
+    }
+    choices.firstElementChild.click()
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  prompt.append(...summary.childNodes)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|')
+  const answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
 })
 </script>
 </body>

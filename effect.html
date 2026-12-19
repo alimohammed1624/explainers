@@ -296,7 +296,7 @@ footer{padding:26px 0 54px}
 
 /* The small experiment runs locally, independently of the full editors. */
 .experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
-.experiment,.predict{overflow-wrap:anywhere}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
 .experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
 .experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
 .experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
@@ -324,16 +324,19 @@ footer{padding:26px 0 54px}
 .track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
 .result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
 .result p{margin-top:6px}
-.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
-.predict > p{margin:0;font-weight:500}
-.predict .choices{margin-top:12px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
 .predict .question{padding:0;margin:6px 0 0;background:none}
 .predict .question > summary{font-size:15px}
 .predict .question > p{margin:7px 0 0;font-size:16px}
-.choices [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
 @media(max-width:760px){
   .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
-  .result,.predict{padding:14px}
+  .result,.predict,.explore{padding:14px}
   .eyeline b{font-size:11px}
   .track{margin-bottom:12px}
 }
@@ -447,6 +450,10 @@ footer{padding:26px 0 54px}
         <dt>Run it again</dt><dd>You see the message again because the work happens again.</dd>
       </dl>
       <p>That distinction matters when a request fails. Retrying needs another attempt at the work. You can give the same description to a retry policy.</p>
+      <details class="question" data-choices="None|One|Two" data-answer="2">
+        <summary>You run <code>cook</code> once, save the result and print that result twice. How many cooking messages appear?</summary>
+        <p><code>Effect.runSync(cook)</code> runs the cooking step once. Both prints use the saved string, “dinner”.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Count how many times dinner gets cooked <span>(Effect, JavaScript and Python)</span></summary>
@@ -723,6 +730,14 @@ footer{padding:26px 0 54px}
 <span style="--hang:4ch">  Effect.provideService(<wbr>Database, fakeDb)</span>
 )</code></pre>
       <p>Use the same ID, 42, twice. Supply the example’s production service and the name is “Alice (real db)”. Supply the test service and it is “Fake user”. Both services are local examples. Only the choice of service changed.</p>
+      <div class="explore">
+        <p>Keep <code>getUser("42")</code> fixed. Which database does this run get?</p>
+        <dl class="walk">
+          <dt>realDb</dt><dd>The lookup returns <code>Alice (real db)</code>. The example’s production service supplies that name.</dd>
+          <dt>fakeDb</dt><dd>The lookup returns <code>Fake user</code>. The test service answers the same request.</dd>
+          <dt>No service</dt><dd>The <code>Database</code> requirement is still open. Type checking can catch it. This playground strips the types, so the run fails when it asks for the service.</dd>
+        </dl>
+      </div>
     </div>
     <details class="practice">
       <summary>Swap the database used by a lookup <span>(Effect, JavaScript and Python)</span></summary>
@@ -3090,43 +3105,60 @@ else {
   demo.hidden = false
 })()
 
-// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
-document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
-  const summary = question.querySelector('summary')
+// Keep the original questions and worked examples readable without JavaScript.
+document.querySelectorAll('details.question[data-choices], .explore').forEach((block, index) => {
+  const summary = block.querySelector('summary')
   const panel = document.createElement('div')
-  panel.className = 'predict'
   const prompt = document.createElement('p')
   prompt.id = 'prediction-' + index
-  prompt.append(...summary.childNodes)
   const choices = document.createElement('div')
   choices.className = 'choices'
   choices.setAttribute('role', 'group')
   choices.setAttribute('aria-labelledby', prompt.id)
-  const feedback = document.createElement('span')
+  const feedback = document.createElement('div')
   feedback.setAttribute('role', 'status')
-  const label = () => {
-    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
-    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
-  }
-  question.addEventListener('toggle', label)
-  label()
-  const options = question.dataset.choices.split('|')
-  const answer = Number(question.dataset.answer) - 1
-  for (const [i, choice] of options.entries()) {
+  panel.append(prompt, choices, feedback)
+
+  function option(text, show) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = choice
+    button.textContent = text
     button.setAttribute('aria-pressed', 'false')
     button.onclick = () => {
-      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
-      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
-      question.open = true
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
     }
     choices.append(button)
   }
-  choices.append(feedback)
-  question.before(panel)
-  panel.append(prompt, choices, question)
+
+  if (block.classList.contains('explore')) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    for (const term of block.querySelectorAll('dt')) {
+      const result = term.nextElementSibling
+      option(term.textContent, () => feedback.replaceChildren(...result.cloneNode(true).childNodes))
+    }
+    choices.firstElementChild.click()
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  prompt.append(...summary.childNodes)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|')
+  const answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
 })
 </script>
 </body>

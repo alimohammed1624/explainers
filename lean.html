@@ -310,7 +310,7 @@ footer{padding:26px 0 54px}
 
 /* The small experiment runs locally, independently of the full editors. */
 .experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
-.experiment,.predict{overflow-wrap:anywhere}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
 .experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
 .experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
 .experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
@@ -337,16 +337,19 @@ footer{padding:26px 0 54px}
 .track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
 .result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
 .result p{margin-top:6px}
-.predict{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
-.predict > p{margin:0;font-weight:500}
-.predict .choices{margin-top:12px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
 .predict .question{padding:0;margin:6px 0 0;background:none}
 .predict .question > summary{font-size:15px}
 .predict .question > p{margin:7px 0 0;font-size:16px}
-.choices [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
 @media(max-width:760px){
   .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
-  .result,.predict{padding:14px}
+  .result,.predict,.explore{padding:14px}
   .eyeline b{font-size:11px}
   .track{margin-bottom:12px}
 }
@@ -458,6 +461,10 @@ footer{padding:26px 0 54px}
 #eval square 7
 <span>#eval ([1, 2, 3].map square).sum</span></code></pre>
       <p>Give Lean <code>#eval square 7</code> and it reports 49 as it checks the file. Apply the same function to each item in <code>[1, 2, 3]</code> and you get <code>[1, 4, 9]</code>. Their sum is 14. These calculations answer specific questions about specific inputs.</p>
+      <details class="question" data-choices="64 and 14|64 and 64|49 and 14" data-answer="1">
+        <summary>Change only <code>#eval square 7</code> to <code>#eval square 8</code>. What are the two results now?</summary>
+        <p>The first evaluation gives 8 × 8. The second still squares the same three numbers and adds 1 + 4 + 9.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Evaluate a function on a number and a list <span>(Lean and Python)</span></summary>
@@ -516,6 +523,10 @@ footer{padding:26px 0 54px}
       <pre class="example"><code>#check ["proof", "type"]
 #check "proof"</code></pre>
       <p>Use <code>#check</code> to ask for a type. It reports <code>List Nat</code> for <code>[1, 2]</code>. Changing the list’s contents to <code>["1", "2"]</code> gives <code>List String</code>, so the call can go ahead.</p>
+      <details class="question" data-choices="2|3|A type error" data-answer="2">
+        <summary>What does <code>totalLength ["1", "22"]</code> return?</summary>
+        <p>The quotation marks make both items strings. Their lengths are 1 and 2, so the total is 3.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Inspect the types and repair two calls <span>(Lean and Python)</span></summary>
@@ -572,6 +583,10 @@ footer{padding:26px 0 54px}
   | 0 =&gt; [0]
 <span style="--hang:4ch">  | n + 1 =&gt; (n + 1) :: countDown n</span></code></pre>
       <p>Why does this matter for proofs? Lean represents proofs as terms. If a proof could just call itself forever, you could claim any conclusion by referring back to the very claim you were trying to prove. Lean allows <code>partial def</code> for programs that may loop, but the proof checker treats those definitions as opaque. It cannot unfold them to justify a proof.</p>
+      <details class="question" data-choices="countDown n|countDown 0|countDown (n + 1)" data-answer="3">
+        <summary>Which recursive call would repeat the same problem in the <code>n + 1</code> branch?</summary>
+        <p>The input to this branch is already <code>n + 1</code>. Giving it straight back to the function makes no progress toward zero.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Check a countdown with and without a lower bound <span>(Lean and Python)</span></summary>
@@ -656,6 +671,10 @@ structure Square where
 
 <span>instance : HasArea Square where</span>
   area s := s.side * s.side</code></pre>
+      <details class="question" data-choices="5|13|25" data-answer="2">
+        <summary>What total does the square instance give for sides 2 and 3?</summary>
+        <p>Lean picks <code>HasArea Square</code> for each item. The function squares the sides separately and adds 4 + 9.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Try an area calculation with no rule for the input <span>(Lean and Python)</span></summary>
@@ -921,6 +940,14 @@ structure Square where
       <pre class="example"><code><span>theorem sub_add (a b : Nat) (h : b ≤ a) :</span>
     a - b + b = a := by
   omega</code></pre>
+      <div class="explore">
+        <p>Try <code>a - b + b</code> with <code>a = 3</code> and natural numbers. When does it give 3 back?</p>
+        <dl class="walk">
+          <dt>b = 2</dt><dd><code>3 - 2 + 2 = 1 + 2 = 3</code>. The hypothesis holds because 2 is smaller than 3.</dd>
+          <dt>b = 3</dt><dd><code>3 - 3 + 3 = 0 + 3 = 3</code>. Equality is allowed by <code>b ≤ a</code>.</dd>
+          <dt>b = 4</dt><dd><code>3 - 4 + 4 = 0 + 4 = 4</code>. Natural subtraction stops at zero. This pair falls outside the hypothesis.</dd>
+        </dl>
+      </div>
     </div>
     <details class="practice">
       <summary>Test the definitions on repeats and empty input <span>(Lean, Python and plain English)</span></summary>
@@ -999,6 +1026,10 @@ structure Square where
         <dt>Factor out k + 1</dt><dd>The result is (k + 1)(k + 2), exactly the formula for the next number.</dd>
       </dl>
       <p>The tactic <code>rw</code> replaces one side of a known equality with the other. That’s what lets Lean check the substitution in the third line.</p>
+      <details class="question" data-choices="4|6|8" data-answer="3">
+        <summary>At <code>k = 3</code>, how much do you add to <code>2 S(3)</code> to get <code>2 S(4)</code>?</summary>
+        <p>The next term is 4. Doubling the entire sum doubles that new term too, so the total rises from 12 to 20.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Follow each rewrite in the proof <span>(Lean and a written proof)</span></summary>
@@ -1077,6 +1108,10 @@ structure Square where
   intro ⟨hp, hq⟩
   exact ⟨hq, hp⟩</code></pre>
       <p>Use <code>intro</code> to take the premise as given. Separate it into two facts, one for p and one for q. The goal now asks for q and p. Supply those facts in that order with <code>exact</code>. When there are no goals left Lean can check the resulting proof.</p>
+      <details class="question" data-choices="hp|hq|Either one" data-answer="2">
+        <summary>After <code>intro ⟨hp, hq⟩</code>, which fact belongs first in the proof of <code>q ∧ p</code>?</summary>
+        <p>The left side asks for <code>q</code>. The fact <code>hq</code> supplies it, leaving <code>hp</code> for the right side.</p>
+      </details>
     </div>
     <details class="practice">
       <summary>Step through the goals and try different tactics <span>(Lean)</span></summary>
@@ -1946,43 +1981,60 @@ $$('.cmp').forEach(mountCmp)
   demo.hidden = false
 })()
 
-// Keep the original disclosure usable without JavaScript, or for readers who skip the prediction.
-document.querySelectorAll('details.question[data-choices]').forEach((question, index) => {
-  const summary = question.querySelector('summary')
+// Keep the original questions and worked examples readable without JavaScript.
+document.querySelectorAll('details.question[data-choices], .explore').forEach((block, index) => {
+  const summary = block.querySelector('summary')
   const panel = document.createElement('div')
-  panel.className = 'predict'
   const prompt = document.createElement('p')
   prompt.id = 'prediction-' + index
-  prompt.append(...summary.childNodes)
   const choices = document.createElement('div')
   choices.className = 'choices'
   choices.setAttribute('role', 'group')
   choices.setAttribute('aria-labelledby', prompt.id)
-  const feedback = document.createElement('span')
+  const feedback = document.createElement('div')
   feedback.setAttribute('role', 'status')
-  const label = () => {
-    summary.textContent = question.open ? 'Hide explanation' : 'Show explanation'
-    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
-  }
-  question.addEventListener('toggle', label)
-  label()
-  const options = question.dataset.choices.split('|')
-  const answer = Number(question.dataset.answer) - 1
-  for (const [i, choice] of options.entries()) {
+  panel.append(prompt, choices, feedback)
+
+  function option(text, show) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = choice
+    button.textContent = text
     button.setAttribute('aria-pressed', 'false')
     button.onclick = () => {
-      for (const b of choices.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === button))
-      feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
-      question.open = true
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
     }
     choices.append(button)
   }
-  choices.append(feedback)
-  question.before(panel)
-  panel.append(prompt, choices, question)
+
+  if (block.classList.contains('explore')) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    for (const term of block.querySelectorAll('dt')) {
+      const result = term.nextElementSibling
+      option(term.textContent, () => feedback.replaceChildren(...result.cloneNode(true).childNodes))
+    }
+    choices.firstElementChild.click()
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  prompt.append(...summary.childNodes)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|')
+  const answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
 })
 </script>
 </body>
