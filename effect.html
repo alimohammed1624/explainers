@@ -2986,6 +2986,8 @@ function mountCmp(root) {
     }
     return runInWorker({ lang: c.lang, code, file: c.file, mode, timing: con.timing, draws: draws.list }, on, run)
   }
+  // Only offer a shared run when all three columns can start it together.
+  const running = () => cols.some((c) => c.busy)
   // A run can be stopped (see RunStopped); anything it would still print is then dropped.
   async function runCol(c, draws = makeDraws()) {
     if (c.busy) return
@@ -2995,6 +2997,7 @@ function mountCmp(root) {
       stopped: null, abort: null,
       stop(reason) { if (run.stopped) return; run.stopped = reason; run.abort?.(); release() },
     }
+    if (!running()) setRunning(runAll, true)
     c.busy = true; setRunning(c.runBtn, true)
     c.con.reset(); c.notes.clear()
     if (timeout) { c.rec = null; renderTimelines() }
@@ -3009,15 +3012,14 @@ function mountCmp(root) {
       else if (run.stopped === 'limit') c.notes.add(STOPPED_NOTE)
       if (run.stopped && c.rec && c.rec.end == null) { c.rec.end = performance.now() - c.rec.start; renderTimelines() }
       c.busy = false; c.current = null; setRunning(c.runBtn, false)
+      if (!running()) setRunning(runAll, false)
     }
   }
-  let allBusy = false
-  runAll.onclick = async () => {
-    if (allBusy) { cols.forEach((c) => c.current?.stop('user')); return }
-    allBusy = true; setRunning(runAll, true)
+  runAll.onclick = () => {
+    if (running()) { cols.forEach((c) => c.current?.stop('user')); return }
     // One set of draws for all three: request n gets the same delay and result in every column.
     const draws = makeDraws()
-    try { await Promise.allSettled(cols.map((c) => runCol(c, draws))) } finally { allBusy = false; setRunning(runAll, false) }
+    return Promise.allSettled(cols.map((c) => runCol(c, draws)))
   }
   // Reset code also stops any run in progress.
   resetCode.onclick = () => cols.forEach((c) => {

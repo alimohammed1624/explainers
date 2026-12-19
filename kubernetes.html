@@ -3786,10 +3786,13 @@ function mountCmp(root, lessonIndex) {
     renderPanel(c); renderStrip(c)
   }
   runAll.onclick = () => cols.forEach(runCol)
-  reset.onclick = guard(() => cols.forEach((c) => {
-    c.editor.set(c.cmds); if (c.fileEditor) c.fileEditor.set(c.fileCode)
-    c.world = null; clearOutput(c); renderPanel(c); renderStrip(c)
-  }))
+  reset.onclick = guard(() => {
+    if (busy) return
+    for (const c of cols) {
+      c.editor.set(c.cmds); if (c.fileEditor) c.fileEditor.set(c.fileCode)
+      c.world = null; clearOutput(c); renderPanel(c); renderStrip(c)
+    }
+  })
   // ---------- "Keep it running": things that happen to a running app
   let busy = false
   const controls = [...actionBtns, runAll, reset, ...$$('.run', root)]
