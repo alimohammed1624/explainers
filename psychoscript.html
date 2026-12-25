@@ -1,0 +1,1458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>psychoscript · Explainers</title>
+<meta name="description" content="How can a program stop halfway and carry on after a restart? Run code you didn’t write, limit what it can reach and save it while it waits.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"></noscript>
+<style>
+:root{
+  --ok:#147734; --bad:#b42318; --warn:#885a00;
+  --guest:#b0461f; --plain:#d4a106; --host:#256ab7; --later:#147734;
+  --code-ink:#1f2328; --sel:rgba(11,92,173,.2);
+  --hl-com:#656d76; --hl-str:#0a3069; --hl-kw:#cf222e; --hl-lit:#0550ae; --hl-type:#953800; --hl-fn:#7741d1;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ok:#4ac26b; --bad:#f47067; --warn:#d4a72c;
+  --code-ink:#e3e7ee; --sel:rgba(106,168,236,.3);
+    --hl-com:#8b949e; --hl-str:#a5d6ff; --hl-kw:#ff7b72; --hl-lit:#79c0ff; --hl-type:#ffa657; --hl-fn:#d2a8ff;
+    --guest:#f08a5d; --plain:#d4a106; --host:#5b9be6; --later:#4ac26b;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+a{color:var(--ink);text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15}
+
+/* ---------- header ---------- */
+.sig{margin:0;padding:0}
+.sig-line{font-family:var(--mono);font-size:clamp(17px,2.5vw,30px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
+.sig-line.after{padding-bottom:40px}
+.sig-line .g{white-space:nowrap}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap}
+.sig-line .p.a{--c:var(--host)} .sig-line .p.e{--c:var(--guest)} .sig-line .p.r{--c:var(--need)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+.sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .a b{color:var(--host)} .sig-legend .e b{color:var(--guest)} .sig-legend .r b{color:var(--need)}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+.lang{font-weight:600}
+.lang:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:7px;vertical-align:1px}
+.l-plain{--c:var(--plain)} .l-host{--c:var(--host)} .l-later{--c:var(--later)}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+button{font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.btn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:7px 14px;min-height:32px}
+.btn:hover{border-color:var(--faint)}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:7.25em;background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink-hover)}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:3px solid var(--c);background:var(--paper)}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;min-width:4em;border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:3px 10px;font-size:13px;min-height:26px}
+/* the page's own notes about a run (loading, stopped, failed): one per line, under the editor */
+.statusline{border-top:1px solid var(--rule);padding:6px 16px;font:13px/1.45 var(--sans);color:var(--muted)}
+.statusline:empty{padding:0;border:0}
+.statusline > div{margin:2px 0}
+.statusline .st-bad{color:var(--bad)}
+kbd{font:500 .85em var(--mono);border:1px solid var(--rule);border-bottom-width:2px;border-radius:4px;padding:0 .3em;background:var(--code)}
+.col-head .run:hover{border-color:var(--faint)}
+@media(min-width:981px) and (max-width:1259px){
+  .cmp.trio{grid-template-columns:1fr;grid-template-rows:none}
+  .trio .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .trio .col:first-child{border-top:0}
+}
+@media(min-width:1260px){.cmp.trio{grid-template-columns:minmax(0,.9fr) repeat(2,minmax(0,1.05fr))}}
+.col-head .file{font-weight:400;color:var(--muted);margin-left:4px;white-space:nowrap}
+.names{grid-row:span 2;border-top:1px solid var(--rule);padding:10px 16px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.names small{display:block;font-size:13px;margin-bottom:2px}
+.names code{color:var(--code-ink);font-size:12.5px}
+.names .none{color:var(--faint)}
+.disk{margin:12px 0 0;font-size:14px;color:var(--muted)}
+.disk p{margin:6px 0}
+.disk .extra > summary{font-size:14px;padding:4px 0}
+.disk pre{margin:4px 0 10px;padding:12px 16px;max-height:260px;overflow:auto;background:var(--code);color:var(--code-ink);font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:2;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com);font-style:italic} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-lit)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:520px;overflow:auto}
+.out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;gap:10px}
+.ln-pre{white-space:pre;overflow-wrap:normal;width:max-content;min-width:100%}
+.ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)}
+.ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible,.out:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+.sum{border-collapse:collapse;width:100%;max-width:1100px;font-size:15.5px}
+.sum th,.sum td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+.sum th{font-weight:600}
+.good{color:var(--ok)} .meh{color:var(--bad)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 48px;max-width:1000px}
+.two h3{margin:18px 0 6px;font-size:18px}
+.two ul{margin:0;padding-left:20px}
+.two li{margin:4px 0}
+.steps{max-width:74ch;padding-left:22px}
+.steps li{margin:8px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:640px){
+  /* every column stays visible: the table wraps instead of scrolling */
+  .sum{table-layout:fixed;font-size:14px}
+  .sum th,.sum td{padding:8px 8px 8px 0;overflow-wrap:anywhere}
+  .sum th:first-child,.sum td:first-child{width:30%}
+  /* code editors wrap long lines instead of scrolling sideways; the highlighted copy
+     underneath wraps the same way because it has the same width, font and padding */
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+@media (max-width:760px){
+  .sig-line.after{padding-bottom:0;row-gap:14px}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+@media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;background:var(--ink,#1c2230);color:var(--paper,#fff);border-radius:6px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
+.skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
+main:focus{outline:none}
+@media (forced-colors: active){
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible,.out:focus-visible,.tablewrap:focus-visible,a:focus-visible{outline:2px solid Highlight}
+}
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .playground-intro,.practice > noscript ~ :is(.prose,.try,.static-code){display:none}
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{border-left:3px solid var(--rule);margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;max-width:68ch;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+:root{--paper:#f8f7f2;--ink:#181917;--muted:#50514b;--faint:#62635d;--rule:#cecec4;--code:#efeee7;
+  --red:#ff4b25;--blue:#263fe4;--need:#2338be;--focus-ring:var(--need);--on-ink:var(--paper);--ink-hover:var(--need);
+  --display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#181916;--ink:#f7f5e9;--muted:#c6c6bb;--faint:#acaea2;--rule:#44453f;--code:#242520;
+    --red:#ff674b;--blue:#869bff;--need:#9badff}
+}
+::selection{background:var(--ink);color:var(--paper)}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px;border-bottom:1px solid var(--ink)}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{font:600 18px/1.15 var(--display);letter-spacing:-.045em;gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{--sans:"IBM Plex Sans", Arial, system-ui, sans-serif;font-family:var(--sans);padding-bottom:36px}
+.folio,.toc h2{font:500 12px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);letter-spacing:-.054em;overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{color:var(--ink);font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;border-top:1px solid var(--ink);padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;color:var(--ink);font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+header:has(+ main:target),.top:has(~ .part:target),
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.prose{max-width:70ch}
+.lesson > .prose{font-size:18px}
+.static-code{max-width:68ch;margin-block:14px;font-size:15px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.tablewrap th[scope="row"]{font-weight:inherit}
+.example{background:var(--code);border-left:3px solid var(--ink);padding:16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{border:0;background:var(--code);padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code,.disk),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{padding:14px 12px;font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
+  .question{padding:8px 14px}
+  .folio{letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison td code{hyphens:none}
+  .comparison .lang{white-space:normal}
+  .comparison .lang:before{display:block;margin-bottom:6px}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
+
+/* The small experiment runs locally, independently of the full editors. */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px;border-block:1px solid var(--ink)}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{font:500 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--need)}
+.eyeline b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;background:currentColor}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;color:var(--muted);font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.eyeline :is(a,button):hover{color:var(--need)}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;padding:9px 13px;min-height:42px;max-width:100%}
+.settings button:hover,.choices button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.settings button[aria-disabled=true]{background:none;border-color:var(--rule);color:var(--muted);cursor:default;box-shadow:none}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.settings input{accent-color:var(--need);cursor:pointer;margin:0}
+.settings input[type=checkbox]{width:19px;height:19px;flex:none}
+.settings select{padding-inline:8px;cursor:pointer}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px;background:var(--code);border-left:3px solid var(--need)}
+.track{display:flex;align-items:stretch;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.track span{display:grid;place-items:center;min-width:0;max-width:100%;padding:7px 10px;font:500 14px/1.4 var(--mono);text-align:center;background:var(--paper);border:1px solid var(--ink)}
+.track .active,.choices [aria-pressed=true]{background:var(--need);border-color:var(--need);color:var(--paper)}
+.track .miss{color:var(--bad);border-color:currentColor}
+.track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
+.result strong{font:600 21px/1.24 var(--display);letter-spacing:-.022em}
+.result p{margin-top:6px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px;background:var(--code);border-left:3px solid var(--need)}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict,.explore{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap">
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 15 / 15</span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="top wrap">
+  <div class="cover">
+    <div>
+      <h1>psychoscript</h1>
+      <p class="lede">A program you didn’t write is halfway through its work when your server has to restart. psychoscript runs it with access only to what you hand over. While it waits, you can save it to a file and carry on from there later.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <ellipse cx="124" cy="82" rx="44" ry="76" transform="rotate(-45 124 82)"/>
+      <ellipse cx="128" cy="80" rx="44" ry="76" transform="rotate(-43 128 80)"/>
+      <ellipse cx="132" cy="78" rx="44" ry="76" transform="rotate(-41 132 78)"/>
+      <ellipse cx="136" cy="76" rx="44" ry="76" transform="rotate(-39 136 76)"/>
+      <ellipse cx="140" cy="74" rx="44" ry="76" transform="rotate(-37 140 74)"/>
+      <ellipse cx="144" cy="72" rx="44" ry="76" transform="rotate(-35 144 72)"/>
+      <ellipse cx="148" cy="70" rx="44" ry="76" transform="rotate(-33 148 70)"/>
+      <ellipse cx="152" cy="68" rx="44" ry="76" transform="rotate(-31 152 68)"/>
+      <ellipse cx="156" cy="66" rx="44" ry="76" transform="rotate(-29 156 66)"/>
+      <ellipse cx="160" cy="64" rx="44" ry="76" transform="rotate(-27 160 64)"/>
+      <ellipse cx="164" cy="62" rx="44" ry="76" transform="rotate(-25 164 62)"/>
+      <ellipse cx="168" cy="60" rx="44" ry="76" transform="rotate(-23 168 60)"/>
+      <ellipse cx="172" cy="58" rx="44" ry="76" transform="rotate(-21 172 58)"/>
+      <ellipse cx="176" cy="56" rx="44" ry="76" transform="rotate(-19 176 56)"/>
+      <ellipse cx="180" cy="54" rx="44" ry="76" transform="rotate(-17 180 54)"/>
+    </g><g transform="translate(8 24) scale(2.8)" fill="var(--red)"><path d="M2 3h9v42H2zM15 3h9v42h-9zM28 3 47 24 28 45Z"/>
+    </g></svg>
+  </div>
+
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#p4">Lesson 4 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">Which prices are asked for again?</h2>
+      <p>A program asks your server for three prices, one at a time. Save it while one answer is still on its way, then resume it in a new process.</p>
+      <form class="settings" aria-labelledby="experiment-title">
+        <label>Save while waiting for <select name="at"><option value="0">tea</option><option value="1" selected>cake</option><option value="2">soup</option></select></label>
+        <label><input name="safe" type="checkbox" checked>Safe to ask twice</label>
+      </form>
+    </div>
+    <div class="result" role="status" aria-atomic="true">
+      <div class="track"></div>
+      <strong></strong>
+      <p></p>
+    </div>
+  </section>
+
+  <figure class="sig">
+    <div class="sig-line after"><span class="g">Runtime.make({&nbsp;<span class="p a"><b>globals</b><span>what it can reach</span></span>&nbsp;})</span><span class="g">.execute(<span class="p e"><b>code</b><span>the program’s text</span></span>):&nbsp;</span><span class="g">Promise&lt;<span class="p r"><b>Result</b><span>a value or an error</span></span>&gt;</span></div>
+    <ul class="sig-legend"><li class="a"><b>globals</b>: what it can reach</li><li class="e"><b>code</b>: the program’s text</li><li class="r"><b>Result</b>: a value or an error</li></ul>
+    <figcaption>psychoscript is a JavaScript interpreter that you install as a library. Your own code is the <em>host</em>. It passes in the text of a <em>program</em> and a list of <code>globals</code>, the functions and values that program may use. If the program fails, the error comes back as part of the result.</figcaption>
+  </figure>
+
+  <nav class="toc" id="contents" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#p1">Choose what a program can reach</a></li>
+      <li><a href="#p2">Pass copies, return errors</a></li>
+      <li><a href="#p3">Stop a loop that never ends</a></li>
+      <li><a href="#p4">Save a run and resume it</a></li>
+      <li><a href="#p5">Charge a card only once</a></li>
+      <li><a href="#p6">Wait days for an approval</a></li>
+      <li class="reference"><a href="#how">How psychoscript works</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+</div>
+
+<section class="part" id="lessons"><div class="wrap">
+  <h2>Running someone else’s program</h2>
+  <p class="prose playground-intro">The playgrounds run the real psychoscript 0.21.0 in your browser. It downloads the first time you press Run.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
+  <div class="prose">
+    <p>Each playground is a small folder of files. <code>program.js</code> is the code you don’t trust. The <code>.mjs</code> files are yours. Each has its own Run button, which does what <code>node host.mjs</code> would do in a terminal.</p>
+    <p>Every run starts in a fresh Web Worker, a separate thread that shares no variables with the last one. When a lesson saves a program in one file and resumes it in another, only the saved files connect them. <em>Run both</em> clears the saved files first.</p>
+    <p>The page keeps the files in memory and provides two functions from <code>node:fs/promises</code>: <code>readFile</code> and <code>writeFile</code>. To use the examples on your own machine, run <code>npm install psychoscript</code> and save the files side by side. You need Node 24 or later.</p>
+    <p>In the browser, psychoscript needs Chrome or Edge 140, Firefox 134, Safari 18.2, or anything newer. On your own site, the page must use HTTPS or run on <code>localhost</code>.</p>
+    <p><kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the file you are typing in. From <code>program.js</code>, it runs every <code>.mjs</code> file in order.</p>
+  </div>
+  </details>
+  <noscript><p class="prose">The playgrounds need JavaScript. The explanations and questions work without it.</p></noscript>
+
+  <section class="lesson" id="p1">
+    <h3><span class="ordinal">1.</span> Choose what a program can reach</h3>
+    <div class="prose">
+      <p>A café lets customers send in small programs that work out a bill. JavaScript can run text as code with <code>new Function</code>. But that code can also reach everything else your server has made global, including an API key.</p>
+      <p>In psychoscript, a program starts with the language itself, such as <code>Math</code>, <code>JSON</code> and arrays. It has no files, network or timers, though it can read the clock and make random numbers. You add one function:</p>
+      <pre class="example"><code>const runtime = Runtime.make({
+  globals: () =&gt; ({
+<span style="--hang:6ch">    price: Host.fn(([item]) =&gt; menu.get(item)),</span>
+  }),
+})</code></pre>
+      <p>The program can now call <code>price("tea")</code>. The name <code>apiKey</code> doesn’t exist for it. Neither does <code>fetch</code>, so <code>fetch("https://example.com")</code> fails with <code>Unknown identifier 'fetch'</code>.</p>
+      <details class="question" data-choices="It gets the key|It gets undefined|It fails because globalThis is unknown" data-answer="3">
+        <summary>A program tries <code>globalThis.apiKey</code> instead. What happens in psychoscript?</summary>
+        <p>By default there is no global object, so <code>globalThis</code> is one more unknown name. The program can’t use it to look around.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Look for a secret from inside <span>(new Function and psychoscript)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run both and compare <code>found</code>. Then replace the last line of <code>program.js</code> with <code>return globalThis.apiKey</code> and run both again.</p>
+    <div class="cmp">
+      <div class="col" data-label="The program" data-color="guest" data-file="program.js"><script type="text/plain">
+        // Sent in by a customer.
+        const teas = price("tea") * 2
+        const bill = teas + price("cake")
+
+        const found = typeof apiKey === "undefined"
+          ? "nothing"
+          : apiKey
+
+        return { bill, found }
+      </script></div>
+      <div class="col" data-label="new Function" data-color="plain" data-file="plain.mjs" data-run><script type="text/plain">
+        import { readFile } from "node:fs/promises"
+
+        globalThis.apiKey = "s3cret"
+        const menu = new Map([["tea", 4], ["cake", 6]])
+        const price = (item) => menu.get(item)
+
+        const code = await readFile("program.js", "utf8")
+        const run = new Function("price", code)
+        console.log(run(price))
+      </script></div>
+      <div class="col" data-label="psychoscript" data-color="host" data-file="host.mjs" data-run><script type="text/plain">
+        import { readFile } from "node:fs/promises"
+        import { Host, Runtime } from "psychoscript"
+
+        globalThis.apiKey = "s3cret"
+        const menu = new Map([["tea", 4], ["cake", 6]])
+
+        const runtime = Runtime.make({
+          globals: () => ({
+            price: Host.fn(([item]) => menu.get(item)),
+          }),
+        })
+
+        const code = await readFile("program.js", "utf8")
+        console.log(await runtime.execute(code))
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-plain">new Function</span>: the bill is right, and the program also read <code>s3cret</code>. Anything global in the host is global for the program too.</li>
+      <li><span class="lang l-host">psychoscript</span>: the bill is the same and <code>found</code> is <code>nothing</code>. The program’s <code>return</code> value arrives as <code>value</code>.</li>
+      <li>With <code>globalThis.apiKey</code>, <code>new Function</code> gives up the key again. psychoscript returns <code>ok: false</code> and says that <code>globalThis</code> is unknown.</li>
+      <li>A program can only do what your functions allow. If you hand over a function that deletes files, it can delete files.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p2">
+    <h3><span class="ordinal">2.</span> Pass copies, return errors</h3>
+    <div class="prose">
+      <p>Your server keeps a customer’s basket in memory. A program calls <code>basket()</code> and sets the total to 0. If both sides shared one object, the customer would now have free cake.</p>
+      <pre class="example"><code>const mine = basket()
+mine.total = 0
+<span>return basket().total  // still 10</span></code></pre>
+      <p>psychoscript copies data as it crosses, in both directions. The program changed its own copy.</p>
+      <p>Errors cross as well. Suppose the program asks for rum, which isn’t on the menu. Your function can throw an error with a kind, a message and some suggestions:</p>
+      <pre class="example"><code>throw Host.fail(
+<span style="--hang:4ch">  "NotFound", "No rum on the menu", ["tea", "cake"])</span></code></pre>
+      <p>The program can catch that error and read its message. The kind and suggestions are for you. If the program doesn’t catch it, the run ends and you get <code>ok: false</code> with the line and column.</p>
+      <div class="explore">
+        <p>What does the host receive when a program ends in each of these ways?</p>
+        <dl class="walk">
+          <dt>return 10</dt><dd><code>{ ok: true, value: 10 }</code>. A returned value arrives as <code>value</code>.</dd>
+          <dt>price("rum")</dt><dd><code>ok: false</code>, with the kind <code>NotFound</code> you chose, the position of the call and your suggestions.</dd>
+          <dt>return 1 +</dt><dd><code>ok: false</code> with the kind <code>ParseError</code>. The text isn’t valid JavaScript, so none of it ran.</dd>
+        </dl>
+      </div>
+    </div>
+    <details class="practice">
+      <summary>Change a copy, then ask for rum <span>(program and host)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run it and find the position and suggestions in the result. Then change <code>"rum"</code> to one of the suggestions. Does the basket on the host side ever change?</p>
+    <div class="cmp">
+      <div class="col" data-label="The program" data-color="guest" data-file="program.js"><script type="text/plain">
+        const mine = basket()
+        mine.total = 0
+        console.log("my copy:", mine.total)
+        console.log("asked again:", basket().total)
+
+        return price("rum")
+      </script></div>
+      <div class="col" data-label="The host" data-color="host" data-file="host.mjs" data-run><script type="text/plain">
+        import { readFile } from "node:fs/promises"
+        import { Host, Runtime } from "psychoscript"
+
+        const menu = new Map([["tea", 4], ["cake", 6]])
+        const saved = { items: ["tea", "cake"], total: 10 }
+
+        const runtime = Runtime.make({
+          globals: () => ({
+            basket: Host.fn(() => saved),
+            price: Host.fn(([item]) => {
+              if (menu.has(item)) return menu.get(item)
+              throw Host.fail("NotFound",
+                `No ${item} on the menu`, [...menu.keys()])
+            }),
+          }),
+        })
+
+        const code = await readFile("program.js", "utf8")
+        console.log(await runtime.execute(code))
+        console.log("host's basket:", saved.total)
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The program’s <code>console.log</code> lines come back in <code>logs</code>. They don’t print on your server unless you print them.</li>
+      <li>The position and suggestions help whoever wrote the program fix it. If a language model wrote it, you can send the error straight back to the model.</li>
+      <li>The program chooses the arguments, so check them. The menu is a <code>Map</code> because a <code>Map</code> holds only what you put in it. In a plain object, <code>menu["constructor"]</code> finds a function that every object inherits.</li>
+      <li>An ordinary <code>throw new Error(…)</code> in a host function reaches the program too, with its full message. Keep passwords and internal details out of those messages.</li>
+      <li>By default you can’t pass a function across. <code>price(() =&gt; 1)</code> fails before your host function runs.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p3">
+    <h3><span class="ordinal">3.</span> Stop a loop that never ends</h3>
+    <div class="prose">
+      <p>A customer sends <code>while (true) {}</code>. Run directly, that loop would keep your server’s thread busy forever. psychoscript runs a program in small steps and checks the clock between them, so it can stop partway through a loop.</p>
+      <pre class="example"><code>Runtime.make({
+<span style="--hang:4ch">  limits: { timeoutMs: 200 },</span>
+<span style="--hang:4ch">  globals: () =&gt; ({}),</span>
+})</code></pre>
+      <p>After 200 milliseconds the run ends with <code>TimeoutExceeded</code>. The program gets no say in it: its <code>catch</code> and <code>finally</code> blocks don’t run. There is no time limit unless you set one.</p>
+      <div class="explore">
+        <p>The limit is 200 ms. What happens to each program?</p>
+        <dl class="walk">
+          <dt>An endless loop</dt><dd>It stops after about 200 ms. The clock is checked between steps, and a loop is made of many steps.</dd>
+          <dt>A slow host call</dt><dd>It stops too, if your function is waiting for something such as a reply. That time counts towards the limit. If your function keeps the thread busy instead, psychoscript can’t interrupt it.</dd>
+          <dt>A slow regular expression</dt><dd>It can run past the limit. Your JavaScript engine does each match as one step, so psychoscript can’t interrupt it. A pattern like <code>/^(a+)+$/</code> can take seconds on a short piece of text.</dd>
+        </dl>
+      </div>
+    </div>
+    <details class="practice">
+      <summary>Try to outlast the limit <span>(program and host)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run the loop. Then replace the whole program with the line below and compare the elapsed time with the limit. Each extra letter roughly doubles the work. If it finishes within 200 ms, raise the 27 by 2. If the page stops it after 10 seconds, lower it by 2. JavaScript engines differ widely here: Node can take ten times as long as your browser.</p>
+      <pre class="example static-code"><code><span>return /^(a+)+$/.test("a".repeat(27) + "!")</span></code></pre>
+    <div class="cmp">
+      <div class="col" data-label="The program" data-color="guest" data-file="program.js"><script type="text/plain">
+        let n = 0
+        try {
+          while (true) n++
+        } catch {
+          return "caught the timeout"
+        } finally {
+          console.log("cleaning up")
+        }
+      </script></div>
+      <div class="col" data-label="The host" data-color="host" data-file="host.mjs" data-run><script type="text/plain">
+        import { readFile } from "node:fs/promises"
+        import { Runtime } from "psychoscript"
+
+        const runtime = Runtime.make({
+          limits: { timeoutMs: 200, maxOutputBytes: 1000 },
+          globals: () => ({}),
+        })
+
+        const code = await readFile("program.js", "utf8")
+        const start = Date.now()
+        console.log(await runtime.execute(code))
+        console.log("about", Date.now() - start, "ms")
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The loop ends with <code>TimeoutExceeded</code>. The program can’t hold on by catching the error: its <code>catch</code> block never runs, and neither does its <code>finally</code> block.</li>
+      <li>The regular expression ends with <code>ok: true</code> and <code>value: false</code>, even though it took longer than the limit. psychoscript only gets control back when the match is over.</li>
+      <li><code>maxOutputBytes</code> cuts off long results and logs, so a program can’t flood you with text.</li>
+      <li>psychoscript has no memory limit. If a program might be hostile, also run the host in its own process or container, with a memory and time limit that the operating system enforces.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p4">
+    <h3><span class="ordinal">4.</span> Save a run and resume it</h3>
+    <div class="prose">
+      <p>A program adds up three prices and waits for each one. Tea has arrived and cake is on its way when you need to restart the server.</p>
+      <pre class="example"><code><span>const names = ["tea", "cake", "soup"]</span>
+let total = 0
+<span>for (const name of names) {</span>
+<span style="--hang:4ch">  total += await price(name)</span>
+}
+return total</code></pre>
+      <p>Call <code>suspend()</code>. It stops the run and gives you its state: the variables, the place in the loop and the call still waiting for an answer. <code>toBytes</code> turns that state into bytes you can store. After the restart, another process turns them back and continues.</p>
+      <p>To save during a call, the host function needs two settings:</p>
+      <dl class="walk">
+        <dt>type: "async"</dt><dd>The program gets a promise straight away and waits for it with <code>await</code>.</dd>
+        <dt>idempotent: true</dt><dd>You are saying that the call is safe to make twice. Asking for a price is. Lesson 5 looks at a call that isn’t.</dd>
+      </dl>
+      <p>Suppose you save while waiting for cake. After the restart:</p>
+      <dl class="walk">
+        <dt>Tea</dt><dd>Its price is already part of <code>total</code>. Nobody asks for it again.</dd>
+        <dt>Cake</dt><dd>Its answer never arrived, so the call is made again.</dd>
+        <dt>Soup</dt><dd>The loop reaches it for the first time and asks as usual.</dd>
+      </dl>
+      <p>Saving only happens when you call <code>suspend()</code>. If the power fails first, that progress is lost.</p>
+      <details class="question" data-choices="The saved version|The edited version" data-answer="1">
+        <summary>You edit the program’s file after saving, then resume. Which version of the program carries on?</summary>
+        <p>The saved version. The program’s text is stored inside the bytes, so the new process never reads the file again.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Move a half-finished run between two processes <span>(program, before and after)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run both. Check which names each process was asked for, and which log lines the final result contains. Then tamper with the saved run: in <code>after.mjs</code>, replace <code>bytes</code> in <code>fromBytes(bytes)</code> with the edited copy below, and run only that file. The program now buys a second cake instead of soup, and the total changes.</p>
+      <pre class="example static-code"><code><span>new TextEncoder().encode(new TextDecoder()</span>
+<span>  .decode(bytes).replace('"soup"]', '"cake"]'))</span></code></pre>
+    <div class="cmp">
+      <div class="col" data-label="The program" data-color="guest" data-file="program.js"><script type="text/plain">
+        const names = ["tea", "cake", "soup"]
+        let total = 0
+        for (const name of names) {
+          total += await price(name)
+          console.log(name, "brings it to", total)
+        }
+        return total
+      </script></div>
+      <div class="col" data-label="Before the restart" data-color="host" data-file="before.mjs" data-run><script type="text/plain">
+        import { readFile, writeFile } from "node:fs/promises"
+        import { Host, Runtime, toBytes } from "psychoscript"
+
+        const menu = new Map([
+          ["tea", 4], ["cake", 6], ["soup", 5],
+        ])
+        // An answer that never arrives.
+        const lost = new Promise(() => {})
+
+        const runtime = Runtime.make({
+          globals: () => ({
+            price: Host.fn(([name]) => {
+              console.log("asked for", name)
+              if (name === "cake") return lost
+              return menu.get(name)
+            }, { type: "async", idempotent: true }),
+          }),
+        })
+
+        const code = await readFile("program.js", "utf8")
+        const program = runtime.program(code)
+        program.run()
+        await new Promise((done) => setTimeout(done, 100))
+
+        const outcome = await program.suspend()
+        if (outcome.ok === "suspended") {
+          const bytes = toBytes(outcome.state)
+          await writeFile("state.bin", bytes)
+          console.log("saved")
+        } else console.log("already finished:", outcome)
+      </script></div>
+      <div class="col" data-label="After the restart" data-color="later" data-file="after.mjs" data-run><script type="text/plain">
+        import { readFile } from "node:fs/promises"
+        import { Host, Runtime, fromBytes } from "psychoscript"
+
+        const menu = new Map([
+          ["tea", 4], ["cake", 6], ["soup", 5],
+        ])
+        const runtime = Runtime.make({
+          globals: () => ({
+            price: Host.fn(([name]) => {
+              console.log("asked for", name)
+              return menu.get(name)
+            }, { type: "async", idempotent: true }),
+          }),
+        })
+
+        const bytes = await readFile("state.bin")
+        const program = runtime.resume(fromBytes(bytes))
+        console.log(await program.run())
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><span class="lang l-host">before.mjs</span> is asked for tea and cake. <span class="lang l-later">after.mjs</span> is asked for cake and soup, and finishes with 15.</li>
+      <li>The state is readable JSON. Anyone who can edit the file can change what the program does next, so store it as carefully as you store code.</li>
+      <li>Resume with the same release of psychoscript and the same host functions in <code>globals</code>. Otherwise you can get a <code>SnapshotError</code>. Finish or discard saved runs before you upgrade.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p5">
+    <h3><span class="ordinal">5.</span> Charge a card only once</h3>
+    <div class="prose">
+      <p>Asking for a price twice is harmless. Charging a card twice isn’t. Grace’s bank takes the payment, but you save the run before its reply arrives. The saved run only knows that a call was unfinished.</p>
+      <p>psychoscript won’t guess. Unless you have marked the function <code>idempotent: true</code>, <code>suspend()</code> refuses with a <code>SuspendError</code> while the call is in progress, and the run continues. The mark is your promise that repeating a call is safe. psychoscript takes your word for it.</p>
+      <p>So who can tell that Grace has already paid? Your server never got the reply, so its own records can’t say. The bank knows. Many payment services let you send a key with each payment. If the same key arrives again, they don’t take the money again.</p>
+      <p>psychoscript gives every call a key, and the key stays the same when the call is repeated after a resume. Pass it on:</p>
+      <pre class="example"><code><span>charge: Host.fn(([name, amount], call) =&gt; {</span>
+<span style="--hang:4ch">  return bank.pay({ key: call.key, name, amount })</span>
+<span>}, { type: "async", idempotent: true })</span></code></pre>
+      <details class="question" data-choices="One|Two" data-answer="2">
+        <summary>You mark <code>charge</code> as idempotent but never send the key to the bank. The run is saved during Grace’s payment and resumed. How many times does Grace pay?</summary>
+        <p>Twice. <code>idempotent: true</code> doesn’t prevent repeats. It tells psychoscript that you have made them safe.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Lose the bank’s reply, then resume <span>(program, before and after)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Both files contain a small stand-in for the bank, which keeps its payments in <code>bank.json</code>. Run both and count Grace’s payments. Then change <code>key: call.key</code> to <code>key: "new"</code> in <code>after.mjs</code> and run both again. Finally, press <em>Reset code</em>, delete <code>, idempotent: true</code> from <code>before.mjs</code> and run that file.</p>
+    <div class="cmp">
+      <div class="col" data-label="The program" data-color="guest" data-file="program.js"><script type="text/plain">
+        const replies = []
+        for (const name of ["Ada", "Grace"]) {
+          replies.push(await charge(name, 10))
+        }
+        return replies
+      </script></div>
+      <div class="col" data-label="Before the restart" data-color="host" data-file="before.mjs" data-run><script type="text/plain">
+        import { readFile, writeFile } from "node:fs/promises"
+        import { Host, Runtime, toBytes } from "psychoscript"
+
+        // The bank and its own records.
+        const payments = []
+        function pay({ key, name, amount }) {
+          if (payments.some((p) => p.key === key))
+            return "already paid"
+          payments.push({ key, name, amount })
+          return "paid"
+        }
+        // A reply that never arrives.
+        const lost = new Promise(() => {})
+
+        const runtime = Runtime.make({
+          globals: () => ({
+            charge: Host.fn(([name, amount], call) => {
+              const reply = pay({
+                key: call.key, name, amount,
+              })
+              console.log("bank:", name, reply)
+              return name === "Grace" ? lost : reply
+            }, { type: "async", idempotent: true }),
+          }),
+        })
+
+        const code = await readFile("program.js", "utf8")
+        const program = runtime.program(code)
+        program.run()
+        await new Promise((done) => setTimeout(done, 100))
+
+        const outcome = await program.suspend()
+        const text = JSON.stringify(payments)
+        await writeFile("bank.json", text)
+        if (outcome.ok === "suspended") {
+          const bytes = toBytes(outcome.state)
+          await writeFile("state.bin", bytes)
+          console.log("saved")
+        } else console.log("already finished:", outcome)
+      </script></div>
+      <div class="col" data-label="After the restart" data-color="later" data-file="after.mjs" data-run><script type="text/plain">
+        import { readFile, writeFile } from "node:fs/promises"
+        import { Host, Runtime, fromBytes } from "psychoscript"
+
+        // The bank and its own records.
+        const text = await readFile("bank.json", "utf8")
+        const payments = JSON.parse(text)
+        function pay({ key, name, amount }) {
+          if (payments.some((p) => p.key === key))
+            return "already paid"
+          payments.push({ key, name, amount })
+          return "paid"
+        }
+
+        const runtime = Runtime.make({
+          globals: () => ({
+            charge: Host.fn(([name, amount], call) => {
+              const reply = pay({
+                key: call.key, name, amount,
+              })
+              console.log("bank:", name, reply)
+              return reply
+            }, { type: "async", idempotent: true }),
+          }),
+        })
+
+        const bytes = await readFile("state.bin")
+        const program = runtime.resume(fromBytes(bytes))
+        console.log(await program.run())
+        const names = payments.map((p) => p.name)
+        console.log("payments:", names)
+        await writeFile("bank.json", JSON.stringify(payments))
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The call for Grace runs in both processes with the same key. The bank recognises it, and Grace pays once.</li>
+      <li>With a new key, the bank sees a new payment, and Grace pays twice.</li>
+      <li>A key belongs to one run. If you lose the run and start the program again, its calls get new keys and the bank can’t spot the repeat. If that could happen, build the key from something of your own that doesn’t change, such as an order number.</li>
+      <li>Without <code>idempotent</code>, saving fails: <code>The run can't be suspended while charge is running</code>. Nothing here catches that error, so <code>before.mjs</code> ends. In a real server, catch it, let the call finish and try again.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p6">
+    <h3><span class="ordinal">6.</span> Wait days for an approval</h3>
+    <div class="prose">
+      <p>A program wants to refund 40 to Ada, and a manager has to agree. The answer might take three days. You don’t want a server process waiting all that time, or a second request landing on the manager’s desk after every restart.</p>
+      <p><code>Host.durableFn</code> splits one slow call into parts:</p>
+      <dl class="walk">
+        <dt>start</dt><dd>Opens a ticket and returns its number. That small piece of data is saved with the run.</dd>
+        <dt>wait</dt><dd>Gets the ticket number and waits for the answer. It runs again after each resume.</dd>
+        <dt>cancel</dt><dd>Closes the ticket if the run ends without an answer, for example after a timeout.</dd>
+      </dl>
+      <p>The program sees one ordinary call: <code>await approval("Refund 40 to Ada?")</code>. While the run is saved, nothing is running. It is just a few kilobytes in a file.</p>
+      <details class="question" data-choices="One|Two|Four" data-answer="1">
+        <summary>The ticket is open. The server saves and resumes the run three times before the manager answers. How many tickets were opened?</summary>
+        <p>One. <code>start</code> had already returned the ticket number, so each resume went straight to <code>wait</code>.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Ask today, answer in another process <span>(program, before and after)</span></summary>
+      <noscript><p class="prose">This exercise needs JavaScript. You can still read the notes below.</p></noscript>
+      <p class="prose">Run both. <code>start</code> in <code>after.mjs</code> would throw an error if it were called. Is it? Then change <code>"yes"</code> to <code>"no"</code> in <code>after.mjs</code> and run only that file. The same saved run now takes the other path.</p>
+    <div class="cmp">
+      <div class="col" data-label="The program" data-color="guest" data-file="program.js"><script type="text/plain">
+        const answer = await approval(
+          "Refund 40 to Ada?",
+        )
+
+        if (answer === "yes") return "refunded"
+        return "declined"
+      </script></div>
+      <div class="col" data-label="Before: ask" data-color="host" data-file="before.mjs" data-run><script type="text/plain">
+        import { readFile, writeFile } from "node:fs/promises"
+        import { Host, Runtime, toBytes } from "psychoscript"
+
+        const runtime = Runtime.make({
+          globals: () => ({
+            approval: Host.durableFn({
+              start: ([question]) => {
+                console.log("ticket 7 opened:", question)
+                return { ticket: 7 }
+              },
+              // Nobody has answered yet.
+              wait: () => new Promise(() => {}),
+              cancel: ({ ticket }) =>
+                console.log("ticket", ticket, "closed"),
+            }),
+          }),
+        })
+
+        const code = await readFile("program.js", "utf8")
+        const program = runtime.program(code)
+        program.run()
+        await new Promise((done) => setTimeout(done, 100))
+
+        const outcome = await program.suspend()
+        if (outcome.ok === "suspended") {
+          const bytes = toBytes(outcome.state)
+          await writeFile("state.bin", bytes)
+          console.log("saved")
+        } else console.log("already finished:", outcome)
+      </script></div>
+      <div class="col" data-label="After: answer" data-color="later" data-file="after.mjs" data-run><script type="text/plain">
+        import { readFile } from "node:fs/promises"
+        import { Host, Runtime, fromBytes } from "psychoscript"
+
+        const runtime = Runtime.make({
+          globals: () => ({
+            approval: Host.durableFn({
+              start: () => {
+                throw new Error("a second ticket!")
+              },
+              wait: ({ ticket }) => {
+                console.log("the answer to ticket", ticket)
+                return "yes"
+              },
+              cancel: () => {},
+            }),
+          }),
+        })
+
+        const bytes = await readFile("state.bin")
+        const program = runtime.resume(fromBytes(bytes))
+        console.log(await program.run())
+      </script></div>
+    </div>
+    <ul class="takeaways">
+      <li><code>before.mjs</code> didn’t need <code>idempotent</code>. Once <code>start</code> has returned, only the waiting is repeated.</li>
+      <li>Saving doesn’t close the ticket: <code>cancel</code> isn’t called for a suspend.</li>
+      <li>If you set <code>timeoutMs</code>, waiting counts towards it while the run is loaded, added up over every resume. Time spent saved doesn’t count. So save the run soon after it starts to wait.</li>
+      <li>There is a short gap while <code>start</code> itself is working. <code>suspend()</code> refuses until it returns.</li>
+    </ul>
+    </details>
+  </section>
+</div></section>
+
+<section class="part" id="how"><div class="wrap">
+  <h2>How psychoscript works</h2>
+  <ol class="steps">
+    <li><strong>Compile.</strong> The program’s text becomes bytecode, a list of small instructions. Syntax that psychoscript leaves out is refused here, before anything runs.</li>
+    <li><strong>Run.</strong> A virtual machine written in TypeScript carries out the instructions. The program’s variables and its place in the code live in the machine’s own data structures. Your JavaScript engine never runs the program’s text directly.</li>
+    <li><strong>Call out.</strong> When the program calls one of your functions, the machine copies the arguments, gives the call a key and hands it to the host.</li>
+    <li><strong>Suspend.</strong> Because the machine owns all of that state, it can write everything down: variables, promises, the current instruction and unfinished calls.</li>
+    <li><strong>Resume.</strong> A new machine checks that the state came from the same build of psychoscript, one with the same instructions and built-ins, and that it expects the same host functions. Then it continues at the saved instruction.</li>
+  </ol>
+  <div class="prose">
+    <p>All this has a price. In our tests with Node 26, a loop of five million additions took more than 20 times as long in psychoscript as it did run directly. That matters for heavy calculation. It rarely matters for a program that spends its time waiting for your functions.</p>
+    <p>The language is modern JavaScript with some parts left out. It always uses strict mode, the stricter rules that JavaScript modules follow. Missing are <code>eval</code>, <code>Proxy</code>, private <code>#fields</code>, <code>setTimeout</code> and any way to change an object’s prototype. <code>import</code> only finds what the host provides. An option accepts TypeScript and removes its types.</p>
+  </div>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2>Summary</h2>
+  <p class="prose">Decide what a program may reach, and hand over only that. Set a time limit. Before you save a run, ask what happens if the unfinished call is made again. Then either make the repeat safe with its key, or split the call into <code>start</code> and <code>wait</code>.</p>
+  <details class="extra">
+    <summary>Compare new Function and psychoscript</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Comparison of new Function and psychoscript"><table class="sum">
+    <tr><td></td><th><span class="lang l-plain">new Function</span></th><th><span class="lang l-host">psychoscript</span></th></tr>
+    <tr><th scope="row">What the program can reach</th><td class="meh">Every global in the host</td><td class="good">The built-ins and what you pass in</td></tr>
+    <tr><th scope="row">Shared objects</th><td class="meh">The program can change yours</td><td class="good">Each side has its own copy</td></tr>
+    <tr><th scope="row">An endless loop</th><td class="meh">Blocks the thread</td><td class="good">Stops at the limit you set</td></tr>
+    <tr><th scope="row">Memory</th><td class="meh">No limit of its own</td><td class="meh">No limit of its own</td></tr>
+    <tr><th scope="row">Save halfway and resume</th><td class="meh">No</td><td class="good">Yes, with the same build and host functions</td></tr>
+    <tr><th scope="row">Speed</th><td class="good">Full speed</td><td class="meh">Slower for heavy calculation</td></tr>
+    <tr><th scope="row">Language</th><td class="good">All of JavaScript</td><td>Most of modern strict JavaScript</td></tr>
+  </table></div>
+  <div class="two">
+    <div><h3>A good fit for</h3><ul>
+      <li>short programs written by a language model that call your functions,</li>
+      <li>customer scripts and plugins with a small, clear set of abilities,</li>
+      <li>work that waits for people or slow services and has to survive restarts.</li>
+    </ul></div>
+    <div><h3>Look elsewhere for</h3><ul>
+      <li>npm packages, or code that expects Node or a browser,</li>
+      <li>heavy calculation,</li>
+      <li>hostile code with nothing else around it. Add a separate process or container.</li>
+    </ul></div>
+  </div>
+  <p class="prose">Read more in the <a href="https://github.com/anomalyco/psychoscript#readme">psychoscript README</a> and its <a href="https://github.com/anomalyco/psychoscript/blob/dev/interpreter-support.md">list of supported JavaScript</a>. The README also covers sessions, an experimental way to keep one program’s variables alive across many runs.</p>
+  </details>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  psychoscript is real on this page: version 0.21.0, the package published on npm, downloaded from jsDelivr with the JavaScript parser it uses (acorn 8.16.0). Values are printed with Node’s own formatting code, from the package <code>node-inspect-extracted</code> 3.3.6. Node itself is simulated: the page supplies <code>readFile</code> and <code>writeFile</code> over files it keeps in memory, and stops a program after 10 seconds or 2,000 lines of output. Your browser runs the <code>.mjs</code> files as JavaScript modules, so browser features such as <code>fetch</code> are there and Node’s <code>process</code> and <code>Buffer</code> are not. Uncaught errors are shown without the lines that point into libraries. Notes from the page appear under each editor, separate from the program’s output. The starting examples were also run with Node 26.15.1, with the same output apart from times and random keys. The experiment at the top is a small model and doesn’t run psychoscript.
+</div></footer>
+
+<script type="text/plain" id="worker">
+// Runs one .mjs file the way `node file.mjs` would, with psychoscript from npm and an
+// in-memory readFile and writeFile. The page ends this worker when the run is over.
+const CDN = 'https://cdn.jsdelivr.net/npm/'
+const PSYCHOSCRIPT = CDN + 'psychoscript@0.21.0/+esm'
+const post = (m) => self.postMessage(m)
+const moduleURL = (js) => URL.createObjectURL(new Blob([js], { type: 'text/javascript' }))
+const FS = `const { readFile, writeFile } = globalThis[Symbol.for('playground.fs')]
+export { readFile, writeFile }
+export default { readFile, writeFile }`
+
+self.onmessage = async ({ data: { entry, files, guest } }) => {
+  let ps, util, acorn
+  try {
+    [ps, util, acorn] = await Promise.all([import(PSYCHOSCRIPT), import(CDN + 'node-inspect-extracted@3.3.6/+esm'), import(CDN + 'acorn@8.16.0/+esm')])
+  } catch { post({ t: 'load-failed' }); return }
+  const { format, inspect } = util.default ?? util
+  // The CDN's build shortens class names. Give errors theirs back, as they print in Node.
+  const nameClass = (e) => Object.defineProperty(e.constructor, 'name', { value: e.name, configurable: true })
+
+  // ---------- console
+  let indent = ''
+  const line = (kind, text) => post({ t: 'line', kind, text: indent ? text.replace(/^/gm, indent) : text })
+  const log = (...a) => line('log', format(...a)), err = (...a) => line('err', format(...a))
+  Object.assign(console, {
+    log, info: log, debug: log, warn: err, error: err, dir: (v, o) => line('log', inspect(v, o)),
+    group: (...a) => { if (a.length) log(...a); indent += '  ' }, groupEnd: () => { indent = indent.slice(2) },
+    table: () => post({ t: 'note', text: 'console.table isn’t simulated on this page. Use console.log instead.' }),
+  })
+
+  // ---------- files
+  const fsError = (code, why, call, name) => Object.assign(new Error(`${code}: ${why}, ${call} '${name}'`), { errno: code === 'ENOENT' ? -2 : -22, code, syscall: call, path: name })
+  const clean = (name) => String(name).replace(/^(\.\/)+/, '')
+  globalThis[Symbol.for('playground.fs')] = {
+    async readFile(name, options) {
+      const data = files.get(clean(name))
+      if (data === undefined) throw fsError('ENOENT', 'no such file or directory', 'open', name)
+      const encoding = typeof options === 'string' ? options : options?.encoding
+      if (encoding) return typeof data === 'string' ? data : new TextDecoder().decode(data)
+      return typeof data === 'string' ? new TextEncoder().encode(data) : data.slice()
+    },
+    async writeFile(name, data) {
+      if (typeof data !== 'string' && !(data instanceof Uint8Array)) throw new TypeError('The "data" argument must be a string or a Uint8Array.')
+      const file = clean(name), copy = typeof data === 'string' ? data : data.slice()
+      if (/\.m?js$/.test(file)) { post({ t: 'note', text: `${file} is open in an editor, so this page doesn’t let a program overwrite it.` }); return }
+      files.set(file, copy); post({ t: 'write', name: file, data: copy })
+    },
+  }
+
+  // ---------- timers and other waiting, counted so the page knows when nothing is left to do
+  const real = { setTimeout: self.setTimeout.bind(self), clearTimeout: self.clearTimeout.bind(self), setInterval: self.setInterval.bind(self), clearInterval: self.clearInterval.bind(self), fetch: self.fetch.bind(self) }
+  const timers = new Set()
+  let activity = 0, fetching = 0
+  self.setTimeout = (f, ms, ...a) => { const id = real.setTimeout(() => { timers.delete(id); activity++; f(...a) }, ms); timers.add(id); return id }
+  self.setInterval = (f, ms, ...a) => { const id = real.setInterval(() => { activity++; f(...a) }, ms); timers.add(id); return id }
+  self.clearTimeout = self.clearInterval = (id) => { timers.delete(id); real.clearTimeout(id) }
+  self.fetch = (...a) => { fetching++; return real.fetch(...a).finally(() => { fetching--; activity++ }) }
+  const send = MessagePort.prototype.postMessage
+  MessagePort.prototype.postMessage = function (...a) { activity++; return send.apply(this, a) }
+  const quiet = async (rounds) => {
+    for (let still = 0, last = activity; still < rounds;) {
+      await new Promise((r) => real.setTimeout(r, 50))
+      if (timers.size || fetching || activity !== last) { still = 0; last = activity } else still++
+    }
+  }
+
+  // ---------- errors, like Node's report of an uncaught one
+  const source = files.get(entry), lines = source.split('\n')
+  let userURL = null, over = false
+  function report(e, at) {
+    if (over) return
+    over = true
+    let where = at
+    if (e instanceof Error) {
+      if (e.constructor.name.length < 3) nameClass(e)
+      // Firefox and Safari write frames as name@url:line:column.
+      const own = userURL ? String(e.stack).split('\n').filter((l) => l.includes(userURL) && !/\beval at\b|> (Function|eval)/.test(l)).map((l) => {
+        const [, l1, c1] = l.slice(l.indexOf(userURL)).match(/:(\d+):(\d+)/) ?? []
+        const name = l.match(/^\s*at (?:async )?([\w$.<>]+) \(/)?.[1] ?? l.match(/^([\w$.]+)@/)?.[1]
+        return l1 && { l: +l1, c: +c1, name: name && !/^(module|Module)/.test(name) ? name : '' }
+      }).filter(Boolean) : []
+      where ??= own[0]
+      const spot = (f) => `file:///playground/${entry}:${f.l}:${f.c}`
+      e.stack = [`${e.name}: ${e.message}`, ...own.map((f) => `    at ${f.name ? `${f.name} (${spot(f)})` : spot(f)}`)].join('\n')
+    }
+    indent = ''
+    const frame = where ? `file:///playground/${entry}:${where.l}\n${lines[where.l - 1] ?? ''}\n${' '.repeat(Math.max(0, where.c - 1))}^\n\n` : ''
+    line('err', frame + (e instanceof Error ? inspect(e).replace(/^\[([^\n]*)\](?= \{|$)/, '$1') : `Uncaught ${inspect(e)}`))
+    post({ t: 'done', ok: false })
+  }
+  self.addEventListener('unhandledrejection', (ev) => { ev.preventDefault(); report(ev.reason) })
+  self.addEventListener('error', (ev) => { ev.preventDefault(); report(ev.error ?? new Error(ev.message)) })
+
+  post({ t: 'start' })
+  // The program's free names, from psychoscript's own compiler.
+  if (guest) {
+    const compiled = ps.Runtime.make({ globals: () => ({}) }).compile(files.get(guest))
+    if (compiled.ok) post({ t: 'names', names: [...compiled.value.globals] })
+    else post({ t: 'names', names: null })
+  }
+
+  // ---------- point the imports at the real package and the files above
+  let js = source
+  try {
+    const tree = acorn.parse(source, { ecmaVersion: 'latest', sourceType: 'module', locations: true })
+    const imports = tree.body.filter((n) => n.source).reverse()
+    for (const { source: s } of imports) {
+      const url = s.value === 'psychoscript' ? PSYCHOSCRIPT : /^(node:)?fs\/promises$/.test(s.value) ? moduleURL(FS) : null
+      if (!url) {
+        post({ t: 'note', text: `This page provides only psychoscript and node:fs/promises, so “${s.value}” can’t be imported here.` })
+        post({ t: 'done', ok: false }); return
+      }
+      js = js.slice(0, s.start) + JSON.stringify(url) + js.slice(s.end)
+    }
+  } catch (e) {
+    const rest = source.slice(e.pos).trimStart()
+    // acorn doesn't name the token. Node does.
+    const text = e.message.replace(/ \(\d+:\d+\)$/, '').replace(/^Unexpected token$/, !rest ? 'Unexpected end of input' : /^[\w$"'`]/.test(rest) ? '$&' : `$& '${rest[0]}'`)
+    report(new SyntaxError(text), e.loc && { l: e.loc.line, c: e.loc.column + 1 }); return
+  }
+  let settled = false
+  userURL = moduleURL(js)
+  import(userURL).then(() => { settled = true }, (e) => { settled = true; report(e) })
+  await quiet(4)
+  // A top-level await with nothing left to wake it: Node gives up here too.
+  if (!settled) { await quiet(16) }
+  if (over) return
+  over = true
+  if (!settled) post({ t: 'note', text: 'An await at the top level never finished and nothing was left to do. Node stops here too, with a warning.' })
+  post({ t: 'done', ok: settled })
+}
+</script>
+<script type="module" id="engine">
+// The page side: builds the playgrounds and shows what each run prints. Every run gets a fresh
+// Web Worker (see #worker), so a program that never ends can be stopped without freezing the page.
+const $$ = (s, root = document) => [...root.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+const LOAD_TIMEOUT_S = 60, STILL_LOADING_S = 15, RUN_LIMIT_S = 10, OUTPUT_LIMIT = 2000
+
+// ================================================================ syntax highlighting
+const words = (s) => new RegExp(`\\b(?:${s.split(' ').join('|')})\\b`, 'y')
+const RULES = [
+  ['com', /\/\/[^\n]*|\/\*[\s\S]*?\*\//y],
+  ['str', /`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y],
+  ['kw', words('const let var async await function return if else for of in while try catch finally throw new class extends yield import from export typeof instanceof this switch case default break continue do delete void')],
+  ['lit', words('true false null undefined')], ['num', /\b\d+(?:\.\d+)?\b/y],
+  ['type', /[A-Z][\w$]*/y], ['fn', /[A-Za-z_$][\w$]*(?=\s*\()/y], ['id', /[A-Za-z_$][\w$]*/y],
+]
+function hl(code) {
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of RULES) {
+      re.lastIndex = i
+      const m = re.exec(code)
+      if (m?.[0]) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(code[i++])
+  }
+  return out
+}
+
+// ================================================================ editor
+function makeEditor(code, onRun, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner'), pre = el('pre'), ta = el('textarea')
+  pre.setAttribute('aria-hidden', 'true')
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines, and the highlighted copy wraps the same way (see the CSS).
+  const narrow = matchMedia('(max-width: 640px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() }
+  })
+  render()
+  return { wrap, ta, get value() { return ta.value }, set(v) { ta.value = v; render() } }
+}
+
+// ================================================================ playgrounds
+let workerURL
+const workerScript = () => workerURL ||= URL.createObjectURL(new Blob([document.getElementById('worker').textContent], { type: 'text/javascript' }))
+const sizeOf = (data) => typeof data === 'string' ? new TextEncoder().encode(data).length : data.length
+
+function mountCmp(root) {
+  const lesson = root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')
+  const cols = $$(':scope > .col', root).map((node) => ({
+    label: node.dataset.label, color: node.dataset.color, file: node.dataset.file, runs: 'run' in node.dataset,
+    original: dedent(node.querySelector('script').textContent),
+  }))
+  const guest = cols.find((c) => !c.runs), runners = cols.filter((c) => c.runs)
+  // In some lessons the second process needs what the first one saved.
+  const inOrder = cols.some((c) => c.color === 'later')
+  // Files the programs wrote: name -> { data, by }. The editors are files too.
+  const disk = new Map()
+  root.style.setProperty('--rows', 4)
+  root.style.setProperty('--cols', cols.length)
+  // The program is short, so its column gives some width to the two others.
+  root.classList.toggle('trio', cols.length === 3)
+
+  // ---------- the buttons above the editors
+  const actions = el('div', 'actions')
+  const allText = runners.length > 1 ? 'Run both' : 'Run'
+  const runAll = el('button', 'btn primary', allText), resetCode = el('button', 'btn', 'Reset code')
+  for (const b of [runAll, resetCode]) b.type = 'button'
+  resetCode.setAttribute('aria-label', `Reset code, lesson: ${lesson}`)
+  actions.append(runAll, resetCode)
+  root.before(actions)
+
+  root.replaceChildren()
+  for (const c of cols) {
+    const col = el('div', 'col'), head = el('div', 'col-head')
+    col.style.setProperty('--c', `var(--${c.color})`)
+    const name = el('span', 'name', c.label)
+    name.append(' ', el('code', 'file', c.file))
+    head.append(name)
+    c.editor = makeEditor(c.original, () => c.runs ? runOne(c) : runEvery(), `${c.label}, ${c.file}, lesson: ${lesson}`)
+    col.append(head, c.editor.wrap)
+    if (c.runs) {
+      c.runBtn = el('button', 'run', 'Run'); c.runBtn.type = 'button'
+      c.runBtn.onclick = () => c.ctl ? stopAll('Stopped.') : runOne(c)
+      head.append(c.runBtn)
+      c.status = el('div', 'statusline'); c.status.setAttribute('role', 'status')
+      c.out = el('div', 'out')
+      for (const [k, v] of Object.entries({ role: 'region', 'aria-live': 'polite', 'aria-label': `${c.file} output, lesson: ${lesson}`, tabindex: '0' })) c.out.setAttribute(k, v)
+      col.append(c.status, c.out)
+    } else {
+      c.names = el('div', 'names')
+      col.append(c.names)
+    }
+    root.append(col)
+  }
+  const saved = el('div', 'disk')
+  if (inOrder) root.after(saved)
+
+  // ---------- what the page says about the files
+  function showNames(names) {
+    guest.names.replaceChildren(el('small', '', 'Names it uses without declaring them'))
+    if (!names) guest.names.append(el('span', 'none', 'Appears when you run the host.'))
+    else guest.names.append(names.length ? el('code', '', names.join(', ')) : el('span', 'none', 'None.'))
+  }
+  const openFiles = new Set()
+  function showDisk() {
+    saved.replaceChildren()
+    if (!disk.size) { saved.append(el('p', '', 'No saved files yet. The first process writes them.')); return }
+    for (const [name, { data, by }] of disk) {
+      const box = el('details', 'extra'), pre = el('pre')
+      box.append(el('summary', '', `Look inside ${name} (${sizeOf(data).toLocaleString('en')} bytes, written by ${by})`), pre)
+      pre.textContent = typeof data === 'string' ? data : new TextDecoder().decode(data)
+      pre.tabIndex = 0
+      pre.setAttribute('role', 'region'); pre.setAttribute('aria-label', `Contents of ${name}`)
+      box.open = openFiles.has(name)
+      box.addEventListener('toggle', () => box.open ? openFiles.add(name) : openFiles.delete(name))
+      saved.append(box)
+    }
+  }
+  const note = (c, text, bad) => { const d = el('div', bad ? 'st-bad' : '', text); c.status.append(d); return d }
+  const clear = (c) => { c.status.replaceChildren(); c.out.replaceChildren() }
+
+  // ---------- running
+  let batch = null // the current press of Run: { stopped }
+  function sync() {
+    for (const c of runners) {
+      c.runBtn.textContent = c.ctl ? 'Stop' : 'Run'
+      c.runBtn.setAttribute('aria-label', `${c.ctl ? 'Stop' : 'Run'} ${c.file}, lesson: ${lesson}`)
+    }
+    runAll.textContent = batch ? 'Stop' : allText
+    runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${lesson}`)
+  }
+  function stopAll(text) {
+    if (batch) batch.stopped = true
+    batch = null
+    for (const c of runners) if (c.ctl) { c.ctl.stop(); if (text) note(c, text) }
+    sync()
+  }
+  // Runs one after another, so a later file finds what an earlier one saved.
+  async function runList(list) {
+    stopAll()
+    const mine = batch = { stopped: false }
+    list.forEach(clear)
+    sync()
+    for (const c of list) {
+      const ok = await start(c)
+      if (mine.stopped) return
+      if (ok && c !== list.at(-1) && inOrder && !disk.has('state.bin')) { note(list.at(-1), `${c.file} didn’t save a run, so there was nothing for ${list.at(-1).file} to resume.`); break }
+      if (!ok && c !== list.at(-1) && inOrder) { note(list.at(-1), `${c.file} didn’t finish, so ${list.at(-1).file} didn’t run.`); break }
+    }
+    if (batch === mine) batch = null
+    sync()
+  }
+  const runOne = (c) => runList([c]), runEvery = () => { stopAll(); disk.clear(); showDisk(); return runList(runners) }
+
+  // Resolves with whether the file ran to its end.
+  function start(c) {
+    return new Promise((resolve) => {
+      const w = new Worker(workerScript(), { type: 'module', name: c.file })
+      let timer, lines = 0, scrolling = false
+      const finish = (ok, text, bad) => {
+        if (c.ctl !== ctl) return
+        c.ctl = null
+        clearTimeout(timer); clearTimeout(slow); w.terminate(); loadingLine.remove()
+        if (text) note(c, text, bad)
+        sync(); resolve(ok)
+      }
+      const ctl = c.ctl = { stop: () => finish(false) }
+      const loadingLine = note(c, 'Loading psychoscript and the playground’s libraries…')
+      const slow = setTimeout(() => { loadingLine.textContent = 'Still loading the playground’s libraries from cdn.jsdelivr.net…' }, STILL_LOADING_S * 1000)
+      timer = setTimeout(() => finish(false, `Couldn’t load the playground’s libraries from cdn.jsdelivr.net: no response after ${LOAD_TIMEOUT_S} s. Check your connection, then press Run again.`, true), LOAD_TIMEOUT_S * 1000)
+      const print = (kind, text) => {
+        const rows = text.split('\n'), room = OUTPUT_LIMIT - lines
+        lines += rows.length
+        const row = el('div', 'ln ln-' + kind)
+        row.append(el('span', '', rows.slice(0, room).join('\n')))
+        c.out.append(row)
+        if (!scrolling) { scrolling = true; requestAnimationFrame(() => { scrolling = false; c.out.scrollTop = c.out.scrollHeight }) }
+        if (rows.length > room) finish(false, `Stopped after ${OUTPUT_LIMIT.toLocaleString('en')} lines of output: the page shows at most that many.`)
+      }
+      w.onmessage = ({ data: m }) => {
+        if (c.ctl !== ctl) return
+        if (m.t === 'start') {
+          clearTimeout(timer); clearTimeout(slow); loadingLine.remove()
+          timer = setTimeout(() => finish(false, `Stopped after ${RUN_LIMIT_S} s: the program was still running.`), RUN_LIMIT_S * 1000)
+        } else if (m.t === 'line') print(m.kind, m.text)
+        else if (m.t === 'names') showNames(m.names)
+        else if (m.t === 'note') note(c, m.text)
+        else if (m.t === 'write') { disk.set(m.name, { data: m.data, by: c.file }); showDisk() }
+        else if (m.t === 'load-failed') finish(false, 'Couldn’t load the playground’s libraries from cdn.jsdelivr.net. Check your connection, then press Run again.', true)
+        else if (m.t === 'done') finish(m.ok)
+      }
+      w.onerror = (e) => { e.preventDefault(); finish(false, `The program’s Web Worker failed${e.message ? ` (${e.message})` : ''}. Press Run again.`, true) }
+      print('cmd', `$ node ${c.file}`)
+      sync()
+      w.postMessage({
+        entry: c.file,
+        files: new Map([...[...disk].map(([name, f]) => [name, f.data]), ...cols.map((x) => [x.file, x.editor.value])]),
+        guest: guest.file,
+      })
+    })
+  }
+  runAll.onclick = () => batch ? stopAll('Stopped.') : runEvery()
+  resetCode.onclick = () => {
+    stopAll()
+    cols.forEach((c) => c.editor.set(c.original))
+    runners.forEach(clear)
+    disk.clear(); openFiles.clear(); showDisk(); showNames(null)
+  }
+  showNames(null); showDisk(); sync()
+}
+$$('.cmp').forEach(mountCmp)
+</script>
+<script>
+// The cover is a small model. It never runs code from the editors.
+;(() => {
+  const demo = document.getElementById('experiment')
+  const form = demo.querySelector('form')
+  const fields = form.elements
+  const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let shownInputs
+  function show(items, title, note) {
+    shownInputs = inputs()
+    result.querySelector('.track').replaceChildren(...items.map(([label, style]) => {
+      const item = document.createElement('span')
+      item.textContent = label
+      if (style) item.className = style
+      return item
+    }))
+    result.querySelector('strong').textContent = title
+    result.querySelector('p').textContent = note
+  }
+  function change() {
+    const names = ['tea', 'cake', 'soup'], at = Number(fields.at.value)
+    if (!fields.safe.checked) {
+      show(names.map((n) => [n, '']), 'The save is refused',
+        `psychoscript won’t save the run while the call for ${names[at]} is unfinished. The first process carries on, asks for each price once and finishes.`)
+      return
+    }
+    const later = names.slice(at + 1)
+    show(names.map((n, i) => [n + (i < at ? ' saved' : i === at ? ' again' : ' next'), i === at ? 'active' : i > at ? 'empty' : '']),
+      `Only ${names[at]} is asked for twice`,
+      [at ? `The total already includes ${names.slice(0, at).join(' and ')}.` : 'No price has arrived yet.',
+        `The answer for ${names[at]} was lost, so the new process asks again.`,
+        later.length ? `Then it asks for ${later.join(' and ')}.` : ''].filter(Boolean).join(' '))
+  }
+  for (const control of fields) {
+    const event = control.type === 'button' ? 'click' : 'input'
+    control.addEventListener(event, () => {
+      if (control.getAttribute('aria-disabled') !== 'true') change()
+    })
+  }
+  form.onsubmit = e => e.preventDefault()
+  const reset = () => { form.reset(); change() }
+  demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => {
+    if (inputs() !== shownInputs) change()
+  })
+  reset()
+  demo.hidden = false
+})()
+
+// Keep the original questions and worked examples readable without JavaScript.
+document.querySelectorAll('details.question[data-choices], .explore').forEach((block, index) => {
+  const summary = block.querySelector('summary')
+  const panel = document.createElement('div')
+  const prompt = document.createElement('p')
+  prompt.id = 'prediction-' + index
+  const choices = document.createElement('div')
+  choices.className = 'choices'
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const feedback = document.createElement('div')
+  feedback.setAttribute('role', 'status')
+  panel.append(prompt, choices, feedback)
+
+  function option(text, show) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = text
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
+    }
+    choices.append(button)
+  }
+
+  if (block.classList.contains('explore')) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    for (const term of block.querySelectorAll('dt')) {
+      const result = term.nextElementSibling
+      option(term.textContent, () => feedback.replaceChildren(...result.cloneNode(true).childNodes))
+    }
+    choices.firstElementChild.click()
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  prompt.append(...summary.childNodes)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|')
+  const answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
+})
+</script>
+</body>
+</html>
