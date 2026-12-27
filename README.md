@@ -50,7 +50,6 @@ The pages load code from these hosts, and send code only to Compiler Explorer:
 
 | Host | What comes from it | Pages |
 | --- | --- | --- |
-| fonts.googleapis.com, fonts.gstatic.com | IBM Plex fonts | Every page except the old `effect-terraform-alchemy.html` redirect |
 | cdn.jsdelivr.net | Pyodide; Clang from YoWASP; esbuild-wasm; the TypeScript compiler and its library files; `@types` packages on the tRPC and gRPC page; tRPC, zod and eventsource; a WASI shim for C programs; psychoscript, its acorn parser and node-inspect-extracted | Effect, Terraform and Alchemy, System calls, tRPC and gRPC, Haskell, TypeScript, The C++ STL, Lean 4, TLA+, psychoscript |
 | data.jsdelivr.com | File lists of the `@types` packages the type checker loads | tRPC and gRPC |
 | registry.npmjs.org | The `@types/node` and `undici-types` packages, each as one tarball, for the type checker | TypeScript |
@@ -62,7 +61,16 @@ Other `https://` addresses in the pages are ordinary links to documentation and 
 
 ## Layout
 
-Each explainer is one self-contained HTML file. The cover illustration and the guide’s matching index mark are inline SVGs. `index.html` lists them. `effect-terraform-alchemy.html` sits at an old URL and links to the two pages that replaced it.
+Each explainer is one HTML file with its content, layout rules and scripts. The cover illustration and the guide’s matching index mark are inline SVGs. `index.html` lists them.
+
+The pages share a dark look and have no light theme. Each page loads two stylesheets:
+
+- `base.css` loads first. It has the colors, the type and the base components.
+- `explainers.css` loads after a page’s own `<style>` and styles the parts the guides share. Change the look of every guide here. The page’s own styles keep the layout and set the color of each language.
+
+`fonts/` holds DM Sans and IBM Plex Mono with their licenses.
+
+`effect-terraform-alchemy.html` sits at an old URL and links to the two pages that replaced it.
 
 ## Writing a lesson
 
