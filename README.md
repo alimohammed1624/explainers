@@ -1,6 +1,6 @@
 # Explainers
 
-Programming languages and developer tools explained through worked examples. Follow a request, trace a changing value or test a claim. The lessons assume basic programming knowledge. You can read them without knowing a second language or tool.
+Programming languages, developer tools and a little number theory explained through worked examples. Follow a request, trace a changing value or test a claim. The lessons assume basic programming knowledge. You can read them without knowing a second language or tool.
 
 Each guide opens with a small interactive model. Change an input or choose the next step to see how the result changes. Each lesson then lets you predict a result or switch between three worked examples. You can change your answer or go straight to the explanation. These activities run locally without downloading any tools. With JavaScript off, you can still open the explanations and read all three examples together.
 
@@ -25,6 +25,7 @@ Open a playground to edit and run an example. Where comparing approaches helps, 
 | [TLA+](https://alimohammed1624.github.io/explainers/tla.html) | Two withdrawals each pass a balance check. How does the account end up overdrawn? |
 | [Nix](https://alimohammed1624.github.io/explainers/nix.html) | How can two projects use different versions of the same program? |
 | [psychoscript](https://alimohammed1624.github.io/explainers/psychoscript.html) | How can a program stop halfway and carry on after a restart? |
+| [Modular arithmetic and RSA](https://alimohammed1624.github.io/explainers/modular-arithmetic.html) | How can anyone lock a message that only you can unlock? |
 
 ## What runs where
 
@@ -50,7 +51,7 @@ The pages load code from these hosts, and send code only to Compiler Explorer:
 
 | Host | What comes from it | Pages |
 | --- | --- | --- |
-| cdn.jsdelivr.net | Pyodide; Clang from YoWASP; esbuild-wasm; the TypeScript compiler and its library files; `@types` packages on the tRPC and gRPC page; tRPC, zod and eventsource; a WASI shim for C programs; psychoscript, its acorn parser and node-inspect-extracted | Effect, Terraform and Alchemy, System calls, tRPC and gRPC, Haskell, TypeScript, The C++ STL, Lean 4, TLA+, psychoscript |
+| cdn.jsdelivr.net | Pyodide; Clang from YoWASP; esbuild-wasm; the TypeScript compiler and its library files; `@types` packages on the tRPC and gRPC page; tRPC, zod and eventsource; a WASI shim for C programs; psychoscript, its acorn parser and node-inspect-extracted | Effect, Terraform and Alchemy, System calls, tRPC and gRPC, Haskell, TypeScript, The C++ STL, Lean 4, TLA+, psychoscript, Modular arithmetic and RSA |
 | data.jsdelivr.com | File lists of the `@types` packages the type checker loads | tRPC and gRPC |
 | registry.npmjs.org | The `@types/node` and `undici-types` packages, each as one tarball, for the type checker | TypeScript |
 | esm.sh | Effect, sucrase, acorn, node-inspect-extracted, oxc-parser, @grpc/proto-loader and protobufjs, and GHC's WASI shim. On the tRPC and gRPC page, acorn parses each column's program before it runs, including the simulated gRPC column | Effect, Terraform and Alchemy, tRPC and gRPC, Haskell, TypeScript |

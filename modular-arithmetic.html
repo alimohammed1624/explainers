@@ -1,0 +1,1484 @@
+<!doctype html>
+<html lang="en" class="ex">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1a20">
+<title>Modular arithmetic and RSA · Explainers</title>
+<meta name="description" content="How can anyone lock a message that only you can unlock? Build up from remainders, Euclid’s algorithm and Fermat’s little theorem to a working RSA.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="base.css">
+<style>
+:root{--fast:var(--ex-violet); --other:var(--ex-pink); --slow:var(--ex-muted);}
+.sig{--need:var(--ex-text)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
+h1,h2,h3{line-height:1.15}
+
+/* ---------- header ---------- */
+.sig{margin:0;padding:0}
+.sig-line{font-family:var(--mono);font-size:clamp(17px,2.5vw,30px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
+.sig-line.after{padding-bottom:40px}
+.sig-line .g{white-space:nowrap}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap}
+.sig-line .p.a{--c:var(--fast)} .sig-line .p.e{--c:var(--other)} .sig-line .p.r{--c:var(--need)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+.sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .a b{color:var(--fast)} .sig-legend .e b{color:var(--other)} .sig-legend .r b{color:var(--need)}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+.ex :where(button){font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:7.25em}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);overflow:hidden}
+.col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;min-width:4em}
+/* the page's own notes about a run (loading, stopped, failed): one per line, under the editor */
+.statusline{border-top:1px solid var(--rule);padding:6px 16px;font:13px/1.45 var(--sans);color:var(--muted)}
+.statusline:empty{padding:0;border:0}
+.statusline > div{margin:2px 0}
+.statusline .st-bad{color:var(--bad)}
+kbd{font:500 .85em var(--mono);border-bottom-width:2px;padding:0 .3em}
+.col-head .file{font-weight:400;color:var(--muted);margin-left:4px;white-space:nowrap}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:4;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com)} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-lit)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:520px;overflow:auto}
+.out:empty:before{content:"Output appears here.";display:block;padding:0 16px;color:var(--faint);font-family:var(--sans);font-size:13.5px}
+.ln{min-height:1.6em;padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;gap:10px}
+.ln-table{white-space:pre;overflow-wrap:normal;width:max-content;min-width:100%}
+@media(max-width:480px){.ln{padding:0 8px}.ln-table{font-size:12px}}
+.ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)} .ln-warn{color:var(--warn)} .ln-info{color:var(--muted)}
+.ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible,.out:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+.sum{border-collapse:collapse;width:100%;max-width:1100px;font-size:15.5px}
+.sum th,.sum td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+.sum th{font-weight:600}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:640px){
+  /* every column stays visible: the table wraps instead of scrolling */
+  .sum{table-layout:fixed;font-size:14px}
+  .sum th,.sum td{padding:8px 8px 8px 0;overflow-wrap:anywhere}
+  .sum th:first-child,.sum td:first-child{width:30%}
+  /* code editors wrap long lines instead of scrolling sideways; the highlighted copy
+     underneath wraps the same way because it has the same width, font and padding */
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+@media (max-width:1020px){
+  .sig-line.after{padding-bottom:0;row-gap:14px}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+@media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
+.skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
+main:focus{outline:none}
+@media (forced-colors: active){
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible,.out:focus-visible,.tablewrap:focus-visible,a:focus-visible{outline:2px solid Highlight}
+}
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+  .practice .col{margin-left:var(--reading-inset,0);max-width:760px}
+  .practice .col::before{content:attr(data-label) " (" attr(data-file) ")";display:block;margin-top:14px;font-weight:800}
+  .practice .col script{display:block;overflow-x:auto;padding:0 18px 14px;background:var(--ex-surface);font:13px/1.6 var(--mono);white-space:pre;tab-size:4}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{font-family:var(--sans);padding-bottom:36px}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+header:has(+ main:target),.top:has(~ .part:target),
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.lesson > .prose{font-size:18px}
+.static-code{max-width:68ch;margin-block:14px;font-size:15px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.tablewrap th[scope="row"]{font-weight:inherit}
+.example{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
+  .question{padding:8px 14px}
+  .folio{letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:manual}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison td code{hyphens:none}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
+
+/* The small experiment runs locally, independently of the full editors. */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{color:var(--need)}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);cursor:pointer;min-height:42px;max-width:100%}
+.settings button[aria-disabled=true]{color:var(--muted);cursor:default}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.settings input{cursor:pointer;margin:0}
+.settings input[type=checkbox]{width:19px;height:19px;flex:none}
+.settings select{cursor:pointer}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px}
+.track{display:flex;align-items:stretch;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.track span{display:grid;place-items:center;min-width:0;max-width:100%;padding:7px 10px;font:500 14px/1.4 var(--mono);text-align:center}
+.track .miss{color:var(--bad)}
+.track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
+.result strong{font:600 21px/1.24 var(--display)}
+.result p{margin-top:6px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict,.explore{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
+
+/* The playground clips what sticks out, so its outlines go inside. */
+.out:focus-visible{outline-offset:-3px}
+@media(min-width:981px){.col:first-child .out{border-bottom-left-radius:20px}.col:last-child .out{border-bottom-right-radius:20px}}
+@media(max-width:980px){.col:last-child .out{border-radius:0 0 20px 20px}}
+@media(max-width:360px){
+  .ex .editor :is(pre,textarea){font-size:11.5px;padding-inline:10px}
+  .example{font-size:12px}
+}
+/* Formulas, the clock and the tiled floor */
+sup{font-size:.72em;line-height:0;vertical-align:.45em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nb{white-space:nowrap}
+.pairs{margin:22px 0}
+.pairs table{border-collapse:separate;border-spacing:3px;font:500 14px/1 var(--mono);text-align:center;font-variant-numeric:tabular-nums}
+.pairs caption{white-space:nowrap;text-align:left;padding-bottom:8px;font:400 15px/1.4 var(--sans)}
+.pairs :is(td,th){width:42px;height:34px;padding:0;font-weight:500}
+.pairs td:not(:empty){background:var(--ex-surface);border-radius:6px}
+.pairs th{color:var(--ex-muted)}
+.pairs .hit:not(:empty){background:var(--ex-pink);color:var(--ex-on-color)}
+.pairs figcaption{margin-top:8px;font-size:15px;color:var(--ex-muted)}
+@media(max-width:480px){.pairs caption{white-space:normal}}
+@media(max-width:400px){.pairs table{border-spacing:2px}.pairs :is(td,th){width:31px}}
+@media(forced-colors:active){.pairs .hit:not(:empty){outline:2px solid Highlight}}
+.steps{padding-left:22px}
+.steps li{margin:8px 0}
+.for-rsa{border-left:3px solid var(--ex-violet);padding-left:16px}
+.clock{width:100%;max-width:226px;margin:0 auto 10px}
+.clock .move{fill:none;stroke:var(--ex-violet);stroke-width:1.6}
+.clock marker path{fill:var(--ex-violet)}
+.clock circle{fill:var(--ex-canvas);stroke:var(--ex-line);stroke-width:1.5}
+.clock text{fill:var(--ex-muted);font:500 13px var(--mono);text-anchor:middle;dominant-baseline:central}
+.clock .on circle{fill:var(--ex-selected);stroke:var(--ex-violet)}
+.clock .on text{fill:var(--ex-text)}
+.clock .from circle{fill:var(--ex-pink);stroke:var(--ex-pink)}
+.clock .from text{fill:var(--ex-on-color)}
+.result .path{font-size:14px;color:var(--muted)}
+.tiles{margin:20px 0;max-width:540px}
+.tiles svg{width:100%;height:auto}
+.tiles rect{stroke:var(--ex-text);stroke-width:.8}
+.tiles .t1 rect{fill:var(--ex-surface)} .tiles .t2 rect{fill:var(--dim)} .tiles .t3 rect{fill:var(--ex-pink)}
+.tiles text{fill:var(--ex-text);font:500 10px var(--mono);text-anchor:middle;dominant-baseline:central}
+.tiles text:nth-child(n+5){fill:var(--ex-on-color)}
+@media(forced-colors:active){.clock .move{stroke:CanvasText}.tiles rect{fill:Canvas}.tiles text{fill:CanvasText!important}}
+</style>
+<link rel="stylesheet" href="explainers.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap">
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 16 / 16</span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="top wrap">
+  <div class="cover">
+    <div>
+      <h1>Modular arithmetic and RSA</h1>
+      <p class="lede">With RSA, anyone can lock a message for you, and only you can unlock it. The whole trick is built from remainders. Start with the hours on a clock, pick up one idea at a time, and finish by building a small RSA and breaking it.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 240 240" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <circle cx="120" cy="120" r="116"/>
+      <path d="M4.4 109.9L5.8 99.9M5.8 99.9L11.0 80.3M8.0 90.0L19.5 62.0M11.0 80.3L31.1 45.4M14.9 71.0L45.4 31.1M19.5 62.0L62.0 19.5M25.0 53.5L80.3 11.0M31.1 45.4L99.9 5.8M38.0 38.0L120.0 4.0M45.4 31.1L140.1 5.8M53.5 25.0L159.7 11.0M62.0 19.5L178.0 19.5M71.0 14.9L194.6 31.1M80.3 11.0L208.9 45.4M90.0 8.0L220.5 62.0M99.9 5.8L229.0 80.3M109.9 4.4L234.2 99.9M120.0 4.0L236.0 120.0M130.1 4.4L234.2 140.1M140.1 5.8L229.0 159.7M150.0 8.0L220.5 178.0M159.7 11.0L208.9 194.6M169.0 14.9L194.6 208.9M178.0 19.5L178.0 220.5M186.5 25.0L159.7 229.0M194.6 31.1L140.1 234.2M202.0 38.0L120.0 236.0M208.9 45.4L99.9 234.2M215.0 53.5L80.3 229.0M220.5 62.0L62.0 220.5M225.1 71.0L45.4 208.9M229.0 80.3L31.1 194.6M232.0 90.0L19.5 178.0M234.2 99.9L11.0 159.7M235.6 109.9L5.8 140.1M236.0 120.0L4.0 120.0M235.6 130.1L5.8 99.9M234.2 140.1L11.0 80.3M232.0 150.0L19.5 62.0M229.0 159.7L31.1 45.4M225.1 169.0L45.4 31.1M220.5 178.0L62.0 19.5M215.0 186.5L80.3 11.0M208.9 194.6L99.9 5.8M202.0 202.0L120.0 4.0M194.6 208.9L140.1 5.8M186.5 215.0L159.7 11.0M178.0 220.5L178.0 19.5M169.0 225.1L194.6 31.1M159.7 229.0L208.9 45.4M150.0 232.0L220.5 62.0M140.1 234.2L229.0 80.3M130.1 235.6L234.2 99.9M120.0 236.0L236.0 120.0M109.9 235.6L234.2 140.1M99.9 234.2L229.0 159.7M90.0 232.0L220.5 178.0M80.3 229.0L208.9 194.6M71.0 225.1L194.6 208.9M62.0 220.5L178.0 220.5M53.5 215.0L159.7 229.0M45.4 208.9L140.1 234.2M38.0 202.0L120.0 236.0M31.1 194.6L99.9 234.2M25.0 186.5L80.3 229.0M19.5 178.0L62.0 220.5M14.9 169.0L45.4 208.9M11.0 159.7L31.1 194.6M8.0 150.0L19.5 178.0M5.8 140.1L11.0 159.7M4.4 130.1L5.8 140.1"/>
+    </g><g transform="translate(76 70) scale(2.5)" fill="var(--red)"><path d="M22 5A21 21 0 1 0 43 26H22ZM27 0A21 21 0 0 1 48 21H27Z"/>
+    </g></svg>
+  </div>
+
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#p6">Lesson 6 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">When do you get back to the start?</h2>
+      <p>Walk around a clock by making the same move again and again. On a clock of 7, 3 × 3 lands on 2, because 9 divided by 7 leaves 2. RSA unlocks a message by going on round a circle like this one until it’s back at the message.</p>
+      <form class="settings" aria-labelledby="experiment-title">
+        <label>Numbers on the clock <select name="size"><option>5</option><option>6</option><option selected>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option></select></label>
+        <label>Each move <select name="move"><option value="multiply" selected>multiplies by</option><option value="add">adds</option></select></label>
+        <label><span class="sr">Move by</span> <select name="by"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
+      </form>
+    </div>
+    <div class="result" role="status" aria-atomic="true">
+      <svg class="clock" viewBox="0 0 260 260" aria-hidden="true" focusable="false"></svg>
+      <strong></strong>
+      <p class="ex-data path"></p>
+      <p class="why"></p>
+    </div>
+  </section>
+
+  <figure class="sig">
+    <div class="sig-line after"><span class="g"><span class="p a"><b>7&nbsp;×&nbsp;7&nbsp;×&nbsp;7</b><span>message, cubed</span></span>&nbsp;≡&nbsp;<span class="p e"><b>13</b><span>locked</span></span>&nbsp;(mod&nbsp;<span class="p r"><b>55</b><span>public</span></span>)</span></div>
+    <ul class="sig-legend"><li class="a"><b>7 × 7 × 7</b>: the message, cubed</li><li class="e"><b>13</b>: the locked message</li><li class="r"><b>55</b>: a number anyone may know</li></ul>
+    <figcaption>This is RSA locking the message 7. Cubing gives 343. Divide that by 55 and 13 is left over. The sign <code>≡</code> says that 343 and 13 are <em>congruent</em> modulo 55: they leave the same remainder. Everyone can see the 3, the 13 and the 55. By lesson 9 you’ll know how to get the 7 back. With a number as small as 55, anyone could. Real RSA uses hundreds of digits and a few more precautions, which lesson 10 explains.</figcaption>
+  </figure>
+
+  <nav class="toc" id="contents" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#p1">Keep only the remainder</a></li>
+      <li><a href="#p2">Find a common divisor fast</a></li>
+      <li><a href="#p3">Work backwards from the GCD</a></li>
+      <li><a href="#p4">Undo a multiplication</a></li>
+      <li><a href="#p5">Raise to a huge power</a></li>
+      <li><a href="#p6">Come full circle with Fermat</a></li>
+      <li><a href="#p7">Combine two clocks</a></li>
+      <li><a href="#p8">Find a large prime</a></li>
+      <li><a href="#p9">Build RSA</a></li>
+      <li><a href="#p10">Break a small RSA</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+</div>
+
+<section class="part" id="lessons"><div class="wrap">
+  <h2>From a clock to a lock</h2>
+  <p class="prose playground-intro">You need multiplication, division with a remainder and powers. The playgrounds run real Python in your browser. It downloads the first time you press Run.</p>
+  <noscript><p class="prose">Running the playgrounds here needs JavaScript. Everything else, including the programs, can be read without it.</p></noscript>
+
+  <section class="lesson" id="p1">
+    <h3><span class="ordinal">1.</span> Keep only the remainder</h3>
+    <div class="prose">
+      <p>It’s 10 o’clock. What will the clock show in 100 hours? Since 100 is 8 × 12 + 4, the hand makes eight full turns and then moves 4 more hours. It shows 2.</p>
+      <p>Full turns never matter, only the remainder. That is <em>modular arithmetic</em>, and the size of the clock, here 12, is the <em>modulus</em>. Mathematicians write 0 where a clock face says 12.</p>
+      <p>You can take the remainder whenever you like, even halfway through a sum or a product. What is the last digit of 1234 × 5678? The last digit is the remainder after dividing by 10, so only the last digits matter:</p>
+      <pre class="example"><code>1234 × 5678 ≡ 4 × 8 = 32 ≡ 2  (mod 10)</code></pre>
+      <p>This works because 1234 is 4 plus some tens. Whatever you multiply those tens by, you get more tens, and they vanish.</p>
+      <details class="question" data-choices="Saturday|Sunday|Monday" data-answer="2">
+        <summary>Today is Monday. Which day is it in 1,000 days?</summary>
+        <p>1,000 is 142 × 7 + 6. Six days after Monday is Sunday.</p>
+      </details>
+      <p class="for-rsa"><strong>For RSA:</strong> locking a message multiplies huge numbers. Taking remainders along the way keeps every one of them small.</p>
+    </div>
+    <details class="practice">
+      <summary>Find the last three digits of a 188-digit number <span>(two ways in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Python writes “the remainder of <code>a</code> divided by <code>m</code>” as <code>a % m</code>. Run both and compare the answers. Then change <code>1000</code> to <code>10</code> in both files. Do they still agree?</p>
+    <div class="cmp">
+      <div class="col" data-label="Remainder at the end" data-color="slow" data-file="big.py"><script type="text/plain">
+total = 1
+for _ in range(222):
+    total = total * 7
+
+print("remainder:", total % 1000)
+print("digits:", len(str(total)))
+</script></div>
+      <div class="col" data-label="Remainder at every step" data-color="fast" data-file="small.py"><script type="text/plain">
+total = 1
+largest = 0
+for _ in range(222):
+    product = total * 7
+    largest = max(largest, product)
+    total = product % 1000
+
+print("remainder:", total)
+print("largest number:", largest)
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Both print 49, so 7<sup>222</sup> ends in 049. The second program never handled a number above 6,601.</li>
+      <li>With <code>10</code>, both print 9, the last digit of 049.</li>
+      <li>If you raise 222 past about 5,000, <code>big.py</code> stops with an error, because Python won’t turn a number longer than 4,300 digits into text. <code>small.py</code> carries on.</li>
+      <li>Adding, subtracting and multiplying all work this way. Division doesn’t. Lesson 4 deals with it.</li>
+      <li>Negative numbers go backwards round the clock: three hours before 12 is 9. In Python, <code>-3 % 12</code> is <code>9</code>. In JavaScript, C and Java it is <code>-3</code>, so add 12 if you need a number from 0 to 11.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p2">
+    <h3><span class="ordinal">2.</span> Find a common divisor fast</h3>
+    <div class="prose">
+      <p>A floor measures 252 cm by 105 cm. What is the largest square tile that covers it exactly, with no cutting? The tile’s side has to divide both lengths, so you want their <em>greatest common divisor</em>, or GCD.</p>
+      <p>Try the largest square that fits. Two squares of 105 cm go in, and a strip 42 cm wide is left. Fill that strip with the largest squares that fit, and keep going:</p>
+      <figure class="tiles">
+        <svg viewBox="-1 -1 254 107" role="img" aria-label="A 252 by 105 rectangle filled with two squares of side 105, then two of side 42, then two of side 21, with nothing left over">
+          <g class="t1"><rect x="0" y="0" width="105" height="105"/><rect x="105" y="0" width="105" height="105"/></g>
+          <g class="t2"><rect x="210" y="0" width="42" height="42"/><rect x="210" y="42" width="42" height="42"/></g>
+          <g class="t3"><rect x="210" y="84" width="21" height="21"/><rect x="231" y="84" width="21" height="21"/></g>
+          <g class="tt"><text x="52.5" y="52.5">105</text><text x="157.5" y="52.5">105</text><text x="231" y="21">42</text><text x="231" y="63">42</text><text x="220.5" y="94.5">21</text><text x="241.5" y="94.5">21</text></g>
+        </svg>
+      </figure>
+      <pre class="example"><code>252 = 2 × 105 + 42
+105 = 2 ×  42 + 21
+ 42 = 2 ×  21 +  0</code></pre>
+      <p>The 21 cm squares leave nothing over, so the GCD is 21. This is <em>Euclid’s algorithm</em>: divide, keep the smaller number and the remainder, and repeat until the remainder is 0.</p>
+      <p>Why does it work? A tile that fits both 252 and 105 must also fit what’s left, 252 − 2 × 105 = 42. And a tile that fits 105 and 42 also fits 252. So each step has exactly the same common divisors as the one before.</p>
+      <p>A <em>prime</em> is a whole number above 1 that only 1 and itself divide, such as 7. Two numbers are <em>coprime</em> when their GCD is 1, so they share no divisor except 1. The rest of this guide relies on both words.</p>
+      <noscript><p>For the next question, choose between 35 and 14, 35 and 12, or 9 and 12.</p></noscript>
+      <details class="question" data-choices="35 and 14|35 and 12|9 and 12" data-answer="2">
+        <summary>Which two numbers are coprime?</summary>
+        <p>35 and 12. Neither is prime, since 35 is 5 × 7 and 12 is 3 × 4, but they have no divisor in common except 1. 35 and 14 share 7, and 9 and 12 share 3.</p>
+      </details>
+      <p class="for-rsa"><strong>For RSA:</strong> a key only works if two particular numbers are coprime. Euclid’s algorithm checks that quickly, even with hundreds of digits.</p>
+    </div>
+    <details class="practice">
+      <summary>Race Euclid against trying every number <span>(two ways in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Run both and compare the steps. Then use <code>3918848, 1653264</code> in both files. For Euclid’s hardest case, try two neighbors from the Fibonacci sequence, <code>832040, 514229</code>.</p>
+    <div class="cmp">
+      <div class="col" data-label="Try every number" data-color="slow" data-file="every.py"><script type="text/plain">
+a, b = 252, 105
+
+steps = 0
+for d in range(1, min(a, b) + 1):
+    steps += 1
+    if a % d == 0 and b % d == 0:
+        best = d
+
+print("GCD:", best)
+print("steps:", steps)
+</script></div>
+      <div class="col" data-label="Euclid" data-color="fast" data-file="euclid.py" data-first><script type="text/plain">
+a, b = 252, 105
+
+steps = 0
+while b != 0:
+    q, r = a // b, a % b
+    print(f"{a} = {q} × {b} + {r}")
+    a, b = b, r
+    steps += 1
+
+print("GCD:", a)
+print("steps:", steps)
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>For 252 and 105, it’s 105 steps against 3. For the seven-digit pair, it’s more than 1.6 million against 5.</li>
+      <li>Neighboring Fibonacci numbers are the slowest case because every division except the last fits only once. Even so, this pair takes just 28 steps.</li>
+      <li>With the larger number first, Euclid never needs more than five steps for each decimal digit of the smaller one.</li>
+      <li>In real code, use <code>math.gcd(a, b)</code>.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p3">
+    <h3><span class="ordinal">3.</span> Work backwards from the GCD</h3>
+    <div class="prose">
+      <p>You have a 3-liter jug, a 5-liter jug and a tap. You can fill a jug, empty it, or pour one into the other until the first is empty or the second is full. Can you measure exactly 1 liter?</p>
+      <p>Fill the small jug and pour it into the big one. Fill the small jug again and top up the big one, which only has room for 2 more. One liter stays behind.</p>
+      <pre class="example"><code>2 × 3 − 1 × 5 = 1</code></pre>
+      <p>Every amount you can measure adds some 3s and takes away some 5s, or the other way round. The smallest amount above zero is always the GCD of the two jugs. This is <em>Bézout’s identity</em>: for any <code>a</code> and <code>b</code> there are integers <code>x</code> and <code>y</code> (numbers without a fraction, and they can be negative) with</p>
+      <pre class="example"><code>a × x + b × y = gcd(a, b)</code></pre>
+      <p>To find them, run Euclid’s algorithm and then read its lines backwards. With 252 and 105 from the last lesson:</p>
+      <pre class="example"><code>21 = 105 − 2 × 42
+   = 105 − 2 × (252 − 2 × 105)
+   = 5 × 105 − 2 × 252</code></pre>
+      <p>This is called the <em>extended</em> Euclidean algorithm.</p>
+      <noscript><p>For the next question, choose between 3, 4 and 6 liters.</p></noscript>
+      <details class="question" data-choices="3 liters|4 liters|6 liters" data-answer="2">
+        <summary>Your jugs hold 6 and 9 liters. Which amount can you never measure?</summary>
+        <p>4 liters. Both jugs hold a multiple of 3, so anything you add or take away is a multiple of 3 as well.</p>
+      </details>
+      <p class="for-rsa"><strong>For RSA:</strong> this is how you compute the secret key. The next lesson shows what the <code>x</code> is good for.</p>
+    </div>
+    <details class="practice">
+      <summary>Pour water, then let Euclid do it <span>(jugs and algorithm in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Run both. Then use <code>6, 9</code> in both files and set the target to <code>4</code>. What does the GCD say about it? Finally, try <code>252, 105</code> in <code>extended.py</code>.</p>
+    <div class="cmp">
+      <div class="col" data-label="Pour water" data-color="slow" data-file="jugs.py"><script type="text/plain">
+small, big = 3, 5
+target = 1
+
+s = b = 0  # liters in each jug now
+while target not in (s, b):
+    if b == big:
+        b = 0
+        step = "empty the big jug"
+    elif s == 0:
+        s = small
+        step = "fill the small jug"
+    else:
+        poured = min(s, big - b)
+        s -= poured
+        b += poured
+        step = "pour small into big"
+    print(f"{step}: small {s}, big {b}")
+    if s == b == 0:
+        print("it can't be done")
+        break
+</script></div>
+      <div class="col" data-label="Extended Euclid" data-color="fast" data-file="extended.py"><script type="text/plain">
+a, b = 3, 5
+
+# Always true: r == a*x + b*y
+r, x, y = a, 1, 0
+next_r, next_x, next_y = b, 0, 1
+
+while next_r != 0:
+    q = r // next_r
+    r, next_r = next_r, r - q * next_r
+    x, next_x = next_x, x - q * next_x
+    y, next_y = next_y, y - q * next_y
+    recipe = f"{a} × {x} + {b} × {y}"
+    print(r, "=", recipe)
+
+print("GCD:", r)
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li><code>jugs.py</code> fills the small jug twice and leaves 5 liters in the big one, so 2 × 3 − 5 = 1 is left over. <code>extended.py</code> prints the same recipe.</li>
+      <li>With 6 and 9 the GCD is 3. The pouring goes round in a circle and never shows 4.</li>
+      <li>The code doesn’t go backwards. It carries <code>x</code> and <code>y</code> along at every step, which gives the same result.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p4">
+    <h3><span class="ordinal">4.</span> Undo a multiplication</h3>
+    <div class="prose">
+      <p>On a 12-number clock, 2 × 1 and 2 × 7 both land on 2. If all you know is that doubling gave 2, you can’t tell where you started. Doubling lost information, so nothing can undo it.</p>
+      <p>Multiplying by 5 is different: it sends all 12 numbers to different places. And you can undo it with another multiplication:</p>
+      <pre class="example"><code>5 × 5 = 25 ≡ 1  (mod 12)</code></pre>
+      <p>So multiplying by 5 twice brings every number back. A number that undoes multiplication by <code>a</code> is called the <em>inverse</em> of <code>a</code>. It plays the part of 1/<code>a</code>, but it’s a whole number.</p>
+      <p>When is there one? <strong>Exactly when <code>a</code> and the modulus are coprime.</strong> Then Bézout gives you <code>a × x + m × y = 1</code>. On a clock of <code>m</code> numbers, <code>m × y</code> is a whole number of full turns, so it disappears. What’s left is <code>a × x ≡ 1</code>, so <code>x</code> is the inverse. (If <code>x</code> is negative, add <code>m</code>.) If they share a larger divisor instead, every multiple of <code>a</code> lands on a multiple of that divisor, and never on 1.</p>
+      <div class="explore">
+        <p>Number the letters from a = 0 to z = 25 and scramble them by multiplying on a clock of 26. Which keys can be undone?</p>
+        <dl class="walk">
+          <dt>Multiply by 5</dt><dd>It can be undone. 5 and 26 are coprime, and the inverse is 21, because 5 × 21 = 105 = 4 × 26 + 1.</dd>
+          <dt>Multiply by 25</dt><dd>It undoes itself. 25 is the same as −1 on this clock, and −1 × −1 = 1.</dd>
+          <dt>Multiply by 4</dt><dd>It can’t be undone. 4 and 26 share the divisor 2. Both a (0) and n (13) become a, since 4 × 13 = 52 = 2 × 26.</dd>
+        </dl>
+      </div>
+      <p class="for-rsa"><strong>For RSA:</strong> the public exponent and the secret exponent are inverses of each other, so one undoes the other. They live on a clock whose size you keep secret. Lesson 9 shows which one.</p>
+    </div>
+    <details class="practice">
+      <summary>Scramble a word and get it back <span>(cipher and table in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">In Python, <code>pow(a, -1, m)</code> gives the inverse of <code>a</code> modulo <code>m</code>. Run both. Then set <code>key = 4</code> in <code>cipher.py</code>, and <code>m = 7</code> in <code>inverses.py</code>. Which numbers have an inverse now?</p>
+    <div class="cmp">
+      <div class="col" data-label="A small cipher" data-color="other" data-file="cipher.py"><script type="text/plain">
+key = 5
+
+def scramble(text, k):
+    word = ""
+    for letter in text:
+        n = ord(letter) - 97  # a is 0
+        word += chr(n * k % 26 + 97)
+    return word
+
+secret = scramble("number", key)
+print("scrambled:", secret)
+
+inverse = pow(key, -1, 26)
+print("inverse:", inverse)
+back = scramble(secret, inverse)
+print("restored:", back)
+</script></div>
+      <div class="col" data-label="Who has an inverse?" data-color="fast" data-file="inverses.py"><script type="text/plain">
+from math import gcd
+
+m = 12
+
+for a in range(1, m):
+    g = gcd(a, m)
+    if g == 1:
+        inverse = pow(a, -1, m)
+        print(a, "has inverse", inverse)
+    else:
+        print(a, "shares", g, "with", m)
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>With <code>key = 4</code>, <code>e</code> and <code>r</code> both become <code>q</code>, so nobody can tell them apart again. Python raises <code>ValueError: base is not invertible for the given modulus</code>.</li>
+      <li>Modulo 12, only 1, 5, 7 and 11 have inverses. Modulo 7, every number from 1 to 6 does, because 7 is prime.</li>
+      <li>This cipher is a toy: if a key can be undone at all, anyone who knows it can work out the inverse. RSA’s public key doesn’t give the secret one away.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p5">
+    <h3><span class="ordinal">5.</span> Raise to a huge power</h3>
+    <div class="prose">
+      <p>To compute 7<sup>222</sup>, you could multiply by 7 again and again, 222 times. An RSA exponent can have more than 600 digits. Going one step at a time, no computer would ever finish.</p>
+      <p>Square instead. Each squaring doubles the exponent, so you reach large powers quickly. Here is 2<sup>13</sup> modulo 11:</p>
+      <pre class="example"><code>2<sup>1</sup> ≡ 2
+2<sup>2</sup> ≡ 2 × 2 = 4
+2<sup>4</sup> ≡ 4 × 4 = 16 ≡ 5
+2<sup>8</sup> ≡ 5 × 5 = 25 ≡ 3</code></pre>
+      <p>Since 13 = 8 + 4 + 1, multiply those three together:</p>
+      <pre class="example"><code>2<sup>13</sup> ≡ 3 × 5 × 2 = 30 ≡ 8  (mod 11)</code></pre>
+      <p>Every whole number is a sum of different powers of two. That’s its binary form: 13 is <code>1101</code>.</p>
+      <details class="question" data-choices="One|About twice as many|A thousand" data-answer="1">
+        <summary>You double the exponent. How many extra squarings do you need?</summary>
+        <p>One. The number of squarings grows with the exponent’s length, not its size.</p>
+      </details>
+      <p class="for-rsa"><strong>For RSA:</strong> locking and unlocking are each one power, modulo a public number. Squaring makes them fast enough to use.</p>
+    </div>
+    <details class="practice">
+      <summary>Count the multiplications <span>(two ways in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Run both. Then set <code>exponent = 10**100</code>, a 1 followed by a hundred zeros, in both files. The page stops any program after 10 seconds.</p>
+    <div class="cmp">
+      <div class="col" data-label="One step at a time" data-color="slow" data-file="steps.py"><script type="text/plain">
+base, exponent, m = 7, 222, 1000
+
+result = 1
+count = 0
+while count < exponent:
+    result = result * base % m
+    count += 1
+
+print("result:", result)
+print("multiplications:", count)
+</script></div>
+      <div class="col" data-label="By squaring" data-color="fast" data-file="squaring.py" data-first><script type="text/plain">
+base, exponent, m = 7, 222, 1000
+
+result = 1
+count = 0
+square = base % m
+while exponent > 0:
+    if exponent % 2 == 1:
+        # this power is needed
+        result = result * square % m
+        count += 1
+    square = square * square % m
+    count += 1
+    exponent //= 2
+
+print("result:", result)
+print("multiplications:", count)
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Both print 49, with 222 multiplications against 14. By hand you’d need only 12: the program starts by multiplying by 1 and ends with a square it doesn’t use.</li>
+      <li>With <code>10**100</code>, squaring needs only 438 multiplications. The result is 1 because 7<sup>20</sup> ≡ 1 modulo 1000 and 10<sup>100</sup> is a multiple of 20, so the power goes round a whole number of times. Lesson 6 explores such circles. The other program would still be running long after the Sun burned out.</li>
+      <li>The loop reads the exponent’s binary digits from the right. <code>exponent % 2</code> is the last digit, <code>exponent //= 2</code> removes it, and squaring gets the next power ready.</li>
+      <li>In real code, use <code>pow(7, 222, 1000)</code>. Python’s <code>pow</code> takes the modulus as its third argument.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p6">
+    <h3><span class="ordinal">6.</span> Come full circle with Fermat</h3>
+    <div class="prose">
+      <p>Start at 1 on a clock of 7 and keep multiplying by 3. You visit 3, 2, 6, 4, 5 and then 1 again. After six moves you’re back. Start again with 2, 4, 5 or 6 as the multiplier and six moves always bring you back.</p>
+      <p>That is <em>Fermat’s little theorem</em>. If <code>p</code> is prime and <code>a</code> isn’t a multiple of <code>p</code>, then</p>
+      <pre class="example"><code>a<sup>p−1</sup> ≡ 1  (mod p)</code></pre>
+      <p>To see why, multiply each number from 1 to 6 by 3:</p>
+      <pre class="example"><code>1  2  3  4  5  6
+3  6  2  5  1  4   (× 3, mod 7)</code></pre>
+      <p>The same six numbers appear in a new order. They have to: 3 has an inverse, so no two of them can land on the same spot, and none lands on 0. So both rows have the same product modulo 7. But the second row also contains six extra 3s:</p>
+      <pre class="example"><code>3<sup>6</sup> × (1 × 2 × 3 × 4 × 5 × 6)
+   ≡ 1 × 2 × 3 × 4 × 5 × 6</code></pre>
+      <p>Each of 1 to 6 has an inverse, so you can cancel them on both sides. That leaves 3<sup>6</sup> ≡ 1. The same argument works for any prime, and for any multiplier that isn’t a multiple of it.</p>
+      <p>Now exponents can shrink. Modulo 7, every six 3s multiply to 1. Since 100 is 16 × 6 + 4, 3<sup>100</sup> is the same as 3<sup>4</sup> = 81 ≡ 4.</p>
+      <details class="question" data-choices="1|2|4" data-answer="3">
+        <summary>What is 2 to the power of 102, modulo 11?</summary>
+        <p>4. Since 11 is prime, 2<sup>10</sup> ≡ 1. The first hundred 2s are ten full circles, which leaves 2<sup>2</sup> = 4.</p>
+      </details>
+      <p class="for-rsa"><strong>For RSA:</strong> this is the heart of it. Raise a message to a power that is one more than some full circles, and you get the message itself.</p>
+    </div>
+    <details class="practice">
+      <summary>Look for the column of ones <span>(powers and shuffles in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Run both and look at the last column of the powers. Then set <code>p</code> to <code>11</code> and <code>13</code> in both files, and finally to <code>12</code>, which isn’t prime.</p>
+    <div class="cmp">
+      <div class="col" data-label="Every power" data-color="fast" data-file="powers.py"><script type="text/plain">
+p = 7
+
+steps = range(1, p)
+print("a, a^2, ..., a^(p-1)")
+for a in range(1, p):
+    row = [pow(a, k, p) for k in steps]
+    print(*(f"{n:2}" for n in row))
+</script></div>
+      <div class="col" data-label="The shuffle" data-color="other" data-file="shuffle.py"><script type="text/plain">
+p = 7
+
+numbers = list(range(1, p))
+for a in numbers:
+    row = [a * n % p for n in numbers]
+    label = "collisions"
+    if sorted(row) == numbers:
+        label = "shuffled  "
+    cells = [f"{n:2}" for n in row]
+    print(label, *cells)
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>With a prime, the last column of <code>powers.py</code> is all ones and every row of <code>shuffle.py</code> is a shuffle.</li>
+      <li>Some rows reach 1 early. Modulo 7, powers of 2 return after three moves. Three divides six, so they’re at 1 after six moves as well.</li>
+      <li>With 12, rows that share a divisor with it collide, and the column of ones is gone.</li>
+      <li>One more use: if <code>p</code> is prime and doesn’t divide <code>a</code>, then <code>a<sup>p−2</sup></code> is the inverse of <code>a</code>, since multiplying it by <code>a</code> gives <code>a<sup>p−1</sup></code> ≡ 1.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p7">
+    <h3><span class="ordinal">7.</span> Combine two clocks</h3>
+    <div class="prose">
+      <p>You have fewer than 35 eggs. In rows of 5, there are 3 left over. In rows of 7, there are 2 left over. How many eggs are there?</p>
+      <p>Numbers that leave 2 in rows of 7 are 2, 9, 16, 23 and 30. Only 23 leaves 3 in rows of 5. There’s exactly one answer, and there always will be. This is the <em>Chinese remainder theorem</em>:</p>
+      <p><strong>If two moduli are coprime, a remainder for each one fixes exactly one number from 0 to their product minus 1.</strong></p>
+      <figure class="pairs">
+        <table>
+          <caption>Eggs left over in rows of 7 (across) and in rows of 5 (down)</caption>
+          <tr><td></td><th scope="col">0</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th></tr>
+          <tr><th scope="row">0</th><td>0</td><td>15</td><td>30</td><td>10</td><td>25</td><td>5</td><td>20</td></tr>
+          <tr><th scope="row">1</th><td>21</td><td>1</td><td>16</td><td>31</td><td>11</td><td>26</td><td>6</td></tr>
+          <tr><th scope="row">2</th><td>7</td><td>22</td><td>2</td><td>17</td><td>32</td><td>12</td><td>27</td></tr>
+          <tr><th scope="row">3</th><td>28</td><td>8</td><td class="hit">23</td><td>3</td><td>18</td><td>33</td><td>13</td></tr>
+          <tr><th scope="row">4</th><td>14</td><td>29</td><td>9</td><td>24</td><td>4</td><td>19</td><td>34</td></tr>
+        </table>
+        <figcaption>Each number from 0 to 34 has a square of its own. With 3 left over in rows of 5 and 2 in rows of 7, it’s 23.</figcaption>
+      </figure>
+      <p>Why does no square hold two numbers? Suppose two numbers leave the same remainders for both 5 and 7. Then their difference is a multiple of 5, say 5 × <code>k</code>, and a multiple of 7 as well. Because 5 and 7 are coprime, 5 has an inverse on the clock of 7, so 5 × <code>k</code> is 0 there only if <code>k</code> is. That makes the difference a multiple of 35. If both are between 0 and 34, that difference can only be 0, so they’re the same number. So the 35 numbers need 35 different squares, and 5 × 7 = 35 is exactly how many there are.</p>
+      <p>So a clock of 35 carries the same information as a clock of 5 and a clock of 7 together. Now start both at 1 and keep multiplying by the same number, one that isn’t a multiple of 5 or 7. Fermat applies to each clock:</p>
+      <dl class="walk">
+        <dt>Clock of 5</dt><dd>Powers are at 1 after 4 moves, and after every 4 more. Some get there sooner too.</dd>
+        <dt>Clock of 7</dt><dd>Powers are at 1 after 6 moves, and after every 6 more.</dd>
+        <dt>Clock of 35</dt><dd>4 × 6 = 24 is a multiple of both 4 and 6, so after 24 moves both are at 1. Only the number 1 leaves remainder 1 on both, so the clock of 35 is at 1 too.</dd>
+      </dl>
+      <p>For two different primes <code>p</code> and <code>q</code>, and any <code>a</code> that is a multiple of neither:</p>
+      <pre class="example"><code>a<sup>(p−1)(q−1)</sup> ≡ 1  (mod p × q)</code></pre>
+      <details class="question" data-choices="There is no such number|14|26" data-answer="1">
+        <summary>In rows of 4, one egg is left over. In rows of 6, two are left over. How many eggs?</summary>
+        <p>There is no such number. The first clue says it’s odd and the second says it’s even. 4 and 6 aren’t coprime, so their clues can contradict each other.</p>
+      </details>
+      <p class="for-rsa"><strong>For RSA:</strong> the public number is a product of two primes, and the powers of any number coprime to it are sure to be at 1 after <code>(p−1)(q−1)</code> moves. Once you know <code>p</code> and <code>q</code>, that number is one multiplication away.</p>
+    </div>
+    <details class="practice">
+      <summary>Count the eggs <span>(two ways in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Run both. Then use <code>rows = [101, 103, 107]</code> and <code>left = [1, 2, 3]</code> in both files. Try <code>rows = [4, 6]</code> with <code>left = [1, 2]</code> in <code>build.py</code> last.</p>
+    <div class="cmp">
+      <div class="col" data-label="Keep counting" data-color="slow" data-file="count.py"><script type="text/plain">
+rows = [5, 7]
+left = [3, 2]
+
+n = 0
+while [n % r for r in rows] != left:
+    n += 1
+
+print("eggs:", n)
+print("numbers tried:", n + 1)
+</script></div>
+      <div class="col" data-label="Build the answer" data-color="fast" data-file="build.py" data-first><script type="text/plain">
+from math import prod
+
+rows = [5, 7]
+left = [3, 2]
+
+total = prod(rows)
+n = 0
+for r, wanted in zip(rows, left):
+    others = total // r
+    # leaves 1 in rows of r, else 0
+    switch = others * pow(others, -1, r)
+    print(f"{r}: {wanted} × {switch}")
+    n += wanted * switch
+
+print("eggs:", n % total)
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li><code>others</code> is a multiple of every other row size, so it leaves 0 there. Multiplying it by its inverse makes it leave 1 in rows of <code>r</code>.</li>
+      <li>21 leaves 1 in rows of 5 and nothing in rows of 7. 15 does the reverse. So 3 × 21 + 2 × 15 = 93 has the right remainders, and 93 − 2 × 35 = 23.</li>
+      <li>The theorem also works for three or more moduli, as long as every two of them are coprime. With the three larger rows, counting tries 1,066,259 numbers. Building still takes one line for each row.</li>
+      <li>The rule for <code>p × q</code> above is a case of <em>Euler’s theorem</em>, which extends Fermat’s little theorem to any modulus.</li>
+      <li>With 4 and 6, the inverse doesn’t exist and Python raises a <code>ValueError</code>.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p8">
+    <h3><span class="ordinal">8.</span> Find a large prime</h3>
+    <div class="prose">
+      <p>RSA-2048 is a common size, named for the 2,048 binary digits of its public number. It needs two secret primes of about 300 decimal digits each. You pick a random odd number and ask whether it’s prime. Looking for divisors would take forever. Fermat offers a shortcut.</p>
+      <p>If <code>n</code> is an odd prime, then 2<sup>n−1</sup> ≡ 1 modulo <code>n</code>. The number you raise, here 2, is called the <em>base</em>. Try 15: 2<sup>14</sup> leaves 4, not 1. So 15 isn’t prime, and you know that without finding a divisor.</p>
+      <p>If the result is 1, be careful. An odd prime always gives 1, but a few other numbers do as well.</p>
+      <div class="explore">
+        <p>What does the test with 2 say about each number?</p>
+        <dl class="walk">
+          <dt>15</dt><dd>It gives 4. <strong>Certainly not prime.</strong> A result other than 1 is proof.</dd>
+          <dt>97</dt><dd>It gives 1. <strong>Maybe prime.</strong> The test alone doesn’t prove it, but 97 does turn out to be prime.</dd>
+          <dt>341</dt><dd>It gives 1, but 341 = 11 × 31. <strong>The test was fooled.</strong> Trying 3 instead of 2 gives 56 and exposes it.</dd>
+        </dl>
+      </div>
+      <p>Worse, 561 = 3 × 11 × 17 fools the test for every base coprime to it. Real programs use the <em>Miller–Rabin</em> test, which adds one check. Modulo a prime, only 1 and −1 square to 1. So if anything else does, on the way to <code>a<sup>n−1</sup></code>, <code>n</code> isn’t prime.</p>
+      <p>That catches 341. Halve 340 until it’s odd: 170, then 85. Start with that power of 2 and square your way back up:</p>
+      <pre class="example"><code>2<sup>85</sup>  ≡ 32
+2<sup>170</sup> ≡ 32 × 32 = 1024
+     = 3 × 341 + 1 ≡ 1  (mod 341)</code></pre>
+      <p>32 isn’t 1 or −1, yet its square is 1. No prime allows that. If <code>x × x ≡ 1</code>, then <code class="nb">(x − 1)(x + 1)</code> is a multiple of <code>n</code>. A prime can only divide a product by dividing one of its two parts, so <code>x</code> would have to be 1 or −1.</p>
+      <p>Why one of its parts? If the prime divided neither, both would have inverses (lesson 4). Multiply the product by both inverses and you’d get 1. But the product is 0 on this clock, and 0 times anything is 0.</p>
+      <p>In short, a number passes only if the first power is already 1, or if −1 turns up on the way.</p>
+      <p>For any odd number above 1 that isn’t prime, at least three quarters of the bases expose it. So pick 40 bases from 2 to <code>n</code> − 2, each at random and independently of the others. The chance that a number that isn’t prime passes all 40 tests is below 1 in 10<sup>24</sup>.</p>
+      <p class="for-rsa"><strong>For RSA:</strong> primes are common enough to find by guessing. Around 300 digits, about 1 odd number in 350 is prime.</p>
+    </div>
+    <details class="practice">
+      <summary>Try to fool both tests <span>(Fermat and Miller–Rabin in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Run both. The last number has 19 digits and really is prime. Then add <code>2047</code>, which is 23 × 89, to both lists. Finally, change <code>base</code> to <code>3</code>.</p>
+    <div class="cmp">
+      <div class="col" data-label="Fermat" data-color="slow" data-file="fermat.py"><script type="text/plain">
+# only test odd n above base + 1
+base = 2
+
+def maybe_prime(n):
+    return pow(base, n - 1, n) == 1
+
+for n in [15, 97, 341, 561, 2**61 - 1]:
+    if maybe_prime(n):
+        print(n, "maybe prime")
+    else:
+        print(n, "not prime")
+</script></div>
+      <div class="col" data-label="Miller–Rabin" data-color="fast" data-file="miller_rabin.py"><script type="text/plain">
+# only test odd n above base + 1
+base = 2
+
+def maybe_prime(n):
+    odd, halvings = n - 1, 0
+    while odd % 2 == 0:
+        odd //= 2
+        halvings += 1
+    x = pow(base, odd, n)
+    if x == 1:
+        return True
+    for _ in range(halvings):
+        if x == n - 1:  # the same as -1
+            return True
+        x = x * x % n
+    return False
+
+for n in [15, 97, 341, 561, 2**61 - 1]:
+    if maybe_prime(n):
+        print(n, "maybe prime")
+    else:
+        print(n, "not prime")
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Fermat’s test passes 341 and 561. Miller–Rabin catches both.</li>
+      <li>2047 fools both tests with base 2. With base 3, both catch it. That’s why real programs try many random bases. (Fermat with base 3 also catches 561, but only because 3 divides it.)</li>
+      <li>For an odd number above base + 1, “not prime” is always right. “Maybe prime” can be wrong, and more bases make that less likely. Check smaller numbers by dividing.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p9">
+    <h3><span class="ordinal">9.</span> Build RSA</h3>
+    <div class="prose">
+      <p>Everything is in place. You want a lock that anyone can close and only you can open. First, make the keys. These primes are far too small to be safe, but you can follow every step:</p>
+      <dl class="walk">
+        <dt>Pick two different primes</dt><dd><code>p = 5</code> and <code>q = 11</code>. Keep them secret. (Lesson 8)</dd>
+        <dt>Multiply them</dt><dd><code>n = 55</code>. Publish it.</dd>
+        <dt>Find a full circle</dt><dd><code>(p − 1)(q − 1) = 4 × 10 = 40</code>. The powers of any number coprime to 55 are back at 1 after 40 moves, if not sooner. Keep 40 secret. (Lesson 7)</dd>
+        <dt>Pick a public exponent</dt><dd><code>e = 3</code>. It has to be coprime to 40. Publish it. (Lesson 2)</dd>
+        <dt>Compute the secret one</dt><dd><code>d = 27</code>, the inverse of 3 modulo 40, since 3 × 27 = 81 = 2 × 40 + 1. Euclid gives 40 − 13 × 3 = 1, so the inverse is −13, and −13 + 40 = 27 is the same place on the clock. (Lessons 3 and 4)</dd>
+      </dl>
+      <p>Someone wants to send you the number 7. They know only <code>n</code> and <code>e</code>. Both powers are quick to compute by squaring (lesson 5):</p>
+      <pre class="example"><code>lock:    7<sup>3</sup> = 343 ≡ 13  (mod 55)
+unlock:  13<sup>27</sup> ≡ 7  (mod 55)</code></pre>
+      <p>Why does the 7 come back? The 13 stands for three 7s multiplied together, since both are the same on this clock. Unlocking multiplies 27 of those 13s, which makes 27 × 3 = 81 sevens, or 7<sup>81</sup>. And 81 is two full circles of 40, plus one:</p>
+      <pre class="example"><code>7<sup>81</sup> = 7<sup>40</sup> × 7<sup>40</sup> × 7 ≡ 1 × 1 × 7 = 7  (mod 55)</code></pre>
+      <p>The message has to be a whole number from 0 to <code>n</code> − 1. Each of them comes back, even a multiple of 5 or 11.</p>
+      <p>To see why, follow the message on the clock of 5 and the clock of 11 separately. If it’s 0 on a clock, all its powers are 0 there too, so 0 comes back. If it isn’t, Fermat says its powers are at 1 after every 4 moves on the clock of 5, and after every 10 on the clock of 11. 80 is 20 × 4 and also 8 × 10, so the 80th power is 1 there. Multiply by the message once more, and the 81st power is the message. Either way, each clock ends where the message started, and the two clocks together give the whole message (lesson 7).</p>
+      <div class="explore">
+        <p>Lock and unlock three messages with n = 55, e = 3 and d = 27. What happens on each clock?</p>
+        <dl class="walk">
+          <dt>Message 7</dt><dd>7 is locked as 13 and unlocked as 7. On the clock of 5, it goes from 2 to 3 and back to 2. On the clock of 11, it goes from 7 to 2 and back to 7.</dd>
+          <dt>Message 15</dt><dd>15 is locked as 20 and unlocked as 15. On the clock of 5, it’s 0 all the way through. On the clock of 11, it goes from 4 to 9 and back to 4.</dd>
+          <dt>Message 0</dt><dd>0 is locked as 0. It does come back, but nothing was hidden. Random padding, in lesson 10, makes sure that such a message is never locked as it is.</dd>
+        </dl>
+      </div>
+      <details class="question" data-choices="The message|The primes 5 and 11|The locked message" data-answer="2">
+        <summary>Everyone knows n = 55 and e = 3. What would let someone work out d?</summary>
+        <p>The primes. With them you get 40, and Euclid’s algorithm turns 3 and 40 into 27. Without them, nobody has published a practical way to find <code>d</code> when <code>n</code> is large and the keys are made properly.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Make keys, then send a message <span>(your side and the sender’s side in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Run both. Change <code>message</code> in <code>sender.py</code>, run it, and copy the new <code>locked</code> value into <code>you.py</code>. Then set <code>e = 3</code> in <code>you.py</code>. Why does it fail?</p>
+    <div class="cmp">
+      <div class="col" data-label="You" data-color="fast" data-file="you.py"><script type="text/plain">
+from math import gcd
+
+# secret: p, q, circle and d
+# public: n and e
+p, q = 61, 53
+n = p * q
+circle = (p - 1) * (q - 1)
+e = 17
+
+print("GCD with e:", gcd(e, circle))
+d = pow(e, -1, circle)
+print("public:", n, e)
+print("secret:", d)
+
+locked = 2790
+print("unlocked:", pow(locked, d, n))
+</script></div>
+      <div class="col" data-label="The sender" data-color="other" data-file="sender.py"><script type="text/plain">
+# your public key
+n, e = 3233, 17
+
+# any number from 0 to n - 1
+message = 65
+print("locked =", pow(message, e, n))
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The sender never sees <code>p</code>, <code>q</code> or <code>d</code>. After locking the message, even the sender can’t unlock it with the public key.</li>
+      <li>With <code>e = 3</code> the GCD is 3, because 3 divides 60 × 52 = 3120. There’s no inverse, so there’s no secret key.</li>
+      <li>Text is numbers too. For long messages, real programs use a faster cipher. RSA is there mostly to sign, and sometimes to send that cipher’s short random key.</li>
+      <li>Signing is the same idea turned round: you apply <code>d</code>, and anyone can check the result with <code>e</code>. Real signatures first boil the message down to a short fixed size, called a hash, and pad it.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p10">
+    <h3><span class="ordinal">10.</span> Break a small RSA</h3>
+    <div class="prose">
+      <p>You intercept 2790, and the public key is <code class="nb">n = 3233</code>, <code>e = 17</code>. There are two easy ways in.</p>
+      <p><strong>Factor <code>n</code>.</strong> Try 2, 3, 4 and so on until something divides 3233. At 53 you have both primes, and the secret key follows in a moment. The main defense is size. For RSA-2048, where <code>n</code> has 617 digits, no known method on an ordinary computer comes close.</p>
+      <p><strong>Guess the message.</strong> The public key is public, so you can lock 0, 1, 2 and so on yourself, and stop when you see 2790. A larger <code>n</code> doesn’t help if there are only a few likely messages, such as “yes” and “no”. So real RSA mixes random padding into every message before locking it.</p>
+      <div class="explore">
+        <p>An attacker wants to read a message locked with a properly made RSA-2048 key. What can they do?</p>
+        <dl class="walk">
+          <dt>Factor n</dt><dd>Not with today’s methods. RSA-2048 has 617 digits. By December 2026, the largest RSA challenge numbers factored in public had 270 digits. <a href="https://saweis.net/posts/rsa-896.html">One of them</a> took about 30 GPU-years of computing, and each extra digit makes it harder.</dd>
+          <dt>Guess the message</dt><dd>Random padding stops this. The same message looks different every time it’s locked, so there’s nothing to compare a guess with.</dd>
+          <dt>Use a quantum computer</dt><dd>A large enough one could factor <code>n</code> with Shor’s algorithm. None has been shown that comes near this size. New standards that don’t rely on factoring already exist, and systems are moving to them.</dd>
+        </dl>
+      </div>
+    </div>
+    <details class="practice">
+      <summary>Read someone else’s message <span>(two attacks in Python)</span></summary>
+      <noscript><p class="prose">Running this here needs JavaScript. You can read the programs below, or copy them into Python on your own computer.</p></noscript>
+      <p class="prose">Run both. Then try this larger key in both files. Its <code>e</code>, 65537, is the usual choice in real keys:</p>
+      <pre class="example static-code"><code>n, e = 1000036000099, 65537
+locked = 811393199502</code></pre>
+      <p class="prose">Finally, make a key of your own:</p>
+      <ol class="prose steps">
+        <li>In lesson 9, set <code>p, q = 1000000007, 7000000001</code> and <code>e = 65537</code> in <code>you.py</code>. Run it and note the public numbers. Its <code>unlocked</code> line means nothing yet, because 2790 was locked with the old key.</li>
+        <li>Put those two numbers into the <code>n, e =</code> line of <code>sender.py</code>, set <code>message = 65</code> and run it.</li>
+        <li>Put <code>n</code>, <code>e</code> and the new <code>locked</code> value into both files here, and try to break it.</li>
+        <li>Put the same <code>locked</code> value into <code>you.py</code>. Your own key opens it at once.</li>
+      </ol>
+    <div class="cmp">
+      <div class="col" data-label="Factor n" data-color="other" data-file="factor.py"><script type="text/plain">
+n, e = 3233, 17
+locked = 2790
+
+p = 2
+while n % p != 0:
+    p += 1
+q = n // p
+print("primes:", p, q)
+
+d = pow(e, -1, (p - 1) * (q - 1))
+print("secret key:", d)
+print("message:", pow(locked, d, n))
+</script></div>
+      <div class="col" data-label="Guess the message" data-color="other" data-file="guess.py" data-first><script type="text/plain">
+n, e = 3233, 17
+locked = 2790
+
+guess = 0
+while pow(guess, e, n) != locked:
+    guess += 1
+
+print("message:", guess)
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Both attacks find 65. With the larger key they both still work: the primes have only seven digits, and the message is only 2026.</li>
+      <li>With two ten-digit primes, <code>factor.py</code> hits the page’s 10-second limit. Making the key took no noticeable time. That gap between multiplying and factoring is what RSA rests on.</li>
+      <li><code>guess.py</code> still finds a small message such as 65 at once. A longer key doesn’t fix that. Padding does.</li>
+      <li>Real primes must also be far apart. If they’re close together, both are near the square root of <code>n</code>, which makes them easy to find.</li>
+      <li>Don’t use this code to protect anything. Use a well-tested library, which handles padding, random primes and attacks that measure time.</li>
+    </ul>
+    </details>
+  </section>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2>Summary</h2>
+  <p class="prose">To lock, raise the message to the public power <code>e</code>. To unlock, raise the result to the secret power <code>d</code>. Together they make the power <code>e × d</code>, which is chosen to give every message back. In this guide, <code>d</code> is the inverse of <code>e</code> modulo <code>(p−1)(q−1)</code>, which is easy to work out from the two primes. For a large, properly made key, nobody has published a practical way to get those primes from <code>n</code>.</p>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="What each idea does in RSA"><table class="sum">
+    <tr><td></td><th>What it says</th><th>What RSA uses it for</th></tr>
+    <tr><th scope="row">Remainders</th><td>You can reduce at any step of a sum or product</td><td>Keeping numbers small while raising to a power</td></tr>
+    <tr><th scope="row">Euclid</th><td>(<code>a</code>, <code>b</code>) and (<code>b</code>, <code>a % b</code>) have the same GCD</td><td>Checking that <code>e</code> is allowed</td></tr>
+    <tr><th scope="row">Bézout</th><td><code>a × x + b × y = gcd(a, b)</code> has a solution</td><td>Computing <code>d</code></td></tr>
+    <tr><th scope="row">Inverse</th><td><code>a</code> has one modulo <code>m</code> exactly when they’re coprime</td><td>Here, <code>d</code> is the inverse of <code>e</code> modulo <code>(p−1)(q−1)</code></td></tr>
+    <tr><th scope="row">Squaring</th><td>Doubling the exponent costs one more squaring</td><td>Locking and unlocking quickly</td></tr>
+    <tr><th scope="row">Fermat</th><td><code>a<sup>p−1</sup></code> ≡ 1 modulo a prime <code>p</code>, unless <code>p</code> divides <code>a</code></td><td>Getting the message back, and testing primes</td></tr>
+    <tr><th scope="row">Chinese remainder theorem</th><td>Remainders for coprime moduli fix one number from 0 to their product minus 1</td><td>Joining the results for <code>p</code> and <code>q</code> into the message</td></tr>
+  </table></div>
+  <p class="prose">To go further, Victor Shoup’s <a href="https://shoup.net/ntb/">A Computational Introduction to Number Theory and Algebra</a> is free to read and proves the mathematics here. Python documents <a href="https://docs.python.org/3/library/functions.html#pow"><code>pow</code></a> and <a href="https://docs.python.org/3/library/math.html#math.gcd"><code>math.gcd</code></a>.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  Python is Pyodide 0.27.2 (Python 3.12.7), loaded from jsDelivr the first time you press Run. It runs in a Web Worker and stops after 10 seconds, 2,000 lines or 100,000 characters of output. Programs get no keyboard input. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the file you are typing in. The clock at the top is a small JavaScript model and doesn’t run Python.
+</div></footer>
+
+<script type="module" id="engine">
+// Builds the playgrounds and runs their Python with Pyodide, in a Web Worker that every lesson shares.
+const $$ = (s, root = document) => [...root.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+function dedent(s) {
+  const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n')
+  const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length))
+  return lines.map((l) => l.slice(ind)).join('\n')
+}
+const LOAD_TIMEOUT_S = 60, STILL_LOADING_S = 15, RUN_LIMIT_S = 10, LINE_LIMIT = 2000, CHAR_LIMIT = 100000
+
+// ================================================================ syntax highlighting
+const RULES = [
+  ['com', /#[^\n]*/y],
+  ['str', /[fFrRbB]{0,2}(?:"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)/y],
+  ['kw', /(?:and|as|assert|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)\b/y],
+  ['lit', /(?:None|True|False)\b/y],
+  ['num', /\d[\d_]*(?:\.\d+)?/y],
+  ['fn', /[A-Za-z_]\w*(?=\()/y],
+  ['id', /[A-Za-z_]\w*/y],
+]
+function hl(code) {
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of RULES) {
+      re.lastIndex = i
+      const m = re.exec(code)
+      if (m?.[0]) { out += cls === 'id' ? esc(m[0]) : `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(code[i++])
+  }
+  return out
+}
+
+// ================================================================ editor
+function makeEditor(code, onRun, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner'), pre = el('pre'), ta = el('textarea')
+  pre.setAttribute('aria-hidden', 'true')
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines, and the highlighted copy wraps the same way (see the CSS).
+  const narrow = matchMedia('(max-width: 640px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value) + '\n' }
+  ta.addEventListener('input', render)
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() }
+  })
+  render()
+  return { wrap, get value() { return ta.value }, set(v) { ta.value = v; render() } }
+}
+
+// ================================================================ Python: Pyodide in a Web Worker
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/', PY_HOST = new URL(PYODIDE).host
+const PY_SRC = `
+let py = null
+self.onmessage = async ({ data: { code, file } }) => {
+  try {
+    if (!py) {
+      const { loadPyodide } = await import(${JSON.stringify(PYODIDE + 'pyodide.mjs')})
+      py = await loadPyodide({ indexURL: ${JSON.stringify(PYODIDE)} })
+      py.setStdin({ stdin: () => null })
+      py.runPython(\`
+import sys, traceback, types
+def _run_main(src, path):
+    # Run the file as the __main__ module, as python3 does.
+    main = types.ModuleType("__main__")
+    main.__file__ = path
+    saved = sys.modules.get("__main__")
+    sys.modules["__main__"] = main
+    try:
+        exec(compile(src, path, "exec"), main.__dict__)
+        return 0
+    except SystemExit as e:
+        if e.code is None or isinstance(e.code, int):
+            return int(e.code or 0)
+        print(e.code, file=sys.stderr)
+        return 1
+    except BaseException as e:
+        # Leave this function's own frame out of the traceback.
+        traceback.print_exception(type(e), e, e.__traceback__.tb_next)
+        return 1
+    finally:
+        sys.stdout.flush(); sys.stderr.flush()
+        sys.modules["__main__"] = saved
+\`)
+    }
+  } catch (e) { self.postMessage({ loadError: true }); return }
+  self.postMessage({ loaded: true })
+  const send = (fd) => ({ write: (b) => { self.postMessage({ fd, data: b.slice() }); return b.length } })
+  py.setStdout(send(1)); py.setStderr(send(2))
+  const path = '/home/pyodide/' + file
+  py.FS.writeFile(path, code)
+  let status = 1
+  try {
+    py.runPython('import linecache; linecache.clearcache()')
+    status = py.globals.get('_run_main')(code, path)
+  } catch (e) { self.postMessage({ fd: 2, data: new TextEncoder().encode(String(e.message || e) + '\\n') }) }
+  self.postMessage({ exit: status })
+}
+`
+let pyWorker = null, pyReady = false, pyLoadedBefore = false
+// Resolves with { exit }, { timeout }, { loadError } or { stopped }. Stopping ends the worker, so
+// the next run loads Python again, usually from the browser's cache.
+function runPython(code, file, on, signal) {
+  if (signal.aborted) return Promise.resolve({ stopped: true })
+  pyWorker ||= new Worker(URL.createObjectURL(new Blob([PY_SRC], { type: 'text/javascript' })), { type: 'module' })
+  const w = pyWorker
+  return new Promise((resolve) => {
+    let timer, slow
+    const finish = (r) => { clearTimeout(timer); clearTimeout(slow); w.onmessage = w.onerror = null; signal.removeEventListener('abort', stop); resolve(r) }
+    const drop = (r) => { w.terminate(); pyWorker = null; pyReady = false; finish(r) }
+    const stop = () => drop({ stopped: true })
+    signal.addEventListener('abort', stop)
+    if (!pyReady) {
+      on.loading(false)
+      slow = setTimeout(() => on.loading(true), STILL_LOADING_S * 1000)
+      timer = setTimeout(() => drop({ loadError: `no response after ${LOAD_TIMEOUT_S} s` }), LOAD_TIMEOUT_S * 1000)
+    }
+    w.onmessage = ({ data }) => {
+      if (data.loaded) {
+        clearTimeout(timer); clearTimeout(slow); pyReady = pyLoadedBefore = true; on.running()
+        timer = setTimeout(() => drop({ timeout: true }), RUN_LIMIT_S * 1000)
+      } else if (data.fd) on.output(data.fd, data.data)
+      else if (data.loadError) drop({ loadError: 'the request failed' })
+      else finish(data)
+    }
+    w.onerror = (e) => { e.preventDefault(); drop(pyReady ? { crash: e.message } : { loadError: 'the request failed' }) }
+    w.postMessage({ code, file })
+  })
+}
+// The lessons share the worker, so only one program runs at a time.
+let queue = Promise.resolve()
+let inLine = []
+// Tell each program that hasn't started which one it is waiting for.
+function tellWaiting() {
+  inLine = inLine.filter((job) => !job.done && !job.signal.aborted)
+  inLine.forEach((job, i) => { if (!job.started) job.waiting(inLine[i - 1]?.file) })
+}
+function queued(job, work) {
+  inLine.push(job)
+  job.signal.addEventListener('abort', tellWaiting)
+  tellWaiting()
+  const p = queue.then(() => { job.started = true; return work() }).finally(() => { job.done = true; tellWaiting() })
+  queue = p.catch(() => {})
+  return p
+}
+
+// ================================================================ playgrounds
+function mountCmp(root) {
+  const lesson = root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')
+  const cols = $$(':scope > .col', root).map((node) => ({
+    label: node.dataset.label, color: node.dataset.color, file: node.dataset.file, first: 'first' in node.dataset,
+    original: dedent(node.querySelector('script').textContent),
+  }))
+  root.style.setProperty('--rows', 4)
+  root.style.setProperty('--cols', cols.length)
+
+  const actions = el('div', 'actions')
+  const runAll = el('button', 'btn primary'), resetCode = el('button', 'btn', 'Reset code')
+  for (const b of [runAll, resetCode]) b.type = 'button'
+  resetCode.setAttribute('aria-label', `Reset code, lesson: ${lesson}`)
+  actions.append(runAll, resetCode)
+  root.before(actions)
+
+  root.replaceChildren()
+  for (const c of cols) {
+    const col = el('div', 'col'), head = el('div', 'col-head'), name = el('span', 'name', c.label)
+    col.style.setProperty('--c', `var(--${c.color})`)
+    name.append(' ', el('code', 'file', c.file))
+    c.runBtn = el('button', 'run'); c.runBtn.type = 'button'
+    c.runBtn.onclick = () => c.ctl ? stop(c) : run(c)
+    head.append(name, c.runBtn)
+    c.editor = makeEditor(c.original, () => run(c), `${c.label}, ${c.file}, lesson: ${lesson}`)
+    c.status = el('div', 'statusline'); c.status.setAttribute('role', 'status')
+    c.out = el('div', 'out')
+    for (const [k, v] of Object.entries({ role: 'region', 'aria-live': 'polite', 'aria-label': `${c.file} output, lesson: ${lesson}`, tabindex: '0' })) c.out.setAttribute(k, v)
+    col.append(head, c.editor.wrap, c.status, c.out)
+    root.append(col)
+  }
+
+  function sync() {
+    for (const c of cols) {
+      c.runBtn.textContent = c.ctl ? 'Stop' : 'Run'
+      c.runBtn.setAttribute('aria-label', `${c.runBtn.textContent} ${c.file}, lesson: ${lesson}`)
+    }
+    runAll.textContent = cols.some((c) => c.ctl) ? 'Stop all' : 'Run both'
+    runAll.setAttribute('aria-label', `${runAll.textContent}, lesson: ${lesson}`)
+  }
+  const say = (c, text, bad) => c.status.replaceChildren(...(text ? [el('div', bad ? 'st-bad' : '', text)] : []))
+  function stop(c, text = 'Stopped.') {
+    if (!c.ctl) return
+    const ctl = c.ctl
+    c.ctl = null
+    ctl.abort()
+    say(c, text)
+    sync()
+  }
+
+  async function run(c) {
+    stop(c)
+    const ctl = c.ctl = new AbortController(), live = () => c.ctl === ctl
+    const code = c.editor.value
+    c.out.replaceChildren(el('div', 'ln ln-cmd', `$ python3 ${c.file}`))
+    sync()
+    // Each stream arrives in pieces. A line stays open until its newline.
+    let open = null, lines = 0, chars = 0, scrolling = false
+    const full = (what) => stop(c, `Stopped after ${what} of output: the page shows at most that many.`)
+    const decoders = { 1: new TextDecoder(), 2: new TextDecoder() }
+    const output = (fd, data) => {
+      if (!live()) return
+      const parts = decoders[fd].decode(data, { stream: true }).split('\n')
+      parts.forEach((part, i) => {
+        if (!live()) return
+        if (i) open = null
+        if (!part && i === parts.length - 1) return
+        if (open?.fd !== fd) {
+          if (++lines > LINE_LIMIT) { full(`${LINE_LIMIT.toLocaleString('en')} lines`); return }
+          open = { fd, length: 0, row: el('div', `ln ${fd === 2 ? 'ln-err' : 'ln-table'}`) }
+          c.out.append(open.row)
+        }
+        // Count whole characters: an emoji is two units in a JavaScript string.
+        const letters = Array.from(part)
+        open.row.append(letters.slice(0, CHAR_LIMIT - chars).join(''))
+        chars += letters.length
+        // Short lines keep their columns and scroll sideways. Errors and very long lines wrap.
+        open.length += part.length
+        if (open.length > 200) open.row.classList.remove('ln-table')
+        if (chars > CHAR_LIMIT) full(`${CHAR_LIMIT.toLocaleString('en')} characters`)
+      })
+      // Measuring the height for every piece would freeze the page when a program prints fast.
+      if (!scrolling) { scrolling = true; requestAnimationFrame(() => { scrolling = false; c.out.scrollTop = c.out.scrollHeight }) }
+    }
+    const r = await queued({ file: c.file, signal: ctl.signal, waiting: (file) => live() && say(c, file ? `Waiting for ${file} to finish…` : 'Starting Python…') }, () => runPython(code, c.file, {
+      loading: (slow) => live() && say(c, slow ? `Still loading Python from ${PY_HOST}…` : pyLoadedBefore ? 'Loading Python again…' : 'Loading Python the first time…'),
+      running: () => live() && say(c, 'Running…'),
+      output,
+    }, ctl.signal))
+    if (!live()) return
+    c.ctl = null
+    if (r.loadError) say(c, `Couldn’t load Python from ${PY_HOST}: ${r.loadError}. Check your connection, then press Run again.`, true)
+    else if (r.timeout) say(c, `Stopped after ${RUN_LIMIT_S} s: the program was still running.`)
+    else if ('crash' in r) say(c, 'Python stopped unexpectedly. Press Run again.', true)
+    else say(c, r.exit ? `Python ended with exit status ${r.exit}.` : lines ? '' : 'The program finished without printing anything.')
+    sync()
+  }
+  runAll.onclick = () => cols.some((c) => c.ctl) ? cols.forEach((c) => stop(c)) : [...cols].sort((a, b) => b.first - a.first).forEach(run)
+  resetCode.onclick = () => {
+    for (const c of cols) { stop(c); c.editor.set(c.original); say(c); c.out.replaceChildren() }
+  }
+  sync()
+}
+$$('.cmp').forEach(mountCmp)
+</script>
+<script>
+// The clock on the cover. It never runs code from the editors.
+;(() => {
+  const demo = document.getElementById('experiment')
+  const form = demo.querySelector('form')
+  const fields = form.elements
+  const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  const gcd = (a, b) => b ? gcd(b, a % b) : a
+  const isPrime = (n) => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return n > 1 }
+  const moves = (n) => n === 1 ? '1 move' : n + ' moves'
+  let shownInputs
+
+  function draw(size, path) {
+    const at = (n, r = 104) => { const t = 2 * Math.PI * n / size; return [130 + r * Math.sin(t), 130 - r * Math.cos(t)] }
+    const f = (x) => x.toFixed(1)
+    let out = '<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8Z"/></marker></defs>'
+    for (let i = 1; i < path.length; i++) {
+      if (path[i] === path[i - 1]) continue
+      const from = at(path[i - 1]), to = at(path[i])
+      const others = [...Array(size).keys()].filter((n) => n !== path[i - 1] && n !== path[i]).map((n) => at(n))
+      // Pull the middle towards the center until the arrow clears every number it passes.
+      let bend = 0, mid
+      do {
+        mid = [0, 1].map((k) => { const m = (from[k] + to[k]) / 2; return m + (130 - m) * bend })
+        bend += 0.05
+      } while (bend < 1 && others.some((o) => [...Array(19).keys()].some((k) => {
+        const t = (k + 1) / 20, p = [0, 1].map((a) => (1 - t) ** 2 * from[a] + 2 * t * (1 - t) * mid[a] + t * t * to[a])
+        return Math.hypot(p[0] - o[0], p[1] - o[1]) < 20
+      })))
+      const edge = (p) => { const k = 18 / Math.hypot(mid[0] - p[0], mid[1] - p[1]); return p.map((v, a) => f(v + (mid[a] - v) * k)).join(' ') }
+      out += `<path class="move" d="M${edge(from)}Q${mid.map(f).join(' ')} ${edge(to)}" marker-end="url(#tip)"/>`
+    }
+    for (let n = 0; n < size; n++) {
+      const [x, y] = at(n)
+      out += `<g class="${n === path[0] ? 'from' : path.includes(n) ? 'on' : ''}"><circle cx="${f(x)}" cy="${f(y)}" r="15"/><text x="${f(x)}" y="${f(y)}">${n}</text></g>`
+    }
+    result.querySelector('.clock').innerHTML = out
+  }
+
+  function change() {
+    shownInputs = inputs()
+    const size = Number(fields.size.value), by = Number(fields.by.value), adding = fields.move.value === 'add'
+    const start = adding ? 0 : 1, shared = gcd(by, size)
+    const path = [start]
+    // Walk until a number comes up a second time.
+    for (;;) {
+      const last = path.at(-1), next = adding ? (last + by) % size : last * by % size
+      const seen = path.includes(next)
+      path.push(next)
+      if (seen) break
+    }
+    const count = path.length - 1, back = path.at(-1) === start
+    draw(size, path)
+    let title, why
+    if (adding) {
+      title = count === size ? `All ${size} numbers, then back to 0` : `Back at 0 after ${moves(count)}`
+      why = shared === 1 ? `${by} and ${size} share no divisor except 1, so the walk visits every number. Lesson 4 uses this.`
+        : shared === size ? `Adding ${by} goes round a whole number of times, so you never leave 0.`
+        : `${by} and ${size} share the divisor ${shared}, so you can only land on multiples of ${shared}.`
+    } else if (!back) {
+      title = 'It never gets back to 1'
+      why = shared === size ? `Multiplying by ${by} lands on 0, and 0 times anything is 0.`
+        : `${by} and ${size} share the divisor ${shared}. After the first move you can only land on multiples of ${shared}.`
+    } else {
+      title = `Back at 1 after ${moves(count)}`
+      why = !isPrime(size) ? `${by} and ${size} share no divisor except 1, so the path has to come back.`
+        : count === size - 1 ? `${size} is prime and ${by} isn’t a multiple of it, so ${size - 1} moves bring you back to 1. That’s Fermat’s little theorem.`
+        : `${size} is prime and ${by} isn’t a multiple of it, so you’re at 1 after ${size - 1} moves too: ${count} divides ${size - 1}. That’s Fermat’s little theorem.`
+    }
+    result.querySelector('strong').textContent = title
+    result.querySelector('.path').textContent = path.join(' → ') + (back || path.at(-1) === path.at(-2) ? '' : ' → …')
+    result.querySelector('.why').textContent = why
+  }
+  form.addEventListener('input', change)
+  form.onsubmit = (e) => e.preventDefault()
+  const reset = () => { form.reset(); change() }
+  demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => { if (inputs() !== shownInputs) change() })
+  reset()
+  demo.hidden = false
+})()
+
+// Keep the original questions and worked examples readable without JavaScript.
+document.querySelectorAll('details.question[data-choices], .explore').forEach((block, index) => {
+  const summary = block.querySelector('summary')
+  const panel = document.createElement('div')
+  const prompt = document.createElement('p')
+  prompt.id = 'prediction-' + index
+  const choices = document.createElement('div')
+  choices.className = 'choices'
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const feedback = document.createElement('div')
+  feedback.setAttribute('role', 'status')
+  panel.append(prompt, choices, feedback)
+
+  function option(text, show) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = text
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
+    }
+    choices.append(button)
+  }
+
+  if (block.classList.contains('explore')) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    for (const term of block.querySelectorAll('dt')) {
+      const result = term.nextElementSibling
+      option(term.textContent, () => feedback.replaceChildren(...result.cloneNode(true).childNodes))
+    }
+    choices.firstElementChild.click()
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  prompt.append(...summary.childNodes)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|')
+  const answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
+})
+</script>
+</body>
+</html>
