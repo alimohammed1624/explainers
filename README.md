@@ -33,7 +33,7 @@ Open a playground to edit and run an example. Where comparing approaches helps, 
 There is no build step and no server code of our own. The index lists the runtime for each guide.
 
 - **In your browser:** real tools loaded from a CDN. Most pages download them when you first press Run. The guides to Effect, TypeScript and RPC can start loading tools when you point at a Run button or editor, or move keyboard focus there. Reading the instructions or output alone doesn’t start those downloads. Effect, Python (Pyodide), the TypeScript type checker, tRPC, zod and protobufjs, GHC compiled to WebAssembly for Haskell, Clang (YoWASP) for C and C++, and psychoscript.
-- **Music, in your browser:** the music theory page makes its own sounds with the Web Audio API and downloads nothing. Its patterns were written for the page. You can also choose your own recordings of the songs: the page reads them in your browser, loops the passage a lesson talks about and counts along. It doesn’t upload them, and this repository contains no recordings. The passage times were measured from the album versions.
+- **Music, in your browser:** the music theory page makes the sound of its own patterns with the Web Audio API. Those were written for the page. Next to them it loops short clips of the songs it explains, 2 to 17 seconds long, and counts along. The clips are in `audio/music-theory/` and load when you press Play. The music belongs to the artists and their labels.
 - **On Compiler Explorer:** the Rust page sends its C and Rust code to the [Compiler Explorer](https://godbolt.org) API, which compiles and runs it. The Lean page checks its Lean code (definitions, proofs and `#eval`) with Lean on Compiler Explorer the same way; its Python runs in your browser.
 - **Simulated:** Terraform, Alchemy, the Cloudflare API, Docker, Compose, kubectl, Git, jj, DeltaDB, Express, Node's HTTP server and `fetch`, and the gRPC transport are simulated in JavaScript. They were checked against the real tools, except DeltaDB: it is closed source, so its column illustrates Zed's published design rather than reproducing DeltaDB itself. When you type a command or option a simulator doesn't model, it says so instead of guessing.
 - **psychoscript, with simulated files:** the psychoscript page runs the published npm package. The host programs around it are written for Node, so the page supplies `readFile` and `writeFile` from `node:fs/promises` over files kept in memory. Each run gets its own Web Worker. The starting examples were compared with Node 26.15.1.
@@ -71,7 +71,7 @@ The pages share a dark look and have no light theme. Each page loads two stylesh
 - `base.css` loads first. It has the colors, the type and the base components.
 - `explainers.css` loads after a page’s own `<style>` and styles the parts the guides share. Change the look of every guide here. The page’s own styles keep the layout and set the color of each language.
 
-`fonts/` holds DM Sans and IBM Plex Mono with their licenses.
+`fonts/` holds DM Sans and IBM Plex Mono with their licenses. `audio/` holds the song clips of the music guide.
 
 `effect-terraform-alchemy.html` sits at an old URL and links to the two pages that replaced it.
 
