@@ -320,6 +320,9 @@ footer{padding:26px 0 54px}
 .tree figcaption{margin-top:8px;font-size:15px;color:var(--ex-muted)}
 @media(max-width:480px){.tree text{font-size:17px}}
 @media(forced-colors:active){.tree path,.tree circle{stroke:CanvasText;fill:Canvas}.tree text{fill:CanvasText!important}.plate{forced-color-adjust:none}}
+/* The labels under the cover line are drawings. Screen readers get the list instead, at every width. */
+@media(min-width:1020.02px){.sig-legend{display:block;position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}}
+.sig{position:relative}
 </style>
 <link rel="stylesheet" href="explainers.css">
 </head>
@@ -380,7 +383,7 @@ footer{padding:26px 0 54px}
   <noscript><p class="prose">With JavaScript on, there is a small experiment here, and you can edit and run the programs. You can read everything else without it.</p></noscript>
 
   <figure class="sig">
-    <div class="sig-line after"><span class="g">warm!(<span class="p a"><b>gpu</b><span>where</span></span>)</span><span class="g">(<span class="p e"><b>out, c</b><span>the data</span></span>;&nbsp;</span><span class="g"><span class="p r"><b>ndrange = 1_000_000</b><span>how many times</span></span>)</span></div>
+    <div class="sig-line after"><span class="g">warm!(<span class="p a"><b>gpu</b><span aria-hidden="true">where</span></span>)</span><span class="g">(<span class="p e"><b>out, c</b><span aria-hidden="true">the data</span></span>;&nbsp;</span><span class="g"><span class="p r"><b>ndrange = 1_000_000</b><span aria-hidden="true">how many times</span></span>)</span></div>
     <ul class="sig-legend"><li class="a"><b>gpu</b>: where it runs</li><li class="e"><b>out, c</b>: the data it works on</li><li class="r"><b>ndrange</b>: how many times it runs</li></ul>
     <figcaption>This line runs <code>warm!</code> a million times on a graphics card, once for each number in <code>c</code>. You’ll write <code>warm!</code> yourself in lesson 6. It is a few lines of ordinary Julia.</figcaption>
   </figure>
@@ -412,7 +415,7 @@ footer{padding:26px 0 54px}
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The full Julia is a very large download for a web page, so this page has its own small Julia interpreter, with a GPU that is emulated in JavaScript. It covers the parts of Julia used here and some more. If you type something it doesn’t know, it says so instead of guessing.</p>
-    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 2,677 programs, 2,235 gave exactly the same output and 372 stopped with a note. Most of the other 70 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 29,679 single expressions, 26,727 matched, 2,838 stopped with a note and 114 differed, mainly in a last digit or an unusual error message.</p>
+    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 2,940 programs, 2,461 gave exactly the same output and 403 stopped with a note. Most of the other 76 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 51,985 single expressions, 47,717 matched, 4,095 stopped with a note and 173 differed, mainly in a last digit or an unusual error message.</p>
     <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here.</p>
   </div>
   </details>
@@ -607,7 +610,7 @@ println(convert_all(celsius))</pre></div>
     </div>
     <details class="practice">
       <summary>Count the rounds <span>(two programs)</span></summary>
-      <p class="prose">Add eight more numbers to the list in <code>pairs.jl</code>. How many rounds do you expect? (<code>1:2:length(v)</code> counts 1, 3, 5 and so on.) In <code>order.jl</code>, change <code>foldl(-, v)</code> and <code>foldr(-, v)</code> to use <code>max</code>.</p>
+      <p class="prose">Add eight more numbers to the list in <code>pairs.jl</code>. How many rounds do you expect? (<code>1:2:length(v)</code> counts 1, 3, 5 and so on, and <code>[… for i in …]</code> builds a list from it.) In <code>order.jl</code>, change <code>foldl(-, v)</code> and <code>foldr(-, v)</code> to use <code>max</code>.</p>
     <div class="cmp">
       <div class="col" data-label="Rounds of pairs" data-file="pairs.jl"><pre tabindex="0" role="region" aria-label="pairs.jl">function add_in_pairs(v)
     round = 0
@@ -716,11 +719,12 @@ end</code></pre>
         <dt><code>!</code></dt><dd>A habit in Julia. It warns that the function changes something you pass in, here <code>out</code>.</dd>
         <dt><code>@</code></dt><dd>Marks a <em>macro</em>, which rewrites the code after it before it is compiled.</dd>
       </dl>
-      <p>You start it in two steps:</p>
+      <p>To start it, first say where, then pass the data:</p>
       <pre class="example"><code># where: the GPU that holds c
 backend = get_backend(c)
 <span>warm!(backend)(out, c; ndrange = length(c))</span>
 synchronize(backend)</code></pre>
+      <p><code>warm!(backend)</code> doesn’t run anything yet. It gives you a version of the kernel for that GPU, and you call that version with the data right away. That’s why two pairs of brackets follow each other. What comes after the <code>;</code> is passed by name.</p>
       <p><code>ndrange</code> is the number of work-items. Your program doesn’t wait for them: it starts the kernel and carries on. <code>synchronize</code> waits until the work is done. The package KernelAbstractions runs the same kernel on all the cards from lesson 5.</p>
       <p>A kernel is compiled for a much simpler machine, so parts of Julia are missing there. It can’t build text, creating an array usually fails, and every type has to be clear in advance. Create what you need first and pass it in.</p>
       <p>The results need somewhere to go. <code>out = similar(c)</code> makes a new GPU array with the same size and number type as <code>c</code>. It only reserves the space and puts nothing in it.</p>
@@ -856,7 +860,7 @@ println(Array(rod), " total: ", sum(rod))</pre></div>
     </div>
     <details class="practice">
       <summary>Sort 1,000 readings into four ranges <span>(without and with @atomic)</span></summary>
-      <p class="prose">There are 250 readings in each range. <code>÷</code> divides and drops the remainder, so a reading of 25 goes to counter 3. In the list of readings, <code>7i</code> is short for <code>7 * i</code>. <code>OpenCL.zeros(Int, 4)</code> makes a GPU array of four zeros. Run both. How many readings does <code>lost.jl</code> miss?</p>
+      <p class="prose">There are 250 readings in each range. <code>÷</code> divides and drops the remainder, so a reading of 25 goes to counter 3. In the list of readings, <code>7i</code> is short for <code>7 * i</code>, and <code>%</code> gives the remainder of a division. <code>OpenCL.zeros(Int, 4)</code> makes a GPU array of four zeros. Run both. How many readings does <code>lost.jl</code> miss?</p>
     <div class="cmp">
       <div class="col" data-label="A plain += 1" data-file="lost.jl"><pre tabindex="0" role="region" aria-label="lost.jl">using OpenCL, KernelAbstractions
 
@@ -904,7 +908,7 @@ println(Array(counts), " counted: ", sum(counts))</pre></div>
       <p>That is enough to build part of a reduction. Each group adds up its own four numbers:</p>
       <ol class="steps">
         <li>The group asks for a shared board with room for four numbers: <code>shared = @localmem Float32 (4,)</code>. The <code>(4,)</code> is its size: 4 in the only dimension.</li>
-        <li>Every member puts its number on the board: <code>shared[mine] = x[i]</code>.</li>
+        <li>Every member has a place within its group, from 1 to 4: <code>mine = @index(Local)</code>. It puts its value there on the board: <code>shared[mine] = x[i]</code>.</li>
         <li>Everyone waits at <code>@synchronize</code> until the whole group is there.</li>
         <li>Member 1 adds up the board and writes one total to main memory.</li>
       </ol>
@@ -963,7 +967,7 @@ println(Array(sums), " total: ", sum(sums))</pre></div>
         <li>It reads from <code>now</code> and writes to <code>next</code>, and then the two swap (lesson 7).</li>
       </ul>
       <p>The program takes 200 steps. Each step needs the one before, so the steps themselves can’t run at the same time. Within a step, all 1,024 points can. Kernels that you start one after another wait in a queue and run in that order, so one <code>synchronize</code> at the end is enough.</p>
-      <p>In the program, <code>plate[1, :]</code> is the whole first row. The first index picks the row, the second the column, and <code>:</code> means “all of them”. <code>&amp;&amp;</code> means “and”.</p>
+      <p>In the program, <code>plate[1, :]</code> is the whole first row. The first index picks the row, the second the column, and <code>:</code> means “all of them”. <code>&amp;&amp;</code> means “and”. <code>for _ in 1:steps</code> repeats without using the counter.</p>
       <p>What should you copy? The plate goes to the GPU once and comes back once. Everything in between happens where the data already is.</p>
       <details class="question" data-choices="2|200|400" data-answer="3">
         <summary>Suppose you copy the plate to the GPU and back in every step. How many copies do 200 steps make?</summary>
@@ -1292,7 +1296,15 @@ const rank = (v) => typeof v === 'number' ? 4 : typeof v === 'bigint' ? 2 : v in
 // ================================================================ printing
 function digits(v, single) {
   let s
-  if (single) { for (let p = 1; p <= 9; p++) { s = v.toExponential(p - 1); if (fr(Number(s)) === v) break } } else s = v.toExponential()
+  if (single) {
+    // The fewest digits that still name this Float32. The nearest number with that many digits may be its neighbor.
+    for (let p = 1; p <= 9; p++) {
+      s = v.toExponential(p - 1)
+      const [m, e] = s.split('e'), step = 10 ** (Number(e) - p + 1)
+      const even = (q) => Number(q.split('e')[0].at(-1)) % 2, near = [0, -1, 1].map((k) => (Number(s) + k * step).toExponential(p - 1)).filter((q) => fr(Number(q)) === v).sort((x, y) => { const d = Math.abs(Number(x) - v) - Math.abs(Number(y) - v); return Math.abs(d) < Math.abs(v) * 1e-14 ? even(x) - even(y) : d })
+      if (near.length) { s = near[0]; break }
+    }
+  } else s = v.toExponential()
   const [m, e] = s.split('e')
   return [m.replace('.', '').replace('-', '').replace(/0+$/, '') || '0', Number(e)]
 }
@@ -1408,7 +1420,9 @@ const powInt = (b, e) => { let r = 1n; for (; e > 0n; e >>= 1n) { if (e & 1n) r 
 function arith(op, a, b) {
   const F = OPS[op]
   if (F.methods.length) { const m = find(F, [a, b]); if (m) return m.call([a, b], {}) }
-  if ((a instanceof Irr && !isNum(b) && !(b instanceof Irr || b instanceof Arr || b instanceof Rng)) || (b instanceof Irr && !isNum(a) && !(a instanceof Irr || a instanceof Arr || a instanceof Rng))) return methodErr(op, [a, b])
+  if ((a instanceof Irr && !isNum(b) && !(b instanceof Irr || b instanceof Arr || b instanceof Rng)) || (b instanceof Irr && !isNum(a) && !(a instanceof Irr || a instanceof Arr || a instanceof Rng))) return methodErr(op === '%' ? 'rem' : op === '÷' ? 'div' : op, [a, b])
+  if (op === '^' && a === EU && isNum(b)) return builtIn('exp', b)
+  if (a instanceof Irr && b instanceof Irr && (op === '÷' || op === '%')) note(`This page doesn’t model ${op} between π and ℯ. Use Float64(π).`)
   if ((a instanceof Irr && !(b instanceof Arr || b instanceof Rng)) || (b instanceof Irr && !(a instanceof Arr || a instanceof Rng))) return arith(op, plainNum(a, b), plainNum(b, a))
   if (isNum(a) && isNum(b)) {
     let r = Math.max(rank(a), rank(b))
@@ -1426,7 +1440,7 @@ function arith(op, a, b) {
         case '%': z = x % y; break
         case '^':
           if (r === 3 && typeof b === 'number') r = 4
-          if (!K && !gpuMode && x < 0 && Number.isFinite(y) && !Number.isInteger(y)) fail('DomainError', `with ${show(x)}:\nExponentiation yielding a complex result requires a complex argument.\nReplace x^y with (x+0im)^y, Complex(x)^y, or similar.`)
+          if (!K && !gpuMode && x < 0 && Number.isFinite(y) && !Number.isInteger(y)) fail('DomainError', `with ${r === 3 ? fmtFloat(x, true, 'print') : show(x)}:\nExponentiation yielding a complex result requires a complex argument.\nReplace x^y with (x+0im)^y, Complex(x)^y, or similar.`)
           z = x === 1 ? 1 : y === 0.5 && x >= 0 && x !== Infinity ? Math.sqrt(x) : y === 2 ? x * x : y === 3 && r === 4 ? x * x * x : x ** y; break
         default: return methodErr(op, [a, b])
       }
@@ -1472,6 +1486,13 @@ function arith(op, a, b) {
     return broadcast([a, b], ([x, y]) => arith(op, x, y))
   }
   const scalar = (v) => isNum(v) || v instanceof Irr
+  // A scaled range is another range.
+  const R = a instanceof Rng && scalar(b) ? a : b instanceof Rng && scalar(a) && op === '*' ? b : null
+  if (R && (op === '*' || op === '/')) {
+    const k = R === a ? b : a
+    if (typeof k !== 'bigint' || op === '/') note('In Julia this gives a range of decimals, or one of another type, which this page doesn’t model. Use collect on the range first.')
+    const q = new Rng(R.a * k, R.s * k, R.n, false); q.len = true; return q
+  }
   if (op === '*' && ((A && scalar(b)) || (B && scalar(a))) || (op === '/' && A && scalar(b))) return broadcast([a, b], ([x, y]) => arith(op, x, y))
   if (op === '*' && A && B) return matmul(a, b)
   if (((op === '/' || op === '÷') && B) || (op === '^' && A)) note(`This page doesn’t model ${op} with a whole array on that side. Put a dot in front of ${op} to work on each element.`)
@@ -1554,7 +1575,7 @@ function close(a, b) {
 }
 function lt(a, b) {
   if (OPS['<'].methods.length) { const m = find(OPS['<'], [a, b]); if (m) return m.call([a, b], {}) }
-  if (a instanceof Irr || b instanceof Irr) { if (a === b) return false; const x = a instanceof Irr ? a.v : a, y = b instanceof Irr ? b.v : b; return isNum(x) && isNum(y) && num(x) === num(y) ? b instanceof Irr : lt(x, y) }
+  if (a instanceof Irr || b instanceof Irr) { if (a === b) return false; const x = a instanceof Irr ? a.v : a, y = b instanceof Irr ? b.v : b; if (!isNum(x) || !isNum(y)) return fail('MethodError', `no method matching isless(${sigOf([a, b])})\nThe function \`isless\` exists, but no method is defined for this combination of argument types.`); return num(x) === num(y) ? b instanceof Irr : lt(x, y) }
   if (isNum(a) && isNum(b)) return cmpv(a) < cmpv(b)
   if (typeof a === 'string' && typeof b === 'string') return a < b
   if (a instanceof Chr && b instanceof Chr) return a.c < b.c
@@ -1588,7 +1609,7 @@ function* iterate(v) {
   else if (v instanceof Tup) yield* v.v
   else if (v instanceof Iter) yield* v.items()
   else if (typeof v === 'string') for (const c of v) yield new Chr(c)
-  else if (isNum(v)) yield v
+  else if (isNum(v) || v instanceof Irr) yield v
   else fail('MethodError', `no method matching iterate(${sigOf([v])})\nThe function \`iterate\` exists, but no method is defined for this combination of argument types.`)
 }
 const checkIdx = (i) => {
@@ -1904,6 +1925,8 @@ function resolvePi(f, args) {
   if (args.length === 1 && args[0] === PI && ['sin', 'cos', 'tan'].includes(f.name)) return [f.name === 'cos' ? PI.v : 0]
   if (args[0] === PI && ['rem', 'cld'].includes(f.name)) note(`This page doesn’t model ${f.name} with π itself. Use Float64(π).`)
   if (!FLOATS.has(f.name)) note(`This page doesn’t model ${f.name} with π itself. Use Float64(π).`)
+  if (f.name === 'clamp') note('This page doesn’t model clamp with π itself. Use Float64(π).')
+  if (args.length > 1 && !args.some(isNum)) note(`This page doesn’t model ${f.name} with π alone. Use Float64(π).`)
   const o = args.find((a) => a instanceof F32)
   return args.map((a) => plainNum(a, o))
 }
@@ -2013,7 +2036,7 @@ function launchSize(what, v) {
 }
 function makeKernel(kern, args, kw) {
   const [b, wg, nd] = args
-  if (!(b instanceof Backend)) { if (b instanceof Arr && args.length === 1 && !Object.keys(kw ?? {}).length) note(`The first argument says where to run, so write ${kern.name}(get_backend(x)) for an array x. Julia stops here with a long message about its own types.`); if (b instanceof CpuBackend) note('This page runs kernels on its emulated GPU only. Use the backend of a CLArray.'); const ks = Object.entries(kw ?? {}); return fail('MethodError', `no method matching ${kern.name}(${sigOf(args)}${ks.length ? '; ' + ks.map(([k, v]) => `${k}::${tname(typeOf(v))}`).join(', ') : ''})\n${ks.length ? 'This method does not support all of the given keyword arguments (and may not support any).' : `The function \`${kern.name}\` exists, but no method is defined for this combination of argument types.`}`) }
+  if (!(b instanceof Backend)) { if (b instanceof Arr && !('ndrange' in (kw ?? {}))) note(`The first call says where to run, and the second one passes the data: ${kern.name}(get_backend(x))(…; ndrange = …). Julia stops here with a long message about its own types.`); if (b instanceof CpuBackend) note('This page runs kernels on its emulated GPU only. Use the backend of a CLArray.'); const ks = Object.entries(kw ?? {}); return fail('MethodError', `no method matching ${kern.name}(${sigOf(args)}${ks.length ? '; ' + ks.map(([k, v]) => `${k}::${tname(typeOf(v))}`).join(', ') : ''})\n${ks.length ? 'This method does not support all of the given keyword arguments (and may not support any).' : `The function \`${kern.name}\` exists, but no method is defined for this combination of argument types.`}`) }
   if (kw && Object.keys(kw).length) fail('MethodError', `no method matching ${kern.name}(${sigOf(args)}; ${Object.entries(kw).map(([k, v]) => `${k}::${tname(typeOf(v))}`).join(', ')})\nThis method does not support all of the given keyword arguments (and may not support any).`)
   if (args.length > 3) return methodErr(kern.name, args)
   return new KInst(kern, wg === undefined ? null : launchSize('group size', wg), nd === undefined ? null : launchSize('ndrange', nd))
@@ -2170,6 +2193,7 @@ function kIndex(kind, form) {
 
 // ================================================================ built-in functions
 const B = {}
+const builtIn = (n, ...args) => callFn(B[n], args, {})
 const def = (names, f) => { for (const n of names.split(' ')) { const F = new Fn(n); F.native = f; B[n] = F } }
 const call = (f, ...args) => callFn(f, args, {})
 const needColl = (f, args, x) => x instanceof Arr || x instanceof Rng || x instanceof Tup || x instanceof Iter || isNum(x) ? x : methodErr(f, args)
@@ -2216,8 +2240,21 @@ const float1 = (name, f, dom) => def(name, (a) => {
 float1('sqrt', Math.sqrt, { min: 0 }); float1('log', Math.log, { min: 0 }); float1('log2', Math.log2, { min: 0 }); float1('log10', Math.log10, { min: 0 })
 for (const n of ['sin', 'cos', 'tan']) float1(n, Math[n], 'finite')
 for (const n of ['exp', 'atan', 'sinh', 'cosh', 'tanh', 'cbrt']) float1(n, Math[n])
-def('hypot', (a) => a.length === 2 && a.every(isNum) && a.every((x) => Number.isFinite(num(x))) ? like(promoteT(a.map(typeOf)).n === 'Float32' ? new F32(0) : 0, Math.sqrt(num(a[0]) ** 2 + num(a[1]) ** 2)) : a.every(isNum) ? (a.some((x) => typeof x === 'number') || !a.some((x) => x instanceof F32) ? Math.hypot(...a.map(num)) : new F32(fr(Math.hypot(...a.map(num))))) : methodErr('hypot', a))
-const like = (x, v) => typeof x === 'number' ? v : x instanceof F32 ? new F32(fr(v)) : x instanceof I32 ? new I32(v) : BigInt(v)
+// Squares of very large or small numbers leave the range of a Float64, so scale them first.
+// The rounding error of a * b, found by splitting both numbers in halves.
+const lost = (a, b) => { const c = 134217729, p = a * b, t = c * a, u = c * b, ah = t - (t - a), al = a - ah, bh = u - (u - b), bl = b - bh; return ((ah * bh - p) + ah * bl + al * bh) + al * bl }
+const length2 = (x, y) => {
+  x = Math.abs(x); y = Math.abs(y)
+  if (x < y) [x, y] = [y, x]
+  if (y <= x * 2 ** -26.5) return x
+  const k = x > 1e140 ? 2 ** -600 : y < 1e-140 ? 2 ** 600 : 1
+  x *= k; y *= k
+  const h = Math.sqrt(x * x + y * y), hh = h * h, xx = x * x
+  // One correction step, as Julia does it.
+  return (h - ((hh - xx - y * y - lost(y, y)) + lost(h, h) - lost(x, x)) / (2 * h)) / k
+}
+def('hypot', (a) => a.length === 2 && a.every(isNum) && a.every((x) => Number.isFinite(num(x))) ? like(promoteT(a.map(typeOf)).n === 'Float32' ? new F32(0) : 0, length2(num(a[0]), num(a[1]))) : a.every(isNum) ? (a.some((x) => typeof x === 'number') || !a.some((x) => x instanceof F32) ? Math.hypot(...a.map(num)) : new F32(fr(Math.hypot(...a.map(num))))) : methodErr('hypot', a))
+const like = (x, v) => typeof x === 'number' ? v : x instanceof F32 ? new F32(fr(v)) : x instanceof I32 ? new I32(v | 0) : BigInt(v)
 def('abs', (a) => { const [x] = a; if (!isNum(x)) return methodErr('abs', a); return typeof x === 'bigint' ? wrap(x < 0n ? -x : x) : typeof x === 'boolean' ? x : like(x, Math.abs(num(x))) })
 def('abs2', (a) => isNum(a[0]) ? arith('*', a[0], a[0]) : methodErr('abs2', a))
 def('sign', (a) => { const [x] = a; return typeof x === 'boolean' ? x : isNum(x) ? typeof x === 'bigint' ? (x > 0n ? 1n : x < 0n ? -1n : 0n) : like(x, Math.sign(num(x))) : methodErr('sign', a) })
@@ -2231,7 +2268,7 @@ const minmax = (name, max) => def(name, (a) => {
   return v.reduce((p, q) => (max ? less(p, q) : less(q, p)) ? q : p)
 })
 minmax('min', false); minmax('max', true)
-def('clamp', (a) => { const [x, lo, hi] = a; if (!a.every(isNum)) return methodErr('clamp', a); const t = promoteT(a.map(typeOf)); return convert(truthy(lt(hi, x)) ? hi : truthy(lt(x, lo)) ? lo : x, t) })
+def('clamp', (a) => { const [x, lo, hi] = a; if (!a.every(isNum)) note('This page models clamp for numbers only.'); const t = promoteT(a.map(typeOf)); return convert(truthy(lt(hi, x)) ? hi : truthy(lt(x, lo)) ? lo : x, t) })
 const abstractNum = (t) => isType(t) && ['Number', 'Real', 'Integer', 'Signed', 'AbstractFloat'].includes(t.n)
 def('zero', (a) => { if (abstractNum(a[0]) || a[0] instanceof Rng) note('This page models zero for concrete number types and arrays.'); const t = isType(a[0]) ? a[0] : typeOf(a[0]); if (a[0] instanceof Arr && !(a[0].et.n in RANK)) note('This page models zero for arrays of numbers.'); if (a[0] instanceof Arr) return new Arr(a[0].et, a[0].dims.slice(), a[0].data.map(() => convert(0n, a[0].et)), a[0].gpu); return t.n in RANK ? convert(0n, t) : methodErr('zero', a) })
 def('one oneunit', (a) => { if (abstractNum(a[0]) || a[0] instanceof Arr) note('This page models one for concrete number types.'); const t = isType(a[0]) ? a[0] : typeOf(a[0]); return t.n in RANK ? convert(1n, t) : methodErr('one', a) })
@@ -2253,8 +2290,8 @@ const int2 = (name, fi, ff) => def(name, (a) => {
   const r = Math.max(rank(x), rank(y))
   if (r === 0) note(`This page doesn’t model ${name} on two Bool values.`)
   if (r >= 3 && (!Number.isFinite(num(x)) || !Number.isFinite(num(y)) || num(y) === 0)) note(`This page models ${name} for ordinary numbers only, not for Inf, NaN or a division by 0.0.`)
-  if (r === 3 && (name === 'fld' || name === 'cld')) return new F32(fr(Math[name === 'fld' ? 'floor' : 'ceil'](num(x) / num(y))))
-  if (r >= 3) { const z = ff(num(x), num(y)); return r === 3 ? new F32(fr(z)) : z }
+  if (r === 3 && (name === 'fld' || name === 'cld')) return new F32(fr(Math[name === 'fld' ? 'floor' : 'ceil'](fround(x) / fround(y))))
+  if (r >= 3) { const z = r === 3 ? ff(fround(x), fround(y)) : ff(num(x), num(y)); return r === 3 ? new F32(fr(z)) : z }
   const z = fi(big(x), big(y)); return r === 1 ? new I32(Number(z)) : wrap(z)
 })
 const fmod = (x, y) => { const m = x % y; return m === 0 ? (y < 0 ? -0 : 0) : (m < 0) !== (y < 0) ? m + y : m }
@@ -2274,7 +2311,9 @@ const rounder = (name, f) => def(name, (a, kw) => {
   if (kw.sigdigits !== undefined) note('This page models digits, but not sigdigits.')
   if (t && (t.n === 'Int64' || t.n === 'Int32') && isFloat(x) && !Number.isFinite(num(x))) fail('InexactError', name === 'trunc' ? `round(${t.n}, ${show(x)}, RoundingMode{:ToZero}())` : `${t.n}(${show(x)})`)
   let v
+  if (t && (t.n === 'Int64' || t.n === 'Int32') && name === 'trunc' && isFloat(x) && Math.abs(num(x)) >= 2 ** 63) fail('InexactError', `round(${t.n}, ${show(x)}, RoundingMode{:ToZero}())`)
   if (kw.digits !== undefined) {
+    if (!isFloat(x) && checkIdx(kw.digits) < 0) note('This page models negative digits for decimal numbers only.')
     if (!isFloat(x)) return t ? convert(x, t) : num(x)
     const d = checkIdx(kw.digits), p = 10 ** Math.abs(d), y = num(x)
     v = new (x instanceof F32 ? F32 : Number64)(x instanceof F32 ? (d >= 0 ? fr(fr(f(fr(y * p))) / p) : fr(f(fr(y / p)) * p)) : d >= 0 ? f(y * p) / p : f(y / p) * p)
@@ -2357,7 +2396,7 @@ def('sort', ([x], kw) => { if (x instanceof Rng) note('Use sort(collect(range)) 
 def('sort!', ([x], kw) => { const s = sorted(x.data, kw); s.forEach((v, i) => { x.data[i] = v }); return x })
 def('sortperm', ([x], kw) => { noGpu('sortperm', x); const k = kw.by ? (i) => call(kw.by, x.data[i]) : (i) => x.data[i]; const p = sorted([...x.data.keys()].map((i) => [i]), { ...kw, by: nat(([q]) => k(q[0])) }); return new Arr(INT, [p.length], p.map((q) => BigInt(q[0] + 1))) })
 const nat = (f) => { const F = new Fn('#'); F.native = f; return F }
-def('unique', ([x]) => { if (!(x instanceof Arr || x instanceof Rng)) note('This page models unique for arrays and ranges.'); const o = []; for (const v of iterate(x)) if (!o.some((w) => egal(v, w) || (isNum(v) && isNum(w) && equal(v, w)))) o.push(v); return new Arr(x.et ?? INT, [o.length], o) })
+def('unique', ([x]) => { if (!(x instanceof Arr)) note('This page models unique for arrays. Use collect on a range first.'); const o = []; for (const v of iterate(x)) if (!o.some((w) => egal(v, w) || (isNum(v) && isNum(w) && equal(v, w)))) o.push(v); return new Arr(x.et ?? INT, [o.length], o) })
 def('transpose permutedims', ([x]) => { if (!(x instanceof Arr)) return isNum(x) ? x : note('This page transposes arrays only.'); noGpu('transpose', x); if (x.dims.length > 2) note('This page transposes matrices only.'); const [r, c = 1] = x.dims, o = []; for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) o.push(x.data[i + j * r]); return new Arr(x.et, [c, r], o) })
 def('vcat', (a) => vcat(a)); def('hcat', (a) => hcat(a))
 function joined(vals) { if (vals.some((v) => v instanceof Irr)) { if (vals.every((v) => v instanceof Irr || isNum(v)) && vals.some(isNum)) { let t = null; for (const v of vals) { const u = v instanceof Irr ? 'π' : rank(v); t = t === null ? u : t === 'π' ? (u === 'π' ? 'π' : u < 3 ? 4 : u) : u === 'π' ? (t < 3 ? 4 : t) : Math.max(t, u) } vals = vals.map((v) => toNum(v, t)) } else note('This page doesn’t model an array of π alone. Use Float64(π).') } const ts = vals.map(typeOf), p = promoteT(ts); return p ? [p, vals.map((v) => convert(v, p))] : [joinAll(vals), vals] }
@@ -3296,6 +3335,7 @@ function dotted(e, sc, raw) {
     const v = fs.map((g) => g(env))
     if (simple && !raw) {
       const [a, b] = v, r = a instanceof Rng ? a : b instanceof Rng ? b : null, o = r === a ? b : a
+      if (r && o instanceof Irr) note('In Julia this gives a range of decimals, which this page doesn’t model. Use collect on the range first.')
       if (r && isNum(o)) {
         if (typeof o !== 'bigint' || e.o === '/') note('In Julia this gives a range of decimals, which this page doesn’t model. Use collect on the range first.')
         if (e.o === '+') return new Rng(r.a + o, r.s, r.n, r.unit)
@@ -3854,8 +3894,9 @@ function drawPlate({ rows, cols, v, large }) {
   const ok = v.filter(Number.isFinite), lo = Math.min(...ok), hi = Math.max(...ok)
   const stops = [[38, 36, 48], [92, 70, 160], [189, 169, 255], [255, 102, 204], [255, 240, 250]]
   v.forEach((x, i) => {
-    // Halves keep the difference finite, even for the largest numbers.
-    const t = (hi > lo && Number.isFinite(x) ? (x / 2 - lo / 2) / (hi / 2 - lo / 2) : 0) * (stops.length - 1), k = Math.min(Math.floor(t), stops.length - 2)
+    // For the largest numbers, halves keep the difference finite.
+    const part = Number.isFinite(hi - lo) ? (x - lo) / (hi - lo) : (x / 2 - lo / 2) / (hi / 2 - lo / 2)
+    const t = (hi > lo && Number.isFinite(part) ? Math.min(1, Math.max(0, part)) : 0) * (stops.length - 1), k = Math.min(Math.floor(t), stops.length - 2)
     const at = ((i % rows) * cols + Math.floor(i / rows)) * 4
     for (let q = 0; q < 3; q++) img.data[at + q] = stops[k][q] + (stops[k + 1][q] - stops[k][q]) * (t - k)
     img.data[at + 3] = Number.isFinite(x) ? 255 : 0
