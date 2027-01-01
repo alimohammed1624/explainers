@@ -26,7 +26,7 @@ Open a playground to edit and run an example. Where comparing approaches helps, 
 | [Nix](https://alimohammed1624.github.io/explainers/nix.html) | How can two projects use different versions of the same program? |
 | [psychoscript](https://alimohammed1624.github.io/explainers/psychoscript.html) | How can a program stop halfway and carry on after a restart? |
 | [Modular arithmetic and RSA](https://alimohammed1624.github.io/explainers/modular-arithmetic.html) | How can anyone lock a message that only you can unlock? |
-| [Music theory with TOOL](https://alimohammed1624.github.io/explainers/music-theory.html) | How do you count a riff that won’t fit in four? |
+| [Music theory with TOOL](https://alimohammed1624.github.io/explainers/music-theory.html) | Why is it so hard to tap along to some songs? |
 
 ## What runs where
 
