@@ -1724,7 +1724,7 @@ const PASSAGES = {
   "electric-minor": {"song": "Electric Sunrise", "artist": "Plini", "section": "Fm7", "duration": 305.01, "starts": [39.65, 42.48]},
   "numb-verse": {"song": "Comfortably Numb", "artist": "Pink Floyd", "section": "verse", "duration": 382.3, "starts": [7.55, 11.33, 15.11, 18.89, 22.62], "groups": [4], "labels": [[7.55, "Bm"], [11.33, "A"], [15.11, "G"], [16.98, "Em"], [18.89, "Bm"]]},
   "numb-chorus": {"song": "Comfortably Numb", "artist": "Pink Floyd", "section": "chorus", "duration": 382.3, "starts": [52.82, 56.61, 60.39, 64.15, 67.93, 71.7, 75.47, 79.25, 83.02], "groups": [4], "labels": [[52.82, "D"], [56.61, "A"], [60.39, "D"], [64.15, "A"], [67.93, "C"], [71.7, "G"], [75.47, "C"], [79.25, "G"]]},
-  "pot": {"song": "The Pot", "artist": "TOOL", "section": "three falling notes", "duration": 381.95, "starts": [4.1, 5.7], "labels": [[4.1, "E"], [4.6, "D"], [5.0, "C"]]},
+  "pot": {"song": "The Pot", "artist": "TOOL", "section": "three falling notes", "duration": 381.95, "starts": [4.1, 5.7], "labels": [[4.16, "E"], [4.6, "D"], [5.0, "C"]]},
   "lateralus-verse": {"song": "Lateralus", "artist": "TOOL", "section": "first verse", "duration": 562.71, "starts": [97.82, 112.5], "labels": [[97.82, "1"], [98.47, "1"], [99.13, "2"], [100.91, "3"], [102.52, "5"], [104.39, "8"], [107.37, "5"], [109.55, "3"]]},
   "right-quiet": {"song": "Right in Two", "artist": "TOOL", "section": "quiet opening", "duration": 535.81, "starts": [5.7, 11.36, 17.06, 22.71], "groups": [3, 3, 3, 2], "labels": [[5.7, "D"], [7.24, "B♭"], [8.79, "G"], [10.33, "C"], [11.36, "D"], [12.91, "B♭"], [14.47, "G"], [16.02, "C"], [17.06, "D"], [18.6, "B♭"], [20.14, "G"], [21.68, "C"]], "cycle": 4},
   "right-loud": {"song": "Right in Two", "artist": "TOOL", "section": "loudest part", "duration": 535.81, "starts": [360, 375]},
@@ -1798,6 +1798,8 @@ function stopSong() {
   block.stopped()
 }
 window.addEventListener('pagehide', stopSong)
+// A hidden tab draws nothing, but this event still arrives a few times a second.
+player.addEventListener('timeupdate', () => { if (document.hidden) songPlaying?.loop() })
 
 function mountSong(root) {
   const passage = PASSAGES[root.dataset.passage], { song, artist, starts, groups, labels, duration } = passage
@@ -1843,13 +1845,20 @@ function mountSong(root) {
     say(file ? `Using ${file.name}.` : '')
     label()
   }
-  const follow = () => {
-    if (songPlaying !== block) return
+  // Goes back to the start when the passage is over. Returns the position in the song.
+  block.loop = () => {
     let t = player.currentTime
     if (t >= to || player.ended) {
       player.currentTime = t = from
       if (player.paused) player.play().catch(stopSong)
     }
+    // Fade the last few hundredths of a second, so that the jump doesn't click.
+    player.volume = Math.max(0, Math.min(1, (to - t) / .04))
+    return t
+  }
+  const follow = () => {
+    if (songPlaying !== block) return
+    const t = block.loop()
     light(t)
     block.frame = requestAnimationFrame(follow)
   }
@@ -1869,6 +1878,7 @@ function mountSong(root) {
       if (player.duration < to) { stopSong(); return say(`${file.name} is too short to contain this passage. Choose the album version.`, true) }
       if (Math.abs(player.duration - duration) > 2) say(`This file lasts ${clock(player.duration)}. The times come from a version that lasts ${clock(duration)}, so the count may be off.`, true)
       player.currentTime = from
+      player.volume = 1
       player.playbackRate = Number(speed.value)
       await player.play()
       if (songPlaying === block) block.frame = requestAnimationFrame(follow)
