@@ -305,6 +305,7 @@ footer{padding:26px 0 54px}
 .log .log-race::marker{content:"! ";color:var(--bad);font-weight:800}
 .plate-box{margin:14px 0 4px}
 .plate{display:block;width:min(100%,260px);height:auto;image-rendering:pixelated;border:1px solid var(--rule)}
+.plate-note{margin:12px 0 2px}
 .plate-box figcaption{margin-top:6px;font-size:13.5px;color:var(--muted)}
 .steps{padding-left:22px}
 .steps li{margin:8px 0}
@@ -411,7 +412,7 @@ footer{padding:26px 0 54px}
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The full Julia is a very large download for a web page, so this page has its own small Julia interpreter, with a GPU that is emulated in JavaScript. It covers the parts of Julia used here and some more. If you type something it doesn’t know, it says so instead of guessing.</p>
-    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 2,277 programs, 1,880 gave exactly the same output and 332 stopped with a note. Most of the other 65 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 29,175 single expressions, 26,223 matched, 2,838 stopped with a note and 114 differed, mainly in a last digit or an unusual error message.</p>
+    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 2,677 programs, 2,235 gave exactly the same output and 372 stopped with a note. Most of the other 70 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 29,679 single expressions, 26,727 matched, 2,838 stopped with a note and 114 differed, mainly in a last digit or an unusual error message.</p>
     <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here.</p>
   </div>
   </details>
@@ -708,7 +709,13 @@ end</pre></div>
     i = @index(Global)
 <span style="--hang:6ch">    out[i] = c[i] * 9 / 5 + 32</span>
 end</code></pre>
-      <p>There is no loop. One run of the kernel is called a <em>work-item</em>, and <code>@index(Global)</code> tells it which one it is. Work-item 7 reads <code>c[7]</code> and writes <code>out[7]</code>. <code>@Const</code> promises that the kernel only reads <code>c</code>, and that no other argument uses the same memory. Names that start with <code>@</code> are <em>macros</em>: they rewrite the code after them before it is compiled. The <code>!</code> in the name is a habit in Julia: it warns that the function changes something you pass in.</p>
+      <p>There is no loop. One run of the kernel is called a <em>work-item</em>, and each one has a number. Work-item 7 reads <code>c[7]</code> and writes <code>out[7]</code>. The new pieces are:</p>
+      <dl class="walk">
+        <dt><code>@index(Global)</code></dt><dd>The number of this work-item.</dd>
+        <dt><code>@Const(c)</code></dt><dd>A promise: the kernel only reads <code>c</code>, and no other argument uses the same memory.</dd>
+        <dt><code>!</code></dt><dd>A habit in Julia. It warns that the function changes something you pass in, here <code>out</code>.</dd>
+        <dt><code>@</code></dt><dd>Marks a <em>macro</em>, which rewrites the code after it before it is compiled.</dd>
+      </dl>
       <p>You start it in two steps:</p>
       <pre class="example"><code># where: the GPU that holds c
 backend = get_backend(c)
@@ -783,7 +790,7 @@ println(out[1:4])</pre></div>
     </div>
     <details class="practice">
       <summary>Let the heat spread one step <span>(two arrays and one)</span></summary>
-      <p class="prose">The rod has one hot point of 80 degrees. The programs ask for groups of 4 with <code>spread!(backend, 4)</code>. Run both and compare the totals. Then change the 4 to 8 in <code>one_array.jl</code>.</p>
+      <p class="prose">The rod has one hot point of 80 degrees. A GPU works through its work-items in groups, and <code>spread!(backend, 4)</code> asks for groups of 4. Lesson 9 says more about them. Run both and compare the totals. Then change the 4 to 8 in <code>one_array.jl</code>.</p>
     <div class="cmp">
       <div class="col" data-label="Old and new" data-file="two_arrays.jl"><pre tabindex="0" role="region" aria-label="two_arrays.jl">using OpenCL, KernelAbstractions
 
@@ -955,7 +962,7 @@ println(Array(sums), " total: ", sum(sums))</pre></div>
         <li>One kernel handles one point (lesson 6). <code>@index(Global, NTuple)</code> gives it a row and a column.</li>
         <li>It reads from <code>now</code> and writes to <code>next</code>, and then the two swap (lesson 7).</li>
       </ul>
-      <p>The program takes 200 steps. Each step needs the one before, so the steps themselves can’t run at the same time. Within a step, all 1,024 points can. The GPU runs kernels in the order you start them, so one <code>synchronize</code> at the end is enough.</p>
+      <p>The program takes 200 steps. Each step needs the one before, so the steps themselves can’t run at the same time. Within a step, all 1,024 points can. Kernels that you start one after another wait in a queue and run in that order, so one <code>synchronize</code> at the end is enough.</p>
       <p>In the program, <code>plate[1, :]</code> is the whole first row. The first index picks the row, the second the column, and <code>:</code> means “all of them”. <code>&amp;&amp;</code> means “and”.</p>
       <p>What should you copy? The plate goes to the GPU once and comes back once. Everything in between happens where the data already is.</p>
       <details class="question" data-choices="2|200|400" data-answer="3">
@@ -1100,6 +1107,7 @@ println("middle: ", round(plate[16, 16]; digits = 1), " °C")</pre></div>
 // A small Julia interpreter and a GPU emulator. Runs in a Web Worker, and in Node for checking.
 // Anything outside the subset throws a Note, which the page shows instead of a guessed result.
 class Note extends Error {}
+let readLine = 1, curLine = null
 class JErr extends Error { constructor(type, msg) { super(msg); this.type = type } }
 const note = (m) => { throw new Note(m) }
 const fail = (type, msg) => { throw new JErr(type, `${type}${type === 'DomainError' ? '' : ':'} ${msg}`) }
@@ -1871,7 +1879,7 @@ function find(F, args, kw) {
 function callFn(f, args, kw) {
   if (f instanceof Fn) {
     if (f.methods.length) { const m = find(f, args, kw); if (m) return m.call(args, kw) }
-    if (f.native) { checkCall(f, args, kw); if (K || gpuMode) return forGpu(f.native(KEEPS.has(f.name) ? args : resolvePi(f, args), kw ?? {}), args); return f.native(KEEPS.has(f.name) ? args : resolvePi(f, args), kw ?? {}) }
+    if (f.native) { if (f === B.log && args.length === 1 && args[0] === EU) return 1n; checkCall(f, args, kw); if (K || gpuMode) return forGpu(f.native(KEEPS.has(f.name) ? args : resolvePi(f, args), kw ?? {}), args); return f.native(KEEPS.has(f.name) ? args : resolvePi(f, args), kw ?? {}) }
     return methodErr(f, args)
   }
   if (isType(f)) return construct(f, args, kw ?? {})
@@ -2040,8 +2048,8 @@ function launch(ki, args, kw) {
   const wgGiven = kw.workgroupsize !== undefined && kw.workgroupsize !== null, wgAsked = wgGiven ? launchSize('group size', kw.workgroupsize) : ki.wg
   // A size fixed in the first step can't be changed in the second.
   const clashing = (a, b) => a && b && show(tup(a)) !== show(tup(b))
-  if (wgGiven && clashing(ki.wg, wgAsked)) throw new JErr('ErrorException', `Static WorkgroupSize (KernelAbstractions.NDIteration.StaticSize{${show(tup(ki.wg))}}) and launch WorkgroupSize ${show(tup(wgAsked))} differ`)
   if (kw.ndrange !== undefined && kw.ndrange !== null && clashing(ki.nd, nd)) throw new JErr('ErrorException', `Static NDRange (KernelAbstractions.NDIteration.StaticSize{${show(tup(ki.nd))}}) and launch NDRange (${show(tup(nd))}) differ`)
+  if (wgGiven && clashing(ki.wg, wgAsked)) throw new JErr('ErrorException', `Static WorkgroupSize (KernelAbstractions.NDIteration.StaticSize{${show(tup(ki.wg))}}) and launch WorkgroupSize ${show(tup(wgAsked))} differ`)
   const total = nd.reduce((a, b) => a * b, 1)
   const wg = wgAsked ? nd.map((_, k) => wgAsked[k] ?? 1) : null
   if (wgAsked && wgAsked.length > nd.length) note('The group size has more dimensions than ndrange.')
@@ -2068,9 +2076,9 @@ function launch(ki, args, kw) {
       if (!t) return note('This page doesn’t model a kernel that reads an array it wasn’t given as an argument.')
       if (!t.konst) {
         const me = this.item + 1
-        if (t.pi[i] === me) return t.pv[i]
         if ((t.W || t.A) && clashes(t, 'WA', i, me, this.group + 1, this.stamp)) this.raced(a, i, idx)
         ;(t.R ??= new Seen(t.n)).add(i, me, this.group + 1, this.stamp)
+        if (t.pi[i] === me) return t.pv[i]
       }
       const v = a.data[i]
       return v === UNSET || v === undefined ? note(`Work-item ${this.item + 1} read ${this.names.get(a) ?? 'local memory'}[${idx.map(show).join(', ')}] before anything was stored there. On a real GPU that returns whatever was in memory.`) : v
@@ -2431,7 +2439,7 @@ function reduceWith(name, v, f, op, init, x) {
       if (x instanceof Rng && (name === 'maximum' || name === 'minimum') && !f.of) fail('ArgumentError', 'range must be non-empty')
       return fail('ArgumentError', EMPTY)
     }
-    if (gpu && v.length > 1 && op.known !== false) { const w = v.map((y) => f(y)), t = strided(w, op, 0, 1); return init === undefined ? t : op(init, t) }
+    if (gpu && v.length > 1 && op.known !== false) { let w = v.map((y) => f(y)); const p = init === undefined ? null : promoteT([typeOf(init), joinAll(w)]); if (p) w = w.map((y) => convert(y, p)); const t = strided(w, op, 0, 1); return init === undefined ? t : op(init, t) }
     // With a starting value, Julia goes from left to right.
     if (init !== undefined) return v.reduce((p, q) => op(p, f(q)), init)
     if (v.length === 1 && typeof v[0] === 'boolean' && op.plus) return big(f(v[0]))
@@ -2574,7 +2582,7 @@ const ID = /[\p{L}\p{Nl}_∂∇][\p{L}\p{Nl}\p{N}\p{M}_!′₀-₉]*/uy
 function lex(src, line0 = 1) {
   const toks = []
   let i = 0, line = line0, sp = false
-  const push = (t, v, extra) => { toks.push({ t, v, sp, line, pos: i, ...extra }); sp = false }
+  const push = (t, v, extra) => { readLine = line; toks.push({ t, v, sp, line, pos: i, ...extra }); sp = false }
   const prevEnds = () => { const p = toks.at(-1); return p && !sp && (['num', 'str'].includes(p.t) || (p.t === 'id' && (!KEYWORDS.has(p.v) || p.v === 'end')) || (p.t === 'op' && [')', ']', '}', "'"].includes(p.v))) }
   while (i < src.length) {
     const c = src[i]
@@ -2674,7 +2682,7 @@ const COMPARE = new Set(['≈', '≉', '<', '<=', '>', '>=', '==', '!=', '===', 
 class Parser {
   constructor(toks) { this.T = toks; this.i = 0; this.nl = false; this.ws = false; this.noEnd = true; this.noIn = false }
   get p() { if (this.nl) while (this.T[this.i].t === 'nl') this.i++; return this.T[this.i] }
-  next() { const t = this.p; this.i++; return t }
+  next() { const t = this.p; readLine = t.line; this.i++; return t }
   is(v) { const t = this.p; return (t.t === 'op' || t.t === 'id') && t.v === v && !t.dot }
   eat(v) { if (this.is(v)) { this.i++; return true } return false }
   want(v) { if (!this.eat(v)) { const t = this.p; syntax(t.t === 'eof' || (t.t === 'nl' && this.T[this.i + 1]?.t === 'eof') ? `premature end of input; expected \`${v}\`` : `Expected \`${v}\`${t.t === 'nl' ? '' : `, but found \`${tokText(t)}\``}`, t.line) } }
@@ -3379,9 +3387,13 @@ function define(F, m) {
 const sigSame = (a, b) => a.params.length === b.params.length && a.va === b.va && a.params.every((p, i) => { const x = p.type ?? ANY, y = b.params[i].type ?? ANY; return same(x, y) || (!!x.tv && !!y.tv && same(x.ub ?? ANY, y.ub ?? ANY)) })
 function addMethod(F, m) { const i = F.methods.findIndex((o) => sigSame(o, m)); if (i >= 0) F.methods[i] = m; else F.methods.push(m) }
 
+const onLine = (f, line) => line == null ? f : (env) => { const was = curLine; curLine = line; const r = f(env); curLine = was; return r }
 let loops = 0
 const inLoop = (f) => { loops++; try { return f() } finally { loops-- } }
 function C(e, sc) {
+  try { return compile(e, sc) } catch (err) { if (err instanceof Note) err.line ??= e.line; throw err }
+}
+function compile(e, sc) {
   const line = e.line
   switch (e.k) {
     case 'num': { const v = e.v; return () => v }
@@ -3405,7 +3417,7 @@ function C(e, sc) {
       }
       return () => getGlobal(n)
     }
-    case 'block': { const fs = e.b.map((x) => C(x, sc)); return fs.length === 1 ? fs[0] : seqOf(fs) }
+    case 'block': { const fs = e.b.map((x) => onLine(C(x, sc), x.line)); return fs.length === 1 ? fs[0] : seqOf(fs) }
     case 'tuple': { const as = argList(e.v, sc); return (env) => new Tup(as(env)) }
     case 'vect': {
       const as = argList(e.v, sc)
@@ -3593,7 +3605,7 @@ function C(e, sc) {
       }
       const talks = (x) => !!x && typeof x === 'object' && ((x.k === 'call' && ['println', 'print', 'string'].includes(x.f?.n)) || (x.k === 'str' && x.v.some((p) => typeof p !== 'string')) || x.k === 'show' || Object.keys(x).some((k) => Array.isArray(x[k]) ? x[k].some(talks) : talks(x[k])))
       const text = body.some(talks)
-      const phases = parts.map((p) => seqOf(p.map((x) => C(x, s))))
+      const phases = parts.map((p) => seqOf(p.map((x) => onLine(C(x, s), x.line))))
       return () => {
         const params = f.P.map((p) => ({ name: p.n, slot: s.names.get(p.n), konst: p.konst, type: p.ty ? typeOfExpr(p.ty, null, null, null) : null }))
         const k = new Kern(f.n, { params, phases, text, size: s.size, env: null })
@@ -3732,12 +3744,20 @@ function runJulia(src, write, file = 'main.jl') {
   const extra = () => ({
     log: [...events.values()],
     versions: [...versions].filter(([f]) => !f.anon && f.name !== '#').map(([f, s]) => ({ name: f.name, sigs: [...s] })),
-    plate: (() => { const p = G.get('plate')?.v; return p instanceof Arr && p.dims.length === 2 && p.data.length <= 16384 && p.data.length && p.data.every(isNum) ? { rows: p.dims[0], cols: p.dims[1], v: p.data.map(num) } : null })(),
+    plate: (() => {
+      const p = G.get('plate')?.v
+      if (!(p instanceof Arr) || p.dims.length !== 2 || !p.data.length || !p.data.every(isNum)) return null
+      const [rows, cols] = p.dims
+      return p.data.length > 65536 ? { rows, cols, large: true } : { rows, cols, v: p.data.map(num) }
+    })(),
   })
+  let reading = true
+  curLine = null; readLine = 1
   try {
     const prog = new Parser(lex(src)).program()
+    reading = false
     for (const e of prog) {
-      line = e.line ?? line
+      line = e.line ?? line; curLine = null
       const f = C(e, null)
       for (const w of warnings.splice(0)) { flush(); write(`${w}\n└ @ ${file}:${line}\n`, true) }
       const r = f(null)
@@ -3749,7 +3769,7 @@ function runJulia(src, write, file = 'main.jl') {
     K = null; gpuMode = false
     flush()
     if (e instanceof RangeError && /call stack|recursion/i.test(e.message)) e = new JErr('StackOverflowError', 'StackOverflowError:')
-    if (e instanceof Note) return { ok: false, note: e.message, line, ...extra() }
+    if (e instanceof Note) return { ok: false, note: e.message, line: reading ? readLine : e.line ?? curLine ?? line, ...extra() }
     if (e instanceof JErr) { write(`ERROR: LoadError: ${e.message}\nin expression starting at ${file}:${e.line ?? line}\n`, true); return { ok: false, error: e.message, type: e.type, line: e.line ?? line, ...extra() } }
     return { ok: false, bug: String(e?.message ?? e), stack: e?.stack, line, ...extra() }
   }
@@ -3827,24 +3847,27 @@ function runJulia(code, file, output, progress, signal) {
 }
 
 // ================================================================ what the program did, below its output
-function drawPlate({ rows, cols, v }) {
+function drawPlate({ rows, cols, v, large }) {
+  if (large) return el('p', 'plate-note', `plate has ${rows.toLocaleString('en')} × ${cols.toLocaleString('en')} values. This page draws up to 65,536, such as 256 × 256.`)
   const c = el('canvas', 'plate'), g = c.getContext('2d'), img = g.createImageData(cols, rows)
   c.width = cols; c.height = rows
   const ok = v.filter(Number.isFinite), lo = Math.min(...ok), hi = Math.max(...ok)
   const stops = [[38, 36, 48], [92, 70, 160], [189, 169, 255], [255, 102, 204], [255, 240, 250]]
   v.forEach((x, i) => {
-    const t = (hi > lo && Number.isFinite(x) ? (x - lo) / (hi - lo) : 0) * (stops.length - 1), k = Math.min(Math.floor(t), stops.length - 2)
+    // Halves keep the difference finite, even for the largest numbers.
+    const t = (hi > lo && Number.isFinite(x) ? (x / 2 - lo / 2) / (hi / 2 - lo / 2) : 0) * (stops.length - 1), k = Math.min(Math.floor(t), stops.length - 2)
     const at = ((i % rows) * cols + Math.floor(i / rows)) * 4
     for (let q = 0; q < 3; q++) img.data[at + q] = stops[k][q] + (stops[k + 1][q] - stops[k][q]) * (t - k)
-    img.data[at + 3] = 255
+    img.data[at + 3] = Number.isFinite(x) ? 255 : 0
   })
   g.putImageData(img, 0, 0)
-  const n = (x) => String(Math.round(x * 10) / 10)
+  const n = (x) => Math.abs(x) < 1e15 ? String(Math.round(x * 10) / 10) : x.toPrecision(3)
   // The average of each quarter says in words where the picture is bright.
-  const mean = (r0, r1, c0, c1) => { let s = 0; for (let q = c0; q < c1; q++) for (let p = r0; p < r1; p++) s += v[p + q * rows]; return n(s / ((r1 - r0) * (c1 - c0))) }
+  const mean = (r0, r1, c0, c1) => { let s = 0; for (let q = c0; q < c1; q++) for (let p = r0; p < r1; p++) s += v[p + q * rows] / ((r1 - r0) * (c1 - c0)); return n(s) }
   const h = rows >> 1, w = cols >> 1
   let text = `plate, ${rows} × ${cols}`
   if (ok.length) text += `: dark is ${n(lo)}, light is ${n(hi)}.`
+  if (ok.length < v.length) text += `${ok.length ? '' : '.'} Cells that hold NaN or Inf are left empty.`
   if (h && w && ok.length === v.length) text += ` Average of each quarter: top left ${mean(0, h, 0, w)}, top right ${mean(0, h, w, cols)}, bottom left ${mean(h, rows, 0, w)}, bottom right ${mean(h, rows, w, cols)}.`
   c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Heat map, described below')
   const f = el('figure', 'plate-box'); f.append(c, el('figcaption', '', text))
@@ -3961,8 +3984,8 @@ function mountCmp(root) {
     else if (r.note) say(c, `Line ${r.line}: ${r.note}`)
     else if (r.type === 'ParseError') say(c, `This page couldn’t read line ${r.line}. Either it isn’t valid Julia, or it’s a part of Julia this page doesn’t know.`)
     else say(c, r.ok ? (lines ? '' : 'The program finished without printing anything.') : 'Julia stopped with an error.')
-    c.log.replaceChildren(...report(r.timeout ? { log: c.seen } : r))
     sync()
+    c.log.replaceChildren(...report(r.timeout ? { log: c.seen } : r))
   }
   runAll.onclick = () => cols.some((c) => c.ctl) ? cols.forEach((c) => stop(c)) : cols.forEach(run)
   resetCode.onclick = () => {
