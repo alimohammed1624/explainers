@@ -1,0 +1,1596 @@
+<!doctype html>
+<html lang="en" class="ex">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1a20">
+<title>Blood · Explainers</title>
+<meta name="description" content="A test fails with 535 books. How does Blood find out that one book is enough? See what each function touches, give a test its own clock and shrink a failure.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="base.css">
+<style>
+:root{--c:var(--ex-violet)}
+.sig{--need:var(--ex-text)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
+h1,h2,h3{line-height:1.15}
+
+/* ---------- header ---------- */
+.sig{margin:0;padding:0}
+.sig-line{font-family:var(--mono);font-size:clamp(17px,2.5vw,30px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
+.sig-line.after{padding-bottom:40px}
+.sig-line .g{white-space:nowrap}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap}
+.sig-line .p.a{--c:var(--ex-violet)} .sig-line .p.e{--c:var(--ex-pink)} .sig-line .p.r{--c:var(--need)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+.sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .a b{color:var(--ex-violet)} .sig-legend .e b{color:var(--ex-pink)} .sig-legend .r b{color:var(--need)}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
+
+/* ---------- comparison grid ---------- */
+
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);overflow:hidden}
+.col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;min-width:4em}
+.t-com{color:var(--hl-com)} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-num{color:var(--hl-lit)} .t-fn{color:var(--hl-fn)}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:520px;overflow:auto}
+.ln-cmd{color:var(--faint)} .ln-err{color:var(--bad)}
+.ln-note{color:var(--muted);font:italic 13.5px/1.6 var(--sans)}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible,.out:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+.sum{border-collapse:collapse;width:100%;max-width:1100px;font-size:15.5px}
+.sum th,.sum td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+.sum th{font-weight:600}
+.steps{max-width:74ch;padding-left:22px}
+.steps li{margin:8px 0}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:640px){
+  /* every column stays visible: the table wraps instead of scrolling */
+  .sum{table-layout:fixed;font-size:14px}
+  .sum th,.sum td{padding:8px 8px 8px 0;overflow-wrap:anywhere}
+  .sum th:first-child,.sum td:first-child{width:30%}
+}
+@media (max-width:760px){
+  .sig-line.after{padding-bottom:0;row-gap:14px}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+@media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
+.skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
+main:focus{outline:none}
+@media (forced-colors: active){
+  button:focus-visible,.out:focus-visible,.tablewrap:focus-visible,a:focus-visible{outline:2px solid Highlight}
+}
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+}
+.prose,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{font-family:var(--sans);padding-bottom:36px}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+header:has(+ main:target),.top:has(~ .part:target),
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.lesson > .prose{font-size:18px}
+.static-code{max-width:68ch;margin-block:14px;font-size:15px}
+p code,li code,td code,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.tablewrap th[scope="row"]{font-weight:inherit}
+.example{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code,.disk){margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
+  .question{padding:8px 14px}
+  .folio{letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:auto}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison td code{hyphens:none}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
+
+/* The small experiment */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{color:var(--need)}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);cursor:pointer;min-height:42px;max-width:100%}
+.settings button[aria-disabled=true]{color:var(--muted);cursor:default}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.settings input{cursor:pointer;margin:0}
+.settings input[type=checkbox]{width:19px;height:19px;flex:none}
+.settings select{cursor:pointer}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px}
+.track{display:flex;align-items:stretch;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.track span{display:grid;place-items:center;min-width:0;max-width:100%;padding:7px 10px;font:500 14px/1.4 var(--mono);text-align:center}
+.track .miss{color:var(--bad)}
+.track .empty{color:var(--muted);border:1px dashed currentColor;background:none}
+.result strong{font:600 21px/1.24 var(--display)}
+.result p{margin-top:6px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict,.explore{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
+/* Recorded versions of a program, with the compiler's output */
+.version + .version{margin-top:36px}
+.version h4{margin:0 0 6px;font:800 1.0625rem/1.3 var(--sans)}
+.versions > .choices{margin:18px 0 0}
+.vnote{max-width:var(--ex-measure);margin:14px 0 16px;color:var(--ex-ink)}
+.versions > .vnote{min-height:3.3em}
+.versions .cmp{align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr}
+.versions .col{grid-row:span 2}
+.code,.versions .out{margin:0;border-top:1px solid var(--rule);padding:14px 16px;font:500 13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.code{background:var(--code);color:var(--code-ink);tab-size:4}
+.code{counter-reset:line}
+.code .l{position:relative;display:inline-block;vertical-align:top;width:100%;min-height:1.6em;padding-left:2.4em;counter-increment:line}
+/* The compiler's messages name lines. The numbers aren't copied with the code. */
+.code .l::before{content:counter(line);content:counter(line) / "";position:absolute;left:0;width:1.6em;text-align:right;color:var(--muted)}
+.code .ch{width:calc(100% + 32px);margin-inline:-16px;padding-left:calc(2.4em + 16px);padding-right:16px;box-shadow:inset 3px 0 var(--red);background:var(--ex-hover)}
+.code .ch::before{left:16px}
+/* Shown, but not part of the text, so it isn't copied with the code. */
+.gone::before{content:attr(data-note);display:block;margin-left:-16px;padding-left:13px;border-left:3px solid var(--red);color:var(--muted);font-family:var(--sans)}
+.versions .out{max-height:640px;overflow:auto}
+.ln-note{display:inline-block;padding-top:10px}
+:is(.code,.out):focus-visible{outline-offset:-3px}
+.settings .range{flex:1 1 100%}
+.settings input[type=range]{flex:1;min-width:0;max-width:320px;height:32px}
+.settings input[type=number]{width:6.5em;min-height:42px;padding:6px 12px;border:1px solid var(--ex-boundary);border-radius:var(--ex-control-radius);background:var(--ex-surface);color:var(--ink);font:500 15px/1.3 var(--mono);cursor:text}
+.settings input[aria-invalid=true]{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.settings:has([aria-invalid=true]) input[type=range]{opacity:.35}
+.track:empty{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(min-width:1120px){.versions > :is(.choices,.vnote){margin-left:var(--reading-inset)}}
+@media(max-width:980px){
+  .versions .cmp{display:block}
+  .versions .out{max-height:none}
+}
+@media(max-width:360px){.code,.versions .out{font-size:11.5px;padding-inline:10px}.code .ch{width:calc(100% + 20px);margin-inline:-10px;padding-inline:calc(2.4em + 10px) 10px}.code .ch::before{left:10px}}
+</style>
+<link rel="stylesheet" href="explainers.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap">
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 17 / 17</span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="top wrap">
+  <div class="cover">
+    <div>
+      <h1>Blood</h1>
+      <p class="lede">A test fails with 535 books. Is it the number, or would any number do? Blood is a new programming language that goes looking for a smaller input that still fails. Its functions also say what they touch, so a test can bring its own clock, files and waiting time.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 252 168" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(34 22.0) scale(2.70)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(40 21.1) scale(2.72)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(46 20.2) scale(2.74)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(52 19.3) scale(2.76)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(58 18.4) scale(2.78)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(64 17.5) scale(2.80)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(70 16.6) scale(2.82)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(76 15.7) scale(2.84)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(82 14.8) scale(2.86)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(88 13.9) scale(2.88)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(94 13.0) scale(2.90)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(100 12.1) scale(2.92)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(106 11.2) scale(2.94)" vector-effect="non-scaling-stroke"/>
+      <path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z" transform="translate(112 10.3) scale(2.96)" vector-effect="non-scaling-stroke"/>
+    </g><g transform="translate(26 20) scale(2.75)" fill="var(--red)"><path d="M24 2C24 2 8 21 8 31a16 16 0 0 0 32 0C40 21 24 2 24 2Z"/>
+    </g></svg>
+  </div>
+
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#p5">Lesson 5 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">Which number of books breaks the rule?</h2>
+      <p>A box holds 12 books, and you fill each box before you start the next. Every book needs a place, and no box may stay empty. Choose a rule and a number of books.</p>
+      <p>This is a small model, not Blood itself. It counts up from 0 to find the smallest number that fails.</p>
+      <form class="settings" aria-labelledby="experiment-title" novalidate>
+        <label>Boxes <select name="rule"><option value="down">books / 12, rounded down</option><option value="extra">rounded down, plus one</option><option value="up">books / 12, rounded up</option></select></label>
+        <label class="range">Books <input name="books" type="range" min="0" max="999" value="535"></label>
+        <label>Exact number, 0 to 999 <input name="exact" type="number" inputmode="numeric" min="0" max="999" step="1" value="535"></label>
+      </form>
+    </div>
+    <div class="result" role="status" aria-atomic="true">
+      <div class="track"></div>
+      <strong></strong>
+      <p></p>
+    </div>
+  </section>
+
+  <noscript><p class="prose">With JavaScript on, there is a small experiment here, and the programs have Copy buttons. You can read everything else without it.</p></noscript>
+
+  <figure class="sig">
+    <div class="sig-line after"><span class="g">fn fee(days: u64) -&gt;&nbsp;<span class="p a"><b>u64</b><span>what comes back</span></span>&nbsp;</span><span class="g">needs {&nbsp;<span class="p e"><b>std.sys.Fs</b><span>what it uses</span></span>&nbsp;}&nbsp;</span><span class="g">fails {&nbsp;<span class="p r"><b>BadRate</b><span>how it can fail</span></span>&nbsp;}</span></div>
+    <ul class="sig-legend"><li class="a"><b>u64</b>: what comes back</li><li class="e"><b>std.sys.Fs</b>: what it uses</li><li class="r"><b>BadRate</b>: how it can fail</li></ul>
+    <figcaption>This is the first line of a Blood function. Next to its arguments and result, it lists the <em>services</em> it uses, here the file system, and the <em>failures</em> its caller has to deal with. If something is missing from either list, the program doesn’t compile. (<code>u64</code> is a whole number that can’t be negative.)</figcaption>
+  </figure>
+
+  <nav class="toc" id="contents" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#p1">See what a function touches</a></li>
+      <li><a href="#p2">Give a test its own clock</a></li>
+      <li><a href="#p3">Say how a call can fail</a></li>
+      <li><a href="#p4">Change a list while someone reads it</a></li>
+      <li><a href="#p5">Shrink a failure</a></li>
+      <li><a href="#p6">Wait 40 seconds in no time</a></li>
+      <li><a href="#p7">Skip tests that can’t have changed</a></li>
+      <li class="reference"><a href="#how">How Blood works</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+</div>
+
+<section class="part" id="lessons"><div class="wrap">
+  <h2>A small program for a library</h2>
+  <p class="prose">A library lends books, charges for late ones and packs the rest into boxes. Each lesson takes one piece of its program. The playgrounds let you pick an edit and see what the real Blood compiler printed for it.</p>
+  <details class="extra">
+    <summary>How the playgrounds work</summary>
+  <div class="prose">
+    <p>There is no Blood compiler that runs in a web page yet, so you can’t type your own code here. We ran every version on Blood 0.0.30 for Linux on 1 January 2027 and saved the complete output. A bar marks the lines that differ from the first version.</p>
+    <p>To go further, install Blood on a Mac with Apple silicon or on Linux. It needs the C compiler Clang. There is also an experimental version for Windows. The <a href="https://github.com/anomalyco/blood#get-started">README</a> has the versions and the install command. Then create a project:</p>
+    <pre class="example static-code"><code>blood new library
+cd library</code></pre>
+    <p>Replace everything in <code>main.blood</code> with a version from this page and run the command shown above its output. Blood is changing quickly, so a newer release may word its messages differently or refuse some of this code.</p>
+  </div>
+  </details>
+
+  <section class="lesson" id="p1">
+    <h3><span class="ordinal">1.</span> See what a function touches</h3>
+    <div class="prose">
+      <p>The library charges 20 cents for each day a book is late. To work that out, a function has to know today’s date. In most languages you find that out by reading its code, and the code of everything it calls. In Blood it is in the first line:</p>
+      <pre class="example"><code><span>fn late_fee(due_day: i64) -&gt; i64</span>
+<span style="--hang:4ch">    needs { std.sys.Clock }</span></code></pre>
+      <p>Here <code>i64</code> is a whole number, which may be negative. Days are counted from 1 January 1970, which is day 0.</p>
+      <p>Clocks, files, the network and random numbers are <em>services</em>. A function that uses one names it after <code>needs</code>. So does every function that calls it, until one of them supplies the service. Lesson 2 shows how. If a function has no <code>needs</code>, its callers don’t have to supply anything.</p>
+      <p>The compiler checks this. If a function reads the clock without naming it or supplying it, the program doesn’t compile.</p>
+      <details class="question" data-choices="Only late_fee|late_fee and its callers, until one supplies the files|None of them" data-answer="2">
+        <summary>You change <code>late_fee</code> so that it also reads a file. Which first lines have to mention files?</summary>
+        <p>The need travels from caller to caller and stops at the function that supplies the files. That is more typing, but at every step you can see that files are involved.</p>
+      </details>
+      <p>Can a function supply the files itself and keep quiet about it? Only if they are a stand-in, such as a disk in memory. The real disk and the real clock can be supplied without a mention only by <code>main</code>, where a program starts, or by a test. Any other function that brings them in has to list them, and so do its callers.</p>
+    </div>
+    <details class="practice">
+      <summary>Leave something out of the list <span>(3 versions)</span></summary>
+      <p class="prose"><code>receipt</code> calls <code>late_fee</code>. Before you choose an edit, guess which line the compiler will point at. <code>"${…}"</code> puts a value into a piece of text. In the last version, <code>??</code> means “or, if that fails, use this”.</p>
+    <div class="versions">
+      <section class="version">
+        <h4>Original</h4>
+        <p class="vnote">Both functions say that they use the clock, so the check passes.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Original"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">const</span> DAY: i64 = <span class="t-num">86_400_000_000_000</span> <span class="t-com">// nanoseconds</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// 20 cents for each day after the due day.</span></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(due_day: i64) -&gt; i64 <span class="t-kw">needs</span> { std.sys.Clock } {</span>
+<span class="l">    <span class="t-kw">let</span> today = std.sys.Clock.<span class="t-fn">wall</span>().ns / DAY</span>
+<span class="l">    <span class="t-kw">if</span> today &lt;= due_day { <span class="t-num">0</span> } <span class="t-kw">else</span> { (today - due_day) * <span class="t-num">20</span> }</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">receipt</span>(due_day: i64) -&gt; str <span class="t-kw">needs</span> { std.sys.Clock } {</span>
+<span class="l">    <span class="t-str">"You owe ${late_fee(due_day)} cents"</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood check, version: Original"><span class="ln-cmd">$ blood check</span>
+ok: check
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Hide the clock</h4>
+        <p class="vnote"><code>receipt</code> never mentions the clock itself, but it calls a function that reads it. Blood refuses the program and says what to add.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Hide the clock"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">const</span> DAY: i64 = <span class="t-num">86_400_000_000_000</span> <span class="t-com">// nanoseconds</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// 20 cents for each day after the due day.</span></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(due_day: i64) -&gt; i64 <span class="t-kw">needs</span> { std.sys.Clock } {</span>
+<span class="l">    <span class="t-kw">let</span> today = std.sys.Clock.<span class="t-fn">wall</span>().ns / DAY</span>
+<span class="l">    <span class="t-kw">if</span> today &lt;= due_day { <span class="t-num">0</span> } <span class="t-kw">else</span> { (today - due_day) * <span class="t-num">20</span> }</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l ch"><span class="t-kw">fn</span> <span class="t-fn">receipt</span>(due_day: i64) -&gt; str {</span>
+<span class="l">    <span class="t-str">"You owe ${late_fee(due_day)} cents"</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood check, version: Hide the clock"><span class="ln-cmd">$ blood check</span>
+<span class="ln-err">[check] rejected service_wiring: this call needs `std.sys.Clock`, which the enclosing definition does not hold — write `needs { std.sys.Clock }` on it, or provide it at the root (library.receipt) at main.blood:12:16 (expr 4)</span>
+<span class="ln-err">  --&gt; main.blood:12:16</span>
+<span class="ln-err">   |</span>
+<span class="ln-err">12 |     "You owe ${late_fee(due_day)} cents"</span>
+<span class="ln-err">  hint: add `needs { std.sys.Clock }` after the return type (`fn f(...) -&gt; R needs { std.sys.Clock }`), or at `main` or `test` provide a layer (`provide { MyLayer } { ... }`) or an `extern service` directly</span>
+<span class="ln-err">error: 1 definition(s) refused</span>
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Read a file too</h4>
+        <p class="vnote"><code>late_fee</code> now reads a file through <code>rate</code>. Its own first line has to say so. Once it does, <code>receipt</code> needs it too.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Read a file too"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">const</span> DAY: i64 = <span class="t-num">86_400_000_000_000</span> <span class="t-com">// nanoseconds</span></span>
+<span class="l"></span>
+<span class="l ch"><span class="t-com">// The daily rate for each day after the due day.</span></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(due_day: i64) -&gt; i64 <span class="t-kw">needs</span> { std.sys.Clock } {</span>
+<span class="l">    <span class="t-kw">let</span> today = std.sys.Clock.<span class="t-fn">wall</span>().ns / DAY</span>
+<span class="l ch">    <span class="t-kw">if</span> today &lt;= due_day { <span class="t-num">0</span> } <span class="t-kw">else</span> { (today - due_day) * <span class="t-fn">rate</span>() }</span>
+<span class="l ch">}</span>
+<span class="l ch"></span>
+<span class="l ch"><span class="t-com">// The daily rate in cents. Without a usable file, it is 20.</span></span>
+<span class="l ch"><span class="t-kw">fn</span> <span class="t-fn">rate</span>() -&gt; i64 <span class="t-kw">needs</span> { std.sys.Fs } {</span>
+<span class="l ch">    std.num.<span class="t-fn">parse_i64</span>(std.sys.Fs.<span class="t-fn">read_text</span>(<span class="t-str">"rate.txt"</span>) ?? <span class="t-str">""</span>) ?? <span class="t-num">20</span></span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">receipt</span>(due_day: i64) -&gt; str <span class="t-kw">needs</span> { std.sys.Clock } {</span>
+<span class="l">    <span class="t-str">"You owe ${late_fee(due_day)} cents"</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood check, version: Read a file too"><span class="ln-cmd">$ blood check</span>
+<span class="ln-err">[check] rejected service_wiring: this call needs `std.sys.Fs`, which the enclosing definition does not hold — write `needs { std.sys.Fs }` on it, or provide it at the root (library.late_fee) at main.blood:8:58 (expr 15)</span>
+<span class="ln-err"> --&gt; main.blood:8:58</span>
+<span class="ln-err">  |</span>
+<span class="ln-err">8 |     if today &lt;= due_day { 0 } else { (today - due_day) * rate() }</span>
+<span class="ln-err">  hint: add `needs { std.sys.Fs }` after the return type (`fn f(...) -&gt; R needs { std.sys.Fs }`), or at `main` or `test` provide a layer (`provide { MyLayer } { ... }`) or an `extern service` directly</span>
+<span class="ln-err">error: 1 definition(s) refused</span>
+</pre></div>
+        </div>
+      </section>
+    </div>
+    </details>
+  </section>
+
+  <section class="lesson" id="p2">
+    <h3><span class="ordinal">2.</span> Give a test its own clock</h3>
+    <div class="prose">
+      <p>How do you test a fee for a book that is three days late? You could wait three days. Or you could give the test a clock that you control.</p>
+      <p>A service is only a list of operations, such as “what time is it?”. The code that carries them out is called a <em>layer</em>, and <code>provide</code> chooses one:</p>
+      <pre class="example"><code><span>provide { std.sys.Clock.Test, std.sys.MemFs } {</span>
+<span style="--hang:6ch">    std.sys.write_text("rate.txt", "35\n")?</span>
+<span style="--hang:6ch">    std.sys.Clock.Test.advance(std.time.seconds(3 * 86_400))</span>
+<span style="--hang:6ch">    assert late_fee(0) == 105</span>
+}</code></pre>
+      <dl class="walk">
+        <dt>Clock.Test</dt><dd>A clock that starts on day 0, 1 January 1970. It moves only when the test tells it to, here with <code>advance</code>.</dd>
+        <dt>MemFs</dt><dd>A disk that exists only in memory. It starts empty, and the real disk is never touched.</dd>
+      </dl>
+      <p>In this version <code>late_fee</code> reads the daily rate from <code>rate.txt</code>, so three days at 35 cents make 105. It asks for a clock and a disk and doesn’t know which ones it gets. </p>
+      <p>In the real program, the chain of callers ends at <code>main</code>, the function that starts everything. When <code>main</code> itself says <code>needs { std.sys.Clock }</code>, the system supplies the real clock.</p>
+      <p><code>assert</code> fails the test if what follows isn’t true. The <code>?</code> after <code>write_text</code> means: if writing fails, stop here and fail the test. Lesson 3 has more on that.</p>
+      <details class="question" data-choices="0 cents|60 cents|105 cents" data-answer="2">
+        <summary>The program falls back to 20 cents a day when it finds no file. You remove the line that writes <code>rate.txt</code>. What is the fee after three days?</summary>
+        <p>60 cents. The disk in memory is empty, so there is no file to find, even if a real <code>rate.txt</code> sits next to the program.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Take away the file, then the clock <span>(3 versions)</span></summary>
+      <p class="prose">One edit makes the test fail. The other stops it from running at all. Which is which?</p>
+    <div class="versions">
+      <section class="version">
+        <h4>Original</h4>
+        <p class="vnote">Three days pass on the test’s clock and the file says 35, so the fee is 105 cents.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Original"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">const</span> DAY: i64 = <span class="t-num">86_400_000_000_000</span> <span class="t-com">// nanoseconds</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// The fee per day comes from a file. Without one, it is 20 cents.</span></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">rate</span>() -&gt; i64 <span class="t-kw">needs</span> { std.sys.Fs } {</span>
+<span class="l">    <span class="t-kw">let</span> text = std.sys.Fs.<span class="t-fn">read_text</span>(<span class="t-str">"rate.txt"</span>) ?? <span class="t-str">""</span></span>
+<span class="l">    std.num.<span class="t-fn">parse_i64</span>(text.<span class="t-fn">trim</span>()) ?? <span class="t-num">20</span></span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(due_day: i64) -&gt; i64 <span class="t-kw">needs</span> { std.sys.Clock, std.sys.Fs } {</span>
+<span class="l">    <span class="t-kw">let</span> today = std.sys.Clock.<span class="t-fn">wall</span>().ns / DAY</span>
+<span class="l">    <span class="t-kw">if</span> today &lt;= due_day { <span class="t-num">0</span> } <span class="t-kw">else</span> { (today - due_day) * <span class="t-fn">rate</span>() }</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"three days late at 35 cents"</span> {</span>
+<span class="l">    <span class="t-kw">provide</span> { std.sys.Clock.Test, std.sys.MemFs } {</span>
+<span class="l">        std.sys.<span class="t-fn">write_text</span>(<span class="t-str">"rate.txt"</span>, <span class="t-str">"35\n"</span>)?</span>
+<span class="l">        std.sys.Clock.Test.<span class="t-fn">advance</span>(std.time.<span class="t-fn">seconds</span>(<span class="t-num">3</span> * <span class="t-num">86_400</span>))</span>
+<span class="l">        <span class="t-kw">assert</span> <span class="t-fn">late_fee</span>(<span class="t-num">0</span>) == <span class="t-num">105</span></span>
+<span class="l">    }</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Original"><span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Skip the file</h4>
+        <p class="vnote">The in-memory disk starts empty. Reading the file fails, <code>rate</code> falls back to 20, and three days cost 60 cents.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Skip the file"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">const</span> DAY: i64 = <span class="t-num">86_400_000_000_000</span> <span class="t-com">// nanoseconds</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// The fee per day comes from a file. Without one, it is 20 cents.</span></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">rate</span>() -&gt; i64 <span class="t-kw">needs</span> { std.sys.Fs } {</span>
+<span class="l">    <span class="t-kw">let</span> text = std.sys.Fs.<span class="t-fn">read_text</span>(<span class="t-str">"rate.txt"</span>) ?? <span class="t-str">""</span></span>
+<span class="l">    std.num.<span class="t-fn">parse_i64</span>(text.<span class="t-fn">trim</span>()) ?? <span class="t-num">20</span></span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(due_day: i64) -&gt; i64 <span class="t-kw">needs</span> { std.sys.Clock, std.sys.Fs } {</span>
+<span class="l">    <span class="t-kw">let</span> today = std.sys.Clock.<span class="t-fn">wall</span>().ns / DAY</span>
+<span class="l">    <span class="t-kw">if</span> today &lt;= due_day { <span class="t-num">0</span> } <span class="t-kw">else</span> { (today - due_day) * <span class="t-fn">rate</span>() }</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"three days late at 35 cents"</span> {</span>
+<span class="l">    <span class="t-kw">provide</span> { std.sys.Clock.Test, std.sys.MemFs } {</span>
+<span class="gone" data-note="1 line removed"></span><span class="l">        std.sys.Clock.Test.<span class="t-fn">advance</span>(std.time.<span class="t-fn">seconds</span>(<span class="t-num">3</span> * <span class="t-num">86_400</span>))</span>
+<span class="l">        <span class="t-kw">assert</span> <span class="t-fn">late_fee</span>(<span class="t-num">0</span>) == <span class="t-num">105</span></span>
+<span class="l">    }</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Skip the file"><span class="ln-cmd">$ blood test</span>
+query-v2 test scope=workspace
+<span class="ln-err">library.three days late at 35 cents (depth 0, Direct) native</span>
+<span class="ln-err">  fail cases=1: blood failure: assert failed in library:library.three days late at 35 cents (main.blood:19)</span>
+<span class="ln-err">60 != 105</span>
+
+<span class="ln-err">  rerun: blood test 'library.three days late at 35 cents' --engine native</span>
+<span class="ln-err">listed=0 picked=1 executed=1 passed=0 failed=1 skipped=0 refused=0</span>
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Forget the clock</h4>
+        <p class="vnote">Nothing supplies a clock, so Blood refuses the test before running it. It doesn’t quietly use the real one. The first message is about <code>advance</code>, which controls the test clock. The second is about reading the time.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Forget the clock"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">const</span> DAY: i64 = <span class="t-num">86_400_000_000_000</span> <span class="t-com">// nanoseconds</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// The fee per day comes from a file. Without one, it is 20 cents.</span></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">rate</span>() -&gt; i64 <span class="t-kw">needs</span> { std.sys.Fs } {</span>
+<span class="l">    <span class="t-kw">let</span> text = std.sys.Fs.<span class="t-fn">read_text</span>(<span class="t-str">"rate.txt"</span>) ?? <span class="t-str">""</span></span>
+<span class="l">    std.num.<span class="t-fn">parse_i64</span>(text.<span class="t-fn">trim</span>()) ?? <span class="t-num">20</span></span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(due_day: i64) -&gt; i64 <span class="t-kw">needs</span> { std.sys.Clock, std.sys.Fs } {</span>
+<span class="l">    <span class="t-kw">let</span> today = std.sys.Clock.<span class="t-fn">wall</span>().ns / DAY</span>
+<span class="l">    <span class="t-kw">if</span> today &lt;= due_day { <span class="t-num">0</span> } <span class="t-kw">else</span> { (today - due_day) * <span class="t-fn">rate</span>() }</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"three days late at 35 cents"</span> {</span>
+<span class="l ch">    <span class="t-kw">provide</span> { std.sys.MemFs } {</span>
+<span class="l">        std.sys.<span class="t-fn">write_text</span>(<span class="t-str">"rate.txt"</span>, <span class="t-str">"35\n"</span>)?</span>
+<span class="l">        std.sys.Clock.Test.<span class="t-fn">advance</span>(std.time.<span class="t-fn">seconds</span>(<span class="t-num">3</span> * <span class="t-num">86_400</span>))</span>
+<span class="l">        <span class="t-kw">assert</span> <span class="t-fn">late_fee</span>(<span class="t-num">0</span>) == <span class="t-num">105</span></span>
+<span class="l">    }</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Forget the clock"><span class="ln-cmd">$ blood test</span>
+query-v2 test scope=workspace
+<span class="ln-err">library.three days late at 35 cents (depth 0, Direct) unprepared</span>
+<span class="ln-err">refused library.three days late at 35 cents: [check] rejected service_wiring: this call needs `std.sys.Clock.TestControl`, which the enclosing definition does not hold — write `needs { std.sys.Clock.TestControl }` on it, or provide it at the root (library.three days late at 35 cents) at main.blood:19:9 (expr 7)</span>
+<span class="ln-err">  --&gt; main.blood:19:9</span>
+<span class="ln-err">   |</span>
+<span class="ln-err">19 |         std.sys.Clock.Test.advance(std.time.seconds(3 * 86_400))</span>
+<span class="ln-err">  hint: add `needs { std.sys.Clock.TestControl }` after the return type (`fn f(...) -&gt; R needs { std.sys.Clock.TestControl }`), or at `main` or `test` provide a layer (`provide { MyLayer } { ... }`) or an `extern service` directly</span>
+<span class="ln-err">[check] rejected service_wiring: this call needs `std.sys.Clock`, which the enclosing definition does not hold — write `needs { std.sys.Clock }` on it, or provide it at the root (library.three days late at 35 cents) at main.blood:20:16 (expr 14)</span>
+<span class="ln-err">  --&gt; main.blood:20:16</span>
+<span class="ln-err">   |</span>
+<span class="ln-err">20 |         assert late_fee(0) == 105</span>
+<span class="ln-err">  hint: add `needs { std.sys.Clock }` after the return type (`fn f(...) -&gt; R needs { std.sys.Clock }`), or at `main` or `test` provide a layer (`provide { MyLayer } { ... }`) or an `extern service` directly</span>
+<span class="ln-err">listed=0 picked=1 executed=0 passed=0 failed=0 skipped=0 refused=1</span>
+</pre></div>
+        </div>
+      </section>
+    </div>
+    </details>
+  </section>
+
+  <section class="lesson" id="p3">
+    <h3><span class="ordinal">3.</span> Say how a call can fail</h3>
+    <div class="prose">
+      <p>Someone has to type the rate into that file, and people make typing mistakes. <code>parse_rate</code> turns the text, a <code>str</code>, into a number. It can fail in two ways. An <code>enum</code> lists them, and the first line of the function points to it:</p>
+      <pre class="example"><code><span>enum BadRate { NotANumber, TooHigh { cents: u64 } }</span>
+
+<span>fn parse_rate(text: str) -&gt; u64 fails { BadRate }</span></code></pre>
+      <p>Inside, a line such as <code>if cents &gt; 100 { fail .TooHigh { cents } }</code> reports the failure and ends the function.</p>
+      <p>Whoever calls it has to decide what happens then. Forgetting isn’t possible, because the program won’t compile. There are three common answers:</p>
+      <div class="explore">
+        <p>The rate is 500, which is too high. What does each answer do?</p>
+        <dl class="walk">
+          <dt>parse_rate(text)?</dt><dd>It passes the failure on. The function stops here, and its own caller has to deal with <code>BadRate</code>.</dd>
+          <dt>parse_rate(text) ?? 20</dt><dd>It uses 20 instead and carries on. That is handy when the reason doesn’t matter, and risky when it does.</dd>
+          <dt>try … catch</dt><dd>It looks at which failure it was and chooses a result. Every failure has to be covered, by name or with a catch-all such as <code>_</code>.</dd>
+        </dl>
+      </div>
+      <p>Here is the third answer in full. It uses 20 cents for text that isn’t a number and 100 cents for a rate that is too high:</p>
+      <pre class="example"><code><span>try { parse_rate(text)? } catch {</span>
+<span style="--hang:6ch">    BadRate.NotANumber =&gt; 20,</span>
+<span style="--hang:6ch">    BadRate.TooHigh { .. } =&gt; 100,</span>
+}</code></pre>
+      <p>Some mistakes end the program instead, such as reading past the end of a list or a sum too large for its type. Those don’t appear after <code>fails</code>.</p>
+    </div>
+    <details class="practice">
+      <summary>Send a bad rate through the program <span>(5 versions)</span></summary>
+      <p class="prose">Start with <em>Set the rate to 500</em> and follow the failure from <code>parse_rate</code> to <code>main</code>. Then compare it with <em>Use a default</em>. <code>Stdio</code> is the service that prints text, and <code>IoError</code> says that printing can fail. In <code>parse_rate</code>, <code>catch</code> comes straight after the call, which is a shorter way to write the same thing.</p>
+    <div class="versions">
+      <section class="version">
+        <h4>Original</h4>
+        <p class="vnote">The rate is fine and nothing fails.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Original"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">enum</span> BadRate { NotANumber, TooHigh { cents: u64 } }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">parse_rate</span>(text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l">    <span class="t-kw">let</span> cents = std.num.<span class="t-fn">parse_u64</span>(text) <span class="t-kw">catch</span> { _ =&gt; <span class="t-kw">fail</span> .NotANumber }</span>
+<span class="l">    <span class="t-kw">if</span> cents &gt; <span class="t-num">100</span> { <span class="t-kw">fail</span> .TooHigh { cents } }</span>
+<span class="l">    cents</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">fee</span>(days: u64, text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l">    days * <span class="t-fn">parse_rate</span>(text)?</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">pub</span> <span class="t-kw">fn</span> <span class="t-fn">main</span>() <span class="t-kw">needs</span> { std.sys.Stdio } <span class="t-kw">fails</span> { std.sys.IoError } {</span>
+<span class="l">    <span class="t-kw">let</span> line = <span class="t-kw">try</span> { <span class="t-str">"You owe ${fee(3, "35")?} cents\n"</span> } <span class="t-kw">catch</span> {</span>
+<span class="l">        BadRate.NotANumber =&gt; <span class="t-str">"The rate is not a number\n"</span>,</span>
+<span class="l">        BadRate.TooHigh { cents } =&gt; <span class="t-str">"$cents cents a day is too high\n"</span>,</span>
+<span class="l">    }</span>
+<span class="l">    std.sys.Stdio.<span class="t-fn">write_out</span>(line)?</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood run, version: Original"><span class="ln-cmd">$ blood run</span>
+You owe 105 cents
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Set the rate to 500</h4>
+        <p class="vnote"><code>parse_rate</code> fails, <code>fee</code> passes the failure on, and <code>main</code> turns it into a message.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Set the rate to 500"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">enum</span> BadRate { NotANumber, TooHigh { cents: u64 } }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">parse_rate</span>(text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l">    <span class="t-kw">let</span> cents = std.num.<span class="t-fn">parse_u64</span>(text) <span class="t-kw">catch</span> { _ =&gt; <span class="t-kw">fail</span> .NotANumber }</span>
+<span class="l">    <span class="t-kw">if</span> cents &gt; <span class="t-num">100</span> { <span class="t-kw">fail</span> .TooHigh { cents } }</span>
+<span class="l">    cents</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">fee</span>(days: u64, text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l">    days * <span class="t-fn">parse_rate</span>(text)?</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">pub</span> <span class="t-kw">fn</span> <span class="t-fn">main</span>() <span class="t-kw">needs</span> { std.sys.Stdio } <span class="t-kw">fails</span> { std.sys.IoError } {</span>
+<span class="l ch">    <span class="t-kw">let</span> line = <span class="t-kw">try</span> { <span class="t-str">"You owe ${fee(3, "500")?} cents\n"</span> } <span class="t-kw">catch</span> {</span>
+<span class="l">        BadRate.NotANumber =&gt; <span class="t-str">"The rate is not a number\n"</span>,</span>
+<span class="l">        BadRate.TooHigh { cents } =&gt; <span class="t-str">"$cents cents a day is too high\n"</span>,</span>
+<span class="l">    }</span>
+<span class="l">    std.sys.Stdio.<span class="t-fn">write_out</span>(line)?</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood run, version: Set the rate to 500"><span class="ln-cmd">$ blood run</span>
+500 cents a day is too high
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Use a default</h4>
+        <p class="vnote"><code>fee</code> replaces the failure with 20 cents. Nobody is told that the rate was wrong.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Use a default"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">enum</span> BadRate { NotANumber, TooHigh { cents: u64 } }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">parse_rate</span>(text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l">    <span class="t-kw">let</span> cents = std.num.<span class="t-fn">parse_u64</span>(text) <span class="t-kw">catch</span> { _ =&gt; <span class="t-kw">fail</span> .NotANumber }</span>
+<span class="l">    <span class="t-kw">if</span> cents &gt; <span class="t-num">100</span> { <span class="t-kw">fail</span> .TooHigh { cents } }</span>
+<span class="l">    cents</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">fee</span>(days: u64, text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l ch">    days * (<span class="t-fn">parse_rate</span>(text) ?? <span class="t-num">20</span>)</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">pub</span> <span class="t-kw">fn</span> <span class="t-fn">main</span>() <span class="t-kw">needs</span> { std.sys.Stdio } <span class="t-kw">fails</span> { std.sys.IoError } {</span>
+<span class="l ch">    <span class="t-kw">let</span> line = <span class="t-kw">try</span> { <span class="t-str">"You owe ${fee(3, "500")?} cents\n"</span> } <span class="t-kw">catch</span> {</span>
+<span class="l">        BadRate.NotANumber =&gt; <span class="t-str">"The rate is not a number\n"</span>,</span>
+<span class="l">        BadRate.TooHigh { cents } =&gt; <span class="t-str">"$cents cents a day is too high\n"</span>,</span>
+<span class="l">    }</span>
+<span class="l">    std.sys.Stdio.<span class="t-fn">write_out</span>(line)?</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood run, version: Use a default"><span class="ln-cmd">$ blood run</span>
+You owe 60 cents
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Forget the ?</h4>
+        <p class="vnote">A call that can fail has to say what happens next. Blood won’t let you overlook it.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Forget the ?"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">enum</span> BadRate { NotANumber, TooHigh { cents: u64 } }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">parse_rate</span>(text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l">    <span class="t-kw">let</span> cents = std.num.<span class="t-fn">parse_u64</span>(text) <span class="t-kw">catch</span> { _ =&gt; <span class="t-kw">fail</span> .NotANumber }</span>
+<span class="l">    <span class="t-kw">if</span> cents &gt; <span class="t-num">100</span> { <span class="t-kw">fail</span> .TooHigh { cents } }</span>
+<span class="l">    cents</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">fee</span>(days: u64, text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l ch">    days * <span class="t-fn">parse_rate</span>(text)</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">pub</span> <span class="t-kw">fn</span> <span class="t-fn">main</span>() <span class="t-kw">needs</span> { std.sys.Stdio } <span class="t-kw">fails</span> { std.sys.IoError } {</span>
+<span class="l">    <span class="t-kw">let</span> line = <span class="t-kw">try</span> { <span class="t-str">"You owe ${fee(3, "35")?} cents\n"</span> } <span class="t-kw">catch</span> {</span>
+<span class="l">        BadRate.NotANumber =&gt; <span class="t-str">"The rate is not a number\n"</span>,</span>
+<span class="l">        BadRate.TooHigh { cents } =&gt; <span class="t-str">"$cents cents a day is too high\n"</span>,</span>
+<span class="l">    }</span>
+<span class="l">    std.sys.Stdio.<span class="t-fn">write_out</span>(line)?</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood run, version: Forget the ?"><span class="ln-cmd">$ blood run</span>
+<span class="ln-err">[check] rejected unhandled_failure: `library.parse_rate` raises `library.BadRate`, which is not handled here — write `try ...`, or handle them with `catch` (library.fee) at main.blood:12:12 (expr 2)</span>
+<span class="ln-err">  --&gt; main.blood:12:12</span>
+<span class="ln-err">   |</span>
+<span class="ln-err">12 |     days * parse_rate(text)</span>
+<span class="ln-err">  hint: propagate it with `expr?` (adding `fails { library.BadRate }` to the signature), or handle it here: `try { expr? } catch { library.BadRate.NotANumber | library.BadRate.TooHigh { .. } =&gt; ... }` (or `expr ?? fallback` for a default). Inside a `test "..." { ... }` block no `fails` row is needed: a `?` there fails the test with that error</span>
+<span class="ln-err">error: 1 definition(s) refused</span>
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Forget a case</h4>
+        <p class="vnote"><code>catch</code> has to cover every way <code>fee</code> can fail. One is missing.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Forget a case"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">enum</span> BadRate { NotANumber, TooHigh { cents: u64 } }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">parse_rate</span>(text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l">    <span class="t-kw">let</span> cents = std.num.<span class="t-fn">parse_u64</span>(text) <span class="t-kw">catch</span> { _ =&gt; <span class="t-kw">fail</span> .NotANumber }</span>
+<span class="l">    <span class="t-kw">if</span> cents &gt; <span class="t-num">100</span> { <span class="t-kw">fail</span> .TooHigh { cents } }</span>
+<span class="l">    cents</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">fee</span>(days: u64, text: str) -&gt; u64 <span class="t-kw">fails</span> { BadRate } {</span>
+<span class="l">    days * <span class="t-fn">parse_rate</span>(text)?</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">pub</span> <span class="t-kw">fn</span> <span class="t-fn">main</span>() <span class="t-kw">needs</span> { std.sys.Stdio } <span class="t-kw">fails</span> { std.sys.IoError } {</span>
+<span class="l">    <span class="t-kw">let</span> line = <span class="t-kw">try</span> { <span class="t-str">"You owe ${fee(3, "35")?} cents\n"</span> } <span class="t-kw">catch</span> {</span>
+<span class="l">        BadRate.NotANumber =&gt; <span class="t-str">"The rate is not a number\n"</span>,</span>
+<span class="gone" data-note="1 line removed"></span><span class="l">    }</span>
+<span class="l">    std.sys.Stdio.<span class="t-fn">write_out</span>(line)?</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood run, version: Forget a case"><span class="ln-cmd">$ blood run</span>
+<span class="ln-err">[check] rejected non_exhaustive_match: this `catch` does not cover every case of `library.BadRate` — handle the remaining cases, or add `_ =&gt; ?` to pass them on (library.main) at main.blood:16:16 (expr 1)</span>
+<span class="ln-err">  --&gt; main.blood:16:16</span>
+<span class="ln-err">   |</span>
+<span class="ln-err">16 |     let line = try { "You owe ${fee(3, "35")?} cents\n" } catch {</span>
+<span class="ln-err">17 |         BadRate.NotANumber =&gt; "The rate is not a number\n",</span>
+<span class="ln-err">18 |     }</span>
+<span class="ln-err">error: 1 definition(s) refused</span>
+</pre></div>
+        </div>
+      </section>
+    </div>
+    </details>
+  </section>
+
+  <section class="lesson" id="p4">
+    <h3><span class="ordinal">4.</span> Change a list while someone reads it</h3>
+    <div class="prose">
+      <p>A list of titles sits in one block of memory. When the block is full and you add another title, the list may have to move to a larger one. Anything that still points into the old block now points at memory that is no longer in use.</p>
+      <pre class="example"><code><span>let first = titles[0]</span>
+<span>titles.push("Ulysses")  // the list may move</span>
+<span>assert first == "Emma"  // is this still there?</span></code></pre>
+      <p>Some languages avoid this with a garbage collector, which keeps memory alive while anything points to it. Blood has none. Instead it checks a rule while compiling: a value can have many readers or one writer, but not both at once. So it refuses the three lines above.</p>
+      <dl class="walk">
+        <dt>A view</dt><dd><code>let first = titles[0]</code> copies nothing. It looks into the list. Until its last use, the list can’t change.</dd>
+        <dt>A copy</dt><dd><code>titles[0].clone()</code> makes a separate text. Blood never makes such a copy behind your back in this situation. It asks you to write it.</dd>
+        <dt>A move</dt><dd><code>archive(move titles)</code> hands over the list for good. <code>archive</code> frees the memory when it is done.</dd>
+      </dl>
+      <p>If you know Rust, this is familiar. The difference is that Blood has no lifetime parameters, the <code>'a</code> marks that Rust sometimes needs to relate how long different references last. Blood usually works that out from the code.</p>
+      <details class="question" data-choices="Yes|No, the list is still being read" data-answer="1">
+        <summary>You move the <code>assert</code> line above the <code>push</code>. Does the program compile?</summary>
+        <p>Yes. A view ends at its last use, not at the end of the block. After the <code>assert</code>, nobody is reading.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Settle the argument <span>(4 versions)</span></summary>
+      <p class="prose">The original doesn’t compile. Two edits fix it. The last is a different program that gives its list away and then tries to use it again. <code>Vec&lt;str&gt;</code> is a list of texts.</p>
+    <div class="versions">
+      <section class="version">
+        <h4>Original</h4>
+        <p class="vnote"><code>first</code> still looks into the list when <code>push</code> wants to change it. The note under the error points to the line where the view began.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Original"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"remember the first title"</span> {</span>
+<span class="l">    <span class="t-kw">let</span> titles: Vec&lt;str&gt; = [<span class="t-str">"Emma"</span>, <span class="t-str">"Dracula"</span>]</span>
+<span class="l">    <span class="t-kw">let</span> first = titles[<span class="t-num">0</span>]</span>
+<span class="l">    titles.<span class="t-fn">push</span>(<span class="t-str">"Ulysses"</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> first == <span class="t-str">"Emma"</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Original"><span class="ln-cmd">$ blood test</span>
+query-v2 test scope=workspace
+<span class="ln-err">library.remember the first title (depth 0, Direct) unprepared</span>
+<span class="ln-err">refused library.remember the first title: [access] rejected live_view: cannot mutate or move `titles` while view `first` borrows it (borrowed at expr 5) — finish using `first` first or `.clone()` it (library:library.remember the first title) at main.blood:6:5 (expr 9)</span>
+<span class="ln-err"> --&gt; main.blood:6:5</span>
+<span class="ln-err">  |</span>
+<span class="ln-err">6 |     titles.push("Ulysses")</span>
+<span class="ln-err"> at main.blood:5:17 (expr 5): `first` borrows `titles` here</span>
+<span class="ln-err"> --&gt; main.blood:5:17</span>
+<span class="ln-err">  |</span>
+<span class="ln-err">5 |     let first = titles[0]</span>
+<span class="ln-err">listed=0 picked=1 executed=0 passed=0 failed=0 skipped=0 refused=1</span>
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Copy the title</h4>
+        <p class="vnote"><code>first</code> is now its own text. The list is free to change.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Copy the title"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"remember the first title"</span> {</span>
+<span class="l">    <span class="t-kw">let</span> titles: Vec&lt;str&gt; = [<span class="t-str">"Emma"</span>, <span class="t-str">"Dracula"</span>]</span>
+<span class="l ch">    <span class="t-kw">let</span> first = titles[<span class="t-num">0</span>].<span class="t-fn">clone</span>()</span>
+<span class="l">    titles.<span class="t-fn">push</span>(<span class="t-str">"Ulysses"</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> first == <span class="t-str">"Emma"</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Copy the title"><span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Finish reading first</h4>
+        <p class="vnote">The view ends at its last use, so by the time <code>push</code> runs, nobody is looking.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Finish reading first"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"remember the first title"</span> {</span>
+<span class="l">    <span class="t-kw">let</span> titles: Vec&lt;str&gt; = [<span class="t-str">"Emma"</span>, <span class="t-str">"Dracula"</span>]</span>
+<span class="l">    <span class="t-kw">let</span> first = titles[<span class="t-num">0</span>]</span>
+<span class="l ch">    <span class="t-kw">assert</span> first == <span class="t-str">"Emma"</span></span>
+<span class="l">    titles.<span class="t-fn">push</span>(<span class="t-str">"Ulysses"</span>)</span>
+<span class="gone" data-note="1 line removed"></span><span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Finish reading first"><span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Give the list away</h4>
+        <p class="vnote">This is a different program, so no lines are marked. <code>move</code> hands the whole list to <code>archive</code>, and the caller can’t use it afterwards.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Give the list away"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">archive</span>(<span class="t-kw">move</span> titles: Vec&lt;str&gt;) -&gt; u64 { titles.<span class="t-fn">len</span>() }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"archive the titles"</span> {</span>
+<span class="l">    <span class="t-kw">let</span> titles: Vec&lt;str&gt; = [<span class="t-str">"Emma"</span>, <span class="t-str">"Dracula"</span>]</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">archive</span>(<span class="t-kw">move</span> titles) == <span class="t-num">2</span></span>
+<span class="l">    <span class="t-kw">assert</span> titles.<span class="t-fn">len</span>() == <span class="t-num">2</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Give the list away"><span class="ln-cmd">$ blood test</span>
+query-v2 test scope=workspace
+<span class="ln-err">library.archive the titles (depth 0, Direct) unprepared</span>
+<span class="ln-err">refused library.archive the titles: [access] rejected use_after_move: use of moved value `titles` (moved at expr 8) — `.clone()` `titles` before moving it (library:library.archive the titles) at main.blood:8:12 (expr 12)</span>
+<span class="ln-err"> --&gt; main.blood:8:12</span>
+<span class="ln-err">  |</span>
+<span class="ln-err">8 |     assert titles.len() == 2</span>
+<span class="ln-err"> at main.blood:7:25 (expr 8): `titles` moved here</span>
+<span class="ln-err"> --&gt; main.blood:7:25</span>
+<span class="ln-err">  |</span>
+<span class="ln-err">7 |     assert archive(move titles) == 2</span>
+<span class="ln-err">listed=0 picked=1 executed=0 passed=0 failed=0 skipped=0 refused=1</span>
+</pre></div>
+        </div>
+      </section>
+    </div>
+    </details>
+  </section>
+
+  <section class="lesson" id="p5">
+    <h3><span class="ordinal">5.</span> Shrink a failure</h3>
+    <div class="prose">
+      <p>The library is moving. A box holds 12 books, and each box is filled before the next one is started. How many boxes do you order? You could test a few numbers you thought of yourself. But a mistake you didn’t think of is also missing from your test.</p>
+      <p>So describe what must always be true and let Blood choose the numbers:</p>
+      <pre class="example"><code><span>fn boxes(books: u64) -&gt; u64 { books / 12 }</span>
+
+<span>test "every book fits" (seed: u64, mut random: std.Tape) {</span>
+<span style="--hang:6ch">    let books = random.pick(1000)</span>
+<span style="--hang:6ch">    assert boxes(books) * 12 &gt;= books</span>
+}</code></pre>
+      <p>The last value in a function is its result, so <code>boxes</code> needs no <code>return</code>. In the test, <code>random</code> is where the test gets its random numbers, and <code>random.pick(1000)</code> gives one from 0 to 999. Blood runs the test up to eight times, with the <em>seeds</em> 0 to 7, and stops at the first failure. The same seed always leads to the same random numbers, so you can repeat a failure tomorrow.</p>
+      <p>With <code>books / 12</code>, which rounds down, the first seed gives 535 books, and they don’t fit. But what does 535 tell you? Blood now tries smaller numbers and keeps those that still fail. After 14 tries it reports 1. One book gets no box, and the mistake is plain: the division rounds down. This search is called <em>shrinking</em>.</p>
+      <p>Shrinking tries a limited number of smaller inputs, so it can miss the very smallest one. The experiment at the top of this page is different: it counts up from 0, so the first failure it meets really is the smallest.</p>
+      <p>One rule is not enough here. Code that always asks for 1,000 boxes would pass too. So a second test says that no box may stay empty. Fewer than 12 places may be left over:</p>
+      <pre class="example"><code><span>assert boxes(books) * 12 &lt; books + 12</span></code></pre>
+      <details class="question" data-choices="Yes|No" data-answer="2">
+        <summary>You change the code to <code>books / 12 + 1</code>. Both tests pass for eight random inputs. Is the code right?</summary>
+        <p>No. For 24 books it asks for three boxes, and one stays empty. Only multiples of 12 show the mistake, and none of the eight inputs was one. Random tests find mistakes. They don’t prove that there are none. The right answer is to round up: <code>(books + 11) / 12</code>. Adding 11 first makes a partly filled box count as a whole one.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Get past the tests with wrong code <span>(4 versions)</span></summary>
+      <p class="prose">Both tests are here. In the output, <code>original</code> ends with the number that failed first and <code>reduced</code> with the smallest one found. The <code>rerun</code> line repeats exactly that case. The lines from <code>stack</code> on are for debugging, and you can skip them. <code>--seeds 0:64</code> asks for 64 seeds, counting from 0.</p>
+      <p class="prose">To repeat a version yourself, start a new project for it. After a failure, a plain <code>blood test</code> tries the small number it saved first, so its output can differ. With <code>--seeds</code>, the search starts over and finds the same failure again.</p>
+    <div class="versions">
+      <section class="version">
+        <h4>Round down</h4>
+        <p class="vnote">535 books fail first. Shrinking then finds that a single book is enough: it gets no box at all.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Round down"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// A box holds 12 books.</span></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">boxes</span>(books: u64) -&gt; u64 { books / <span class="t-num">12</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"every book fits"</span> (seed: u64, <span class="t-kw">mut</span> random: std.Tape) {</span>
+<span class="l">    <span class="t-kw">let</span> books = random.<span class="t-fn">pick</span>(<span class="t-num">1000</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(books) * <span class="t-num">12</span> &gt;= books</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"no box stays empty"</span> (seed: u64, <span class="t-kw">mut</span> random: std.Tape) {</span>
+<span class="l">    <span class="t-kw">let</span> books = random.<span class="t-fn">pick</span>(<span class="t-num">1000</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(books) * <span class="t-num">12</span> &lt; books + <span class="t-num">12</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Round down"><span class="ln-cmd">$ blood test</span>
+query-v2 test scope=workspace
+<span class="ln-err">library.every book fits (depth 0, Direct) vm</span>
+<span class="ln-err">  fail cases=1 seed=0: assertion_failed: 0 &lt; 1</span>
+<span class="ln-err">  original: bt1_23_library.every book fits_0_535</span>
+<span class="ln-err">  shrink: 14/192 probes</span>
+<span class="ln-err">  reduced: bt1_23_library.every book fits_0_1</span>
+<span class="ln-err">  rerun: blood test --replay 'bt1_23_library.every book fits_0_1' --engine vm</span>
+<span class="ln-err">  stack:</span>
+<span class="ln-err">  library:library.every book fits</span>
+<span class="ln-err">    local0 = 0</span>
+<span class="ln-err">    local1 = {14 fields}</span>
+<span class="ln-err">    local2 = 1</span>
+<span class="ln-err">  entry.report</span>
+<span class="ln-err">    idx = 0</span>
+<span class="ln-err">    w0 = 0</span>
+<span class="ln-err">    case0 a1 = {0 fields}</span>
+library.no box stays empty (depth 0, Direct) vm
+  pass cases=8
+<span class="ln-err">listed=0 picked=2 executed=2 passed=1 failed=1 skipped=0 refused=0</span>
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Always add a box</h4>
+        <p class="vnote">Both tests pass, but the code is still wrong. None of the eight inputs happened to be a multiple of 12.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Always add a box"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// A box holds 12 books.</span></span>
+<span class="l ch"><span class="t-kw">fn</span> <span class="t-fn">boxes</span>(books: u64) -&gt; u64 { books / <span class="t-num">12</span> + <span class="t-num">1</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"every book fits"</span> (seed: u64, <span class="t-kw">mut</span> random: std.Tape) {</span>
+<span class="l">    <span class="t-kw">let</span> books = random.<span class="t-fn">pick</span>(<span class="t-num">1000</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(books) * <span class="t-num">12</span> &gt;= books</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"no box stays empty"</span> (seed: u64, <span class="t-kw">mut</span> random: std.Tape) {</span>
+<span class="l">    <span class="t-kw">let</span> books = random.<span class="t-fn">pick</span>(<span class="t-num">1000</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(books) * <span class="t-num">12</span> &lt; books + <span class="t-num">12</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Always add a box"><span class="ln-cmd">$ blood test</span>
+query-v2 test scope=workspace
+library.every book fits (depth 0, Direct) vm
+  pass cases=8
+library.no box stays empty (depth 0, Direct) vm
+  pass cases=8
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Add a box, 64 inputs</h4>
+        <p class="vnote">The same code with more inputs. 228 books are 19 full boxes, and the code asks for 20. It shrinks to 0 books, which get a box they don’t need.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Add a box, 64 inputs"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// A box holds 12 books.</span></span>
+<span class="l ch"><span class="t-kw">fn</span> <span class="t-fn">boxes</span>(books: u64) -&gt; u64 { books / <span class="t-num">12</span> + <span class="t-num">1</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"every book fits"</span> (seed: u64, <span class="t-kw">mut</span> random: std.Tape) {</span>
+<span class="l">    <span class="t-kw">let</span> books = random.<span class="t-fn">pick</span>(<span class="t-num">1000</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(books) * <span class="t-num">12</span> &gt;= books</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"no box stays empty"</span> (seed: u64, <span class="t-kw">mut</span> random: std.Tape) {</span>
+<span class="l">    <span class="t-kw">let</span> books = random.<span class="t-fn">pick</span>(<span class="t-num">1000</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(books) * <span class="t-num">12</span> &lt; books + <span class="t-num">12</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test --seeds 0:64, version: Add a box, 64 inputs"><span class="ln-cmd">$ blood test --seeds 0:64</span>
+query-v2 test scope=declarations
+library.every book fits (depth 0, Direct) vm
+  pass cases=64
+<span class="ln-err">library.no box stays empty (depth 0, Direct) vm</span>
+<span class="ln-err">  fail cases=10 seed=9: assertion_failed: 12 &gt;= 12</span>
+<span class="ln-err">  original: bt1_26_library.no box stays empty_9_228</span>
+<span class="ln-err">  shrink: 2/192 probes</span>
+<span class="ln-err">  reduced: bt1_26_library.no box stays empty_9_0</span>
+<span class="ln-err">  rerun: blood test --replay 'bt1_26_library.no box stays empty_9_0' --engine vm</span>
+<span class="ln-err">  stack:</span>
+<span class="ln-err">  library:library.no box stays empty</span>
+<span class="ln-err">    local0 = 9</span>
+<span class="ln-err">    local1 = {14 fields}</span>
+<span class="ln-err">    local2 = 0</span>
+<span class="ln-err">  entry.report</span>
+<span class="ln-err">    idx = 0</span>
+<span class="ln-err">    w0 = 9</span>
+<span class="ln-err">    case0 a1 = {0 fields}</span>
+<span class="ln-err">listed=0 picked=2 executed=2 passed=1 failed=1 skipped=0 refused=0</span>
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Round up, 64 inputs</h4>
+        <p class="vnote">Both tests pass for all 64 inputs. That is good evidence, though not a proof.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Round up, 64 inputs"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-com">// A box holds 12 books.</span></span>
+<span class="l ch"><span class="t-kw">fn</span> <span class="t-fn">boxes</span>(books: u64) -&gt; u64 { (books + <span class="t-num">11</span>) / <span class="t-num">12</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"every book fits"</span> (seed: u64, <span class="t-kw">mut</span> random: std.Tape) {</span>
+<span class="l">    <span class="t-kw">let</span> books = random.<span class="t-fn">pick</span>(<span class="t-num">1000</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(books) * <span class="t-num">12</span> &gt;= books</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"no box stays empty"</span> (seed: u64, <span class="t-kw">mut</span> random: std.Tape) {</span>
+<span class="l">    <span class="t-kw">let</span> books = random.<span class="t-fn">pick</span>(<span class="t-num">1000</span>)</span>
+<span class="l">    <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(books) * <span class="t-num">12</span> &lt; books + <span class="t-num">12</span></span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test --seeds 0:64, version: Round up, 64 inputs"><span class="ln-cmd">$ blood test --seeds 0:64</span>
+query-v2 test scope=declarations
+library.every book fits (depth 0, Direct) vm
+  pass cases=64
+library.no box stays empty (depth 0, Direct) vm
+  pass cases=64
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+</pre></div>
+        </div>
+      </section>
+    </div>
+    </details>
+  </section>
+
+  <section class="lesson" id="p6">
+    <h3><span class="ordinal">6.</span> Wait 40 seconds in no time</h3>
+    <div class="prose">
+      <p>A reader wants a book, and two branches might have it. You ask both and take the first answer. Then the other question is pointless and should stop.</p>
+      <pre class="example"><code>let answer = race {
+<span style="--hang:6ch">    ask("city", 40)?,</span>
+<span style="--hang:6ch">    ask("village", 10)?,</span>
+}</code></pre>
+      <p><code>race</code> starts both, returns the first result and cancels the other. It waits until the loser has really stopped and cleaned up. No request is left running in the background.</p>
+      <p>The first result counts even if it is a failure. To wait for the first success instead, use <code>race_ok</code>.</p>
+      <p>Waiting is a service too, so a test can replace it:</p>
+      <pre class="example"><code><span>provide { std.tasks.Tasks.Deterministic, std.tasks.SimClock }</span></code></pre>
+      <p>Here both branches only <code>sleep</code>, for 40 and 10 seconds. The test runs on simulated time: when every task is asleep, the clock jumps to the next moment one of them wakes up. The real wait is well under a second.</p>
+      <p>This simulation is only for tests like this one, which Blood runs in an interpreter. A finished program uses <code>std.tasks.PoolTasks</code> instead, with real threads and real waiting. Don’t use the simulation in <code>main</code>. There the two requests run one after the other, the waiting is real and the city wins. Blood prints a warning if you try.</p>
+      <details class="question" data-choices="After 10 seconds|After 40 seconds|It is never stopped" data-answer="1">
+        <summary>On the simulated clock, when does the city’s request stop?</summary>
+        <p>After 10 seconds. The village’s answer cancels it in the middle of its sleep.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Change who wins <span>(3 versions)</span></summary>
+      <p class="prose"><code>dbg</code> prints a message while a test runs. <code>defer</code> marks something to do when a function ends, whether it finishes, fails or is cancelled. Only a crash skips it. Here it prints the “stopped” lines. Check their order: who stops before the answer is printed?</p>
+    <div class="versions">
+      <section class="version">
+        <h4>Original</h4>
+        <p class="vnote">The village answers after 10 simulated seconds. The city’s request is stopped before <code>race</code> returns, so nothing is left running.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Original"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">ask</span>(branch: str, wait: i64) -&gt; str <span class="t-kw">needs</span> { std.tasks.Tasks } <span class="t-kw">fails</span> { std.tasks.Cancelled } {</span>
+<span class="l">    <span class="t-kw">defer</span> <span class="t-fn">dbg</span>(<span class="t-str">"$branch stopped"</span>)</span>
+<span class="l">    std.tasks.<span class="t-fn">sleep</span>(std.time.<span class="t-fn">seconds</span>(wait))?</span>
+<span class="l">    branch.<span class="t-fn">clone</span>()</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"take the first answer"</span> {</span>
+<span class="l">    <span class="t-kw">provide</span> { std.tasks.Tasks.Deterministic, std.tasks.SimClock } {</span>
+<span class="l">        <span class="t-kw">let</span> answer = <span class="t-kw">race</span> {</span>
+<span class="l">            <span class="t-fn">ask</span>(<span class="t-str">"city"</span>, <span class="t-num">40</span>)?,</span>
+<span class="l">            <span class="t-fn">ask</span>(<span class="t-str">"village"</span>, <span class="t-num">10</span>)?,</span>
+<span class="l">        }</span>
+<span class="l">        <span class="t-kw">let</span> seconds = std.sys.Clock.<span class="t-fn">now</span>() / <span class="t-num">1_000_000_000</span></span>
+<span class="l">        <span class="t-kw">let</span> _ = <span class="t-fn">dbg</span>(<span class="t-str">"$answer answered, clock at $seconds s"</span>)</span>
+<span class="l">        <span class="t-kw">assert</span> answer == <span class="t-str">"village"</span></span>
+<span class="l">    }</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test --show-output, version: Original"><span class="ln-cmd">$ blood test --show-output</span>
+query-v2 test scope=workspace
+library.take the first answer (depth 0, Direct) vm
+  pass cases=1
+village stopped
+city stopped
+village answered, clock at 10 s
+
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>A faster city</h4>
+        <p class="vnote">The city now needs 5 seconds and wins. The village is stopped.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: A faster city"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">ask</span>(branch: str, wait: i64) -&gt; str <span class="t-kw">needs</span> { std.tasks.Tasks } <span class="t-kw">fails</span> { std.tasks.Cancelled } {</span>
+<span class="l">    <span class="t-kw">defer</span> <span class="t-fn">dbg</span>(<span class="t-str">"$branch stopped"</span>)</span>
+<span class="l">    std.tasks.<span class="t-fn">sleep</span>(std.time.<span class="t-fn">seconds</span>(wait))?</span>
+<span class="l">    branch.<span class="t-fn">clone</span>()</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"take the first answer"</span> {</span>
+<span class="l">    <span class="t-kw">provide</span> { std.tasks.Tasks.Deterministic, std.tasks.SimClock } {</span>
+<span class="l">        <span class="t-kw">let</span> answer = <span class="t-kw">race</span> {</span>
+<span class="l ch">            <span class="t-fn">ask</span>(<span class="t-str">"city"</span>, <span class="t-num">5</span>)?,</span>
+<span class="l">            <span class="t-fn">ask</span>(<span class="t-str">"village"</span>, <span class="t-num">10</span>)?,</span>
+<span class="l">        }</span>
+<span class="l">        <span class="t-kw">let</span> seconds = std.sys.Clock.<span class="t-fn">now</span>() / <span class="t-num">1_000_000_000</span></span>
+<span class="l">        <span class="t-kw">let</span> _ = <span class="t-fn">dbg</span>(<span class="t-str">"$answer answered, clock at $seconds s"</span>)</span>
+<span class="l ch">        <span class="t-kw">assert</span> answer == <span class="t-str">"city"</span></span>
+<span class="l">    }</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test --show-output, version: A faster city"><span class="ln-cmd">$ blood test --show-output</span>
+query-v2 test scope=workspace
+library.take the first answer (depth 0, Direct) vm
+  pass cases=1
+city stopped
+village stopped
+city answered, clock at 5 s
+
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Give up after 5 seconds</h4>
+        <p class="vnote">There is only one request, and it is too slow. <code>with_timeout</code> stops it at 5 seconds, and <code>catch</code> supplies an answer.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Give up after 5 seconds"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">ask</span>(branch: str, wait: i64) -&gt; str <span class="t-kw">needs</span> { std.tasks.Tasks } <span class="t-kw">fails</span> { std.tasks.Cancelled } {</span>
+<span class="l">    <span class="t-kw">defer</span> <span class="t-fn">dbg</span>(<span class="t-str">"$branch stopped"</span>)</span>
+<span class="l">    std.tasks.<span class="t-fn">sleep</span>(std.time.<span class="t-fn">seconds</span>(wait))?</span>
+<span class="l">    branch.<span class="t-fn">clone</span>()</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"take the first answer"</span> {</span>
+<span class="l">    <span class="t-kw">provide</span> { std.tasks.Tasks.Deterministic, std.tasks.SimClock } {</span>
+<span class="l ch">        <span class="t-kw">let</span> answer = <span class="t-kw">with_timeout</span>(std.time.<span class="t-fn">seconds</span>(<span class="t-num">5</span>)) {</span>
+<span class="l ch">            <span class="t-fn">ask</span>(<span class="t-str">"city"</span>, <span class="t-num">40</span>)?</span>
+<span class="l ch">        } <span class="t-kw">catch</span> { _ =&gt; <span class="t-str">"nobody"</span> }</span>
+<span class="l">        <span class="t-kw">let</span> seconds = std.sys.Clock.<span class="t-fn">now</span>() / <span class="t-num">1_000_000_000</span></span>
+<span class="l">        <span class="t-kw">let</span> _ = <span class="t-fn">dbg</span>(<span class="t-str">"$answer answered, clock at $seconds s"</span>)</span>
+<span class="l ch">        <span class="t-kw">assert</span> answer == <span class="t-str">"nobody"</span></span>
+<span class="l">    }</span>
+<span class="l">}</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test --show-output, version: Give up after 5 seconds"><span class="ln-cmd">$ blood test --show-output</span>
+query-v2 test scope=workspace
+library.take the first answer (depth 0, Direct) vm
+  pass cases=1
+city stopped
+nobody answered, clock at 5 s
+
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+</pre></div>
+        </div>
+      </section>
+    </div>
+    </details>
+  </section>
+
+  <section class="lesson" id="p7">
+    <h3><span class="ordinal">7.</span> Skip tests that can’t have changed</h3>
+    <div class="prose">
+      <p>You change one line in a large program. Which of its thousands of tests do you need to run again? Many tools run all of them, or a whole group of them, to be safe.</p>
+      <p>Blood stores each function separately and knows which functions a test reaches. After a run it can keep the result of a test that passed. If nothing that test reaches has changed, Blood reports the earlier result and marks it <code>cached</code>.</p>
+      <p>That doesn’t work for every test. One that failed runs again, and so does one that reads a real file. In Blood 0.0.30 the tests from lessons 2 and 6 also run every time, although their clock, disk and waiting are simulated.</p>
+      <p>To see it at work, this lesson uses a simpler <code>late_fee</code> that needs no clock and no file. You give it the number of days, and it multiplies by 20:</p>
+      <pre class="example"><code><span>fn late_fee(days: u64) -&gt; u64 { days * 20 }</span></code></pre>
+      <div class="explore">
+        <p>One test checks this <code>late_fee</code>, another checks <code>boxes</code> from lesson 5, which now rounds up. Both have passed. What runs after each change?</p>
+        <dl class="walk">
+          <dt>A new comment</dt><dd>Nothing. The comment isn’t part of what the function does.</dd>
+          <dt>A change inside late_fee</dt><dd>Its own test. The test for <code>boxes</code> never calls <code>late_fee</code>, so its result still stands.</dd>
+          <dt>No change at all</dt><dd>Nothing. Both results come from the last run.</dd>
+        </dl>
+      </div>
+      <p>The compiler reuses its other checks the same way. Blood’s authors say that checking a one-line change in their own 3.6 million lines takes about 0.2 seconds.</p>
+    </div>
+    <details class="practice">
+      <summary>Edit one function and run the tests twice <span>(4 versions)</span></summary>
+      <p class="prose">Every version starts with a run of the original program. Then comes the edit and a second run. Compare <code>executed</code> and <code>cached</code>. To repeat this yourself, run <em>Change nothing</em> first. Then replace the code in the same project and run the tests again.</p>
+    <div class="versions">
+      <section class="version">
+        <h4>Change nothing</h4>
+        <p class="vnote">Neither test ran. Both answers came from the last run.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Change nothing"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(days: u64) -&gt; u64 { days * <span class="t-num">20</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">boxes</span>(books: u64) -&gt; u64 { (books + <span class="t-num">11</span>) / <span class="t-num">12</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"three days late"</span> { <span class="t-kw">assert</span> <span class="t-fn">late_fee</span>(<span class="t-num">3</span>) == <span class="t-num">60</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"13 books need two boxes"</span> { <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(<span class="t-num">13</span>) == <span class="t-num">2</span> }</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Change nothing"><span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+<span class="ln-note">Nothing is edited. The same command again:</span>
+<span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=2 executed=0 passed=2 failed=0 skipped=0 refused=0 cached=2
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Add a comment</h4>
+        <p class="vnote">A comment can’t change a result, so neither test runs.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Add a comment"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l ch"><span class="t-com">// The fee in cents.</span></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(days: u64) -&gt; u64 { days * <span class="t-num">20</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">boxes</span>(books: u64) -&gt; u64 { (books + <span class="t-num">11</span>) / <span class="t-num">12</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"three days late"</span> { <span class="t-kw">assert</span> <span class="t-fn">late_fee</span>(<span class="t-num">3</span>) == <span class="t-num">60</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"13 books need two boxes"</span> { <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(<span class="t-num">13</span>) == <span class="t-num">2</span> }</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Add a comment"><span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+<span class="ln-note">After the edit:</span>
+<span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=2 executed=0 passed=2 failed=0 skipped=0 refused=0 cached=2
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Swap the factors</h4>
+        <p class="vnote">The code of <code>late_fee</code> changed, so its test runs again. The test for <code>boxes</code> never calls it and keeps its result.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Swap the factors"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l ch"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(days: u64) -&gt; u64 { <span class="t-num">20</span> * days }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">boxes</span>(books: u64) -&gt; u64 { (books + <span class="t-num">11</span>) / <span class="t-num">12</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"three days late"</span> { <span class="t-kw">assert</span> <span class="t-fn">late_fee</span>(<span class="t-num">3</span>) == <span class="t-num">60</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"13 books need two boxes"</span> { <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(<span class="t-num">13</span>) == <span class="t-num">2</span> }</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Swap the factors"><span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+<span class="ln-note">After the edit:</span>
+<span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=2 executed=1 passed=2 failed=0 skipped=0 refused=0 cached=1
+</pre></div>
+        </div>
+      </section>
+      <section class="version">
+        <h4>Raise the fee</h4>
+        <p class="vnote">The one test that could break runs, and it does break.</p>
+        <div class="cmp">
+          <div class="col"><div class="col-head"><span class="name">main.blood</span></div><pre class="code" tabindex="0" role="region" aria-label="main.blood, version: Raise the fee"><span class="l"><span class="t-kw">namespace</span> library</span>
+<span class="l"></span>
+<span class="l ch"><span class="t-kw">fn</span> <span class="t-fn">late_fee</span>(days: u64) -&gt; u64 { days * <span class="t-num">25</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">fn</span> <span class="t-fn">boxes</span>(books: u64) -&gt; u64 { (books + <span class="t-num">11</span>) / <span class="t-num">12</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"three days late"</span> { <span class="t-kw">assert</span> <span class="t-fn">late_fee</span>(<span class="t-num">3</span>) == <span class="t-num">60</span> }</span>
+<span class="l"></span>
+<span class="l"><span class="t-kw">test</span> <span class="t-str">"13 books need two boxes"</span> { <span class="t-kw">assert</span> <span class="t-fn">boxes</span>(<span class="t-num">13</span>) == <span class="t-num">2</span> }</span>
+</pre></div>
+          <div class="col"><div class="col-head"><span class="name">Recorded output</span></div><pre class="out" tabindex="0" role="region" aria-label="Output of blood test, version: Raise the fee"><span class="ln-cmd">$ blood test</span>
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+<span class="ln-note">After the edit:</span>
+<span class="ln-cmd">$ blood test</span>
+query-v2 test scope=workspace
+<span class="ln-err">library.three days late (depth 0, Direct) native</span>
+<span class="ln-err">  fail cases=1: blood failure: assert failed in library:library.three days late (main.blood:7)</span>
+<span class="ln-err">75 != 60</span>
+
+<span class="ln-err">  rerun: blood test 'library.three days late' --engine native</span>
+<span class="ln-err">listed=0 picked=2 executed=1 passed=1 failed=1 skipped=0 refused=0 cached=1</span>
+</pre></div>
+        </div>
+      </section>
+    </div>
+    </details>
+  </section>
+</div></section>
+
+<section class="part" id="how"><div class="wrap">
+  <h2>How Blood works</h2>
+  <ol class="steps">
+    <li><strong>Read.</strong> Blood splits your files into definitions and stores each one. Later steps reuse earlier results and look again only at what a change affects.</li>
+    <li><strong>Check.</strong> It checks types, and makes sure that <code>needs</code> and <code>fails</code> leave nothing out.</li>
+    <li><strong>Check ownership.</strong> It follows every view and every move to make sure that nothing is used after it is gone.</li>
+    <li><strong>Connect.</strong> It decides which layer answers each service call while compiling, so the program doesn’t have to look it up as it runs.</li>
+    <li><strong>Build.</strong> It turns the result into a native program or WebAssembly, normally through LLVM, the toolkit behind Clang.</li>
+  </ol>
+  <div class="prose">
+    <p>Tests have a second way to run. Blood can run some of them in an interpreter instead of compiling them. On this page, those are the tests with random inputs and the ones with simulated waiting. In the output, <code>vm</code> marks an interpreted test and <code>native</code> a compiled one. The tests in lesson 2 are compiled, even though their clock and disk aren’t real.</p>
+    <p>The compiler is itself written in Blood. Its libraries for databases, web servers and desktop windows live in the same repository.</p>
+  </div>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2>Summary</h2>
+  <p class="prose">A Blood function says what it uses and how it can fail. That lets a test replace the clock, the disk and the waiting. Describe what must always be true, let Blood pick the inputs, and start with the small one it reports.</p>
+  <p class="prose"><strong>Blood is at a very early stage.</strong> The project calls it pre-alpha and promises no compatibility before version 1.0. Its own encryption code hasn’t been audited. Try it, learn from it, and don’t build anything on it yet that has to last.</p>
+  <details class="extra">
+    <summary>Where you may have met these ideas</summary>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Ideas in Blood and where else they appear"><table class="sum">
+    <tr><td></td><th>In Blood</th><th>Elsewhere</th></tr>
+    <tr><th scope="row">Services in the signature</th><td><code>needs</code> and <code>provide</code></td><td>Effect tracks them in TypeScript types, Koka in its effect types</td></tr>
+    <tr><th scope="row">Failures in the signature</th><td><code>fails</code>, <code>?</code> and <code>catch</code></td><td>Rust returns a <code>Result</code>, Java has checked exceptions</td></tr>
+    <tr><th scope="row">Memory without a garbage collector</th><td>Views and <code>move</code>, no lifetime parameters</td><td>Rust has borrowing and sometimes asks for lifetimes</td></tr>
+    <tr><th scope="row">Random inputs that shrink</th><td>Part of <code>blood test</code></td><td>Libraries such as QuickCheck for Haskell and Hypothesis for Python</td></tr>
+    <tr><th scope="row">Simulated waiting</th><td><code>Tasks.Deterministic</code> with <code>SimClock</code></td><td>Effect has a TestClock, and Tokio for Rust can pause time in tests</td></tr>
+    <tr><th scope="row">Cached test results</th><td>For many tests that passed, by what each one reaches</td><td>Go for each package, Bazel for each test target</td></tr>
+  </table></div>
+  <p class="prose">Read more in the <a href="https://github.com/anomalyco/blood#readme">Blood README</a> and its <a href="https://github.com/anomalyco/blood/blob/dev/docs/guide/README.md">short guides</a>. This site also has guides to <a href="effect.html">Effect</a> and <a href="rust.html">Rust</a>.</p>
+  </details>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  The output on this page is real but recorded: Blood 0.0.30 on x86-64 Linux, 1 January 2027. Nothing is compiled while you read. The experiment at the top is a small model in JavaScript. It counts up from 0 and stops at the first number that fails, or at 999. This page is not made by the Blood project.
+</div></footer>
+<script>
+// Each playground is a list of recorded versions. With JavaScript they become a choice; without it they all stay visible.
+document.querySelectorAll('.versions').forEach((root) => {
+  const lesson = root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')
+  const versions = [...root.querySelectorAll(':scope > .version')]
+  const bar = document.createElement('div')
+  bar.className = 'choices'
+  bar.setAttribute('role', 'group')
+  bar.setAttribute('aria-label', 'Versions, lesson: ' + lesson)
+  const said = document.createElement('span')
+  said.className = 'sr'
+  said.setAttribute('role', 'status')
+  const note = document.createElement('div')
+  note.className = 'vnote'
+  note.setAttribute('role', 'status')
+  const buttons = versions.map((version) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = version.querySelector('h4').textContent
+    button.onclick = () => show(version)
+    bar.append(button)
+    version.querySelector('h4').hidden = version.querySelector('.vnote').hidden = true
+
+    const copy = document.createElement('button'), code = version.querySelector('.code')
+    copy.type = 'button'; copy.className = 'run'; copy.textContent = 'Copy'
+    copy.setAttribute('aria-label', `Copy main.blood, version: ${button.textContent}`)
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent)
+        said.textContent = copy.textContent = 'Copied'
+      } catch {
+        // No access to the clipboard: select the code so the reader can copy it.
+        getSelection().selectAllChildren(code)
+        copy.textContent = 'Selected'
+        said.textContent = 'The code is selected. Copy it with your keyboard or menu.'
+      }
+      setTimeout(() => { copy.textContent = 'Copy'; said.textContent = '' }, 2000)
+    }
+    version.querySelector('.col-head').append(copy)
+    return button
+  })
+  function show(version) {
+    versions.forEach((v, i) => {
+      v.hidden = v !== version
+      buttons[i].setAttribute('aria-pressed', String(v === version))
+    })
+    note.replaceChildren(...version.querySelector('.vnote').cloneNode(true).childNodes)
+  }
+  root.prepend(bar, note, said)
+  show(versions[0])
+})
+
+// The cover is a small model of lesson 5. It counts up from 0, so the smallest failing number it names is exact.
+;(() => {
+  const demo = document.getElementById('experiment')
+  const form = demo.querySelector('form'), fields = form.elements
+  const result = demo.querySelector('.result')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  const rules = {
+    down: (n) => Math.floor(n / 12),
+    extra: (n) => Math.floor(n / 12) + 1,
+    up: (n) => Math.ceil(n / 12),
+  }
+  const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
+  const left = (boxes, n) => Math.max(0, n - boxes * 12)
+  const empty = (boxes, n) => boxes - Math.min(boxes, Math.ceil(n / 12))
+  const broken = (boxes, n) => left(boxes, n) > 0 || empty(boxes, n) > 0
+  let shownInputs
+  function change() {
+    const valid = fields.exact.value !== '' && fields.exact.validity.valid
+    fields.exact.setAttribute('aria-invalid', String(!valid))
+    if (valid) fields.books.value = fields.exact.value
+    shownInputs = inputs()
+    if (!valid) {
+      result.querySelector('.track').replaceChildren()
+      result.querySelector('strong').textContent = 'Enter a whole number from 0 to 999'
+      result.querySelector('p').textContent = 'The result appears here.'
+      return
+    }
+    const rule = rules[fields.rule.value], n = Number(fields.books.value), boxes = rule(n)
+    let smallest = 0
+    while (smallest < 1000 && !broken(rule(smallest), smallest)) smallest++
+    const out = left(boxes, n), spare = empty(boxes, n)
+    const items = [[count(n, 'book'), ''], [count(boxes, 'box', 'boxes'), '']]
+    if (out) items.push([`${out} left over`, 'miss'])
+    if (spare) items.push([`${spare} empty`, 'miss'])
+    if (!out && !spare) items.push(['all fit', 'active'])
+    result.querySelector('.track').replaceChildren(...items.map(([text, style]) => {
+      const item = document.createElement('span')
+      item.textContent = text
+      if (style) item.className = style
+      return item
+    }))
+    let title, text
+    if (smallest === 1000) {
+      title = 'This rule holds'
+      text = 'Every number from 0 to 999 works, and there is nothing to shrink.'
+    } else {
+      const why = rule(smallest) * 12 < smallest ? 'That one book gets no box.' : 'No books need no boxes, but the rule asks for one.'
+      if (!broken(boxes, n)) {
+        title = `${count(n, 'book')} ${n === 1 ? 'hides' : 'hide'} the mistake`
+        text = `This number works, but the rule is wrong for others. The smallest is ${smallest}. ${why}`
+      } else if (n === smallest) {
+        title = `${n} is the smallest number that fails`
+        text = `${why} With so little going on, the mistake is easy to see.`
+      } else {
+        title = `${n} fails, and so does ${smallest}`
+        text = `${smallest} is the smallest number that fails. ${why}`
+      }
+    }
+    result.querySelector('strong').textContent = title
+    result.querySelector('p').textContent = text
+  }
+  form.addEventListener('input', (e) => {
+    if (e.target === fields.books) fields.exact.value = fields.books.value
+    change()
+  })
+  form.onsubmit = (e) => e.preventDefault()
+  const reset = () => { form.reset(); change() }
+  demo.querySelector('.restart').onclick = reset
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => { if (inputs() !== shownInputs) change() })
+  reset()
+  demo.hidden = false
+})()
+
+// Keep the original questions and worked examples readable without JavaScript.
+document.querySelectorAll('details.question[data-choices], .explore').forEach((block, index) => {
+  const summary = block.querySelector('summary')
+  const panel = document.createElement('div')
+  const prompt = document.createElement('p')
+  prompt.id = 'prediction-' + index
+  const choices = document.createElement('div')
+  choices.className = 'choices'
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const feedback = document.createElement('div')
+  feedback.setAttribute('role', 'status')
+  panel.append(prompt, choices, feedback)
+
+  function option(text, show) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = text
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
+    }
+    choices.append(button)
+  }
+
+  if (block.classList.contains('explore')) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    for (const term of block.querySelectorAll('dt')) {
+      const result = term.nextElementSibling
+      option(term.textContent, () => feedback.replaceChildren(...result.cloneNode(true).childNodes))
+    }
+    choices.firstElementChild.click()
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  prompt.append(...summary.childNodes)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|')
+  const answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
+})
+</script>
+</body>
+</html>
