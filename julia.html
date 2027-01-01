@@ -411,7 +411,7 @@ footer{padding:26px 0 54px}
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The full Julia is a very large download for a web page, so this page has its own small Julia interpreter, with a GPU that is emulated in JavaScript. It covers the parts of Julia used here and some more. If you type something it doesn’t know, it says so instead of guessing.</p>
-    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 1,618 programs, 1,310 gave exactly the same output and 254 stopped with a note. Most of the other 54 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 29,175 single expressions, 26,223 matched, 2,838 stopped with a note and 114 differed, mainly in a last digit or an unusual error message.</p>
+    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 2,277 programs, 1,880 gave exactly the same output and 332 stopped with a note. Most of the other 65 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 29,175 single expressions, 26,223 matched, 2,838 stopped with a note and 114 differed, mainly in a last digit or an unusual error message.</p>
     <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here.</p>
   </div>
   </details>
@@ -422,8 +422,9 @@ footer{padding:26px 0 54px}
     <div class="prose">
       <p>To turn Celsius into Fahrenheit, multiply by 9, divide by 5 and add 32. In Julia that is one line:</p>
       <pre class="example"><code>fahrenheit(c) = c * 9 / 5 + 32</code></pre>
-      <p>It doesn’t say what <code>c</code> is. Julia waits until you call the function and looks at what you passed in. Then it works out the type of every step and compiles machine code for exactly that case. Call it with another type, and Julia compiles another version.</p>
-      <p>So one definition can be both general and fast. These are the number types you’ll meet:</p>
+      <p>It doesn’t say what <code>c</code> is. Julia waits until you call the function and looks at what you passed in. Then it works out the types of the steps in between and compiles machine code for that case. Call it with another type, and Julia compiles another version.</p>
+      <p>Sometimes it can’t tell, for example when a list mixes numbers and text. The program still runs, but the code has to check types as it goes and is slower.</p>
+      <p>When the types are clear, one definition can be both general and fast. These are the number types you’ll meet:</p>
       <div class="explore">
         <p>Choose an argument for <code>fahrenheit</code>.</p>
         <dl class="walk">
@@ -688,7 +689,7 @@ for i in 1:4
 end</pre></div>
     </div>
     <ul class="takeaways">
-      <li><code>copy.jl</code> makes two copies, one each way. Three steps with dots became one run on the GPU.</li>
+      <li><code>copy.jl</code> copies a whole array twice, once each way. Three steps with dots became one run on the GPU.</li>
       <li>Reading <code>fahrenheit[i]</code> would start a separate copy for every number. Julia calls this <em>scalar indexing</em> and stops a program that does it. If you type commands one at a time, you only get a warning.</li>
       <li>The fix is <code>fahrenheit = Array(CLArray(Float32[…]))</code>, or a second variable. The loop itself can stay.</li>
       <li><code>sum(fahrenheit)</code> also ran on the GPU. Only its one answer came back.</li>
@@ -839,7 +840,8 @@ println(Array(rod), " total: ", sum(rod))</pre></div>
       <p>A second array doesn’t help here, because many work-items really do need the same counter. Instead, make the three steps one that can’t be interrupted:</p>
       <pre class="example"><code>using Atomix
 <span>Atomix.@atomic counts[bin] += 1</span></code></pre>
-      <p>This is an <em>atomic</em> update. Write it with <code>+=</code>. In <code>Atomix.@atomic counts[bin] = counts[bin] + 1</code>, only the write is atomic, and two work-items can still read the same 5. Other work-items see the counter before it or after it, never halfway. They may have to wait for each other, so use it only where they share something.</p>
+      <p>This is an <em>atomic</em> update. Other work-items see the counter before it or after it, never halfway. They may have to wait for each other, so use it only where they share something.</p>
+      <p>Write it with <code>+=</code>. In <code>Atomix.@atomic counts[bin] = counts[bin] + 1</code>, only the write is atomic, and two work-items can still read the same 5.</p>
       <details class="question" data-choices="Always 7|6 or 7|Anything from 0 to 7" data-answer="2">
         <summary>A counter holds 5. Two work-items each read it, add 1 and write it back, without <code>@atomic</code>. Which results do those steps allow, depending on how they mix?</summary>
         <p>If one finishes before the other reads, you get 7. If both read 5, you get 6. Real hardware can do stranger things than this picture of taking turns, and Julia makes no promises about a data race. You may see 7 in every test and 6 on another card.</p>
@@ -953,7 +955,7 @@ println(Array(sums), " total: ", sum(sums))</pre></div>
         <li>One kernel handles one point (lesson 6). <code>@index(Global, NTuple)</code> gives it a row and a column.</li>
         <li>It reads from <code>now</code> and writes to <code>next</code>, and then the two swap (lesson 7).</li>
       </ul>
-      <p>The program takes 200 steps. Each step needs the one before, so the steps themselves can’t run at the same time. Within a step, all 1,024 points can.</p>
+      <p>The program takes 200 steps. Each step needs the one before, so the steps themselves can’t run at the same time. Within a step, all 1,024 points can. The GPU runs kernels in the order you start them, so one <code>synchronize</code> at the end is enough.</p>
       <p>In the program, <code>plate[1, :]</code> is the whole first row. The first index picks the row, the second the column, and <code>:</code> means “all of them”. <code>&amp;&amp;</code> means “and”.</p>
       <p>What should you copy? The plate goes to the GPU once and comes back once. Everything in between happens where the data already is.</p>
       <details class="question" data-choices="2|200|400" data-answer="3">
@@ -1043,7 +1045,7 @@ println("middle: ", round(plate[16, 16]; digits = 1), " °C")</pre></div>
   <h2>How Julia reaches the GPU</h2>
   <p class="prose">In many languages you write kernels in a second language, such as CUDA C++ or OpenCL C. In Julia the kernel is Julia, and the same compiler handles both sides.</p>
   <ol class="steps prose">
-    <li><strong>Find the types.</strong> When you start a kernel, Julia works out every type inside it, as in lesson 1. If one isn’t clear, it stops here.</li>
+    <li><strong>Find the types.</strong> When you start a kernel, Julia works out the types inside it, as in lesson 1. On the GPU nothing can check types along the way, so if one isn’t clear, it usually stops here.</li>
     <li><strong>Translate.</strong> The result is LLVM IR, a form halfway between source code and machine code. Julia makes it for ordinary functions as well.</li>
     <li><strong>Aim at the card.</strong> The package for your card turns that into what its driver accepts: PTX for NVIDIA, SPIR-V for Intel and for OpenCL.jl, machine code for AMD, and Apple’s own format for Metal.</li>
     <li><strong>Run and remember.</strong> The driver loads the program and starts the work-items. Julia keeps the compiled kernel, so the next start with the same types is quick.</li>
@@ -1677,6 +1679,7 @@ function getindex(a, idx) {
 }
 const boundsErrStr = (a, i) => fail('BoundsError', `attempt to access ${a.length}-codeunit String at index [${show(i)}]`)
 function setindex(a, v, idx) {
+  if (isNum(a) && idx.length) return fail('MethodError', `no method matching setindex!(${sigOf([a, v, ...idx])})\nThe function \`setindex!\` exists, but no method is defined for this combination of argument types.\nAre you trying to index into an array? For multi-dimensional arrays, separate the indices with commas: a[1, 2] rather than a[1][2]`)
   if (!(a instanceof Arr)) return a instanceof Rng ? fail('CanonicalIndexError', `setindex! not defined for ${tname(typeOf(a))}`) : methodErr('setindex!', [a, v, ...idx])
   if (idx.some(isSlice)) {
     onGpu('fill part of an array')
@@ -1868,7 +1871,7 @@ function find(F, args, kw) {
 function callFn(f, args, kw) {
   if (f instanceof Fn) {
     if (f.methods.length) { const m = find(f, args, kw); if (m) return m.call(args, kw) }
-    if (f.native) { checkCall(f, args, kw); return f.native(KEEPS.has(f.name) ? args : resolvePi(f, args), kw ?? {}) }
+    if (f.native) { checkCall(f, args, kw); if (K || gpuMode) return forGpu(f.native(KEEPS.has(f.name) ? args : resolvePi(f, args), kw ?? {}), args); return f.native(KEEPS.has(f.name) ? args : resolvePi(f, args), kw ?? {}) }
     return methodErr(f, args)
   }
   if (isType(f)) return construct(f, args, kw ?? {})
@@ -1898,7 +1901,14 @@ function resolvePi(f, args) {
 }
 // Built-in functions that see π itself rather than a Float64.
 const KEEPS = new Set(['println', 'print', 'string', 'repr', 'typeof', 'sizeof', 'isbits', 'isa', 'convert', 'identity', 'tuple', 'map', 'foreach', 'join', '-', '+', '*', '/', '^', '÷', '%', '==', '!=', '<', '<=', '>', '>=', '===', '!==', '|>'])
+// GPU code can pass arrays and text along, but not make new ones.
+function forGpu(v, args) {
+  if (v instanceof Arr && !args.includes(v)) onGpu('create an array')
+  if (typeof v === 'string' && !args.includes(v)) onGpu('build text')
+  return v
+}
 function construct(t, args, kw) {
+  for (const k in kw) if (!(t.def && t.def.ctor.methods.length && !t.p)) return fail('MethodError', `no method matching ${tname(t)}(${sigOf(args)}; ${k}::${tname(typeOf(kw[k]))})\nThis method does not support all of the given keyword arguments (and may not support any).`)
   const d = t.def
   if (d) {
     const C = d.ctor
@@ -1943,7 +1953,7 @@ function construct(t, args, kw) {
   return note(`This page doesn’t model the constructor ${tname(t)}(…).`)
 }
 const UNDEF = new Sym('undef')
-const sizeArgs = (a) => (a.length === 1 && a[0] instanceof Tup ? a[0].v : a).map((v) => { const n = checkIdx(v); return n < 0 ? fail('ArgumentError', 'invalid Array dimensions') : n })
+const sizeArgs = (a) => (a.length === 1 && a[0] instanceof Tup ? a[0].v : a).map((v) => { const n = checkIdx(v); return n < 0 ? fail('ArgumentError', 'invalid GenericMemory size: the number of elements is either negative or too large for system address width') : n })
 
 // ================================================================ the emulated GPU
 let K = null // the work-item that is running, if any
@@ -2162,7 +2172,7 @@ def('print', (a) => { onGpu('print text'); print(a.map(str).join('')); return nu
 def('string', (a) => { onGpu('build text'); return a.map(str).join('') })
 def('repr', ([x]) => show(x))
 def('join', ([x, sep = '']) => [...iterate(x)].map(str).join(str(sep)))
-def('typeof', ([x]) => typeOf(x))
+def('typeof', ([x]) => x?.adj ? note('In Julia, a matrix followed by ’ has a type of its own, which this page doesn’t model. Use permutedims for an ordinary matrix.') : typeOf(x))
 def('length', ([x]) => BigInt(len(x)))
 def('ndims', ([x]) => x instanceof Tup || typeof x === 'string' ? methodErr('ndims', [x]) : BigInt(isNum(x) ? 0 : dimsOf(x).length))
 def('size', (a) => { const [x, k] = a; if (k !== undefined && x instanceof Arr && isInt(k) && num(k) < 1) fail('BoundsError', `attempt to access ${tname(typeOf(tup(x.dims)))} at index [${show(k)}]`); if (!(x instanceof Arr || x instanceof Rng)) return isNum(x) ? new Tup([]) : methodErr('size', a); const d = dimsOf(x); return k === undefined ? tup(d) : BigInt(d[checkIdx(k) - 1] ?? 1) })
@@ -2205,6 +2215,7 @@ def('abs2', (a) => isNum(a[0]) ? arith('*', a[0], a[0]) : methodErr('abs2', a))
 def('sign', (a) => { const [x] = a; return typeof x === 'boolean' ? x : isNum(x) ? typeof x === 'bigint' ? (x > 0n ? 1n : x < 0n ? -1n : 0n) : like(x, Math.sign(num(x))) : methodErr('sign', a) })
 def('inv', (a) => isNum(a[0]) ? arith('/', 1n, a[0]) : note('This page doesn’t model the inverse of a matrix.'))
 const minmax = (name, max) => def(name, (a) => {
+  if (!a.length) return methodErr(name, a)
   if (a.length === 1) return isNum(a[0]) ? a[0] : methodErr(name, a)
   if (!a.every(isNum)) { if (a.every((x) => same(typeOf(x), typeOf(a[0])))) return a.reduce((p, q) => less(p, q) === max ? q : p); return methodErr(name, a) }
   const t = promoteT(a.map(typeOf)), v = a.map((x) => convert(x, t))
@@ -2272,6 +2283,7 @@ const filled = (name, v) => def(name, (a) => {
   let t = F64
   if (isType(a[0])) { t = a[0]; a = a.slice(1) }
   alloc()
+  if (!(a.length === 1 && a[0] instanceof Tup ? a[0].v : a).every(isInt)) return methodErr(name, t === F64 ? a : [t, ...a])
   const d = sizeArgs(a), x = t.n in RANK ? convert(v, t) : methodErr(name, [t])
   return new Arr(t, d, new Array(d.reduce((p, q) => p * q, 1)).fill(x))
 })
@@ -2393,6 +2405,7 @@ def('map!', ([f, d, ...xs]) => {
 def('foreach', ([f, x]) => { for (const v of iterate(x)) call(f, v); return null })
 def('filter', ([f, x]) => { if (typeof x === 'string') note('This page doesn’t model filter on text.'); if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)]); if (x instanceof Tup) return new Tup(x.v.filter((v) => truthy(call(f, v)))); const keep = (v) => truthy(call(f, v)); const o = x.gpu ? onDevice(() => x.data.filter(keep)) : x.data.filter(keep); if (x.gpu) gpuLog(`Filtered ${count(x.data.length, 'element')}`); return new Arr(x.et, [o.length], o, x.gpu) })
 const items = (x, what, one) => {
+  if (x instanceof Arr && x.gpu && x.data.length === 1) { if (x.data[0] === undefined) note('This array holds elements that were never set.'); copied(x, 'from'); return x.data }
   if (x instanceof Arr && x.gpu) { gpuLog(`Reduced ${count(x.data.length, 'element')} to ${one ?? 'one value'} (${what})`); if (x.data.includes(undefined)) note('This array holds elements that were never set.'); return x.data }
   return [...iterate(x)]
 }
@@ -2425,18 +2438,19 @@ function reduceWith(name, v, f, op, init, x) {
     const r = v.length === 1 ? f(v[0]) : pairwise(v, f, op, 0, v.length)
     return r
   }
-  if (!gpu) return run()
-  const r = onDevice(run)
-  if (v.length > 2 && v.length <= 2 ** 20) {
-    const w = v.map((y) => onDevice(() => f(y)))
+  const r = gpu ? onDevice(run) : run()
+  // On the processor, look only at plain sums and products of decimal numbers, whose grouping Julia picks.
+  const floats = gpu || (!f.user && op.fold !== true && (wide || op.known) && init === undefined && name !== 'maximum' && name !== 'minimum' && v.length > 2 && v.every(isFloat))
+  if (floats && v.length > 2 && v.length <= 2 ** 20) {
+    const w = v.map((y) => gpu ? onDevice(() => f(y)) : f(y))
     if (init !== undefined) w.push(init)
     const halves = (p) => p.length === 1 ? p[0] : op(halves(p.slice(0, p.length >> 1)), halves(p.slice(p.length >> 1)))
     const tries = [() => halves(w), () => halves([...w.filter((_, i) => i % 2 === 0), ...w.filter((_, i) => i % 2)])]
     if (w.every(isFloat)) tries.push(() => w.slice().sort((p, q) => Math.abs(num(q)) - Math.abs(num(p))).reduce((p, q) => op(p, q)))
     for (const go of tries) {
-      const other = onDevice(go)
+      const other = gpu ? onDevice(go) : go()
       const far = isNum(other) && isNum(r) && Number.isFinite(num(other)) && Number.isFinite(num(r)) ? Math.abs(num(other) - num(r)) > 1e-3 * Math.max(Math.abs(num(other)), Math.abs(num(r))) : !egal(other, r)
-      if (far) { gpuLog(`The order matters here: grouped another way, this ${name} gives ${str(other)}. A real GPU may return either, or something else.`, 'race'); break }
+      if (far) { gpuLog(`The order matters here: grouped another way, this ${name} gives ${str(other)}. ${gpu ? 'A real GPU' : 'Julia chooses the grouping, and'} may return either, or something else.`, gpu ? 'race' : 'order'); break }
     }
   }
   return r
@@ -2455,6 +2469,7 @@ function alongDims(name, x, f, op, k, init) {
   if (x instanceof Tup || x instanceof Iter) note('This page models dims for arrays only.')
   if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)])
   if (!(x.et.n in RANK)) note('This page models dims for arrays of numbers only.')
+  if (init !== undefined && !same(typeOf(init), x.et)) note('With dims, this page needs init to have the same number type as the array.')
   const d = x.dims
   if (k instanceof Tup) {
     if (k.v.length !== d.length || d.some((_, i) => !k.v.some((q) => num(q) === i + 1))) note('This page models dims with one dimension, or with all of them.')
@@ -2576,8 +2591,8 @@ function lex(src, line0 = 1) {
       const r = m.exec(src), s = r[0].replace(/_/g, '')
       if (/^\d+$/.test(s) && src[i + r[0].length] === '.' && /[+\-*\/^<>=!&|÷%]/.test(src[i + r[0].length + 1] ?? '') && src[i + r[0].length + 1] !== undefined && !toks.at(-1)?.numDot) syntax(`ambiguous \`.\` syntax; add whitespace to clarify (eg \`1.+2\` might be \`1.0+2\` or \`1 .+ 2\`)`, line)
       let v
-      if (r[1] === 'f') v = new F32(fr(Number(s.replace('f', 'e'))))
-      else if (/[.eE]/.test(s)) v = Number(s)
+      if (r[1] === 'f') { v = new F32(fr(Number(s.replace('f', 'e')))); if (v.v === Infinity) syntax('overflow in numeric constant', line) }
+      else if (/[.eE]/.test(s)) { v = Number(s); if (v === Infinity) syntax('overflow in numeric constant', line) }
       else { const b = BigInt(s); if (b >= 2n ** 63n) note('This whole number doesn’t fit in an Int64. Julia would pick a larger type, which this page doesn’t model.'); v = b }
       push('num', v, { raw: r[0] }); i += r[0].length; continue
     }
@@ -2846,19 +2861,21 @@ class Parser {
     const line = this.next().line
     return this.with({ nl: true, ws: false }, () => {
       const nc = this.noColon; this.noColon = false
-      const args = [], kws = []
+      const args = [], kws = [], all = []
       let semi = false
       while (!this.is(')')) {
         if (this.eat(';')) { semi = true; continue }
         const a = this.arg()
+        if (!semi) all.push(a)
         if (a.k === 'kw') { a.before = !semi; kws.push(a) }
         else if (semi) { if (a.k === 'id') kws.push({ k: 'kw', n: a.n, v: a, line: a.line, short: true }); else if (a.k === 'decl') kws.push({ k: 'kw', n: a.e.n, ty: a.ty, v: null, line: a.line }); else if (a.k === 'splat') note('This page doesn’t model keyword arguments passed with “...”.'); else syntax('invalid keyword argument', line) } else args.push(a)
         if (!this.eat(',') && !this.is(';')) break
       }
       this.noColon = nc
+      for (const k of kws) if (kws.some((o) => o !== k && o.n === k.n)) throw Object.assign(new JErr('ErrorException', `syntax: keyword argument "${k.n}" repeated in call to "${f.n ?? 'this function'}"`), { line })
       if (!this.is(')')) { const t = this.p; syntax(t.t === 'eof' ? 'premature end of input; expected `)`' : `Expected \`)\` or \`,\`, but found \`${tokText(t)}\``, t.line) }
       this.i++
-      return { k: 'call', f, args, kws, line, semi }
+      return { k: 'call', f, args, kws, all, line, semi }
     })
   }
   arg() {
@@ -3046,10 +3063,10 @@ class Parser {
         if (f.k !== 'fn' || !f.n) syntax('@kernel needs a function definition', line)
         return { k: 'kernel', f, line }
       }
-      case 'index': { const a = args(); return { k: 'kindex', a: a.map((x) => x.n), line } }
-      case 'Const': { const a = args(); return { k: 'konst', e: a[0], line } }
-      case 'synchronize': if (par) this.callArgs({ k: 'id', n }); return { k: 'sync', line }
-      case 'localmem': { const a = args(); return { k: 'localmem', t: a[0], d: a[1], line } }
+      case 'index': { const a = args(); if (!a.length || a.length > 2 || a.some((x) => x.k !== 'id')) note('Use @index(Global), @index(Local) or @index(Group), with NTuple for one number per dimension.'); return { k: 'kindex', a: a.map((x) => x.n), line } }
+      case 'Const': { const a = args(); if (a.length !== 1) syntax('@Const takes one argument', line); return { k: 'konst', e: a[0], line } }
+      case 'synchronize': if (par && this.callArgs({ k: 'id', n }).args.length) note('This page models @synchronize without a condition.'); return { k: 'sync', line }
+      case 'localmem': { const a = args(); if (a.length !== 2) note('@localmem needs a type and a size, such as @localmem Float32 (4,).'); return { k: 'localmem', t: a[0], d: a[1], line } }
       case 'atomic': { if (this.T[this.i].v === ':') note('This page models @atomic without an ordering such as :monotonic.'); const e = this.expr(); const t = this.T[this.i]; if (t.t === 'id' && !KEYWORDS.has(t.v)) note('This page models @atomic with an update such as counts[i] += 1.'); return { k: 'atomic', e, line } }
       case 'show': return { k: 'show', v: args(), line }
       case 'assert': { const a = args(); return { k: 'assert', c: a[0], m: a[1], line } }
@@ -3074,7 +3091,7 @@ function mkFn(s, body, line, long) {
     args = s.args; kws = s.kws ?? []
     if (s.f.k === 'id' || s.f.k === 'op') n = s.f.n ?? s.f.o; else if (s.f.k === 'field') { n = s.f.n; mod = s.f.e.n } else note('This page doesn’t model this kind of function definition.')
     // f(x, n=2) gives n a default. f(x; n=2) makes it a keyword.
-    args = [...args, ...kws.filter((k) => k.before)]; kws = kws.filter((k) => !k.before)
+    args = s.all ?? [...args, ...kws.filter((k) => k.before)]; kws = kws.filter((k) => !k.before)
   }
   const param = (a) => {
     if (a.k === 'konst') { const p = param(a.e); p.konst = true; return p }
@@ -3092,7 +3109,7 @@ function dotAll(e) {
   if (!e || typeof e !== 'object') return e
   const m = { ...e }
   for (const k of ['a', 'b', 'e', 'l', 'r', 'c']) if (m[k] && typeof m[k] === 'object' && m[k].k) m[k] = dotAll(m[k])
-  if (m.k === 'call') { m.args = m.args.map(dotAll); m.dot = true } else if (m.k === 'bin') m.dot = true
+  if (m.k === 'call') { m.args = m.args.map(dotAll); m.dot = true; delete m.all } else if (m.k === 'bin') m.dot = true
   else if (m.k === 'un') m.dot = true
   else if (m.k === 'assign') m.dot = true
   else if (m.k === 'chain' || m.k === 'if' || m.k === 'and' || m.k === 'or') note('This page doesn’t model this inside @. — write the dots yourself.')
@@ -3148,7 +3165,7 @@ function assigned(e, out = new Set(), g = new Set()) {
     case 'fn': if (e.n && !e.mod) out.add(e.n); return [out, g]
     case 'for': case 'while': case 'let': case 'gen': case 'comp': case 'struct': case 'kernel': return [out, g]
   }
-  for (const k in e) if (k !== 'line' && typeof e[k] === 'object') assigned(e[k], out, g)
+  for (const k in e) if (k !== 'line' && k !== 'all' && typeof e[k] === 'object') assigned(e[k], out, g)
   return [out, g]
 }
 function enter(parent, kind, body, pre = []) {
@@ -3321,7 +3338,7 @@ function setGlobal(n, v) {
   if (!c || c.builtin) {
     if (c?.used) throw new JErr('ErrorException', `cannot assign a value to imported variable Base.${n} from module Main`)
     G.set(n, { v })
-  } else if (c.konst) { if (c.v instanceof Fn || (isType(c.v))) throw new JErr('ErrorException', `invalid redefinition of constant Main.${n}`); if (!egal(c.v, v)) note(`${n} is a constant. Julia 1.13 warns when a program gives it a new value, and this page stops here.`) } else c.v = v
+  } else if (c.konst) { if (c.v instanceof Fn || c.v instanceof Kern || isType(c.v)) throw new JErr('ErrorException', `invalid assignment to constant Main.${n}. This redefinition may be permitted using the \`const\` keyword.`); if (!egal(c.v, v)) note(`${n} is a constant. Julia 1.13 warns when a program gives it a new value, and this page stops here.`) } else c.v = v
 }
 const fieldErr = (x, n) => fail('FieldError', `type ${x.ty.n} has no field \`${n}\`, available field${'s'}: ${x.ty.def.fields.map((f) => `\`${f}\``).join(', ')}`)
 function indexer(e, sc) {
@@ -3431,7 +3448,7 @@ function C(e, sc) {
     case 'if': { const c = C(e.c, sc), a = C(e.a, sc), b = e.b ? C(e.b, sc) : () => null; return (env) => truthy(c(env)) ? a(env) : b(env) }
     case 'call': {
       if (e.dot) return dotted(e, sc)
-      if (e.f.adj) { const x = C(e.args[0], sc); return (env) => { const v = x(env); if (v instanceof Arr && v.dims.length === 1) note('In Julia, a vector followed by ’ is a row vector with its own type. This page doesn’t model it. Use permutedims instead.'); return callFn(B.transpose, [v], {}) } }
+      if (e.f.adj) { const x = C(e.args[0], sc); return (env) => { const v = x(env); if (v instanceof Arr && v.dims.length === 1) note('In Julia, a vector followed by ’ is a row vector with its own type. This page doesn’t model it. Use permutedims instead.'); const t = callFn(B.transpose, [v], {}); if (t instanceof Arr) t.adj = true; return t } }
       const f = C(e.f, sc), as = argList(e.args, sc)
       if (e.kws?.length) { const ks = e.kws.map((k) => [k.n, C(k.v, sc)]); return (env) => { const g = f(env), a = as(env), kw = {}; for (const [n, v] of ks) kw[n] = v(env); return callFn(g, a, kw) } }
       return (env) => { const g = f(env); return callFn(g, as(env)) }
@@ -3542,7 +3559,7 @@ function C(e, sc) {
       return () => {
         const nm = e.n.k === 'curly' ? e.n.t.n : e.n.n, tv = new Map(), vars = []
         for (const p of e.n.k === 'curly' ? e.n.p : []) { if (p.k !== 'id') note('Write a limit on a type parameter as {T<:Real} in where. This page doesn’t model it in a struct.'); const v = { tv: p.n, ub: null }; tv.set(p.n, v); vars.push(v) }
-        if (cell(nm) && !cell(nm).builtin) throw new JErr('ErrorException', `invalid redefinition of constant Main.${nm}`)
+        if (cell(nm) && !cell(nm).builtin && !(isType(cell(nm).v) && cell(nm).v.def)) throw new JErr('ErrorException', `invalid redefinition of constant Main.${nm}`)
         const d = { sup: e.s ? typeOfExpr(e.s, sc, tv, null) : ANY, vars, abstract: e.k === 'abstract', mut: e.mut, fields: (e.f ?? []).map((f, i, all) => all.findIndex((q) => q.n === f.n) < i ? syntax(`duplicate field name: "${f.n}" is not unique`, line) : f.n), ctor: new Fn(nm) }
         if (concrete(d.sup) || d.sup.n in RANK && !['Real'].includes(d.sup.n)) throw new JErr('ErrorException', `invalid subtyping in definition of ${nm}: can only subtype abstract types.`)
         const t = { n: nm, p: null, def: d }
@@ -3606,6 +3623,7 @@ function C(e, sc) {
       if (e.of !== 'Atomix' && !imported.has('@atomic')) note('Write Atomix.@atomic. Julia has an @atomic of its own, and that one doesn’t work on the elements of a GPU array.')
       if (!packages.has('Atomix')) fail('UndefVarError', `\`Atomix\` not defined in \`Main\`\nSuggestion: check for spelling errors or missing imports.${packages.size ? '\nHint: Atomix is loaded but not imported in the active module Main.' : ''}`)
       const x = e.e
+      if (x.dot) note('An atomic update changes one element, so write it without a dot: Atomix.@atomic counts[i] += 1.')
       if (x.k === 'assign' && x.op === '=' && x.l.k === 'index') {
         // Only the store is atomic here. The right side is an ordinary read.
         const a = C(x.l.a, sc), ix = indexer(x.l, sc), r = C(x.r, sc)
@@ -3683,6 +3701,7 @@ function use(e) {
     if (['Statistics', 'LinearAlgebra', 'Random', 'Printf', 'Test', 'Dates'].includes(n)) note(`${n} comes with Julia, but this page doesn’t model it.`)
     if (!(n in KNOWN)) fail('ArgumentError', `Package ${n} not found in current path.\n- Run \`import Pkg; Pkg.add(${quote(n)})\` to install the ${n} package.`)
     if (n === 'Base') { for (const q of e.names ?? p.slice(1)) { const F = OPS[q] ?? B[q]; if (!F) note(`This page doesn’t model Base.${q}.`); if (!OPS[q]) G.set(q, { v: F, builtin: true, imported: true, konst: true }); else imported.add(q), G.set(q, { v: F, builtin: true, imported: true, konst: true }) } continue }
+    if (e.imp || (e.names && n !== 'Atomix')) note(`This page loads whole packages only. Write using ${n}.`)
     packages.add(n)
     if (n === 'Atomix' && e.names?.includes('@atomic')) imported.add('@atomic')
     for (const [k, v] of Object.entries(KNOWN[n])) if (!G.has(k)) G.set(k, { v, builtin: true, konst: true })
@@ -3840,8 +3859,9 @@ function report(r) {
       if (e.n > 1) li.append(' ', el('b', '', `× ${e.n.toLocaleString('en')}`))
       ul.append(li)
     }
-    box.push(el('h4', '', 'On the emulated GPU'), ul)
-  } else if (r.versions?.length) {
+    box.push(el('h4', '', r.log.every((e) => e.kind === 'order') ? 'Worth knowing' : 'On the emulated GPU'), ul)
+  }
+  if (!r.log?.some((e) => e.kind !== 'order') && r.versions?.length) {
     const ul = el('ul')
     for (const f of r.versions) { const li = el('li'); li.append(el('code', '', f.name), ' was called with ', ...f.sigs.slice(0, 8).flatMap((s, i) => [i ? ', ' : '', el('code', '', `(${s})`)])); if (f.sigs.length > 8) li.append(` and ${f.sigs.length - 8} more`); ul.append(li) }
     box.push(el('h4', '', 'Argument types Julia would compile for'), ul)
