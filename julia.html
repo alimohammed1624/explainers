@@ -411,7 +411,7 @@ footer{padding:26px 0 54px}
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The full Julia is a very large download for a web page, so this page has its own small Julia interpreter, with a GPU that is emulated in JavaScript. It covers the parts of Julia used here and some more. If you type something it doesn’t know, it says so instead of guessing.</p>
-    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 1,211 programs, 998 gave exactly the same output and 176 stopped with a note. Most of the other 37 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 28,852 single expressions, 26,037 matched, 2,701 stopped with a note and 114 differed, mainly in a last digit or an unusual error message.</p>
+    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 1,618 programs, 1,310 gave exactly the same output and 254 stopped with a note. Most of the other 54 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 29,175 single expressions, 26,223 matched, 2,838 stopped with a note and 114 differed, mainly in a last digit or an unusual error message.</p>
     <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here.</p>
   </div>
   </details>
@@ -663,7 +663,7 @@ on_gpu = CLArray(readings)
     </div>
     <details class="practice">
       <summary>Convert four readings on the GPU <span>(all at once and one by one)</span></summary>
-      <p class="prose">Under the output you can see what the emulated GPU did. Run both programs. Then fix <code>one.jl</code>: copy the array back with <code>Array</code> once, before the loop.</p>
+      <p class="prose">Writing <code>Float32</code> in front of a list turns every number in it into a <code>Float32</code>. Under the output you can see what the emulated GPU did. Run both programs. Then fix <code>one.jl</code>: copy the array back with <code>Array</code> once, before the loop.</p>
     <div class="cmp">
       <div class="col" data-label="The whole array" data-file="copy.jl"><pre tabindex="0" role="region" aria-label="copy.jl">using OpenCL
 
@@ -707,7 +707,7 @@ end</pre></div>
     i = @index(Global)
 <span style="--hang:6ch">    out[i] = c[i] * 9 / 5 + 32</span>
 end</code></pre>
-      <p>There is no loop. One run of the kernel is called a <em>work-item</em>, and <code>@index(Global)</code> tells it which one it is. Work-item 7 reads <code>c[7]</code> and writes <code>out[7]</code>. <code>@Const</code> promises that the kernel only reads <code>c</code>, and that <code>c</code> isn’t also one of the arrays it writes to. Names that start with <code>@</code> are <em>macros</em>: they rewrite the code after them before it is compiled. The <code>!</code> in the name is a habit in Julia: it warns that the function changes something you pass in.</p>
+      <p>There is no loop. One run of the kernel is called a <em>work-item</em>, and <code>@index(Global)</code> tells it which one it is. Work-item 7 reads <code>c[7]</code> and writes <code>out[7]</code>. <code>@Const</code> promises that the kernel only reads <code>c</code>, and that no other argument uses the same memory. Names that start with <code>@</code> are <em>macros</em>: they rewrite the code after them before it is compiled. The <code>!</code> in the name is a habit in Julia: it warns that the function changes something you pass in.</p>
       <p>You start it in two steps:</p>
       <pre class="example"><code># where: the GPU that holds c
 backend = get_backend(c)
@@ -839,15 +839,15 @@ println(Array(rod), " total: ", sum(rod))</pre></div>
       <p>A second array doesn’t help here, because many work-items really do need the same counter. Instead, make the three steps one that can’t be interrupted:</p>
       <pre class="example"><code>using Atomix
 <span>Atomix.@atomic counts[bin] += 1</span></code></pre>
-      <p>This is an <em>atomic</em> update. Write it with <code>+=</code>. In <code>counts[bin] = counts[bin] + 1</code>, only the write would be atomic, and the two could still read the same 5. Other work-items see the counter before it or after it, never halfway. They may have to wait for each other, so use it only where they share something.</p>
+      <p>This is an <em>atomic</em> update. Write it with <code>+=</code>. In <code>Atomix.@atomic counts[bin] = counts[bin] + 1</code>, only the write is atomic, and two work-items can still read the same 5. Other work-items see the counter before it or after it, never halfway. They may have to wait for each other, so use it only where they share something.</p>
       <details class="question" data-choices="Always 7|6 or 7|Anything from 0 to 7" data-answer="2">
-        <summary>A counter holds 5. Two work-items each read it, add 1 and write it back, without <code>@atomic</code>. What can it hold afterwards?</summary>
-        <p>If one finishes before the other reads, you get 7. If both read 5, you get 6. Julia makes no promise at all about a data race, so don’t count on even these two. You may see 7 in every test and 6 on another card.</p>
+        <summary>A counter holds 5. Two work-items each read it, add 1 and write it back, without <code>@atomic</code>. Which results do those steps allow, depending on how they mix?</summary>
+        <p>If one finishes before the other reads, you get 7. If both read 5, you get 6. Real hardware can do stranger things than this picture of taking turns, and Julia makes no promises about a data race. You may see 7 in every test and 6 on another card.</p>
       </details>
     </div>
     <details class="practice">
       <summary>Sort 1,000 readings into four ranges <span>(without and with @atomic)</span></summary>
-      <p class="prose">There are 250 readings in each range. <code>÷</code> divides and drops the remainder, so a reading of 25 goes to counter 3. In the list of readings, <code>7i</code> is short for <code>7 * i</code>. Run both. How many readings does <code>lost.jl</code> miss?</p>
+      <p class="prose">There are 250 readings in each range. <code>÷</code> divides and drops the remainder, so a reading of 25 goes to counter 3. In the list of readings, <code>7i</code> is short for <code>7 * i</code>. <code>OpenCL.zeros(Int, 4)</code> makes a GPU array of four zeros. Run both. How many readings does <code>lost.jl</code> miss?</p>
     <div class="cmp">
       <div class="col" data-label="A plain += 1" data-file="lost.jl"><pre tabindex="0" role="region" aria-label="lost.jl">using OpenCL, KernelAbstractions
 
@@ -891,10 +891,10 @@ println(Array(counts), " counted: ", sum(counts))</pre></div>
   <section class="lesson" id="p9">
     <h3><span class="ordinal">9.</span> Share notes within a group</h3>
     <div class="prose">
-      <p>A GPU splits its work-items into <em>groups</em>, and you can choose how big they are. A group has two things that the full crowd doesn’t: a small, fast <em>local memory</em> that all its members can use, and a way to wait for each other.</p>
+      <p>A GPU splits its work-items into <em>groups</em>, and you can choose how big they are, up to a limit. On many cards that is 256 or 1,024. A group has two things that the full crowd doesn’t: a small, fast <em>local memory</em> that all its members can use, and a way to wait for each other.</p>
       <p>That is enough to build part of a reduction. Each group adds up its own four numbers:</p>
       <ol class="steps">
-        <li>The group asks for a shared board with room for four numbers: <code>shared = @localmem Float32 (4,)</code>.</li>
+        <li>The group asks for a shared board with room for four numbers: <code>shared = @localmem Float32 (4,)</code>. The <code>(4,)</code> is its size: 4 in the only dimension.</li>
         <li>Every member puts its number on the board: <code>shared[mine] = x[i]</code>.</li>
         <li>Everyone waits at <code>@synchronize</code> until the whole group is there.</li>
         <li>Member 1 adds up the board and writes one total to main memory.</li>
@@ -1544,7 +1544,7 @@ function close(a, b) {
 }
 function lt(a, b) {
   if (OPS['<'].methods.length) { const m = find(OPS['<'], [a, b]); if (m) return m.call([a, b], {}) }
-  if (a instanceof Irr || b instanceof Irr) return a !== b && lt(a instanceof Irr ? a.v : a, b instanceof Irr ? b.v : b)
+  if (a instanceof Irr || b instanceof Irr) { if (a === b) return false; const x = a instanceof Irr ? a.v : a, y = b instanceof Irr ? b.v : b; return isNum(x) && isNum(y) && num(x) === num(y) ? b instanceof Irr : lt(x, y) }
   if (isNum(a) && isNum(b)) return cmpv(a) < cmpv(b)
   if (typeof a === 'string' && typeof b === 'string') return a < b
   if (a instanceof Chr && b instanceof Chr) return a.c < b.c
@@ -1565,6 +1565,7 @@ const dimsOf = (v) => v instanceof Arr ? v.dims : v instanceof Rng ? [v.n] : v i
 const len = (v) => v instanceof Arr ? v.data.length : v instanceof Rng ? v.n : v instanceof Tup ? v.v.length : typeof v === 'string' ? [...v].length : isNum(v) ? 1 : v instanceof Iter ? v.n : methodErr('length', [v])
 const get1 = (a, i) => a instanceof Arr ? a.data[i] : a instanceof Rng ? a.at(i) : a.v[i]
 const fromVals = (vals, dims = [vals.length], gpu = false) => {
+  if (vals.some((v) => v instanceof Irr)) note('This page doesn’t model an array of π. Use Float64(π).')
   if (!vals.length) note('The result is empty, and this page can’t work out its element type without running the function.')
   const et = joinAll(vals)
   return new Arr(et, dims, vals, gpu, false)
@@ -1886,7 +1887,7 @@ function checkCall(f, args, kw) {
   const n = ARGS[f.name]
   if (n && B[f.name] === f) { const [lo, hi] = n.split(' '); if (args.length < lo || args.length > hi) note(`This page doesn’t model ${f.name} with ${args.length === 1 ? 'one argument' : args.length + ' arguments'}.`) }
 }
-const FLOATS = new Set('sqrt cbrt sin cos tan exp log log2 log10 atan sinh cosh tanh round floor ceil trunc isnan isinf isfinite float fill clamp min max hypot mod rem div fld cld ifelse push! fill!'.split(' '))
+const FLOATS = new Set('sqrt cbrt sin cos tan exp log log2 log10 atan sinh cosh tanh round floor ceil trunc isnan isinf isfinite float clamp min max hypot mod rem div fld cld ifelse push! fill!'.split(' '))
 function resolvePi(f, args) {
   if (f.keep || !args.some((a) => a instanceof Irr)) return args
   if (args.length === 1 && args[0] === PI && ['sin', 'cos', 'tan'].includes(f.name)) return [f.name === 'cos' ? PI.v : 0]
@@ -1985,10 +1986,19 @@ function clarray(t, args) {
 }
 const packages = new Set()
 const needCL = (n) => packages.has('OpenCL') || fail('UndefVarError', `\`${n}\` not defined in \`Main\``)
+// A group size or an ndrange: a whole number, or a tuple of them.
+function launchSize(what, v) {
+  const q = v instanceof Tup ? v.v : [v]
+  if (!q.length || !q.every(isInt)) note(`The ${what} has to be a whole number, or a tuple of them such as (8, 8). Julia stops here with a long message about its own types.`)
+  if (q.some((n) => num(n) < 0)) note(`The ${what} can’t be negative.`)
+  return q.map((n) => num(n))
+}
 function makeKernel(kern, args, kw) {
   const [b, wg, nd] = args
-  if (!(b instanceof Backend)) { if (b instanceof CpuBackend) note('This page runs kernels on its emulated GPU only. Use the backend of a CLArray.'); const ks = Object.entries(kw ?? {}); return fail('MethodError', `no method matching ${kern.name}(${sigOf(args)}${ks.length ? '; ' + ks.map(([k, v]) => `${k}::${tname(typeOf(v))}`).join(', ') : ''})\n${ks.length ? 'This method does not support all of the given keyword arguments (and may not support any).' : `The function \`${kern.name}\` exists, but no method is defined for this combination of argument types.`}`) }
-  return new KInst(kern, wg === undefined ? null : sizeArgs([wg]), nd === undefined ? null : sizeArgs([nd]))
+  if (!(b instanceof Backend)) { if (b instanceof Arr && args.length === 1 && !Object.keys(kw ?? {}).length) note(`The first argument says where to run, so write ${kern.name}(get_backend(x)) for an array x. Julia stops here with a long message about its own types.`); if (b instanceof CpuBackend) note('This page runs kernels on its emulated GPU only. Use the backend of a CLArray.'); const ks = Object.entries(kw ?? {}); return fail('MethodError', `no method matching ${kern.name}(${sigOf(args)}${ks.length ? '; ' + ks.map(([k, v]) => `${k}::${tname(typeOf(v))}`).join(', ') : ''})\n${ks.length ? 'This method does not support all of the given keyword arguments (and may not support any).' : `The function \`${kern.name}\` exists, but no method is defined for this combination of argument types.`}`) }
+  if (kw && Object.keys(kw).length) fail('MethodError', `no method matching ${kern.name}(${sigOf(args)}; ${Object.entries(kw).map(([k, v]) => `${k}::${tname(typeOf(v))}`).join(', ')})\nThis method does not support all of the given keyword arguments (and may not support any).`)
+  if (args.length > 3) return methodErr(kern.name, args)
+  return new KInst(kern, wg === undefined ? null : launchSize('group size', wg), nd === undefined ? null : launchSize('ndrange', nd))
 }
 class CpuBackend {}
 // Who touched each element, kept apart for plain reads, plain writes and atomic updates. Two different groups and
@@ -2007,9 +2017,9 @@ const LOCAL = 64 // work-items in a group when the program doesn’t choose
 function launch(ki, args, kw) {
   const { kern } = ki, d = kern.def
   for (const k in kw) if (k !== 'ndrange' && k !== 'workgroupsize') note(`This page doesn’t model the kernel option ${k}.`)
-  const nd = kw.ndrange === undefined || kw.ndrange === null ? ki.nd : sizeArgs([kw.ndrange])
-  if (!nd) fail('ArgumentError', 'No value arguments present')
-  if (args.length !== d.params.length) fail('MethodError', `no method matching gpu_${kern.name}(::KernelAbstractions.CompilerMetadata, ${sigOf(args)})\nThe function \`gpu_${kern.name}\` exists, but no method is defined for this combination of argument types.`)
+  const nd = kw.ndrange === undefined || kw.ndrange === null ? ki.nd : launchSize('ndrange', kw.ndrange)
+  if (!nd) { if (ki.wg || (kw.workgroupsize ?? null) !== null) throw new JErr('ErrorException', 'Can not partition kernel!'); fail('ArgumentError', 'No value arguments present') }
+  if (args.length !== d.params.length) note(`${kern.name} takes ${count(d.params.length, 'argument')}, but this call gives it ${args.length}. Julia stops here with a long message about its own types.`)
   for (const a of args) {
     if (a instanceof Arr && !a.gpu) cpuOnGpu(a)
     if (!(a instanceof Arr) && !(a instanceof Fn) && !isType(a) && !(a instanceof Irr) && !isbitsT(typeOf(a))) fail('ArgumentError', `cannot pass a ${tname(typeOf(a))} to an OpenCL kernel. This page shortens Julia’s message here.`)
@@ -2017,24 +2027,28 @@ function launch(ki, args, kw) {
   }
   d.params.forEach((p, i) => { if (p.type && !sub(typeOf(args[i]), p.type)) note(`The type on ${p.name} doesn’t match the argument. Inside a kernel Julia sees a device array instead of a CLArray, so write AbstractArray or leave the type out.`) })
   if (d.text) throw new JErr('InvalidIRError', `InvalidIRError: compiling gpu_${kern.name} for the GPU resulted in invalid LLVM IR\nReason: it prints or builds text. That needs parts of Julia that aren’t on the GPU.`)
-  const wgAsked = kw.workgroupsize ? sizeArgs([kw.workgroupsize]) : ki.wg
+  const wgGiven = kw.workgroupsize !== undefined && kw.workgroupsize !== null, wgAsked = wgGiven ? launchSize('group size', kw.workgroupsize) : ki.wg
   // A size fixed in the first step can't be changed in the second.
   const clashing = (a, b) => a && b && show(tup(a)) !== show(tup(b))
-  if (kw.workgroupsize && clashing(ki.wg, wgAsked)) throw new JErr('ErrorException', `Static WorkgroupSize (KernelAbstractions.NDIteration.StaticSize{${show(tup(ki.wg))}}) and launch WorkgroupSize ${show(tup(wgAsked))} differ`)
-  if (kw.ndrange !== undefined && clashing(ki.nd, nd)) throw new JErr('ErrorException', `Static NDRange (KernelAbstractions.NDIteration.StaticSize{${show(tup(ki.nd))}}) and launch NDRange (${show(tup(nd))}) differ`)
+  if (wgGiven && clashing(ki.wg, wgAsked)) throw new JErr('ErrorException', `Static WorkgroupSize (KernelAbstractions.NDIteration.StaticSize{${show(tup(ki.wg))}}) and launch WorkgroupSize ${show(tup(wgAsked))} differ`)
+  if (kw.ndrange !== undefined && kw.ndrange !== null && clashing(ki.nd, nd)) throw new JErr('ErrorException', `Static NDRange (KernelAbstractions.NDIteration.StaticSize{${show(tup(ki.nd))}}) and launch NDRange (${show(tup(nd))}) differ`)
   const total = nd.reduce((a, b) => a * b, 1)
   const wg = wgAsked ? nd.map((_, k) => wgAsked[k] ?? 1) : null
   if (wgAsked && wgAsked.length > nd.length) note('The group size has more dimensions than ndrange.')
   if (wg?.some((x) => x < 1)) note('A group needs at least one work-item.')
+  if (wg && wg.reduce((a, b) => a * b, 1) > 4096) note('That is a very large group. Real devices have a limit, often 256 or 1,024 work-items, and this page stops at 4,096.')
   const per = wg ? wg.reduce((a, b) => a * b, 1) : LOCAL
   const groups = wg ? nd.map((n, k) => Math.ceil(n / wg[k])) : null
   const nGroups = wg ? groups.reduce((a, b) => a * b, 1) : Math.ceil(total / LOCAL)
-  const names = new Map()
+  const names = new Map(), store = new Map()
   args.forEach((a, i) => {
     if (!(a instanceof Arr)) return
     names.set(a, d.params[i].name)
     const n = a.data.length
-    a.tr = d.params[i].konst ? { konst: d.params[i].name } : tracker(n)
+    const had = store.get(a.data), konst = d.params[i].konst
+    if (had && (konst || had.konst)) note(`${konst ? d.params[i].name : had.konst} is marked @Const, but the kernel gets the same storage a second time. Julia doesn’t allow that.`)
+    a.tr = had ?? (konst ? { konst: d.params[i].name } : tracker(n))
+    store.set(a.data, a.tr)
   })
   const saved = K
   const ctx = {
@@ -2154,6 +2168,8 @@ def('ndims', ([x]) => x instanceof Tup || typeof x === 'string' ? methodErr('ndi
 def('size', (a) => { const [x, k] = a; if (k !== undefined && x instanceof Arr && isInt(k) && num(k) < 1) fail('BoundsError', `attempt to access ${tname(typeOf(tup(x.dims)))} at index [${show(k)}]`); if (!(x instanceof Arr || x instanceof Rng)) return isNum(x) ? new Tup([]) : methodErr('size', a); const d = dimsOf(x); return k === undefined ? tup(d) : BigInt(d[checkIdx(k) - 1] ?? 1) })
 def('eltype', ([x]) => abstractNum(x) ? x : isType(x) ? x.p?.[0] ?? (x.n in RANK ? x : ANY) : x instanceof Arr ? x.et : x instanceof Rng ? INT : isNum(x) ? typeOf(x) : typeof x === 'string' ? CHR : x instanceof Tup ? (x.v.length ? joinAll(x.v) : { u: [] }) : ANY)
 def('isempty', ([x]) => len(x) === 0)
+def('isnothing', ([x]) => x === null)
+def('step', ([x]) => x instanceof Rng ? x.s : methodErr('step', [x]))
 def('identity', ([x]) => x)
 def('isa', ([x, t]) => sub(typeOf(x), t))
 def('isbitstype', ([t]) => isbitsT(t))
@@ -2295,7 +2311,7 @@ def('lastindex', ([x, k]) => BigInt(k === undefined ? len(x) : dimsOf(x)[checkId
 def('axes', ([x, k]) => { if (k === undefined) note('This page models axes(array, dimension). For all dimensions, use size.'); return oneTo(dimsOf(x)[checkIdx(k) - 1] ?? 1) })
 def('first', ([x, n]) => x instanceof Tup && n !== undefined ? note('This page models first(x, n) for arrays and text.') : x instanceof Rng && n === undefined ? x.a : n === undefined ? len(x) ? getindex(x, [1n]) : boundsErr(x, [1n]) : getindex(x, [new Rng(1n, 1n, Math.min(checkIdx(n), len(x)), true)]))
 def('last', ([x, n]) => { if (x instanceof Rng && n === undefined) return x.end; const l = len(x); return n === undefined ? l ? getindex(x, [BigInt(l)]) : boundsErr(x, [0n]) : getindex(x, [new Rng(BigInt(Math.max(1, l - checkIdx(n) + 1)), 1n, Math.min(checkIdx(n), l), true)]) })
-def('range', (a, kw) => { const [s, e] = [a[0] ?? 1n, a[1] ?? kw.stop]; if (!isInt(s) || (e !== undefined && !isInt(e)) || kw.length !== undefined && e !== undefined) note('This page models ranges of whole numbers only, such as 1:10 or 1:2:9.'); const st = kw.step ?? 1n; return e !== undefined ? mkRange(s, st, e) : new Rng(s, st, checkIdx(kw.length), kw.step === undefined) })
+def('range', (a, kw) => { if (a.length === 1 && !Object.keys(kw).length) note(`To count from 1 to ${show(a[0])}, write 1:${show(a[0])}.`); const [s, e] = [a[0] ?? 1n, a[1] ?? kw.stop]; if (!isInt(s) || (e !== undefined && !isInt(e)) || kw.length !== undefined && e !== undefined) note('This page models ranges of whole numbers only, such as 1:10 or 1:2:9.'); const st = kw.step ?? 1n; return e !== undefined ? mkRange(s, st, e) : new Rng(s, st, checkIdx(kw.length), kw.step === undefined) })
 def('reshape', (a) => {
   if (!(a[0] instanceof Arr || a[0] instanceof Rng)) note('This page reshapes arrays only.')
   const [x, ...r] = a, n = len(x), q = r.length === 1 && r[0] instanceof Tup ? r[0].v : r
@@ -2357,7 +2373,7 @@ def('map', (a) => {
   if (xs.some((x) => typeof x === 'string')) note('This page doesn’t model map on text. Use collect first.')
   if (xs.length === 1 && xs[0] instanceof Rng && (f === F3 || f === F64)) note('In Julia this gives a range of decimals, which this page doesn’t model. Use collect on the range first.')
   if (xs.some((x) => x?.gpu)) { for (const x of xs) if (!x.gpu) cpuOnGpu(x); return broadcast(xs, (v) => callFn(f, v, {}), { name: 'a map' }) }
-  if (xs.length === 1 && isNum(xs[0])) return call(f, xs[0])
+  if (xs.length === 1 && (isNum(xs[0]) || xs[0] instanceof Irr)) return call(f, xs[0])
   if (xs.every((x) => x instanceof Tup)) return new Tup(xs[0].v.map((_, i) => callFn(f, xs.map((x) => x.v[i]), {})))
   xs.forEach((x) => needColl('map', a, x))
   alloc()
@@ -2402,7 +2418,7 @@ function reduceWith(name, v, f, op, init, x) {
       if (x instanceof Rng && (name === 'maximum' || name === 'minimum') && !f.of) fail('ArgumentError', 'range must be non-empty')
       return fail('ArgumentError', EMPTY)
     }
-    if (gpu && v.length > 1) { const w = v.map((y) => f(y)), t = strided(w, op, 0, 1); return init === undefined ? t : op(init, t) }
+    if (gpu && v.length > 1 && op.known !== false) { const w = v.map((y) => f(y)), t = strided(w, op, 0, 1); return init === undefined ? t : op(init, t) }
     // With a starting value, Julia goes from left to right.
     if (init !== undefined) return v.reduce((p, q) => op(p, f(q)), init)
     if (v.length === 1 && typeof v[0] === 'boolean' && op.plus) return big(f(v[0]))
@@ -2457,7 +2473,7 @@ function alongDims(name, x, f, op, k, init) {
 }
 reducer('sum', (p, q) => callFn(OPS['+'], [p, q]), 'sum'); reducer('prod', (p, q) => callFn(OPS['*'], [p, q]), 'product')
 reducer('maximum', (p, q) => call(B.max, p, q), 'maximum'); reducer('minimum', (p, q) => call(B.min, p, q), 'minimum')
-const opOf = (g) => Object.assign((p, q) => call(g, p, q), { plus: g === OPS['+'] })
+const opOf = (g) => Object.assign((p, q) => call(g, p, q), { plus: g === OPS['+'], known: [OPS['+'], OPS['*'], B.max, B.min].includes(g) })
 def('reduce', (a, kw) => { const [g, x] = a; if (typeof x === 'string') note('This page doesn’t model reduce on text.'); if (a.length !== 2 || !isFnLike(g)) return methodErr('reduce', a); needColl('reduce', a, x); if (kw.dims !== undefined) return alongDims('reduce', x, (y) => y, opOf(g), kw.dims, kw.init); if (x.gpu) checkGpuInit(g, x, kw); const v = items(x, 'reduce'); return !v.length && kw.init === undefined && (g === OPS['+'] || g === OPS['*']) && (x.et ?? INT).n in RANK ? convert(g === OPS['+'] ? 0n : 1n, x.et?.n === 'Bool' && g === OPS['+'] ? INT : x.et ?? INT) : reduceWith('reduce', v, (y) => y, opOf(g), kw.init, x) })
 def('mapreduce', (a, kw) => { let [f, g, x] = a; if (a.length < 3) return methodErr('mapreduce', a); if (a.length > 3) { x = B.map.native([f, ...a.slice(2)], {}); f = B.identity } if (x.gpu) checkGpuInit(g, x, kw); if (kw.dims !== undefined) return alongDims('mapreduce', x, (y) => call(f, y), opOf(g), kw.dims, kw.init); const mv = items(x, 'mapreduce'); if (!mv.length && kw.init === undefined) { const z = ownZero(g, f, x.et ?? INT); if (z !== undefined) return z } return reduceWith('mapreduce', mv, Object.assign((y) => call(f, y), { user: true }), opOf(g), kw.init, x) })
 function checkGpuInit() {}
@@ -2512,7 +2528,7 @@ for (const o of ['+', '*']) OPS[o].native = (a) => a.length === 1 ? a[0] : a.len
 for (const o of ['/', '÷', '%', '^']) OPS[o].native = (a) => a.length === 2 ? arith(o, a[0], a[1]) : methodErr(o, a)
 for (const o of ['<', '<=', '>', '>=', '==', '!=', '===', '!==', '≈', '≉', '∈', '∉', '<:', '>:']) OPS[o].native = (a) => a.length === 2 ? cmp(o, a[0], a[1]) : a.length === 1 && !['===', '!==', '<:', '>:'].includes(o) ? nat(([x]) => cmp(o, x, a[0])) : methodErr(o, a)
 function mkRange(a, s, b, three = false) {
-  if (![a, s, b].every((x) => typeof x === 'bigint')) { if ([a, s, b].every(isNum)) note('This page models ranges of whole numbers only. Julia also has ranges such as 0.0:0.5:2.0.'); methodErr('(::Colon)', s === 1n && !three ? [a, b] : [a, s, b]) }
+  if (![a, s, b].every((x) => typeof x === 'bigint')) { if ([a, s, b].every((x) => isNum(x) || x instanceof Irr)) note('This page models ranges of whole numbers only. Julia also has ranges such as 0.0:0.5:2.0.'); methodErr('(::Colon)', s === 1n && !three ? [a, b] : [a, s, b]) }
   if (s === 0n) fail('ArgumentError', 'step cannot be zero')
   const n = s > 0n ? (b - a) / s + 1n : (a - b) / -s + 1n
   return new Rng(a, s, (s > 0n ? b < a : b > a) ? 0 : Number(n), s === 1n && mkRange.unit)
@@ -2527,7 +2543,7 @@ const KAQ = { zeros: nat(devArr(0n)), ones: nat(devArr(1n)), allocate: nat(devAr
 const CLQ = { zeros: nat((a) => devArr(0n)([null, ...a])), ones: nat((a) => devArr(1n)([null, ...a])), fill: nat(([v, ...d]) => { alloc(); const s = sizeArgs(d); return new Arr(typeOf(v), s, new Array(s.reduce((p, q) => p * q, 1)).fill(v), true) }) }
 
 // ================================================================ reading the source
-const BINOPS = ['===', '!==', '<<=', '>>=', '...', '==', '!=', '<=', '>=', '&&', '||', '|>', '->', '=>', '::', '<:', '>:', '+=', '-=', '*=', '/=', '÷=', '^=', '%=', '//', '<<', '>>', '≤', '≥', '≠', '≈', '≉', '∈', '∉', '⊻', '∘', '+', '-', '*', '/', '÷', '%', '^', '<', '>', '=', '!', '&', '|', '?', ':', ',', ';', '(', ')', '[', ']', '{', '}', '$', '~', '√', '⋅', '×', '\\']
+const BINOPS = ['===', '!==', '<<=', '>>=', '...', '==', '!=', '<=', '>=', '&&', '||', '|>', '->', '=>', '::', '<:', '>:', '+=', '-=', '*=', '/=', '÷=', '^=', '%=', '|=', '&=', '⊻=', '//', '<<', '>>', '≤', '≥', '≠', '≈', '≉', '∈', '∉', '⊻', '∘', '+', '-', '*', '/', '÷', '%', '^', '<', '>', '=', '!', '&', '|', '?', ':', ',', ';', '(', ')', '[', ']', '{', '}', '$', '~', '√', '⋅', '×', '\\']
 const ALIAS = { '≤': '<=', '≥': '>=', '≠': '!=' }
 const KEYWORDS = new Set(['function', 'end', 'if', 'elseif', 'else', 'for', 'while', 'return', 'break', 'continue', 'begin', 'let', 'struct', 'mutable', 'abstract', 'const', 'global', 'local', 'true', 'false', 'using', 'import', 'do', 'try', 'catch', 'finally', 'module', 'export', 'macro', 'quote', 'where', 'in', 'isa', 'primitive'])
 const syntax = (msg, line) => { const e = new JErr('ParseError', `ParseError:\n${msg}`); e.line = line; throw e }
@@ -2638,7 +2654,7 @@ function lex(src, line0 = 1) {
   push('nl', '\n'); push('eof', '')
   return toks
 }
-const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '÷=', '^=', '%='])
+const ASSIGN = new Set(['|=', '&=', '⊻=', '<<=', '>>=', '=', '+=', '-=', '*=', '/=', '÷=', '^=', '%='])
 const COMPARE = new Set(['≈', '≉', '<', '<=', '>', '>=', '==', '!=', '===', '!==', '∈', '∉', '<:', '>:'])
 class Parser {
   constructor(toks) { this.T = toks; this.i = 0; this.nl = false; this.ws = false; this.noEnd = true; this.noIn = false }
@@ -2807,7 +2823,7 @@ class Parser {
       const t = this.p
       if (t.t === 'op' && t.v === '(' && !t.sp) { if (a.k === 'num') return a; a = this.callArgs(a); if (this.is('do')) a = this.doBlock(a); continue }
       if (t.t === 'op' && t.v === '[' && !t.sp) { a = this.index(a, t.line); continue }
-      if (t.t === 'op' && t.v === '{' && !t.sp) { this.i++; const p = this.with({ nl: true, ws: false }, () => { const v = []; while (!this.is('}')) { v.push(this.typeExpr()); if (!this.eat(',')) break } this.want('}'); return v }); a = { k: 'curly', t: a, p, line: t.line }; continue }
+      if (t.t === 'op' && t.v === '{' && !t.sp) { this.i++; const p = this.with({ nl: true, ws: false }, () => { const v = []; while (!this.is('}')) { v.push(this.typeExpr()); if (this.is('<:')) note('This page doesn’t model a limit on a type parameter here. Leave out the <: part.'); if (!this.eat(',')) break } this.want('}'); return v }); a = { k: 'curly', t: a, p, line: t.line }; continue }
       if (t.t === 'op' && t.v === '.' && !t.sp) {
         this.i++
         const n = this.T[this.i]
@@ -2825,7 +2841,7 @@ class Parser {
   }
   tvar() { const n = this.next(); if (n.t !== 'id') syntax('invalid type variable', n.line); return { n: n.v, ub: this.eat('<:') ? this.typeExpr() : null } }
   typeExpr() { if (this.p.t === 'op' && this.p.v === '<:') { this.i++; return { k: 'ltype', e: this.typeExpr() } } let a = this.primary(); for (;;) { const t = this.p; if (t.t === 'op' && (t.v === '{' || (t.v === '.' && !t.dot)) && !t.sp) { const s = this.suffixOnce(a); a = s; continue } return a } }
-  suffixOnce(a) { const t = this.p; if (t.v === '{') { this.i++; const p = this.with({ nl: true, ws: false }, () => { const v = []; while (!this.is('}')) { v.push(this.typeExpr()); if (!this.eat(',')) break } this.want('}'); return v }); return { k: 'curly', t: a, p, line: t.line } } this.i++; return { k: 'field', e: a, n: this.next().v, line: t.line } }
+  suffixOnce(a) { const t = this.p; if (t.v === '{') { this.i++; const p = this.with({ nl: true, ws: false }, () => { const v = []; while (!this.is('}')) { v.push(this.typeExpr()); if (this.is('<:')) note('This page doesn’t model a limit on a type parameter here. Leave out the <: part.'); if (!this.eat(',')) break } this.want('}'); return v }); return { k: 'curly', t: a, p, line: t.line } } this.i++; return { k: 'field', e: a, n: this.next().v, line: t.line } }
   callArgs(f) {
     const line = this.next().line
     return this.with({ nl: true, ws: false }, () => {
@@ -2966,6 +2982,8 @@ class Parser {
       // falls through
       case 'else': case 'elseif': case 'catch': case 'do': case 'where': syntax(`invalid syntax: unexpected \`${t.v}\``, line)
     }
+    if (t.v === 'def' && this.T[this.i].t === 'id') note('Julia has no def. Write function f(x) … end, or f(x) = … on one line.')
+    if (this.T[this.i].t === 'str' && !this.T[this.i].sp) note(`This page doesn’t model ${t.v}"…" text.`)
     return { k: 'id', n: t.v, line }
   }
   ifs(line) {
@@ -3032,7 +3050,7 @@ class Parser {
       case 'Const': { const a = args(); return { k: 'konst', e: a[0], line } }
       case 'synchronize': if (par) this.callArgs({ k: 'id', n }); return { k: 'sync', line }
       case 'localmem': { const a = args(); return { k: 'localmem', t: a[0], d: a[1], line } }
-      case 'atomic': { if (this.T[this.i].v === ':') note('This page models @atomic without an ordering such as :monotonic.'); const e = this.expr(); return { k: 'atomic', e, line } }
+      case 'atomic': { if (this.T[this.i].v === ':') note('This page models @atomic without an ordering such as :monotonic.'); const e = this.expr(); const t = this.T[this.i]; if (t.t === 'id' && !KEYWORDS.has(t.v)) note('This page models @atomic with an update such as counts[i] += 1.'); return { k: 'atomic', e, line } }
       case 'show': return { k: 'show', v: args(), line }
       case 'assert': { const a = args(); return { k: 'assert', c: a[0], m: a[1], line } }
       case 'time': case 'elapsed': case 'btime': case 'benchmark': case 'timed': case 'allocated': note(`This page doesn’t model @${n}. Times from an emulator would say nothing about a real GPU.`)
@@ -3442,7 +3460,7 @@ function C(e, sc) {
       if (e.op === '=') { const r = C(e.r, sc), t = assignTo(e.l, sc); return (env) => { const v = r(env); t(env, v); return v } }
       const f = opFn(e.op.slice(0, -1)), r = C(e.r, sc)
       if (e.l.k === 'index') { const a = C(e.l.a, sc), ix = indexer(e.l, sc); return (env) => { const x = a(env), i = ix(env, x), v = f(getindex(x, i), r(env)); setindex(x, v, i); return v } }
-      const g = C(e.l, sc), t = assignTo(e.l, sc)
+      const g = e.l.k === 'id' && !lookup(sc, e.l.n) ? () => cell(e.l.n) ? getGlobal(e.l.n) : fail('UndefVarError', `\`${e.l.n}\` not defined in \`Main\`\nSuggestion: add an appropriate import or assignment. This global was declared but not assigned.`) : C(e.l, sc), t = assignTo(e.l, sc)
       return (env) => { const v = f(g(env), r(env)); t(env, v); return v }
     }
     case 'fn': {
@@ -3862,7 +3880,7 @@ function mountCmp(root) {
     c.status = el('div', 'statusline'); c.status.setAttribute('role', 'status')
     c.out = el('div', 'out')
     for (const [k, v] of Object.entries({ role: 'region', 'aria-live': 'polite', 'aria-label': `${c.file} output, lesson: ${lesson}`, tabindex: '0' })) c.out.setAttribute(k, v)
-    c.log = el('div', 'log')
+    c.log = el('div', 'log'); c.log.setAttribute('aria-live', 'polite')
     col.append(head, c.editor.wrap, c.status, c.out, c.log)
     root.append(col)
   })
@@ -3901,7 +3919,8 @@ function mountCmp(root) {
       const parts = text.split('\n')
       parts.forEach((part, i) => {
         if (!live()) return
-        if (i) open = null
+        // An empty line keeps its place when the output is copied or read aloud.
+        if (i) { if (open && !open.row.textContent) open.row.append(el('br')); open = null }
         if (!part && i === parts.length - 1) return
         if (open?.err !== err) {
           if (++lines > LINE_LIMIT) { full(`${LINE_LIMIT.toLocaleString('en')} lines`); return }
@@ -3920,6 +3939,7 @@ function mountCmp(root) {
     if (r.timeout) say(c, `Stopped after ${RUN_LIMIT_S} s: the program was still running.`)
     else if (r.crash || r.bug) say(c, 'The interpreter on this page failed on this program. That’s a mistake in the page, not in your code.', true)
     else if (r.note) say(c, `Line ${r.line}: ${r.note}`)
+    else if (r.type === 'ParseError') say(c, `This page couldn’t read line ${r.line}. Either it isn’t valid Julia, or it’s a part of Julia this page doesn’t know.`)
     else say(c, r.ok ? (lines ? '' : 'The program finished without printing anything.') : 'Julia stopped with an error.')
     c.log.replaceChildren(...report(r.timeout ? { log: c.seen } : r))
     sync()
