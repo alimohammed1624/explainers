@@ -124,7 +124,7 @@ main:focus{outline:none}
   .practice .cmp,.practice .col{display:block;border:0}
   .practice .col{margin-left:var(--reading-inset,0);max-width:760px}
   .practice .col::before{content:attr(data-label) " (" attr(data-file) ")";display:block;margin-top:14px;font-weight:800}
-  .practice .col script{display:block;overflow-x:auto;padding:0 18px 14px;background:var(--ex-surface);font:13px/1.6 var(--mono);white-space:pre;tab-size:4}
+  .practice .col > pre{margin:0;overflow-x:auto;padding:14px 18px;background:var(--ex-surface);font:13px/1.6 var(--mono);white-space:pre;tab-size:4}
 }
 .prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
 .extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
@@ -411,7 +411,7 @@ footer{padding:26px 0 54px}
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The full Julia is a very large download for a web page, so this page has its own small Julia interpreter, with a GPU that is emulated in JavaScript. It covers the parts of Julia used here and some more. If you type something it doesn’t know, it says so instead of guessing.</p>
-    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 543 test programs, 456 gave exactly the same output, and 83 stopped with a note. The other four, three of them from lessons 7 and 8, contain a data race or depend on the size of a group, so there is no single right answer.</p>
+    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 547 test programs, 460 gave exactly the same output, and 83 stopped with a note. The other four, three of them from lessons 7 and 8, contain a data race or depend on the size of a group, so there is no single right answer.</p>
     <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here.</p>
   </div>
   </details>
@@ -440,29 +440,27 @@ footer{padding:26px 0 54px}
     </div>
     <details class="practice">
       <summary>Follow a type through a function <span>(two programs)</span></summary>
-      <p class="prose">Run both. Then add <code>21</code> to the list in <code>types.jl</code>. Does the last line change? In <code>bytes.jl</code>, change <code>c</code> to <code>36.5</code>.</p>
+      <p class="prose">Run both. Then add <code>21</code> to the list in <code>types.jl</code>. Does the list of argument types below the output change? In <code>bytes.jl</code>, change <code>c</code> to <code>36.5</code>.</p>
     <div class="cmp">
-      <div class="col" data-label="One definition, three types" data-file="types.jl"><script type="text/plain">
-fahrenheit(c) = c * 9 / 5 + 32
+      <div class="col" data-label="One definition, three types" data-file="types.jl"><pre tabindex="0" role="region" aria-label="types.jl">fahrenheit(c) = c * 9 / 5 + 32
 
 for c in (20, 36.5, 36.5f0)
     f = fahrenheit(c)
     println(c, " °C is ", f, " °F: ", typeof(c), " in, ", typeof(f), " out")
-end
-</script></div>
-      <div class="col" data-label="One letter, twice the bytes" data-file="bytes.jl"><script type="text/plain">
-wide(c) = c * 1.8 + 32
+end</pre></div>
+      <div class="col" data-label="1.8 or 1.8f0" data-file="bytes.jl"><pre tabindex="0" role="region" aria-label="bytes.jl">wide(c) = c * 1.8 + 32
 narrow(c) = c * 1.8f0 + 32
 
 c = 36.5f0
-println(typeof(c), ": ", sizeof(c), " bytes")
-println("1.8 gives ", typeof(wide(c)), ": ", sizeof(wide(c)), " bytes")
-println("1.8f0 gives ", typeof(narrow(c)), ": ", sizeof(narrow(c)), " bytes")
-</script></div>
+println("c takes ", sizeof(c), " bytes")
+
+for f in (wide(c), narrow(c))
+    println(f, " is a ", typeof(f), " and takes ", sizeof(f), " bytes")
+end</pre></div>
     </div>
     <ul class="takeaways">
       <li><code>21</code> is another <code>Int64</code>, so the list of argument types under the output stays the same. Julia reuses the version it has.</li>
-      <li>With <code>c = 36.5</code> everything is a <code>Float64</code>. <code>1.8f0</code> is then slightly off, because a <code>Float32</code> can’t hold 1.8 as precisely.</li>
+      <li>With <code>c = 36.5</code>, both answers are a <code>Float64</code>. The second one is slightly off, because <code>1.8f0</code> keeps fewer digits of 1.8.</li>
       <li><code>println</code> writes <code>97.7</code> for both decimal types. <code>typeof</code> tells them apart.</li>
     </ul>
     </details>
@@ -472,16 +470,24 @@ println("1.8f0 gives ", typeof(narrow(c)), ": ", sizeof(narrow(c)), " bytes")
     <h3><span class="ordinal">2.</span> Pick a method by type</h3>
     <div class="prose">
       <p>A bare <code>80</code> could be Celsius or Fahrenheit. Give each its own type, and Julia can tell them apart. A <code>struct</code> is a small record with named fields:</p>
-      <pre class="example"><code>struct Fahrenheit
+      <pre class="example"><code>struct Celsius
+    degrees::Float64
+end
+
+struct Fahrenheit
     degrees::Float64
 end
 
 <span>celsius(t::Celsius) = t.degrees</span>
 <span>celsius(t::Fahrenheit) = (t.degrees - 32) * 5 / 9</span></code></pre>
-      <p>Now <code>celsius</code> is one function with two <em>methods</em>. The <code>::</code> says which type each one accepts. At every call, Julia looks at the types of all the arguments and picks the method that fits best. This is called <em>multiple dispatch</em>.</p>
+      <p>Now <code>celsius</code> is one function with two <em>methods</em>. The <code>::</code> says which type each one accepts. At every call, Julia picks the one that fits the argument best.</p>
       <p>Other functions can build on that without knowing which types exist:</p>
       <pre class="example"><code><span>warmer(a, b) = celsius(a) &gt; celsius(b) ? a : b</span></code></pre>
       <p>Here <code>x ? a : b</code> means “<code>a</code> if <code>x</code> is true, otherwise <code>b</code>”.</p>
+      <p>A method can also depend on several arguments. When both readings are in Fahrenheit, there is nothing to convert:</p>
+      <pre class="example"><code><span>warmer(a::Fahrenheit, b::Fahrenheit) =</span>
+    a.degrees &gt; b.degrees ? a : b</code></pre>
+      <p>Julia uses this method for two <code>Fahrenheit</code> values and the general one for everything else. Choosing by the types of all the arguments is called <em>multiple dispatch</em>.</p>
       <details class="question" data-choices="Nothing|Add Kelvin to its arguments|Write a second warmer" data-answer="1">
         <summary>Someone adds a <code>Kelvin</code> type and a method <code>celsius(t::Kelvin)</code>. What has to change in <code>warmer</code>?</summary>
         <p><code>warmer</code> calls <code>celsius</code>, and that call now finds the new method. Nobody has to edit the old code.</p>
@@ -492,8 +498,7 @@ end
       <summary>Compare two units, then add a third <span>(two programs)</span></summary>
       <p class="prose">Before you run <code>units.jl</code>, decide which is warmer: 30 °C or 80 °F. The last line of <code>kelvin.jl</code> fails on purpose. Read the message, then add a method that fixes it.</p>
     <div class="cmp">
-      <div class="col" data-label="Two methods" data-file="units.jl"><script type="text/plain">
-struct Celsius
+      <div class="col" data-label="Two methods" data-file="units.jl"><pre tabindex="0" role="region" aria-label="units.jl">struct Celsius
     degrees::Float64
 end
 
@@ -504,18 +509,16 @@ end
 celsius(t::Celsius) = t.degrees
 celsius(t::Fahrenheit) = (t.degrees - 32) * 5 / 9
 
-warmer(a, b) = celsius(a) > celsius(b) ? a : b
+warmer(a, b) = celsius(a) &gt; celsius(b) ? a : b
 
 println(warmer(Celsius(30), Fahrenheit(80)))
-println(warmer(Celsius(20), Fahrenheit(80)))
-</script></div>
-      <div class="col" data-label="A type added later" data-file="kelvin.jl"><script type="text/plain">
-struct Celsius
+println(warmer(Celsius(20), Fahrenheit(80)))</pre></div>
+      <div class="col" data-label="A type added later" data-file="kelvin.jl"><pre tabindex="0" role="region" aria-label="kelvin.jl">struct Celsius
     degrees::Float64
 end
 
 celsius(t::Celsius) = t.degrees
-warmer(a, b) = celsius(a) > celsius(b) ? a : b
+warmer(a, b) = celsius(a) &gt; celsius(b) ? a : b
 
 # Added later, perhaps in another package:
 struct Kelvin
@@ -525,8 +528,7 @@ end
 celsius(t::Kelvin) = t.degrees - 273.15
 
 println(warmer(Celsius(20), Kelvin(300)))
-println(celsius(25))
-</script></div>
+println(celsius(25))</pre></div>
     </div>
     <ul class="takeaways">
       <li>80 °F is about 26.7 °C, so 30 °C wins. Against 20 °C, 80 °F wins.</li>
@@ -541,7 +543,9 @@ println(celsius(25))
     <div class="prose">
       <p>You have a list of readings and want to convert them all. Put a dot before each operator, or after the name of a function:</p>
       <pre class="example"><code><span>readings .* 9 ./ 5 .+ 32</span>
-<span>fahrenheit.(readings)      # the same</span></code></pre>
+
+# the same
+<span>fahrenheit.(readings)</span></code></pre>
       <p>The dot means “do this for every element”. Julia calls it <em>broadcasting</em>. A single number, such as <code>32</code>, is used again for each element.</p>
       <p>Dots that belong to one expression become one loop. Julia doesn’t multiply the whole list, store it, and then start dividing. It takes the first reading through all three steps, then the second, and so on.</p>
       <p>What you don’t say is the order. No element depends on another, so the last could just as well go first, or all of them at once.</p>
@@ -555,18 +559,15 @@ println(celsius(25))
       <summary>Convert four readings <span>(with dots and with a loop)</span></summary>
       <p class="prose">Both programs convert the same list. In <code>dots.jl</code>, remove the dot in <code>.+ 32</code> and run it again. Then put it back and change <code>60</code> to <code>80</code>.</p>
     <div class="cmp">
-      <div class="col" data-label="Dots" data-file="dots.jl"><script type="text/plain">
-celsius = [12.5, 20.0, 31.5, 8.0]
+      <div class="col" data-label="Dots" data-file="dots.jl"><pre tabindex="0" role="region" aria-label="dots.jl">celsius = [12.5, 20.0, 31.5, 8.0]
 
 fahrenheit = celsius .* 9 ./ 5 .+ 32
 println(fahrenheit)
 
-hot = fahrenheit .> 60
+hot = fahrenheit .&gt; 60
 println(hot)
-println(celsius[hot])
-</script></div>
-      <div class="col" data-label="The loop it stands for" data-file="loop.jl"><script type="text/plain">
-function convert_all(celsius)
+println(celsius[hot])</pre></div>
+      <div class="col" data-label="The loop it stands for" data-file="loop.jl"><pre tabindex="0" role="region" aria-label="loop.jl">function convert_all(celsius)
     fahrenheit = similar(celsius)
     for i in eachindex(celsius)
         fahrenheit[i] = celsius[i] * 9 / 5 + 32
@@ -575,8 +576,7 @@ function convert_all(celsius)
 end
 
 celsius = [12.5, 20.0, 31.5, 8.0]
-println(convert_all(celsius))
-</script></div>
+println(convert_all(celsius))</pre></div>
     </div>
     <ul class="takeaways">
       <li>Without the dot, Julia looks for a way to add a list and a number, and there isn’t one.</li>
@@ -598,19 +598,18 @@ println(convert_all(celsius))
       <p>Each round halves what is left. Eight numbers take 3 rounds, and a million take 20. Boiling many values down to one is called a <em>reduction</em>. In Julia, <code>sum(v)</code>, <code>maximum(v)</code> and <code>reduce(+, v)</code> are all reductions.</p>
       <p>Pairing up changes where the brackets go. That’s harmless for <code>+</code>, because (3 + 1) + 4 equals 3 + (1 + 4). Subtraction is different: (3 − 1) − 4 is −2, and 3 − (1 − 4) is 6.</p>
       <details class="question" data-choices="reduce(max, v)|reduce(-, v)|reduce(*, v)" data-answer="2">
-        <summary>Which of these could give a different answer if the work is split up?</summary>
-        <p>The largest value stays the largest however you group the numbers, and so does a product of whole numbers. Subtraction depends on the brackets. Julia doesn’t promise any grouping for <code>reduce</code>. If you need one, <code>foldl</code> always goes from the left.</p>
+        <summary>Compare <code>reduce(max, v)</code>, <code>reduce(-, v)</code> and <code>reduce(*, v)</code> for whole numbers. Which one can give a different answer if the work is split up?</summary>
+        <p>The largest value and the product come out the same however you group the numbers. Subtraction depends on the brackets. Julia doesn’t promise any grouping for <code>reduce</code>. If you need one, <code>foldl</code> always goes from the left.</p>
       </details>
-      <p class="for-gpu"><strong>For the GPU:</strong> thousands of workers can share a reduction. Decimal numbers get rounded along the way, so another grouping may change the last digits of a sum.</p>
+      <p class="for-gpu"><strong>For the GPU:</strong> thousands of workers can share a reduction. Decimal numbers get rounded along the way, so another grouping may give a slightly different sum. If huge and tiny numbers meet, the difference can be large.</p>
     </div>
     <details class="practice">
       <summary>Count the rounds <span>(two programs)</span></summary>
-      <p class="prose">Add eight more numbers to the list in <code>pairs.jl</code>. How many rounds do you expect? In <code>order.jl</code>, replace one of the <code>-</code> signs inside the brackets with <code>max</code>.</p>
+      <p class="prose">Add eight more numbers to the list in <code>pairs.jl</code>. How many rounds do you expect? In <code>order.jl</code>, change <code>foldl(-, v)</code> and <code>foldr(-, v)</code> to use <code>max</code>.</p>
     <div class="cmp">
-      <div class="col" data-label="Rounds of pairs" data-file="pairs.jl"><script type="text/plain">
-function add_in_pairs(v)
+      <div class="col" data-label="Rounds of pairs" data-file="pairs.jl"><pre tabindex="0" role="region" aria-label="pairs.jl">function add_in_pairs(v)
     round = 0
-    while length(v) > 1
+    while length(v) &gt; 1
         v = [v[i] + v[i + 1] for i in 1:2:length(v)]
         round += 1
         println("after round ", round, ": ", v)
@@ -618,16 +617,13 @@ function add_in_pairs(v)
     return v[1]
 end
 
-println(add_in_pairs([3, 1, 4, 1, 5, 9, 2, 6]))
-</script></div>
-      <div class="col" data-label="Left or right" data-file="order.jl"><script type="text/plain">
-v = [3, 1, 4, 1]
+println(add_in_pairs([3, 1, 4, 1, 5, 9, 2, 6]))</pre></div>
+      <div class="col" data-label="Left or right" data-file="order.jl"><pre tabindex="0" role="region" aria-label="order.jl">v = [3, 1, 4, 1]
 
 println("+ from the left:  ", foldl(+, v))
 println("+ from the right: ", foldr(+, v))
 println("- from the left:  ", foldl(-, v))
-println("- from the right: ", foldr(-, v))
-</script></div>
+println("- from the right: ", foldr(-, v))</pre></div>
     </div>
     <ul class="takeaways">
       <li>Sixteen numbers take 4 rounds. Twice the numbers cost one more round.</li>
@@ -669,8 +665,7 @@ on_gpu = CLArray(readings)
       <summary>Convert four readings on the GPU <span>(all at once and one by one)</span></summary>
       <p class="prose">Under the output you can see what the emulated GPU did. Run both programs. Then fix <code>one.jl</code>: copy the array back with <code>Array</code> once, before the loop.</p>
     <div class="cmp">
-      <div class="col" data-label="The whole array" data-file="copy.jl"><script type="text/plain">
-using OpenCL
+      <div class="col" data-label="The whole array" data-file="copy.jl"><pre tabindex="0" role="region" aria-label="copy.jl">using OpenCL
 
 celsius = Float32[12.5, 20, 31.5, 8]
 
@@ -682,24 +677,22 @@ println(typeof(fahrenheit))
 println("average: ", sum(fahrenheit) / length(fahrenheit))
 
 # Copy back.
-println(Array(fahrenheit))
-</script></div>
-      <div class="col" data-label="One at a time" data-file="one.jl"><script type="text/plain">
-using OpenCL
+println(Array(fahrenheit))</pre></div>
+      <div class="col" data-label="One at a time" data-file="one.jl"><pre tabindex="0" role="region" aria-label="one.jl">using OpenCL
 
 fahrenheit = CLArray(Float32[54.5, 68, 88.7, 46.4])
 
 # One number at a time
 for i in 1:4
     println(fahrenheit[i])
-end
-</script></div>
+end</pre></div>
     </div>
     <ul class="takeaways">
       <li><code>copy.jl</code> makes two copies, one each way. Three steps with dots became one run on the GPU.</li>
-      <li>Reading <code>fahrenheit[i]</code> would start a separate copy for every number. Julia calls this <em>scalar indexing</em> and stops you.</li>
+      <li>Reading <code>fahrenheit[i]</code> would start a separate copy for every number. Julia calls this <em>scalar indexing</em> and stops a program that does it. If you type commands one at a time, you only get a warning.</li>
       <li>The fix is <code>fahrenheit = Array(CLArray(Float32[…]))</code>, or a second variable. The loop itself can stay.</li>
       <li><code>sum(fahrenheit)</code> also ran on the GPU. Only its one answer came back.</li>
+      <li>The long type name says what the array holds, how many dimensions it has, and which kind of memory it is in. You rarely need the last part.</li>
     </ul>
     </details>
   </section>
@@ -716,11 +709,12 @@ end
 end</code></pre>
       <p>There is no loop. One run of the kernel is called a <em>work-item</em>, and <code>@index(Global)</code> tells it which one it is. Work-item 7 reads <code>c[7]</code> and writes <code>out[7]</code>. <code>@Const</code> promises that the kernel only reads <code>c</code>. The <code>!</code> in the name is a habit in Julia: it warns that the function changes something you pass in.</p>
       <p>You start it in two steps:</p>
-      <pre class="example"><code><span>backend = get_backend(c)           # where: the GPU that holds c</span>
+      <pre class="example"><code># where: the GPU that holds c
+backend = get_backend(c)
 <span>warm!(backend)(out, c; ndrange = length(c))</span>
 synchronize(backend)</code></pre>
       <p><code>ndrange</code> is the number of work-items. Your program doesn’t wait for them: it starts the kernel and carries on. <code>synchronize</code> waits until the work is done. The package KernelAbstractions runs the same kernel on all the cards from lesson 5.</p>
-      <p>A kernel is compiled for a much simpler machine, so parts of Julia are missing there. It can’t create arrays or build text, and every type has to be clear in advance. Pass in what you need as arguments.</p>
+      <p>A kernel is compiled for a much simpler machine, so parts of Julia are missing there. It can’t build text, creating an array usually fails, and every type has to be clear in advance. Create what you need first and pass it in.</p>
       <details class="question" data-choices="It is 0|It was never set|It is converted anyway" data-answer="2">
         <summary><code>c</code> has 200 elements and you run the kernel with <code>ndrange = 100</code>. What is in <code>out[150]</code>?</summary>
         <p>There is no work-item 150, so nobody writes to <code>out[150]</code>. It holds whatever was in memory when <code>out</code> was created.</p>
@@ -730,8 +724,7 @@ synchronize(backend)</code></pre>
       <summary>Turn a loop into a kernel <span>(both versions)</span></summary>
       <p class="prose">Compare the line that does the conversion in both files. Then, in <code>kernel.jl</code>, change <code>out[i]</code> to <code>out[i + 1]</code>. What goes wrong, and for which work-item?</p>
     <div class="cmp">
-      <div class="col" data-label="The kernel" data-file="kernel.jl"><script type="text/plain">
-using OpenCL, KernelAbstractions
+      <div class="col" data-label="The kernel" data-file="kernel.jl"><pre tabindex="0" role="region" aria-label="kernel.jl">using OpenCL, KernelAbstractions
 
 @kernel function warm!(out, @Const(c))
     i = @index(Global)
@@ -744,10 +737,8 @@ backend = get_backend(c)
 
 warm!(backend)(out, c; ndrange = length(c))
 synchronize(backend)
-println(Array(out)[1:4])
-</script></div>
-      <div class="col" data-label="The loop" data-file="loop.jl"><script type="text/plain">
-function warm!(out, c)
+println(Array(out)[1:4])</pre></div>
+      <div class="col" data-label="The loop" data-file="loop.jl"><pre tabindex="0" role="region" aria-label="loop.jl">function warm!(out, c)
     for i in 1:length(c)
         out[i] = c[i] * 9 / 5 + 32
     end
@@ -757,8 +748,7 @@ c = Float32.(1:200)
 out = similar(c)
 
 warm!(out, c)
-println(out[1:4])
-</script></div>
+println(out[1:4])</pre></div>
     </div>
     <ul class="takeaways">
       <li>The line is the same. The loop around it has become <code>ndrange</code>.</li>
@@ -784,21 +774,20 @@ println(out[1:4])
       </div>
       <p>On a GPU you don’t control which work-item goes first. If one reads what another writes, and nothing makes them wait, that is a <em>data race</em>. The result can change from run to run.</p>
       <p>Two arrays remove the problem. Every work-item reads from <code>now</code> and writes only its own place in <code>next</code>. After the step, swap the two names and go again.</p>
-      <details class="question" data-choices="Yes, always|Only if no work-item reads what another one writes|No, never" data-answer="2">
-        <summary>Can a kernel ever safely write its results into the array it reads from?</summary>
-        <p><code>c[i] = c[i] * 9 / 5 + 32</code> is fine in place, because each work-item touches only its own element. With neighbors involved, it isn’t.</p>
+      <details class="question" data-choices="The conversion|The average|Both" data-answer="1">
+        <summary>One kernel converts each element to Fahrenheit. Another averages the two neighbors. Which can safely work in one array, with no waiting?</summary>
+        <p><code>c[i] = c[i] * 9 / 5 + 32</code> is fine in place, because each work-item touches only its own element. An average of neighbors reads what others write. It needs a second array, or a way to wait, which comes in lesson 9.</p>
       </details>
     </div>
     <details class="practice">
       <summary>Let the heat spread one step <span>(two arrays and one)</span></summary>
       <p class="prose">The rod has one hot point of 80 degrees. The programs ask for groups of 4 with <code>spread!(backend, 4)</code>. Run both and compare the totals. Then change the 4 to 8 in <code>one_array.jl</code>.</p>
     <div class="cmp">
-      <div class="col" data-label="Old and new" data-file="two_arrays.jl"><script type="text/plain">
-using OpenCL, KernelAbstractions
+      <div class="col" data-label="Old and new" data-file="two_arrays.jl"><pre tabindex="0" role="region" aria-label="two_arrays.jl">using OpenCL, KernelAbstractions
 
 @kernel function spread!(next, @Const(now))
     i = @index(Global)
-    if 1 < i < length(now)
+    if 1 &lt; i &lt; length(now)
         next[i] = (now[i - 1] + now[i + 1]) / 2
     else
         next[i] = now[i]
@@ -811,14 +800,12 @@ backend = get_backend(rod)
 
 spread!(backend, 4)(next, rod; ndrange = length(rod))
 synchronize(backend)
-println(Array(next), " total: ", sum(next))
-</script></div>
-      <div class="col" data-label="In place" data-file="one_array.jl"><script type="text/plain">
-using OpenCL, KernelAbstractions
+println(Array(next), " total: ", sum(next))</pre></div>
+      <div class="col" data-label="In place" data-file="one_array.jl"><pre tabindex="0" role="region" aria-label="one_array.jl">using OpenCL, KernelAbstractions
 
 @kernel function spread!(rod)
     i = @index(Global)
-    if 1 < i < length(rod)
+    if 1 &lt; i &lt; length(rod)
         rod[i] = (rod[i - 1] + rod[i + 1]) / 2
     end
 end
@@ -828,8 +815,7 @@ backend = get_backend(rod)
 
 spread!(backend, 4)(rod; ndrange = length(rod))
 synchronize(backend)
-println(Array(rod), " total: ", sum(rod))
-</script></div>
+println(Array(rod), " total: ", sum(rod))</pre></div>
     </div>
     <ul class="takeaways">
       <li>With one array, half of the heat disappears. The emulator lets the first group finish before the second starts, so the second no longer sees the 80.</li>
@@ -855,15 +841,14 @@ println(Array(rod), " total: ", sum(rod))
       <p>This is an <em>atomic</em> update. Other work-items see the counter before it or after it, never halfway. They may have to wait for each other, so use it only where they share something.</p>
       <details class="question" data-choices="Always 7|6 or 7|Anything from 0 to 7" data-answer="2">
         <summary>A counter holds 5. Two work-items each add 1 without <code>@atomic</code>. What can it hold afterwards?</summary>
-        <p>If one finishes before the other reads, you get 7. If both read 5, you get 6. You may see 7 in every test and 6 on another card.</p>
+        <p>If one finishes before the other reads, you get 7. If both read 5, you get 6. Julia makes no promise at all about a data race, so don’t count on even these two. You may see 7 in every test and 6 on another card.</p>
       </details>
     </div>
     <details class="practice">
       <summary>Sort 1,000 readings into four ranges <span>(without and with @atomic)</span></summary>
       <p class="prose">There are 250 readings in each range. <code>÷</code> divides and drops the remainder, so a reading of 25 goes to counter 3. Run both. How many readings does <code>lost.jl</code> miss?</p>
     <div class="cmp">
-      <div class="col" data-label="A plain += 1" data-file="lost.jl"><script type="text/plain">
-using OpenCL, KernelAbstractions
+      <div class="col" data-label="A plain += 1" data-file="lost.jl"><pre tabindex="0" role="region" aria-label="lost.jl">using OpenCL, KernelAbstractions
 
 @kernel function tally!(counts, @Const(readings))
     i = @index(Global)
@@ -877,10 +862,8 @@ backend = get_backend(counts)
 
 tally!(backend)(counts, readings; ndrange = length(readings))
 synchronize(backend)
-println(Array(counts), " counted: ", sum(counts))
-</script></div>
-      <div class="col" data-label="An atomic += 1" data-file="atomic.jl"><script type="text/plain">
-using OpenCL, KernelAbstractions, Atomix
+println(Array(counts), " counted: ", sum(counts))</pre></div>
+      <div class="col" data-label="An atomic += 1" data-file="atomic.jl"><pre tabindex="0" role="region" aria-label="atomic.jl">using OpenCL, KernelAbstractions, Atomix
 
 @kernel function tally!(counts, @Const(readings))
     i = @index(Global)
@@ -894,8 +877,7 @@ backend = get_backend(counts)
 
 tally!(backend)(counts, readings; ndrange = length(readings))
 synchronize(backend)
-println(Array(counts), " counted: ", sum(counts))
-</script></div>
+println(Array(counts), " counted: ", sum(counts))</pre></div>
     </div>
     <ul class="takeaways">
       <li>The emulator has 16 groups. Within a group, everyone reads the same old count, so each group adds only 1 to each counter.</li>
@@ -925,8 +907,7 @@ println(Array(counts), " counted: ", sum(counts))
       <summary>Add up 16 numbers in groups of 4 <span>(one program)</span></summary>
       <p class="prose">Run it, then remove the line <code>@synchronize</code>. Put it back and make the groups twice as big: change the size of <code>shared</code>, the loop, and <code>total!(backend, 4)</code> to 8. What happens to <code>sums</code>?</p>
     <div class="cmp">
-      <div class="col" data-label="A total for each group" data-file="groups.jl"><script type="text/plain">
-using OpenCL, KernelAbstractions
+      <div class="col" data-label="A total for each group" data-file="groups.jl"><pre tabindex="0" role="region" aria-label="groups.jl">using OpenCL, KernelAbstractions
 
 @kernel function total!(sums, @Const(x))
     i = @index(Global)
@@ -949,11 +930,10 @@ backend = get_backend(x)
 
 total!(backend, 4)(sums, x; ndrange = length(x))
 synchronize(backend)
-println(Array(sums), " total: ", sum(sums))
-</script></div>
+println(Array(sums), " total: ", sum(sums))</pre></div>
     </div>
     <ul class="takeaways">
-      <li>Without the barrier, the emulator stops at the first number that isn’t there yet. A real GPU would carry on with a wrong one.</li>
+      <li>Without the barrier, the emulator stops at the first number that isn’t there yet. A real GPU would carry on, and may add up the wrong numbers.</li>
       <li>With groups of 8 there are only two of them. The last two places in <code>sums</code> stay 0, and the total is still 136.</li>
       <li><code>@index(Local)</code> counts within the group, and <code>@index(Group)</code> counts the groups.</li>
       <li>You rarely have to write this yourself: <code>sum(x)</code> on a GPU array does it for you, and for groups of any size.</li>
@@ -981,13 +961,12 @@ println(Array(sums), " total: ", sum(sums))
       <summary>Watch the heat spread <span>(two copies or 400)</span></summary>
       <p class="prose">Run both and compare what the GPU had to do. The page draws the matrix called <code>plate</code> when a program ends. Then try 20 steps, or heat the left edge too with <code>plate[:, 1] .= 100</code>.</p>
     <div class="cmp">
-      <div class="col" data-label="Stay on the GPU" data-file="heat.jl"><script type="text/plain">
-using OpenCL, KernelAbstractions
+      <div class="col" data-label="Stay on the GPU" data-file="heat.jl"><pre tabindex="0" role="region" aria-label="heat.jl">using OpenCL, KernelAbstractions
 
 @kernel function heat!(next, @Const(now))
     i, j = @index(Global, NTuple)
     rows, cols = size(now)
-    if 1 < i < rows && 1 < j < cols
+    if 1 &lt; i &lt; rows &amp;&amp; 1 &lt; j &lt; cols
         next[i, j] = (now[i - 1, j] + now[i + 1, j] +
                       now[i, j - 1] + now[i, j + 1]) / 4
     else
@@ -1013,15 +992,13 @@ end
 plate = zeros(Float32, 32, 32)
 plate[1, :] .= 100
 plate = simulate(plate, 200)
-println("middle: ", round(plate[16, 16]; digits = 1), " °C")
-</script></div>
-      <div class="col" data-label="Copy every step" data-file="back_and_forth.jl"><script type="text/plain">
-using OpenCL, KernelAbstractions
+println("middle: ", round(plate[16, 16]; digits = 1), " °C")</pre></div>
+      <div class="col" data-label="Copy every step" data-file="back_and_forth.jl"><pre tabindex="0" role="region" aria-label="back_and_forth.jl">using OpenCL, KernelAbstractions
 
 @kernel function heat!(next, @Const(now))
     i, j = @index(Global, NTuple)
     rows, cols = size(now)
-    if 1 < i < rows && 1 < j < cols
+    if 1 &lt; i &lt; rows &amp;&amp; 1 &lt; j &lt; cols
         next[i, j] = (now[i - 1, j] + now[i + 1, j] +
                       now[i, j - 1] + now[i, j + 1]) / 4
     else
@@ -1046,12 +1023,11 @@ end
 plate = zeros(Float32, 32, 32)
 plate[1, :] .= 100
 plate = simulate(plate, 200)
-println("middle: ", round(plate[16, 16]; digits = 1), " °C")
-</script></div>
+println("middle: ", round(plate[16, 16]; digits = 1), " °C")</pre></div>
     </div>
     <ul class="takeaways">
-      <li>The pictures and the temperature in the middle are the same. Only the number of copies differs.</li>
-      <li>After 20 steps, the middle is still at 0. Heat moves one point per step, and the middle is 15 steps away from the edge, so only a tiny amount has arrived.</li>
+      <li>The pictures and the temperature in the middle are the same. The second program makes 400 copies to get there, and creates two new GPU arrays in every step.</li>
+      <li>After 20 steps, the middle shows 0.0. Heat moves one point per step, and the middle is 15 steps away from the edge. Less than a thousandth of a degree has arrived.</li>
       <li><code>now, next = next, now</code> swaps the names, not the numbers. Nothing is copied.</li>
       <li>To see the plate while it changes, copy it back every 50 steps instead of every step.</li>
     </ul>
@@ -1403,7 +1379,7 @@ function arith(op, a, b) {
     let r = Math.max(rank(a), rank(b))
     if (op === '/' && r < 3) r = 4
     if (r >= 3) {
-      const x = num(a), y = num(b)
+      const x = r === 3 ? fr(num(a)) : num(a), y = r === 3 ? fr(num(b)) : num(b)
       let z
       switch (op) {
         case '+': z = x + y; break
@@ -1438,7 +1414,7 @@ function arith(op, a, b) {
         z = powInt(x, y); break
       default: return methodErr(op, [a, b])
     }
-    return r === 2 ? wrap(z) : new I32(Number(BigInt.asIntN(32, z)))
+    return (op === '^' ? rank(a) : r) === 2 ? wrap(z) : new I32(Number(BigInt.asIntN(32, z)))
   }
   if (op === '*' && (typeof a === 'string' || a instanceof Chr) && (typeof b === 'string' || b instanceof Chr)) return onGpu('join text'), str(a) + str(b)
   if (op === '^' && typeof a === 'string' && typeof b === 'bigint') return repeatText(a, b)
@@ -1915,6 +1891,7 @@ const gpuLog = (text, kind = 'run') => { const e = events.get(text); if (e) e.n+
 const size = (n) => n < 1000 ? count(n, 'byte') : n < 1e6 ? `${+(n / 1000).toFixed(1)} kB` : `${+(n / 1e6).toFixed(1)} MB`
 const copied = (a, dir) => gpuLog(`Copied ${size(a.data.length * bytesOf(a.et))} ${dir} the GPU`, 'copy')
 function onGpu(what) {
+  if ((K || gpuMode) && what === 'create an array') note('This creates an array inside GPU code. That usually doesn’t compile, and Julia can only sometimes remove a small one, so this page doesn’t model it. Create the array first and pass it in.')
   if (gpuMode && !K && what === 'build text') fail('ArgumentError', 'Broadcast operation resulting in String is not GPU compatible')
   if (K || gpuMode) throw new JErr('InvalidIRError', `InvalidIRError: compiling this code for the GPU resulted in invalid LLVM IR\nReason: it tries to ${what}. That needs parts of Julia that aren’t on the GPU.`)
 }
@@ -2325,7 +2302,17 @@ function reduceWith(name, v, f, op, init, x) {
     const r = v.length === 1 ? f(v[0]) : pairwise(v, f, op, 0, v.length)
     return r
   }
-  return gpu ? onDevice(run) : run()
+  if (!gpu) return run()
+  const r = onDevice(run)
+  if (v.length > 2 && v.length <= 4096 && init === undefined) {
+    const w = v.map((y) => onDevice(() => f(y))), halves = (p) => p.length === 1 ? p[0] : op(halves(p.slice(0, p.length >> 1)), halves(p.slice(p.length >> 1)))
+    for (const p of [w, [...w.filter((_, i) => i % 2 === 0), ...w.filter((_, i) => i % 2)]]) {
+      const other = onDevice(() => halves(p))
+      const far = isNum(other) && isNum(r) ? Math.abs(num(other) - num(r)) > 1e-3 * Math.max(Math.abs(num(other)), Math.abs(num(r))) : !egal(other, r)
+      if (far) { gpuLog(`The order matters here: grouped another way, this ${name} gives ${str(other)}. A real GPU may return either, or something else.`, 'race'); break }
+    }
+  }
+  return r
 }
 const reducer = (name, op, text) => def(name, (a, kw) => {
   let f = (x) => x
@@ -2711,7 +2698,7 @@ class Parser {
         const n = this.T[this.i]
         if (n.t === 'op' && n.v === '(') { const c = this.callArgs(a); c.dot = true; a = c; continue }
         if (n.t === 'op' && n.v === ':') { this.i++; const o = this.T[this.i]; this.i++; if (o.v === '(') { const q = this.next(); this.want(')'); a = { k: 'field', e: a, n: q.v, line: t.line }; continue } a = { k: 'field', e: a, n: o.v, line: t.line }; continue }
-        if (n.t === 'macro') { this.i++; return this.macro(n) }
+        if (n.t === 'macro') { this.i++; const m = this.macro(n); if (m.k === 'atomic') m.of = a.n; return m }
         if (n.t !== 'id') syntax('invalid identifier after `.`', t.line)
         this.i++; a = { k: 'field', e: a, n: n.v, line: t.line }; continue
       }
@@ -2854,7 +2841,7 @@ class Parser {
         const path = () => { const a = [this.next().v]; while (this.T[this.i].t === 'op' && this.T[this.i].v === '.') { this.i++; a.push(this.next().v) } return a }
         do { v.push({ p: path() }) } while (this.eat(','))
         let names = null
-        if (this.eat(':')) { names = []; do { this.nls(); const n = this.next(); names.push(n.v === '(' ? (() => { const o = this.next().v; this.want(')'); return o })() : n.v) } while (this.eat(',')) }
+        if (this.eat(':')) { names = []; do { this.nls(); const n = this.next(); if (n.t === 'macro') { names.push('@' + n.v); continue } names.push(n.v === '(' ? (() => { const o = this.next().v; this.want(')'); return o })() : n.v) } while (this.eat(',')) }
         return { k: 'using', v, names, imp: t.v === 'import', line }
       }
       case 'try': note('This page doesn’t model try and catch.')
@@ -3475,6 +3462,7 @@ function C(e, sc) {
     }
     case 'sync': return () => note('@synchronize works only inside a kernel.')
     case 'atomic': {
+      if (e.of !== 'Atomix' && !imported.has('@atomic')) note('Write Atomix.@atomic. Julia has an @atomic of its own, and that one doesn’t work on the elements of a GPU array.')
       if (!packages.has('Atomix')) return () => undefGlobal('Atomix')
       let x = e.e
       if (x.k === 'assign' && x.op === '=' && x.r.k === 'bin' && x.l.k === 'index' && JSON.stringify(strip(x.r.a)) === JSON.stringify(strip(x.l))) x = { ...x, op: x.r.o + '=', r: x.r.b }
@@ -3551,6 +3539,7 @@ function use(e) {
     if (!(n in KNOWN)) fail('ArgumentError', `Package ${n} not found in current path.\n- Run \`import Pkg; Pkg.add(${quote(n)})\` to install the ${n} package.`)
     if (n === 'Base') { for (const q of e.names ?? p.slice(1)) { const F = OPS[q] ?? B[q]; if (!F) note(`This page doesn’t model Base.${q}.`); if (!OPS[q]) G.set(q, { v: F, builtin: true, imported: true, konst: true }); else imported.add(q), G.set(q, { v: F, builtin: true, imported: true, konst: true }) } continue }
     packages.add(n)
+    if (n === 'Atomix' && e.names?.includes('@atomic')) imported.add('@atomic')
     for (const [k, v] of Object.entries(KNOWN[n])) if (!G.has(k)) G.set(k, { v, builtin: true, konst: true })
     if (n === 'OpenCL') { G.set('CLArray', { v: T('CLArray'), builtin: true, konst: true }); G.set('OpenCLBackend', { v: T('OpenCLBackend'), builtin: true, konst: true }) }
     if (n === 'KernelAbstractions') G.set('Backend', { v: T('Backend'), builtin: true, konst: true })
@@ -3713,7 +3702,7 @@ function mountCmp(root) {
   const lesson = root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')
   const cols = $$(':scope > .col', root).map((node) => ({
     label: node.dataset.label, file: node.dataset.file,
-    original: node.querySelector('script').textContent.replace(/^\n/, '').trimEnd() + '\n',
+    original: node.querySelector('pre').textContent.trimEnd() + '\n',
   }))
   root.style.setProperty('--rows', 5)
   root.style.setProperty('--cols', cols.length)
@@ -3837,7 +3826,7 @@ $$('.cmp').forEach(mountCmp)
     let text
     if (w === 1) text = 'One worker has to do everything in turn. Give it some help.'
     else if (job === 'convert') text = 'No reading depends on another, so the workers can split the list. This is lesson 3.'
-    else if (job === 'sum') text = `Each worker adds two numbers at a time. Near the end there are fewer pairs than workers, but it still beats ${fmt(alone)} rounds. This is lesson 4.`
+    else if (job === 'sum') text = `Each worker adds two numbers at a time. As the list shrinks, some workers run out of pairs, but it still beats ${fmt(alone)} rounds. This is lesson 4.`
     else text = 'Each result needs the one before it. Extra workers have nothing to do, and a GPU wouldn’t help.'
     result.querySelector('strong').textContent = w === 1 || busy === 1 ? count(r, 'round') : `${count(r, 'round')} instead of ${fmt(alone)}`
     result.querySelector('p').textContent = text
