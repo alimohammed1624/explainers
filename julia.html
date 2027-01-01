@@ -411,7 +411,7 @@ footer{padding:26px 0 54px}
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The full Julia is a very large download for a web page, so this page has its own small Julia interpreter, with a GPU that is emulated in JavaScript. It covers the parts of Julia used here and some more. If you type something it doesn’t know, it says so instead of guessing.</p>
-    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 1,079 test programs, 892 gave exactly the same output, and 148 stopped with a note. The other 39 contain a data race, depend on the group size or on the order of a sum, or differ in a rare error message.</p>
+    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 1,211 programs, 998 gave exactly the same output and 176 stopped with a note. Most of the other 37 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 28,852 single expressions, 26,037 matched, 2,701 stopped with a note and 114 differed, mainly in a last digit or an unusual error message.</p>
     <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here.</p>
   </div>
   </details>
@@ -605,7 +605,7 @@ println(convert_all(celsius))</pre></div>
     </div>
     <details class="practice">
       <summary>Count the rounds <span>(two programs)</span></summary>
-      <p class="prose">Add eight more numbers to the list in <code>pairs.jl</code>. How many rounds do you expect? In <code>order.jl</code>, change <code>foldl(-, v)</code> and <code>foldr(-, v)</code> to use <code>max</code>.</p>
+      <p class="prose">Add eight more numbers to the list in <code>pairs.jl</code>. How many rounds do you expect? (<code>1:2:length(v)</code> counts 1, 3, 5 and so on.) In <code>order.jl</code>, change <code>foldl(-, v)</code> and <code>foldr(-, v)</code> to use <code>max</code>.</p>
     <div class="cmp">
       <div class="col" data-label="Rounds of pairs" data-file="pairs.jl"><pre tabindex="0" role="region" aria-label="pairs.jl">function add_in_pairs(v)
     round = 0
@@ -707,7 +707,7 @@ end</pre></div>
     i = @index(Global)
 <span style="--hang:6ch">    out[i] = c[i] * 9 / 5 + 32</span>
 end</code></pre>
-      <p>There is no loop. One run of the kernel is called a <em>work-item</em>, and <code>@index(Global)</code> tells it which one it is. Work-item 7 reads <code>c[7]</code> and writes <code>out[7]</code>. <code>@Const</code> promises that the kernel only reads <code>c</code>. The <code>!</code> in the name is a habit in Julia: it warns that the function changes something you pass in.</p>
+      <p>There is no loop. One run of the kernel is called a <em>work-item</em>, and <code>@index(Global)</code> tells it which one it is. Work-item 7 reads <code>c[7]</code> and writes <code>out[7]</code>. <code>@Const</code> promises that the kernel only reads <code>c</code>, and that <code>c</code> isn’t also one of the arrays it writes to. Names that start with <code>@</code> are <em>macros</em>: they rewrite the code after them before it is compiled. The <code>!</code> in the name is a habit in Julia: it warns that the function changes something you pass in.</p>
       <p>You start it in two steps:</p>
       <pre class="example"><code># where: the GPU that holds c
 backend = get_backend(c)
@@ -936,6 +936,7 @@ println(Array(sums), " total: ", sum(sums))</pre></div>
     </div>
     <ul class="takeaways">
       <li>Without the barrier, the emulator stops at the first number that isn’t there yet. A real GPU would carry on, and may add up the wrong numbers.</li>
+      <li>If you change only <code>total!(backend, 4)</code>, eight members share a board made for four, and you get a <code>BoundsError</code>. A real GPU may not notice and give a wrong total.</li>
       <li>With groups of 8 there are only two of them. The last two places in <code>sums</code> stay 0, and the total is still 136.</li>
       <li><code>@index(Local)</code> counts within the group, and <code>@index(Group)</code> counts the groups.</li>
       <li>You rarely have to write this yourself: <code>sum(x)</code> on a GPU array does it for you, and for groups of any size.</li>
@@ -953,6 +954,7 @@ println(Array(sums), " total: ", sum(sums))</pre></div>
         <li>It reads from <code>now</code> and writes to <code>next</code>, and then the two swap (lesson 7).</li>
       </ul>
       <p>The program takes 200 steps. Each step needs the one before, so the steps themselves can’t run at the same time. Within a step, all 1,024 points can.</p>
+      <p>In the program, <code>plate[1, :]</code> is the whole first row. The first index picks the row, the second the column, and <code>:</code> means “all of them”. <code>&amp;&amp;</code> means “and”.</p>
       <p>What should you copy? The plate goes to the GPU once and comes back once. Everything in between happens where the data already is.</p>
       <details class="question" data-choices="2|200|400" data-answer="3">
         <summary>Suppose you copy the plate to the GPU and back in every step. How many copies do 200 steps make?</summary>
@@ -1031,7 +1033,7 @@ println("middle: ", round(plate[16, 16]; digits = 1), " °C")</pre></div>
       <li>The pictures and the temperature in the middle are the same. The second program makes 400 copies to get there, and creates two new GPU arrays in every step.</li>
       <li>After 20 steps, the middle shows 0.0. Heat moves one point per step, and the middle is 15 steps away from the edge. Less than a thousandth of a degree has arrived.</li>
       <li><code>now, next = next, now</code> swaps the names, not the numbers. Nothing is copied.</li>
-      <li>To see the plate while it changes, copy it back every 50 steps instead of every step.</li>
+      <li>This page draws only the final plate. To follow the heat on the way, you would copy the plate back now and then, say every 50 steps, and not in every step.</li>
     </ul>
     </details>
   </section>
@@ -1047,7 +1049,7 @@ println("middle: ", round(plate[16, 16]; digits = 1), " °C")</pre></div>
     <li><strong>Run and remember.</strong> The driver loads the program and starts the work-items. Julia keeps the compiled kernel, so the next start with the same types is quick.</li>
   </ol>
   <div class="prose">
-    <p>OpenCL.jl needs a driver that accepts SPIR-V. NVIDIA’s doesn’t, so use CUDA.jl there.</p>
+    <p>If an OpenCL driver doesn’t accept SPIR-V, OpenCL.jl turns it into OpenCL C first. For an NVIDIA card, CUDA.jl is made for the job.</p>
     <p>To try this at home, <a href="https://julialang.org/install/">install Julia</a>, start it and run:</p>
     <pre class="example static-code"><code>using Pkg
 <span>Pkg.add(["OpenCL", "pocl_jll", "KernelAbstractions", "Atomix"])</span></code></pre>
@@ -1089,7 +1091,7 @@ println("middle: ", round(plate[16, 16]; digits = 1), " °C")</pre></div>
 </main>
 
 <footer><div class="wrap prose">
-  The programs on this page run in a small Julia interpreter with an emulated GPU, both written in JavaScript for this page. They run in a Web Worker and stop after 10 seconds, 2,000 lines or 100,000 characters of output. Real error messages also list where the error happened, which this page leaves out. For some calculations, such as <code>exp</code>, <code>^</code> and long sums of decimal numbers, the last digits may differ from Julia’s. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the file you are typing in. This page is not made by the Julia project.
+  The programs on this page run in a small Julia interpreter with an emulated GPU, both written in JavaScript for this page. They run in a Web Worker and stop after 10 seconds, 2,000 lines or 100,000 characters of output. Real error messages also list where the error happened, which this page leaves out. For some calculations, such as <code>log</code>, <code>exp</code>, <code>^</code> and long sums of decimal numbers, the last digits may differ from Julia’s. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) runs the file you are typing in. This page is not made by the Julia project.
 </div></footer>
 
 <script type="text/plain" id="julia">
@@ -1231,6 +1233,7 @@ function typeOf(v) {
   if (v instanceof I32) return I3
   if (v instanceof Tup) return T('Tuple', v.v.map(typeOf))
   if (v instanceof Rng) return v.len ? T('StepRangeLen', [INT, INT, INT, INT]) : v.one ? T('Base.OneTo', [INT]) : T(v.unit ? 'UnitRange' : 'StepRange', v.unit ? [INT] : [INT, INT])
+  if (v === COLON) return T('Colon')
   if (v instanceof Sym) return SYM
   if (v instanceof Chr) return CHR
   if (v instanceof Fn) return { n: v.anon ? 'an anonymous function' : `typeof(${v.name})`, p: null, fn: v }
@@ -1254,6 +1257,7 @@ function tname(t) {
     const short = { Array: ['Vector', 'Matrix'], AbstractArray: ['AbstractVector', 'AbstractMatrix'], DenseArray: ['DenseVector', 'DenseMatrix'] }[t.n]
     if (short) return p[0].tv && p[0].free ? short[p[1] - 1] : `${short[p[1] - 1]}{${tname(p[0])}}`
   }
+  if (t.n === 'Tuple' && p.length > 3 && p.every((x) => same(x, p[0]))) return `NTuple{${p.length}, ${tname(p[0])}}`
   if (t.n === 'BitArray') return ['BitVector', 'BitMatrix'][p[0] - 1] ?? `BitArray{${p[0]}}`
   return `${t.n}{${p.map(tname).join(', ')}}`
 }
@@ -1266,6 +1270,7 @@ function join(a, b) {
   if (same(a, b)) return a
   if (a.n === 'Nothing' || b.n === 'Nothing') { const o = a.n === 'Nothing' ? b : a; return o.n === 'Any' ? ANY : o.u ? o : { u: [NOTH, o] } }
   if (a.u || b.u) return note('This page doesn’t model arrays that mix this many types.')
+  if (a.n === 'Tuple' && b.n === 'Tuple') note('This page doesn’t model arrays that mix different kinds of tuples.')
   for (let s = a; s; s = supOf(s)) if (sub(b, s)) return s
   return ANY
 }
@@ -1367,12 +1372,13 @@ function convert(v, t) {
   if (sub(typeOf(v), t)) return v
   if (t.u) return t.u.length === 2 && v !== null ? convert(v, t.u.find((x) => x.n !== 'Nothing')) : noConvert(v, t)
   if (v instanceof Arr && t.n === 'Array' && t.p && !v.gpu && (typeof t.p[1] !== 'number' || t.p[1] === v.dims.length)) return new Arr(t.p[0], v.dims.slice(), v.data.map((x) => convert(x, t.p[0])))
+  if (v instanceof Rng && t.n === 'Array') note('Use collect on the range first. This page doesn’t model converting it directly.')
   return noConvert(v, t)
 }
 function toNum(v, r) {
   const x = num(v)
   if (r === 4) return x
-  if (r === 3) return new F32(fround(v))
+  if (r === 3) return new F32(v instanceof Irr ? fr(x) : fround(v))
   const tn = BYRANK[r].n
   if (r === 2) {
     if (isFloat(v)) { if (!Number.isInteger(x) || x < -(2 ** 63) || x >= 2 ** 63) fail('InexactError', `Int64(${show(v)})`); return BigInt(x) }
@@ -1387,12 +1393,13 @@ function toNum(v, r) {
   return fail('InexactError', `${tn}(${show(v)})`)
 }
 const OPS = {}
-for (const o of ['+', '-', '*', '/', '÷', '%', '^', '<', '<=', '>', '>=', '==', '!=', '===', '!==', '!', '&', '|', '⊻', '<<', '>>', '//', '|>', '∈', '∉', '=>', '<:', '>:', '∘']) OPS[o] = new Fn(o)
+for (const o of ['+', '-', '*', '/', '÷', '%', '^', '<', '<=', '>', '>=', '==', '!=', '===', '!==', '≈', '≉', '!', '&', '|', '⊻', '<<', '>>', '//', '|>', '∈', '∉', '=>', '<:', '>:', '∘']) OPS[o] = new Fn(o)
 const powInt = (b, e) => { let r = 1n; for (; e > 0n; e >>= 1n) { if (e & 1n) r = wrap(r * b); b = wrap(b * b) } return r }
 function arith(op, a, b) {
   const F = OPS[op]
   if (F.methods.length) { const m = find(F, [a, b]); if (m) return m.call([a, b], {}) }
-  if (a instanceof Irr || b instanceof Irr) return arith(op, plainNum(a, b), plainNum(b, a))
+  if ((a instanceof Irr && !isNum(b) && !(b instanceof Irr || b instanceof Arr || b instanceof Rng)) || (b instanceof Irr && !isNum(a) && !(a instanceof Irr || a instanceof Arr || a instanceof Rng))) return methodErr(op, [a, b])
+  if ((a instanceof Irr && !(b instanceof Arr || b instanceof Rng)) || (b instanceof Irr && !(a instanceof Arr || a instanceof Rng))) return arith(op, plainNum(a, b), plainNum(b, a))
   if (isNum(a) && isNum(b)) {
     let r = Math.max(rank(a), rank(b))
     if (op === '/' && r < 3) r = 4
@@ -1400,16 +1407,17 @@ function arith(op, a, b) {
       const x = r === 3 ? fround(a) : num(a), y = r === 3 ? fround(b) : num(b)
       let z
       switch (op) {
-        case '+': z = x + y; break
-        case '-': z = x - y; break
-        case '*': z = x * y; break
+        case '+': z = a === false ? y : b === false ? x : x + y; break
+        case '-': z = b === false ? x : x - y; break
+        // false times anything is zero, even for Inf and NaN.
+        case '*': if (a === false || b === false) { const o = a === false ? y : x; z = o < 0 || Object.is(o, -0) ? -0 : 0 } else z = x * y; break
         case '/': z = x / y; break
-        case '÷': z = Math.trunc((x - x % y) / y); break
+        case '÷': if (r === 4) { z = even((x - x % y) / y); break } z = Math.trunc(x / y); if (Number.isFinite(z) && Math.abs(z * y) > Math.abs(x)) z -= Math.sign(z); break
         case '%': z = x % y; break
         case '^':
           if (r === 3 && typeof b === 'number') r = 4
-          if (x < 0 && !Number.isInteger(y)) fail('DomainError', `with ${show(x)}:\nExponentiation yielding a complex result requires a complex argument.\nReplace x^y with (x+0im)^y, Complex(x)^y, or similar.`)
-          z = x === 1 ? 1 : y === 2 ? x * x : y === 3 && r === 4 ? x * x * x : x ** y; break
+          if (!K && !gpuMode && x < 0 && Number.isFinite(y) && !Number.isInteger(y)) fail('DomainError', `with ${show(x)}:\nExponentiation yielding a complex result requires a complex argument.\nReplace x^y with (x+0im)^y, Complex(x)^y, or similar.`)
+          z = x === 1 ? 1 : y === 0.5 && x >= 0 && x !== Infinity ? Math.sqrt(x) : y === 2 ? x * x : y === 3 && r === 4 ? x * x * x : x ** y; break
         default: return methodErr(op, [a, b])
       }
       return r === 4 ? z : new F32(fr(z))
@@ -1436,6 +1444,7 @@ function arith(op, a, b) {
   }
   if (op === '*' && (typeof a === 'string' || a instanceof Chr) && (typeof b === 'string' || b instanceof Chr)) return onGpu('join text'), str(a) + str(b)
   if (op === '^' && typeof a === 'string' && typeof b === 'bigint') return repeatText(a, b)
+  if (a instanceof Chr && (op === '^' || typeof b === 'boolean')) note('This page doesn’t model that on a single character.')
   if (a instanceof Chr && op === '+' && isInt(b)) return new Chr(String.fromCodePoint(a.c.codePointAt(0) + num(b)))
   if (b instanceof Chr && op === '+' && isInt(a)) return new Chr(String.fromCodePoint(b.c.codePointAt(0) + num(a)))
   if (a instanceof Chr && op === '-' && isInt(b)) return new Chr(String.fromCodePoint(a.c.codePointAt(0) - num(b)))
@@ -1445,23 +1454,27 @@ function arith(op, a, b) {
     let da = dimsOf(a), db = dimsOf(b)
     if (da.length !== db.length || da.some((d, i) => d !== db[i])) {
       if (da.length < db.length) [da, db] = [db, da]
-      const k = da.findIndex((d, i) => d !== db[i])
+      const k = da.findIndex((d, i) => d !== (db[i] ?? 1))
+      if (k < 0) return broadcast([a, b], ([x, y]) => arith(op, x, y))
+      if (k >= db.length) fail('DimensionMismatch', `a has size ${show(tup(da))}, mismatch at dim ${k + 1}`)
       fail('DimensionMismatch', `a has size ${show(tup(da))}, b has size ${show(tup(db))}, mismatch at dim ${k < 0 ? da.length + 1 : k + 1}`)
     }
     return broadcast([a, b], ([x, y]) => arith(op, x, y))
   }
-  if (op === '*' && ((A && isNum(b)) || (B && isNum(a))) || (op === '/' && A && isNum(b))) return broadcast([a, b], ([x, y]) => arith(op, x, y))
+  const scalar = (v) => isNum(v) || v instanceof Irr
+  if (op === '*' && ((A && scalar(b)) || (B && scalar(a))) || (op === '/' && A && scalar(b))) return broadcast([a, b], ([x, y]) => arith(op, x, y))
   if (op === '*' && A && B) return matmul(a, b)
+  if (((op === '/' || op === '÷') && B) || (op === '^' && A)) note(`This page doesn’t model ${op} with a whole array on that side. Put a dot in front of ${op} to work on each element.`)
   if (op === '+' && typeof a === 'string' && typeof b === 'string') return fail('MethodError', 'no method matching +(::String, ::String)\nThe function `+` exists, but no method is defined for this combination of argument types.\nString concatenation is performed with * (See also: https://docs.julialang.org/en/v1/manual/strings/#man-concatenation).')
   if ((op === '+' || op === '-') && ((A && isNum(b)) || (B && isNum(a)))) return fail('MethodError', `no method matching ${op}(${sigOf([a, b])})\nFor element-wise ${op === '+' ? 'addition' : 'subtraction'}, use broadcasting with dot syntax: ${A ? 'array' : 'scalar'} .${op} ${A ? 'scalar' : 'array'}\nThe function \`${op}\` exists, but no method is defined for this combination of argument types.`)
-  return methodErr(op, [a, b])
+  return op === '÷' ? fail('MethodError', `no method matching div(${sigOf([a, b])}, ::RoundingMode{:ToZero})\nThe function \`div\` exists, but no method is defined for this combination of argument types.`) : methodErr(op, [a, b])
 }
 const repeatText = (a, n) => n < 0n ? fail('ArgumentError', `can't repeat a string ${n} times`) : a.repeat(Number(n))
 const tup = (d) => new Tup(d.map(BigInt))
 function matmul(a, b) {
   if (a.gpu || b.gpu) note('This page doesn’t model matrix multiplication on the GPU.')
   const da = dimsOf(a), db = dimsOf(b)
-  if (da.length !== 2) return methodErr('*', [a, b])
+  if (da.length !== 2) return db.length === 2 ? note('This page multiplies a matrix by a vector or by another matrix, but not a vector by a matrix.') : methodErr('*', [a, b])
   if (da[1] !== db[0]) fail('DimensionMismatch', db.length === 1 ? `incompatible dimensions for matrix multiplication: tried to multiply a matrix of size (${da.join(', ')}) with a vector of length ${db[0]}. The second dimension of the matrix: ${da[1]}, does not match the length of the vector: ${db[0]}.` : `incompatible dimensions for matrix multiplication: tried to multiply a matrix of size (${da.join(', ')}) with a matrix of size (${db.join(', ')}). The second dimension of the first matrix: ${da[1]}, does not match the first dimension of the second matrix: ${db[0]}.`)
   const n = db[1] ?? 1, out = []
   for (let j = 0; j < n; j++) for (let i = 0; i < da[0]; i++) {
@@ -1511,6 +1524,8 @@ function cmp(op, a, b) {
     case '==': return equal(a, b)
     case '!=': { const r = cmp('==', a, b); return typeof r === 'boolean' ? !r : callFn(OPS['!'], [r], {}) }
     case '===': return egal(a, b)
+    case '≈': return close(a, b)
+    case '≉': return !close(a, b)
     case '!==': return !egal(a, b)
     case '∈': return contains(a, b)
     case '∉': return !contains(a, b)
@@ -1520,6 +1535,13 @@ function cmp(op, a, b) {
   if (op === '>=') return le(b, a)
   return op === '<' ? lt(a, b) : le(a, b)
 }
+// x ≈ y: equal to about half of the digits of the less precise type
+function close(a, b) {
+  const [p, q] = [plainNum(a, b), plainNum(b, a)]
+  if (!isNum(p) || !isNum(q)) return note('This page models ≈ for two numbers only.')
+  const x = num(p), y = num(q), tol = Math.max(...[p, q].map((v) => v instanceof F32 ? Math.sqrt(2 ** -23) : typeof v === 'number' ? 2 ** -26 : 0))
+  return x === y || (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) <= tol * Math.max(Math.abs(x), Math.abs(y)))
+}
 function lt(a, b) {
   if (OPS['<'].methods.length) { const m = find(OPS['<'], [a, b]); if (m) return m.call([a, b], {}) }
   if (a instanceof Irr || b instanceof Irr) return a !== b && lt(a instanceof Irr ? a.v : a, b instanceof Irr ? b.v : b)
@@ -1527,6 +1549,7 @@ function lt(a, b) {
   if (typeof a === 'string' && typeof b === 'string') return a < b
   if (a instanceof Chr && b instanceof Chr) return a.c < b.c
   if (a instanceof Tup && b instanceof Tup) { for (let i = 0; i < Math.min(a.v.length, b.v.length); i++) { if (!equal(a.v[i], b.v[i])) return lt(a.v[i], b.v[i]) } return a.v.length < b.v.length }
+  if ((a instanceof Arr || a instanceof Rng) && (b instanceof Arr || b instanceof Rng)) note('This page doesn’t compare whole arrays with < or >. Put a dot in front to compare each element.')
   return fail('MethodError', `no method matching isless(${sigOf([a, b])})\nThe function \`isless\` exists, but no method is defined for this combination of argument types.`)
 }
 function le(a, b) {
@@ -1548,7 +1571,8 @@ const fromVals = (vals, dims = [vals.length], gpu = false) => {
 }
 const alloc = () => onGpu('create an array')
 function* iterate(v) {
-  if (v instanceof Arr) { if (v.gpu && !K) SCALAR('getindex'); for (let i = 0; i < v.data.length; i++) yield v.data[i] }
+  if (v instanceof Arr && K) { if (!v.tr) note('This page doesn’t model a kernel that reads an array it wasn’t given as an argument.'); for (let i = 0; i < v.data.length; i++) yield K.read(v, i, [BigInt(i + 1)]) }
+  else if (v instanceof Arr) { if (v.gpu) SCALAR('getindex'); for (let i = 0; i < v.data.length; i++) yield v.data[i] }
   else if (v instanceof Rng) for (let i = 0; i < v.n; i++) yield v.at(i)
   else if (v instanceof Tup) yield* v.v
   else if (v instanceof Iter) yield* v.items()
@@ -1618,7 +1642,7 @@ function getindex(a, idx) {
       return new Arr(a.et, dims, out, a.gpu)
     }
     if (K) return K.read(a, offset(a, idx), idx)
-    if (a.gpu) SCALAR('getindex')
+    if (a.gpu) { offset(a, idx); SCALAR('getindex') }
     const v = a.data[offset(a, idx)]
     return v === undefined ? note('This element was never set. Julia would return whatever was in memory.') : v
   }
@@ -1640,11 +1664,13 @@ function getindex(a, idx) {
   }
   if (isType(a)) { const d = idx.map((v) => convert(v, a)); alloc(); return new Arr(a, [d.length], d) }
   if (typeof a === 'string') {
+    if (idx.length !== 1 || idx[0] instanceof Arr || idx[0] === COLON) note('This page indexes text with one position or a range.')
     if (/[^\x00-\x7f]/.test(a)) note('This page doesn’t model indexing into text with accents or other non-ASCII letters.')
     if (idx[0] instanceof Rng) { const r = idx[0]; if (r.n && (r.a < 1n || r.at(r.n - 1) > BigInt(a.length))) boundsErrStr(a, r); return axisIdx(a, r, a.length, idx).map((k) => a[k]).join('') }
     const i = checkIdx(idx[0]) - 1
     return i < 0 || i >= a.length ? boundsErrStr(a, idx[0]) : new Chr(a[i])
   }
+  if (isNum(a) && idx.some((i) => typeof i === 'boolean')) note('This page doesn’t model true or false as an index for a number.')
   if (isNum(a) && idx.every((i) => isInt(i))) return idx.every((i) => num(i) === 1) ? a : boundsErr(a, idx)
   return methodErr('getindex', [a, ...idx])
 }
@@ -1665,7 +1691,7 @@ function setindex(a, v, idx) {
     return v
   }
   if (K) { K.write(a, offset(a, idx), convert(v, a.et), idx); return v }
-  if (a.gpu) { convert(v, a.et); SCALAR('setindex!') }
+  if (a.gpu) { convert(v, a.et); offset(a, idx); SCALAR('setindex!') }
   const o = offset(a, idx)
   a.data[o] = convert(v, a.et)
   return v
@@ -1725,7 +1751,7 @@ function prepLeaves(leaves) {
     if (v instanceof Iter) { const x = [...v.items()]; return fromVals(x) }
     return methodErr('length', [v])
   })
-  if (gpu) for (const v of leaves) if (v instanceof Arr && !v.gpu) cpuOnGpu(v)
+  if (gpu) { bdims(leaves.map(dimsOf)); for (const v of leaves) if (v instanceof Arr && !v.gpu) cpuOnGpu(v) }
   return { leaves, gpu }
 }
 class Ref { constructor(v) { this.v = v } }
@@ -1841,7 +1867,7 @@ function find(F, args, kw) {
 function callFn(f, args, kw) {
   if (f instanceof Fn) {
     if (f.methods.length) { const m = find(f, args, kw); if (m) return m.call(args, kw) }
-    if (f.native) { checkCall(f, args, kw); return f.native(KEEPS.has(f.name) ? args : args.map((a) => a instanceof Irr ? a.v : a), kw ?? {}) }
+    if (f.native) { checkCall(f, args, kw); return f.native(KEEPS.has(f.name) ? args : resolvePi(f, args), kw ?? {}) }
     return methodErr(f, args)
   }
   if (isType(f)) return construct(f, args, kw ?? {})
@@ -1853,13 +1879,24 @@ function callFn(f, args, kw) {
 const KWS = { round: 'digits sigdigits', floor: 'digits sigdigits', ceil: 'digits sigdigits', trunc: 'digits sigdigits', range: 'stop length step', sum: 'dims init', prod: 'dims init', maximum: 'dims init', minimum: 'dims init', reduce: 'dims init', mapreduce: 'dims init', foldl: 'init', foldr: 'init', mapfoldl: 'init', mapfoldr: 'init', sort: 'by rev lt alg', 'sort!': 'by rev lt alg', sortperm: 'by rev lt alg' }
 // Fewest and most arguments this page knows for a built-in function.
 const ARGS = { repr: '1 1', join: '1 2', typeof: '1 1', length: '1 1', ndims: '1 1', size: '1 2', eltype: '1 1', isempty: '1 1', identity: '1 1', isa: '2 2', isbitstype: '1 1', isbits: '1 1', supertype: '1 1', fieldnames: '1 1', sizeof: '1 1', convert: '2 2', parse: '2 2', abs: '1 1', abs2: '1 1', sign: '1 1', inv: '1 1', clamp: '3 3', zero: '1 1', one: '1 1', typemax: '1 1', typemin: '1 1', eps: '0 1', isnan: '1 1', isinf: '1 1', isfinite: '1 1', iseven: '1 1', isodd: '1 1', iszero: '1 1', float: '1 1', divrem: '2 2', fma: '3 3', muladd: '3 3', ifelse: '3 3', round: '1 2', floor: '1 2', ceil: '1 2', trunc: '1 2', 'fill!': '2 2', copy: '1 1', collect: '1 1', eachindex: '1 1', firstindex: '1 1', lastindex: '1 2', axes: '1 2', first: '1 2', last: '1 2', range: '1 2', vec: '1 1', 'append!': '2 9', 'pop!': '1 1', reverse: '1 1', sort: '1 1', 'sort!': '1 1', sortperm: '1 1', unique: '1 1', transpose: '1 1', permutedims: '1 1', enumerate: '1 1', ntuple: '2 2', foreach: '2 2', filter: '2 2', 'map!': '3 9', cumsum: '1 1', cumprod: '1 1', accumulate: '2 2', any: '1 2', all: '1 2', count: '1 2', extrema: '1 1', argmax: '1 1', argmin: '1 1', findmax: '1 1', findmin: '1 1', findall: '1 2', findfirst: '1 2', in: '2 2', foldl: '2 2', foldr: '2 2', mapfoldl: '3 3', mapfoldr: '3 3', uppercase: '1 1', lowercase: '1 1', lpad: '2 3', rpad: '2 3', repeat: '2 2', startswith: '2 2', endswith: '2 2', occursin: '2 2', Ref: '1 1', get_backend: '1 1', synchronize: '1 1', throw: '1 1' }
+const SHAPE = new Set(['length', 'size', 'axes', 'eachindex', 'firstindex', 'lastindex', 'ndims', 'eltype', 'typeof', 'isa', 'isempty', 'enumerate', 'zip', 'in', '∈', '∉', '|>', 'identity', '===', '!=='])
 function checkCall(f, args, kw) {
+  if (K && !SHAPE.has(f.name) && args.some((a) => a instanceof Arr)) note(`This page doesn’t model ${f.name} on an array inside a kernel. Use a loop, or call it outside the kernel.`)
   if (kw) for (const k in kw) if (!KWS[f.name]?.split(' ').includes(k)) note(`This page doesn’t model ${f.name} with the keyword ${k}.`)
   const n = ARGS[f.name]
   if (n && B[f.name] === f) { const [lo, hi] = n.split(' '); if (args.length < lo || args.length > hi) note(`This page doesn’t model ${f.name} with ${args.length === 1 ? 'one argument' : args.length + ' arguments'}.`) }
 }
+const FLOATS = new Set('sqrt cbrt sin cos tan exp log log2 log10 atan sinh cosh tanh round floor ceil trunc isnan isinf isfinite float fill clamp min max hypot mod rem div fld cld ifelse push! fill!'.split(' '))
+function resolvePi(f, args) {
+  if (f.keep || !args.some((a) => a instanceof Irr)) return args
+  if (args.length === 1 && args[0] === PI && ['sin', 'cos', 'tan'].includes(f.name)) return [f.name === 'cos' ? PI.v : 0]
+  if (args[0] === PI && ['rem', 'cld'].includes(f.name)) note(`This page doesn’t model ${f.name} with π itself. Use Float64(π).`)
+  if (!FLOATS.has(f.name)) note(`This page doesn’t model ${f.name} with π itself. Use Float64(π).`)
+  const o = args.find((a) => a instanceof F32)
+  return args.map((a) => plainNum(a, o))
+}
 // Built-in functions that see π itself rather than a Float64.
-const KEEPS = new Set(['println', 'print', 'string', 'repr', 'typeof', 'isa', 'convert', 'identity', 'tuple', 'map', 'foreach', 'join', '-', '+', '*', '/', '^', '÷', '%', '==', '!=', '<', '<=', '>', '>=', '===', '!==', '|>'])
+const KEEPS = new Set(['println', 'print', 'string', 'repr', 'typeof', 'sizeof', 'isbits', 'isa', 'convert', 'identity', 'tuple', 'map', 'foreach', 'join', '-', '+', '*', '/', '^', '÷', '%', '==', '!=', '<', '<=', '>', '>=', '===', '!==', '|>'])
 function construct(t, args, kw) {
   const d = t.def
   if (d) {
@@ -1880,7 +1917,7 @@ function construct(t, args, kw) {
   const [x] = args
   if (t.n in RANK && args.length === 1) {
     if (isNum(x) || x instanceof Irr) return convert(x, t)
-    if (x instanceof Chr && t.n === 'Int64') return BigInt(x.c.codePointAt(0))
+    if (x instanceof Chr) return t.n === 'Int64' ? BigInt(x.c.codePointAt(0)) : note('This page turns characters into Int only.')
     return methodErr(t.n, args, true)
   }
   switch (t.n) {
@@ -1912,17 +1949,30 @@ let K = null // the work-item that is running, if any
 let gpuMode = false // inside a broadcast or reduction on the GPU
 let events = new Map()
 const count = (n, one) => `${n.toLocaleString('en')} ${one}${n === 1 ? '' : 's'}`
-const gpuLog = (text, kind = 'run') => { const e = events.get(text); if (e) e.n++; else events.set(text, { text, kind, n: 1 }) }
+let onProgress = null, told = 0
+const gpuLog = (text, kind = 'run') => {
+  const e = events.get(text); if (e) e.n++; else events.set(text, { text, kind, n: 1 })
+  if (onProgress) { const now = Date.now(); if (!e || now - told > 200) { told = now; onProgress([...events.values()]) } }
+}
 const size = (n) => n < 1000 ? count(n, 'byte') : n < 1e6 ? `${+(n / 1000).toFixed(1)} kB` : `${+(n / 1e6).toFixed(1)} MB`
 const copied = (a, dir) => gpuLog(`Copied ${size(a.data.length * bytesOf(a.et))} ${dir} the GPU`, 'copy')
 function onGpu(what) {
+  if ((K || gpuMode) && /array/.test(what) && what !== 'create an array') note(`This page doesn’t model code on the GPU that tries to ${what}. Change one element at a time.`)
   if ((K || gpuMode) && what === 'create an array') note('This creates an array inside GPU code. That usually doesn’t compile, and Julia can only sometimes remove a small one, so this page doesn’t model it. Create the array first and pass it in.')
   if (gpuMode && !K && what === 'build text') fail('ArgumentError', 'Broadcast operation resulting in String is not GPU compatible')
   if (K || gpuMode) throw new JErr('InvalidIRError', `InvalidIRError: compiling this code for the GPU resulted in invalid LLVM IR\nReason: it tries to ${what}. That needs parts of Julia that aren’t on the GPU.`)
 }
-function onDevice(work) { const was = gpuMode; gpuMode = true; try { return work() } finally { gpuMode = was } }
+function onDevice(work) {
+  const was = gpuMode
+  gpuMode = true
+  try { return work() } catch (e) {
+    if (e instanceof JErr && ['InexactError', 'DivideError'].includes(e.type)) throw new JErr('KernelException', `KernelException: An exception was thrown by work-item 1×1×1 in work-group 1×1×1 on device Emulated GPU\nOn the CPU, Julia would say: ${e.message}`)
+    throw e
+  } finally { gpuMode = was }
+}
 function clarray(t, args) {
   needCL('CLArray')
+  alloc()
   const [x] = args, want = t.p && t.p[0] && !t.p[0].tv ? t.p[0] : null
   if (x === UNDEF && want) { const d = sizeArgs(args.slice(1)); return new Arr(want, d, new Array(d.reduce((a, b) => a * b, 1)).fill(undefined), true) }
   const s = x instanceof Rng ? new Arr(INT, [x.n], [...iterate(x)]) : x
@@ -1941,6 +1991,18 @@ function makeKernel(kern, args, kw) {
   return new KInst(kern, wg === undefined ? null : sizeArgs([wg]), nd === undefined ? null : sizeArgs([nd]))
 }
 class CpuBackend {}
+// Who touched each element, kept apart for plain reads, plain writes and atomic updates. Two different groups and
+// two different work-items of the latest phase are enough to tell whether someone else is in the way.
+class Seen {
+  constructor(n) { this.g1 = new Int32Array(n); this.g2 = new Int32Array(n); this.at = new Int32Array(n); this.i1 = new Int32Array(n); this.i2 = new Int32Array(n) }
+  add(i, item, group, stamp) {
+    if (!this.g1[i]) this.g1[i] = group; else if (this.g1[i] !== group && !this.g2[i]) this.g2[i] = group
+    if (this.at[i] !== stamp) { this.at[i] = stamp; this.i1[i] = item; this.i2[i] = 0 } else if (this.i1[i] !== item) this.i2[i] = item
+  }
+  other(i, item, group, stamp) { return (this.g1[i] && this.g1[i] !== group) || this.g2[i] !== 0 || (this.at[i] === stamp && (this.i1[i] !== item || this.i2[i] !== 0)) }
+}
+const tracker = (n) => ({ n, R: null, W: null, A: null, pi: new Int32Array(n), pv: new Array(n), list: [] })
+const clashes = (t, kinds, i, item, group, stamp) => { for (const k of kinds) if (t[k]?.other(i, item, group, stamp)) return true; return false }
 const LOCAL = 64 // work-items in a group when the program doesn’t choose
 function launch(ki, args, kw) {
   const { kern } = ki, d = kern.def
@@ -1950,7 +2012,7 @@ function launch(ki, args, kw) {
   if (args.length !== d.params.length) fail('MethodError', `no method matching gpu_${kern.name}(::KernelAbstractions.CompilerMetadata, ${sigOf(args)})\nThe function \`gpu_${kern.name}\` exists, but no method is defined for this combination of argument types.`)
   for (const a of args) {
     if (a instanceof Arr && !a.gpu) cpuOnGpu(a)
-    if (!(a instanceof Arr) && !(a instanceof Fn) && !isType(a) && !isbitsT(typeOf(a))) fail('ArgumentError', `cannot pass a ${tname(typeOf(a))} to an OpenCL kernel. This page shortens Julia’s message here.`)
+    if (!(a instanceof Arr) && !(a instanceof Fn) && !isType(a) && !(a instanceof Irr) && !isbitsT(typeOf(a))) fail('ArgumentError', `cannot pass a ${tname(typeOf(a))} to an OpenCL kernel. This page shortens Julia’s message here.`)
     if (a instanceof Arr) for (let i = 0; i < a.data.length; i++) if (a.data[i] === undefined) a.data[i] = UNSET
   }
   d.params.forEach((p, i) => { if (p.type && !sub(typeOf(args[i]), p.type)) note(`The type on ${p.name} doesn’t match the argument. Inside a kernel Julia sees a device array instead of a CLArray, so write AbstractArray or leave the type out.`) })
@@ -1972,7 +2034,7 @@ function launch(ki, args, kw) {
     if (!(a instanceof Arr)) return
     names.set(a, d.params[i].name)
     const n = a.data.length
-    a.tr = d.params[i].konst ? { konst: d.params[i].name } : { wi: new Int32Array(n), wp: new Int32Array(n), wa: new Uint8Array(n), r1: new Int32Array(n), p1: new Int32Array(n), r2: new Int32Array(n), p2: new Int32Array(n), pi: new Int32Array(n), pv: new Array(n), list: [] }
+    a.tr = d.params[i].konst ? { konst: d.params[i].name } : tracker(n)
   })
   const saved = K
   const ctx = {
@@ -1983,22 +2045,21 @@ function launch(ki, args, kw) {
       if (!t.konst) {
         const me = this.item + 1
         if (t.pi[i] === me) return t.pv[i]
-        if (t.wi[i] && t.wi[i] !== me && this.clash(t.wi[i], t.wp[i], a)) this.raced(a, i, idx)
-        if (t.r1[i] !== me) { t.r2[i] = t.r1[i]; t.p2[i] = t.p1[i]; t.r1[i] = me }
-        t.p1[i] = this.phase
+        if ((t.W || t.A) && clashes(t, 'WA', i, me, this.group + 1, this.stamp)) this.raced(a, i, idx)
+        ;(t.R ??= new Seen(t.n)).add(i, me, this.group + 1, this.stamp)
       }
       const v = a.data[i]
       return v === UNSET || v === undefined ? note(`Work-item ${this.item + 1} read ${this.names.get(a) ?? 'local memory'}[${idx.map(show).join(', ')}] before anything was stored there. On a real GPU that returns whatever was in memory.`) : v
     },
     // Groups never wait for each other. Inside a group, a barrier separates two phases.
-    clash(other, phase, a) { return a.local || Math.floor((this.groupOf[other - 1])) === this.group ? phase === this.phase : true },
+    get stamp() { return this.group * 1000 + this.phase },
     raced(a, i, idx) { this.races++; this.race ??= `${this.names.get(a) ?? 'local memory'}[${idx.map(show).join(', ')}]` },
     mark(a, i, idx, atomic) {
       const t = a.tr, me = this.item + 1
       if (t.konst) note(`${t.konst} is marked @Const, so the kernel mustn’t change it.`)
-      const other = (w, p) => w && w !== me && this.clash(w, p, a)
-      if ((other(t.wi[i], t.wp[i]) && !(atomic && t.wa[i])) || other(t.r1[i], t.p1[i]) || other(t.r2[i], t.p2[i])) this.raced(a, i, idx)
-      t.wi[i] = me; t.wp[i] = this.phase; t.wa[i] = atomic ? 1 : 0
+      if (clashes(t, atomic ? 'RW' : 'RWA', i, me, this.group + 1, this.stamp)) this.raced(a, i, idx)
+      const k = atomic ? 'A' : 'W'
+      ;(t[k] ??= new Seen(t.n)).add(i, me, this.group + 1, this.stamp)
     },
     write(a, i, v, idx, atomic = false) {
       if (!a.tr) return note('This page doesn’t model a kernel that writes to an array it wasn’t given as an argument.')
@@ -2020,7 +2081,6 @@ function launch(ki, args, kw) {
     // Everything a group stored becomes visible when its phase ends.
     commit() { for (const a of this.dirty) { const t = a.tr; for (const i of t.list) if (t.pi[i]) { a.data[i] = t.pv[i]; t.pi[i] = 0; t.pv[i] = undefined } t.list.length = 0 } this.dirty.clear() },
   }
-  ctx.groupOf = new Int32Array(total)
   K = ctx
   try {
     for (let g = 0; g < nGroups; g++) {
@@ -2035,7 +2095,6 @@ function launch(ki, args, kw) {
           items.push({ i: o, at, l, la, ga })
         }
       }
-      for (const it of items) ctx.groupOf[it.i] = g
       ctx.group = g
       ctx.shared = new Map()
       const envs = items.map(() => { const e = new Array(d.size).fill(undefined); e[0] = d.env; args.forEach((a, k) => { e[d.params[k].slot] = a }); return e })
@@ -2091,20 +2150,20 @@ def('repr', ([x]) => show(x))
 def('join', ([x, sep = '']) => [...iterate(x)].map(str).join(str(sep)))
 def('typeof', ([x]) => typeOf(x))
 def('length', ([x]) => BigInt(len(x)))
-def('ndims', ([x]) => BigInt(isNum(x) ? 0 : dimsOf(x).length))
+def('ndims', ([x]) => x instanceof Tup || typeof x === 'string' ? methodErr('ndims', [x]) : BigInt(isNum(x) ? 0 : dimsOf(x).length))
 def('size', (a) => { const [x, k] = a; if (k !== undefined && x instanceof Arr && isInt(k) && num(k) < 1) fail('BoundsError', `attempt to access ${tname(typeOf(tup(x.dims)))} at index [${show(k)}]`); if (!(x instanceof Arr || x instanceof Rng)) return isNum(x) ? new Tup([]) : methodErr('size', a); const d = dimsOf(x); return k === undefined ? tup(d) : BigInt(d[checkIdx(k) - 1] ?? 1) })
-def('eltype', ([x]) => isType(x) ? x.p?.[0] ?? (x.n in RANK ? x : ANY) : x instanceof Arr ? x.et : x instanceof Rng ? INT : isNum(x) ? typeOf(x) : typeof x === 'string' ? CHR : x instanceof Tup ? (x.v.length ? joinAll(x.v) : { u: [] }) : ANY)
+def('eltype', ([x]) => abstractNum(x) ? x : isType(x) ? x.p?.[0] ?? (x.n in RANK ? x : ANY) : x instanceof Arr ? x.et : x instanceof Rng ? INT : isNum(x) ? typeOf(x) : typeof x === 'string' ? CHR : x instanceof Tup ? (x.v.length ? joinAll(x.v) : { u: [] }) : ANY)
 def('isempty', ([x]) => len(x) === 0)
 def('identity', ([x]) => x)
 def('isa', ([x, t]) => sub(typeOf(x), t))
 def('isbitstype', ([t]) => isbitsT(t))
-def('isbits', ([x]) => isbitsT(typeOf(x)))
+def('isbits', ([x]) => x instanceof Irr || isbitsT(typeOf(x)))
 def('supertype', ([t]) => t.n === 'Any' ? ANY : supOf(t))
 def('fieldnames', ([t]) => new Tup((t.def ?? note('This page models fieldnames for your own types only.')).fields.map((f) => new Sym(f))))
-def('sizeof', ([x]) => { const t = isType(x) ? x : null; if (!t && x instanceof Arr) return BigInt(x.data.length * bytesOf(x.et)); if (!t && typeof x === 'string') return BigInt(new TextEncoder().encode(x).length); const u = t ?? typeOf(x); if (u.def && new Set(fieldTypes(u).map(bytesOf)).size > 1) note('This page doesn’t model the padding between fields of different sizes.'); return BigInt(bytesOf(u)) })
+def('sizeof', ([x]) => { if (x instanceof Rng || x instanceof Irr && false) note('This page doesn’t model the size of a range in memory.'); if (isType(x) && !isbitsT(x)) note('This type has no fixed size in memory, or this page doesn’t know it.'); if (x instanceof Irr) return 0n; const t = isType(x) ? x : null; if (!t && x instanceof Arr) return BigInt(x.data.length * bytesOf(x.et)); if (!t && typeof x === 'string') return BigInt(new TextEncoder().encode(x).length); const u = t ?? typeOf(x); if (u.def && new Set(fieldTypes(u).map(bytesOf)).size > 1) note('This page doesn’t model the padding between fields of different sizes.'); return BigInt(bytesOf(u)) })
 def('convert', ([t, x]) => convert(x, t))
 def('promote', (a) => { const t = promoteT(a.map(typeOf)); return t ? new Tup(a.map((x) => convert(x, t))) : a.every((x) => same(typeOf(x), typeOf(a[0]))) ? new Tup(a) : note('This page promotes numbers only.') })
-def('promote_type', (a) => promoteT(a) ?? (a.every((t) => same(t, a[0])) ? a[0] : ANY))
+def('promote_type', (a) => a.some((t) => !t.n || !(t.n in RANK || ['String', 'Any'].includes(t.n))) && !a.every((t) => same(t, a[0])) ? note('This page models promote_type for number types only.') : promoteT(a) ?? (a.every((t) => same(t, a[0])) ? a[0] : ANY))
 def('parse', ([t, s]) => {
   if (typeof s !== 'string') return methodErr('parse', [t, s])
   const x = s.trim()
@@ -2114,14 +2173,16 @@ def('parse', ([t, s]) => {
 })
 const float1 = (name, f, dom) => def(name, (a) => {
   const [x] = a
+  if (a.length === 2 && (name === 'log' || name === 'atan')) note(`This page models ${name} with one argument only.`)
   if (a.length !== 1 || !isNum(x)) return methodErr(name, a)
   const v = num(x)
-  if (dom && v < dom.min) domainErr(name, v)
+  if (K || gpuMode) { /* the driver's own functions don't check */ } else if (dom === 'finite') { if (Math.abs(v) === Infinity) fail('DomainError', `with ${show(v)}:\n${name}(x) is only defined for finite x.`) } else if (dom && v < dom.min) domainErr(name, v)
   return x instanceof F32 ? new F32(fr(f(v))) : f(v)
 })
 float1('sqrt', Math.sqrt, { min: 0 }); float1('log', Math.log, { min: 0 }); float1('log2', Math.log2, { min: 0 }); float1('log10', Math.log10, { min: 0 })
-for (const n of ['sin', 'cos', 'tan', 'exp', 'atan', 'sinh', 'cosh', 'tanh', 'cbrt']) float1(n, Math[n])
-def('hypot', (a) => a.every(isNum) ? (a.some((x) => typeof x === 'number') || !a.some((x) => x instanceof F32) ? Math.hypot(...a.map(num)) : new F32(fr(Math.hypot(...a.map(num))))) : methodErr('hypot', a))
+for (const n of ['sin', 'cos', 'tan']) float1(n, Math[n], 'finite')
+for (const n of ['exp', 'atan', 'sinh', 'cosh', 'tanh', 'cbrt']) float1(n, Math[n])
+def('hypot', (a) => a.length === 2 && a.every(isNum) && a.every((x) => Number.isFinite(num(x))) ? like(promoteT(a.map(typeOf)).n === 'Float32' ? new F32(0) : 0, Math.sqrt(num(a[0]) ** 2 + num(a[1]) ** 2)) : a.every(isNum) ? (a.some((x) => typeof x === 'number') || !a.some((x) => x instanceof F32) ? Math.hypot(...a.map(num)) : new F32(fr(Math.hypot(...a.map(num))))) : methodErr('hypot', a))
 const like = (x, v) => typeof x === 'number' ? v : x instanceof F32 ? new F32(fr(v)) : x instanceof I32 ? new I32(v) : BigInt(v)
 def('abs', (a) => { const [x] = a; if (!isNum(x)) return methodErr('abs', a); return typeof x === 'bigint' ? wrap(x < 0n ? -x : x) : typeof x === 'boolean' ? x : like(x, Math.abs(num(x))) })
 def('abs2', (a) => isNum(a[0]) ? arith('*', a[0], a[0]) : methodErr('abs2', a))
@@ -2136,8 +2197,9 @@ const minmax = (name, max) => def(name, (a) => {
 })
 minmax('min', false); minmax('max', true)
 def('clamp', (a) => { const [x, lo, hi] = a; if (!a.every(isNum)) return methodErr('clamp', a); const t = promoteT(a.map(typeOf)); return convert(truthy(lt(hi, x)) ? hi : truthy(lt(x, lo)) ? lo : x, t) })
-def('zero', (a) => { const t = isType(a[0]) ? a[0] : typeOf(a[0]); if (a[0] instanceof Arr) return new Arr(a[0].et, a[0].dims.slice(), a[0].data.map(() => convert(0n, a[0].et)), a[0].gpu); return t.n in RANK ? convert(0n, t) : methodErr('zero', a) })
-def('one oneunit', (a) => { const t = isType(a[0]) ? a[0] : typeOf(a[0]); return t.n in RANK ? convert(1n, t) : methodErr('one', a) })
+const abstractNum = (t) => isType(t) && ['Number', 'Real', 'Integer', 'Signed', 'AbstractFloat'].includes(t.n)
+def('zero', (a) => { if (abstractNum(a[0]) || a[0] instanceof Rng) note('This page models zero for concrete number types and arrays.'); const t = isType(a[0]) ? a[0] : typeOf(a[0]); if (a[0] instanceof Arr && !(a[0].et.n in RANK)) note('This page models zero for arrays of numbers.'); if (a[0] instanceof Arr) return new Arr(a[0].et, a[0].dims.slice(), a[0].data.map(() => convert(0n, a[0].et)), a[0].gpu); return t.n in RANK ? convert(0n, t) : methodErr('zero', a) })
+def('one oneunit', (a) => { if (abstractNum(a[0]) || a[0] instanceof Arr) note('This page models one for concrete number types.'); const t = isType(a[0]) ? a[0] : typeOf(a[0]); return t.n in RANK ? convert(1n, t) : methodErr('one', a) })
 def('typemax', ([t]) => t.n === 'Int64' ? 2n ** 63n - 1n : t.n === 'Int32' ? new I32(2147483647) : t.n in RANK && t.n !== 'Bool' ? convert(Infinity, t) : t.n === 'Bool' ? true : methodErr('typemax', [t]))
 def('typemin', ([t]) => t.n === 'Int64' ? -(2n ** 63n) : t.n === 'Int32' ? new I32(-2147483648) : t.n in RANK && t.n !== 'Bool' ? convert(-Infinity, t) : t.n === 'Bool' ? false : methodErr('typemin', [t]))
 def('eps', ([t = F64]) => t.n === 'Float32' ? new F32(2 ** -23) : t.n === 'Float64' ? 2 ** -52 : note('This page models eps(Float32) and eps(Float64) only.'))
@@ -2146,31 +2208,36 @@ def('isinf', (a) => isNum(a[0]) ? Math.abs(num(a[0])) === Infinity : methodErr('
 def('isfinite', (a) => isNum(a[0]) ? Number.isFinite(num(a[0])) : methodErr('isfinite', a))
 def('iseven', (a) => isInt(a[0]) ? big(a[0]) % 2n === 0n : isNum(a[0]) ? num(a[0]) % 2 === 0 : methodErr('iseven', a))
 def('isodd', (a) => isInt(a[0]) ? big(a[0]) % 2n !== 0n : isNum(a[0]) ? Math.abs(num(a[0]) % 2) === 1 : methodErr('isodd', a))
-def('iszero', (a) => isNum(a[0]) ? num(a[0]) === 0 : methodErr('iszero', a))
-def('float', (a) => isNum(a[0]) ? (isFloat(a[0]) ? a[0] : num(a[0])) : a[0] instanceof Arr ? broadcast([a[0]], ([x]) => isFloat(x) ? x : num(x)) : methodErr('float', a))
+def('iszero', (a) => isNum(a[0]) ? num(a[0]) === 0 : a[0] instanceof Arr ? note('This page models iszero for numbers only.') : methodErr('zero', a))
+def('float', (a) => !(a[0] instanceof Arr) && !isNum(a[0]) || a[0] instanceof Arr && !(a[0].et.n in RANK) ? note('This page models float for numbers and arrays of numbers.') : isNum(a[0]) ? (isFloat(a[0]) ? a[0] : num(a[0])) : a[0] instanceof Arr ? broadcast([a[0]], ([x]) => isFloat(x) ? x : num(x)) : methodErr('float', a))
+const even = (v) => { const r = Math.round(v); return Math.abs(v % 1) === 0.5 ? 2 * Math.round(v / 2) : r === 0 && (v < 0 || Object.is(v, -0)) ? -0 : r }
 const floorInt = (x, y) => { if (y === 0n) fail('DivideError', 'integer division error'); const q = x / y; return x % y !== 0n && (x < 0n) !== (y < 0n) ? q - 1n : q }
 const int2 = (name, fi, ff) => def(name, (a) => {
   const [x, y] = a
   if (a.length !== 2 || !isNum(x) || !isNum(y)) return methodErr(name, a)
   const r = Math.max(rank(x), rank(y))
+  if (r === 0) note(`This page doesn’t model ${name} on two Bool values.`)
+  if (r >= 3 && (!Number.isFinite(num(x)) || !Number.isFinite(num(y)) || num(y) === 0)) note(`This page models ${name} for ordinary numbers only, not for Inf, NaN or a division by 0.0.`)
+  if (r === 3 && (name === 'fld' || name === 'cld')) return new F32(fr(Math[name === 'fld' ? 'floor' : 'ceil'](num(x) / num(y))))
   if (r >= 3) { const z = ff(num(x), num(y)); return r === 3 ? new F32(fr(z)) : z }
   const z = fi(big(x), big(y)); return r === 1 ? new I32(Number(z)) : wrap(z)
 })
-int2('fld', floorInt, (x, y) => Math.floor(x / y))
-int2('mod', (x, y) => x - y * floorInt(x, y), (x, y) => { const m = x % y; return m === 0 ? (y < 0 ? -0 : 0) : (m < 0) !== (y < 0) ? m + y : m })
-int2('cld', (x, y) => -floorInt(-x, y), (x, y) => Math.ceil(x / y))
+const fmod = (x, y) => { const m = x % y; return m === 0 ? (y < 0 ? -0 : 0) : (m < 0) !== (y < 0) ? m + y : m }
+int2('fld', floorInt, (x, y) => even((x - fmod(x, y)) / y))
+int2('mod', (x, y) => x - y * floorInt(x, y), fmod)
+int2('cld', (x, y) => -floorInt(-x, y), (x, y) => { const m = fmod(x, y); return even((x - (m === 0 ? 0 : m - y)) / y) })
 int2('mod1', (x, y) => { const m = x - y * floorInt(x, y); return m === 0n ? y : m }, (x, y) => { const m = x - y * Math.floor(x / y); return m === 0 ? y : m })
 int2('gcd', (x, y) => { x = x < 0n ? -x : x; y = y < 0n ? -y : y; while (y) [x, y] = [y, x % y]; return x }, () => note('gcd needs whole numbers.'))
 def('div', (a) => a.length === 2 ? arith('÷', a[0], a[1]) : methodErr('div', a)); def('rem', (a) => a.length === 2 ? arith('%', a[0], a[1]) : methodErr('rem', a))
 def('divrem', ([a, b]) => new Tup([arith('÷', a, b), arith('%', a, b)]))
 def('fma muladd', ([a, b, c]) => [a, b, c].some(isFloat) ? note('This page doesn’t model fma and muladd with decimal numbers, which round only once.') : arith('+', arith('*', a, b), c))
-def('ifelse', ([c, a, b]) => truthy(c) ? a : b)
-const even = (v) => { const r = Math.round(v); return Math.abs(v % 1) === 0.5 ? 2 * Math.round(v / 2) : r }
+def('ifelse', ([c, a, b]) => truthy(c) ? a : b); B.ifelse.keep = true
 const rounder = (name, f) => def(name, (a, kw) => {
   let [t, x] = a
   if (!isType(t)) { x = t; t = null } else if (a.length < 2) return methodErr(name, a)
   if (!isNum(x)) return methodErr(name, a)
   if (kw.sigdigits !== undefined) note('This page models digits, but not sigdigits.')
+  if (t && (t.n === 'Int64' || t.n === 'Int32') && isFloat(x) && !Number.isFinite(num(x))) fail('InexactError', name === 'trunc' ? `round(${t.n}, ${show(x)}, RoundingMode{:ToZero}())` : `${t.n}(${show(x)})`)
   let v
   if (kw.digits !== undefined) {
     if (!isFloat(x)) return t ? convert(x, t) : num(x)
@@ -2204,7 +2271,7 @@ def('similar', (a) => {
   const t = isType(r[0]) ? r.shift() : x.et ?? INT, d = r.length ? sizeArgs(r) : dimsOf(x).slice()
   return new Arr(t, d, new Array(d.reduce((p, q) => p * q, 1)).fill(undefined), !!x.gpu)
 })
-def('copy', (a) => { const [x] = a; if (x instanceof Rng || x instanceof Tup) return x; if (!(x instanceof Arr)) return isNum(x) ? x : methodErr('copy', a); alloc(); if (x.gpu) gpuLog(`Copied ${count(x.data.length, 'element')} into a new GPU array`); return new Arr(x.et, x.dims.slice(), x.data.slice(), x.gpu, x.bits) })
+def('copy', (a) => { const [x] = a; if (x instanceof Rng) return x; if (!(x instanceof Arr)) return isNum(x) ? x : methodErr('copy', a); alloc(); if (x.gpu) gpuLog(`Copied ${count(x.data.length, 'element')} into a new GPU array`); return new Arr(x.et, x.dims.slice(), x.data.slice(), x.gpu, x.bits) })
 def('copyto! copy!', (a) => {
   const [d, s] = a
   if (a.length !== 2 || !(d instanceof Arr) || !(s instanceof Arr || s instanceof Rng)) return note('This page models copyto!(destination, source) with two arrays.')
@@ -2220,16 +2287,17 @@ def('collect', (a) => {
   alloc()
   if (x instanceof Arr) { if (x.gpu) copied(x, 'from'); return new Arr(x.et, x.dims.slice(), x.data.slice()) }
   const v = [...iterate(x)]
-  return v.length ? new Arr(x instanceof Tup ? promoteT(v.map(typeOf)) ?? joinAll(v) : joinAll(v), x.dims ?? [v.length], x instanceof Tup && promoteT(v.map(typeOf)) ? v.map((y) => convert(y, promoteT(v.map(typeOf)))) : v) : new Arr(x instanceof Rng ? INT : note('This page can’t work out the element type of an empty result.'), [0], [])
+  return v.length ? new Arr(joinAll(v), x.dims ?? [v.length], v) : new Arr(x instanceof Rng ? INT : note('This page can’t work out the element type of an empty result.'), [0], [])
 })
-def('eachindex', ([x]) => x instanceof Rng && !x.n ? new Rng(1n, 1n, 0, true) : oneTo(len(x)))
+def('eachindex', ([x]) => typeof x === 'string' ? note('This page doesn’t model eachindex on text.') : x instanceof Rng && !x.n ? new Rng(1n, 1n, 0, true) : oneTo(len(x)))
 def('firstindex', () => 1n)
 def('lastindex', ([x, k]) => BigInt(k === undefined ? len(x) : dimsOf(x)[checkIdx(k) - 1] ?? 1))
 def('axes', ([x, k]) => { if (k === undefined) note('This page models axes(array, dimension). For all dimensions, use size.'); return oneTo(dimsOf(x)[checkIdx(k) - 1] ?? 1) })
-def('first', ([x, n]) => x instanceof Rng && n === undefined ? x.a : n === undefined ? len(x) ? getindex(x, [1n]) : boundsErr(x, [1n]) : getindex(x, [new Rng(1n, 1n, Math.min(checkIdx(n), len(x)), true)]))
+def('first', ([x, n]) => x instanceof Tup && n !== undefined ? note('This page models first(x, n) for arrays and text.') : x instanceof Rng && n === undefined ? x.a : n === undefined ? len(x) ? getindex(x, [1n]) : boundsErr(x, [1n]) : getindex(x, [new Rng(1n, 1n, Math.min(checkIdx(n), len(x)), true)]))
 def('last', ([x, n]) => { if (x instanceof Rng && n === undefined) return x.end; const l = len(x); return n === undefined ? l ? getindex(x, [BigInt(l)]) : boundsErr(x, [0n]) : getindex(x, [new Rng(BigInt(Math.max(1, l - checkIdx(n) + 1)), 1n, Math.min(checkIdx(n), l), true)]) })
 def('range', (a, kw) => { const [s, e] = [a[0] ?? 1n, a[1] ?? kw.stop]; if (!isInt(s) || (e !== undefined && !isInt(e)) || kw.length !== undefined && e !== undefined) note('This page models ranges of whole numbers only, such as 1:10 or 1:2:9.'); const st = kw.step ?? 1n; return e !== undefined ? mkRange(s, st, e) : new Rng(s, st, checkIdx(kw.length), kw.step === undefined) })
 def('reshape', (a) => {
+  if (!(a[0] instanceof Arr || a[0] instanceof Rng)) note('This page reshapes arrays only.')
   const [x, ...r] = a, n = len(x), q = r.length === 1 && r[0] instanceof Tup ? r[0].v : r
   const ci = q.indexOf(COLON), rest = q.filter((v) => v !== COLON).map(checkIdx), p = rest.reduce((u, v) => u * v, 1)
   const d = q.map((v) => v === COLON ? n / p : checkIdx(v))
@@ -2249,14 +2317,14 @@ const sorted = (x, kw) => {
   const key = kw.by ? (v) => call(kw.by, v) : (v) => v, l = kw.lt ? (a, b) => truthy(call(kw.lt, a, b)) : less, s = kw.rev === true ? -1 : 1
   return x.map((v) => [key(v), v]).sort((p, q) => s * (l(p[0], q[0]) ? -1 : l(q[0], p[0]) ? 1 : 0)).map((p) => p[1])
 }
-def('sort', ([x], kw) => { if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)]); if (x.dims.length > 1) note('This page sorts vectors only.'); if (x.gpu) gpuLog(`Sorted ${count(x.data.length, 'element')}`); return new Arr(x.et, x.dims.slice(), sorted(x.data, kw), x.gpu, x.bits) })
+def('sort', ([x], kw) => { if (x instanceof Rng) note('Use sort(collect(range)) here. Julia may return another range, which this page doesn’t model.'); if (!(x instanceof Arr)) note('This page sorts arrays only.'); if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)]); if (x.dims.length > 1) note('This page sorts vectors only.'); if (x.gpu) gpuLog(`Sorted ${count(x.data.length, 'element')}`); return new Arr(x.et, x.dims.slice(), sorted(x.data, kw), x.gpu, x.bits) })
 def('sort!', ([x], kw) => { const s = sorted(x.data, kw); s.forEach((v, i) => { x.data[i] = v }); return x })
 def('sortperm', ([x], kw) => { noGpu('sortperm', x); const k = kw.by ? (i) => call(kw.by, x.data[i]) : (i) => x.data[i]; const p = sorted([...x.data.keys()].map((i) => [i]), { ...kw, by: nat(([q]) => k(q[0])) }); return new Arr(INT, [p.length], p.map((q) => BigInt(q[0] + 1))) })
 const nat = (f) => { const F = new Fn('#'); F.native = f; return F }
-def('unique', ([x]) => { const o = []; for (const v of iterate(x)) if (!o.some((w) => egal(v, w) || (isNum(v) && isNum(w) && equal(v, w)))) o.push(v); return new Arr(x.et ?? INT, [o.length], o) })
+def('unique', ([x]) => { if (!(x instanceof Arr || x instanceof Rng)) note('This page models unique for arrays and ranges.'); const o = []; for (const v of iterate(x)) if (!o.some((w) => egal(v, w) || (isNum(v) && isNum(w) && equal(v, w)))) o.push(v); return new Arr(x.et ?? INT, [o.length], o) })
 def('transpose permutedims', ([x]) => { if (!(x instanceof Arr)) return isNum(x) ? x : note('This page transposes arrays only.'); noGpu('transpose', x); if (x.dims.length > 2) note('This page transposes matrices only.'); const [r, c = 1] = x.dims, o = []; for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) o.push(x.data[i + j * r]); return new Arr(x.et, [c, r], o) })
 def('vcat', (a) => vcat(a)); def('hcat', (a) => hcat(a))
-function joined(vals) { if (vals.some((v) => v instanceof Irr)) { if (vals.every((v) => v instanceof Irr || isNum(v)) && vals.some(isNum)) { const single = vals.some((v) => v instanceof F32) && !vals.some((v) => typeof v === 'number'); vals = vals.map((v) => plainNum(v, single ? new F32(0) : 0)) } else note('This page doesn’t model an array of π alone. Use Float64(π).') } const ts = vals.map(typeOf), p = promoteT(ts); return p ? [p, vals.map((v) => convert(v, p))] : [joinAll(vals), vals] }
+function joined(vals) { if (vals.some((v) => v instanceof Irr)) { if (vals.every((v) => v instanceof Irr || isNum(v)) && vals.some(isNum)) { let t = null; for (const v of vals) { const u = v instanceof Irr ? 'π' : rank(v); t = t === null ? u : t === 'π' ? (u === 'π' ? 'π' : u < 3 ? 4 : u) : u === 'π' ? (t < 3 ? 4 : t) : Math.max(t, u) } vals = vals.map((v) => toNum(v, t)) } else note('This page doesn’t model an array of π alone. Use Float64(π).') } const ts = vals.map(typeOf), p = promoteT(ts); return p ? [p, vals.map((v) => convert(v, p))] : [joinAll(vals), vals] }
 const collEt = (parts) => { const ts = parts.map((x) => x instanceof Arr ? x.et : x instanceof Rng ? INT : typeOf(x)); return promoteT(ts) ?? ts.reduce(join) }
 function vcat(parts) {
   if (parts.some((x) => x?.gpu)) note('This page doesn’t model joining GPU arrays.')
@@ -2277,7 +2345,7 @@ function hcat(parts) {
   const o = parts.flatMap((x) => x instanceof Arr || x instanceof Rng ? [...iterate(x)] : [x]).map((v) => convert(v, et))
   return new Arr(et, [r, o.length / r], o)
 }
-def('enumerate', ([x]) => new Iter(function* () { let i = 1n; for (const v of iterate(x)) yield new Tup([i++, v]) }, len(x)))
+def('enumerate', ([x]) => { const t = new Iter(function* () { let i = 1n; for (const v of iterate(x)) yield new Tup([i++, v]) }, len(x)); if (x instanceof Arr && x.dims.length > 1) t.dims = x.dims.slice(); return t })
 def('zip', (a) => new Iter(function* () { const it = a.map((x) => iterate(x)); for (;;) { const r = it.map((i) => i.next()); if (r.some((q) => q.done)) return; yield new Tup(r.map((q) => q.value)) } }, Math.min(...a.map(len))))
 def('tuple', (a) => new Tup(a))
 def('ntuple', ([f, n]) => new Tup(Array.from({ length: checkIdx(n) }, (_, i) => call(f, BigInt(i + 1)))))
@@ -2286,6 +2354,8 @@ def('ntuple', ([f, n]) => new Tup(Array.from({ length: checkIdx(n) }, (_, i) => 
 def('map', (a) => {
   const [f, ...xs] = a
   if (!xs.length || !isFnLike(f)) return methodErr('map', a)
+  if (xs.some((x) => typeof x === 'string')) note('This page doesn’t model map on text. Use collect first.')
+  if (xs.length === 1 && xs[0] instanceof Rng && (f === F3 || f === F64)) note('In Julia this gives a range of decimals, which this page doesn’t model. Use collect on the range first.')
   if (xs.some((x) => x?.gpu)) { for (const x of xs) if (!x.gpu) cpuOnGpu(x); return broadcast(xs, (v) => callFn(f, v, {}), { name: 'a map' }) }
   if (xs.length === 1 && isNum(xs[0])) return call(f, xs[0])
   if (xs.every((x) => x instanceof Tup)) return new Tup(xs[0].v.map((_, i) => callFn(f, xs.map((x) => x.v[i]), {})))
@@ -2305,7 +2375,7 @@ def('map!', ([f, d, ...xs]) => {
   return d
 })
 def('foreach', ([f, x]) => { for (const v of iterate(x)) call(f, v); return null })
-def('filter', ([f, x]) => { if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)]); if (x instanceof Tup) return new Tup(x.v.filter((v) => truthy(call(f, v)))); const keep = (v) => truthy(call(f, v)); const o = x.gpu ? onDevice(() => x.data.filter(keep)) : x.data.filter(keep); if (x.gpu) gpuLog(`Filtered ${count(x.data.length, 'element')}`); return new Arr(x.et, [o.length], o, x.gpu) })
+def('filter', ([f, x]) => { if (typeof x === 'string') note('This page doesn’t model filter on text.'); if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)]); if (x instanceof Tup) return new Tup(x.v.filter((v) => truthy(call(f, v)))); const keep = (v) => truthy(call(f, v)); const o = x.gpu ? onDevice(() => x.data.filter(keep)) : x.data.filter(keep); if (x.gpu) gpuLog(`Filtered ${count(x.data.length, 'element')}`); return new Arr(x.et, [o.length], o, x.gpu) })
 const items = (x, what, one) => {
   if (x instanceof Arr && x.gpu) { gpuLog(`Reduced ${count(x.data.length, 'element')} to ${one ?? 'one value'} (${what})`); if (x.data.includes(undefined)) note('This array holds elements that were never set.'); return x.data }
   return [...iterate(x)]
@@ -2313,8 +2383,11 @@ const items = (x, what, one) => {
 // Julia adds long arrays in halves, so that rounding errors stay small.
 function pairwise(v, f, op, a, b) {
   if (b - a <= 1024) { let s = op(f(v[a]), f(v[a + 1])); for (let i = a + 2; i < b; i++) s = op(s, f(v[i])); return s }
-  const m = a + ((b - a) >> 1); return op(pairwise(v, f, op, a, m), pairwise(v, f, op, m, b))
+  const m = a + ((b - a - 1) >> 1) + 1; return op(pairwise(v, f, op, a, m), pairwise(v, f, op, m, b))
 }
+// On a GPU, partners are far apart: with four values, 1 meets 3 and 2 meets 4, and then the two results meet.
+const strided = (w, op, i, s) => i + s >= w.length ? w[i] : op(strided(w, op, i, 2 * s), strided(w, op, i + s, 2 * s))
+const ownZero = (g, f, et) => et.n in RANK && (!f || f === B.abs || f === B.abs2 || f === B.identity) ? g === OPS['+'] ? convert(0n, et.n === 'Bool' ? INT : et) : g === OPS['*'] ? convert(1n, et) : f && g === B.max && f !== B.identity ? convert(0n, et) : undefined : undefined
 const EMPTY = 'reducing over an empty collection is not allowed; consider supplying `init` to the reducer'
 function reduceWith(name, v, f, op, init, x) {
   const gpu = x?.gpu, wide = name === 'sum' || name === 'prod', g = f
@@ -2325,10 +2398,14 @@ function reduceWith(name, v, f, op, init, x) {
       if (init !== undefined) return init
       const et = x.et ?? INT, t = et.n === 'Int32' || (et.n === 'Bool' && name === 'sum') ? INT : et
       if (wide && et.n in RANK && (!f.user || f.of === B.abs || f.of === B.abs2)) return convert(name === 'sum' ? 0n : 1n, t)
+      if (name === 'maximum' && (f.of === B.abs || f.of === B.abs2) && et.n in RANK) return convert(0n, et)
+      if (x instanceof Rng && (name === 'maximum' || name === 'minimum') && !f.of) fail('ArgumentError', 'range must be non-empty')
       return fail('ArgumentError', EMPTY)
     }
+    if (gpu && v.length > 1) { const w = v.map((y) => f(y)), t = strided(w, op, 0, 1); return init === undefined ? t : op(init, t) }
     // With a starting value, Julia goes from left to right.
     if (init !== undefined) return v.reduce((p, q) => op(p, f(q)), init)
+    if (v.length === 1 && typeof v[0] === 'boolean' && op.plus) return big(f(v[0]))
     const r = v.length === 1 ? f(v[0]) : pairwise(v, f, op, 0, v.length)
     return r
   }
@@ -2338,8 +2415,10 @@ function reduceWith(name, v, f, op, init, x) {
     const w = v.map((y) => onDevice(() => f(y)))
     if (init !== undefined) w.push(init)
     const halves = (p) => p.length === 1 ? p[0] : op(halves(p.slice(0, p.length >> 1)), halves(p.slice(p.length >> 1)))
-    for (const p of [w, [...w.filter((_, i) => i % 2 === 0), ...w.filter((_, i) => i % 2)]]) {
-      const other = onDevice(() => halves(p))
+    const tries = [() => halves(w), () => halves([...w.filter((_, i) => i % 2 === 0), ...w.filter((_, i) => i % 2)])]
+    if (w.every(isFloat)) tries.push(() => w.slice().sort((p, q) => Math.abs(num(q)) - Math.abs(num(p))).reduce((p, q) => op(p, q)))
+    for (const go of tries) {
+      const other = onDevice(go)
       const far = isNum(other) && isNum(r) && Number.isFinite(num(other)) && Number.isFinite(num(r)) ? Math.abs(num(other) - num(r)) > 1e-3 * Math.max(Math.abs(num(other)), Math.abs(num(r))) : !egal(other, r)
       if (far) { gpuLog(`The order matters here: grouped another way, this ${name} gives ${str(other)}. A real GPU may return either, or something else.`, 'race'); break }
     }
@@ -2349,6 +2428,7 @@ function reduceWith(name, v, f, op, init, x) {
 const reducer = (name, op, text) => def(name, (a, kw) => {
   let f = (x) => x
   if (a.length === 2) { const g = a[0]; if (!isFnLike(g)) return methodErr(name, a); f = (x) => call(g, x); f.user = true; f.of = g } else if (a.length !== 1) return methodErr(name, a)
+  if (typeof a.at(-1) === 'string') note(`This page doesn’t model ${name} on text.`)
   const x = needColl(name, a, a.at(-1))
   for (const k in kw) if (k !== 'init' && k !== 'dims') return methodErr(name, a)
   if (kw.dims !== undefined) return alongDims(name, x, f, op, kw.dims, kw.init)
@@ -2356,8 +2436,9 @@ const reducer = (name, op, text) => def(name, (a, kw) => {
 })
 function alongDims(name, x, f, op, k, init) {
   if (isNum(x)) note('This page doesn’t model dims for a single number.')
-  if (x instanceof Tup || x instanceof Iter) return methodErr(name, [x])
+  if (x instanceof Tup || x instanceof Iter) note('This page models dims for arrays only.')
   if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)])
+  if (!(x.et.n in RANK)) note('This page models dims for arrays of numbers only.')
   const d = x.dims
   if (k instanceof Tup) {
     if (k.v.length !== d.length || d.some((_, i) => !k.v.some((q) => num(q) === i + 1))) note('This page models dims with one dimension, or with all of them.')
@@ -2376,31 +2457,33 @@ function alongDims(name, x, f, op, k, init) {
 }
 reducer('sum', (p, q) => callFn(OPS['+'], [p, q]), 'sum'); reducer('prod', (p, q) => callFn(OPS['*'], [p, q]), 'product')
 reducer('maximum', (p, q) => call(B.max, p, q), 'maximum'); reducer('minimum', (p, q) => call(B.min, p, q), 'minimum')
-const opOf = (g) => (p, q) => call(g, p, q)
-def('reduce', (a, kw) => { const [g, x] = a; if (a.length !== 2 || !isFnLike(g)) return methodErr('reduce', a); needColl('reduce', a, x); if (kw.dims !== undefined) return alongDims('reduce', x, (y) => y, opOf(g), kw.dims, kw.init); if (x.gpu) checkGpuInit(g, x, kw); const v = items(x, 'reduce'); return !v.length && kw.init === undefined && (g === OPS['+'] || g === OPS['*']) && (x.et ?? INT).n in RANK && (x.et ?? INT).n !== 'Bool' ? convert(g === OPS['+'] ? 0n : 1n, x.et ?? INT) : reduceWith('reduce', v, (y) => y, opOf(g), kw.init, x) })
-def('mapreduce', (a, kw) => { let [f, g, x] = a; if (a.length < 3) return methodErr('mapreduce', a); if (a.length > 3) { x = B.map.native([f, ...a.slice(2)], {}); f = B.identity } if (x.gpu) checkGpuInit(g, x, kw); if (kw.dims !== undefined) return alongDims('mapreduce', x, (y) => call(f, y), opOf(g), kw.dims, kw.init); return reduceWith('mapreduce', items(x, 'mapreduce'), Object.assign((y) => call(f, y), { user: true }), opOf(g), kw.init, x) })
+const opOf = (g) => Object.assign((p, q) => call(g, p, q), { plus: g === OPS['+'] })
+def('reduce', (a, kw) => { const [g, x] = a; if (typeof x === 'string') note('This page doesn’t model reduce on text.'); if (a.length !== 2 || !isFnLike(g)) return methodErr('reduce', a); needColl('reduce', a, x); if (kw.dims !== undefined) return alongDims('reduce', x, (y) => y, opOf(g), kw.dims, kw.init); if (x.gpu) checkGpuInit(g, x, kw); const v = items(x, 'reduce'); return !v.length && kw.init === undefined && (g === OPS['+'] || g === OPS['*']) && (x.et ?? INT).n in RANK ? convert(g === OPS['+'] ? 0n : 1n, x.et?.n === 'Bool' && g === OPS['+'] ? INT : x.et ?? INT) : reduceWith('reduce', v, (y) => y, opOf(g), kw.init, x) })
+def('mapreduce', (a, kw) => { let [f, g, x] = a; if (a.length < 3) return methodErr('mapreduce', a); if (a.length > 3) { x = B.map.native([f, ...a.slice(2)], {}); f = B.identity } if (x.gpu) checkGpuInit(g, x, kw); if (kw.dims !== undefined) return alongDims('mapreduce', x, (y) => call(f, y), opOf(g), kw.dims, kw.init); const mv = items(x, 'mapreduce'); if (!mv.length && kw.init === undefined) { const z = ownZero(g, f, x.et ?? INT); if (z !== undefined) return z } return reduceWith('mapreduce', mv, Object.assign((y) => call(f, y), { user: true }), opOf(g), kw.init, x) })
 function checkGpuInit() {}
 const fold = (name, left, pre) => def(name, (a, kw) => {
   const f = pre ? a[0] : null, g = a[pre ? 1 : 0], x = a.at(-1)
   if (x?.gpu) note(`${name} goes through the elements in order, so this page doesn’t model it on a GPU array.`)
   let v = [...iterate(x)]; if (f) v = v.map((y) => call(f, y)); if (!left) v.reverse()
   if (kw.init !== undefined) v.unshift(kw.init)
-  if (!v.length) fail('ArgumentError', EMPTY)
+  if (!v.length) { const z = ownZero(g, f, x.et ?? INT); return z === undefined ? fail('ArgumentError', EMPTY) : z }
+  if (left && v.length === 1 && typeof v[0] === 'boolean' && g === OPS['+']) return big(v[0])
   return v.reduce((p, q) => left ? call(g, p, q) : call(g, q, p))
 })
 fold('foldl', true); fold('foldr', false); fold('mapfoldl', true, true); fold('mapfoldr', false, true)
-const scan = (x, g, name) => { if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)]); if (x.dims.length > 1) note('This page models running totals of vectors only.'); const o = []; x.data.forEach((v, i) => o.push(i ? g(o[i - 1], v) : v)); if (x.gpu) gpuLog(`Ran ${name} on ${count(o.length, 'element')}`); return o.length ? new Arr(x.et.n === 'Bool' ? INT : joinAll(o), x.dims.slice(), x.et.n === 'Bool' ? o.map(big) : o, x.gpu) : x }
-def('cumsum', ([x]) => scan(x, (p, q) => arith('+', p, q), 'a running total')); def('cumprod', ([x]) => scan(x, (p, q) => arith('*', p, q), 'a running product'))
-def('accumulate', ([g, x]) => scan(x, opOf(g), 'accumulate'))
+const scan = (x, g, name) => { if (!(x instanceof Arr || x instanceof Rng)) note('This page models running totals of arrays only.'); if (x instanceof Rng) x = new Arr(INT, [x.n], [...iterate(x)]); if (x.dims.length > 1) note('This page models running totals of vectors only.'); const o = []; x.data.forEach((v, i) => o.push(i ? g(o[i - 1], v) : v)); if (x.gpu) gpuLog(`Ran ${name} on ${count(o.length, 'element')}`); return o.length ? new Arr(joinAll(o), x.dims.slice(), o, x.gpu) : x }
+const widen = (x) => x instanceof Arr && ['Bool', 'Int32'].includes(x.et.n) ? new Arr(INT, x.dims, x.data.map(big), x.gpu) : x
+def('cumsum', ([x]) => scan(widen(x), (p, q) => arith('+', p, q), 'a running total')); def('cumprod', ([x]) => scan(x instanceof Arr && x.et.n === 'Int32' ? widen(x) : x, (p, q) => arith('*', p, q), 'a running product'))
+def('accumulate', ([g, x]) => scan(g === OPS['+'] && x?.et?.n === 'Bool' ? widen(x) : x, opOf(g), 'accumulate'))
 def('any all count', () => null)
-const logical = (name, f0) => def(name, (a, kw) => { const g = a.length === 2 ? a[0] : null, x = needColl(name, a, a.at(-1)); const v = items(x, name); const t = (y) => truthy(g ? call(g, y) : y); const run = () => f0(v, t); return x.gpu ? onDevice(run) : run() })
+const logical = (name, f0) => def(name, (a, kw) => { const g = a.length === 2 ? a[0] : null; if (typeof a.at(-1) === 'string') note(`This page doesn’t model ${name} on text.`); if (!g && a.at(-1)?.gpu && a.at(-1).et.n !== 'Bool') SCALAR('getindex'); const x = needColl(name, a, a.at(-1)); const v = items(x, name); const t = (y) => truthy(g ? call(g, y) : y); const run = () => f0(v, t); return x.gpu ? onDevice(run) : run() })
 logical('any', (v, t) => v.some(t)); logical('all', (v, t) => v.every(t)); logical('count', (v, t) => BigInt(v.filter(t).length))
-def('extrema', ([x]) => { const v = items(x, 'extrema'); if (!v.length) fail('ArgumentError', EMPTY); return new Tup([v.reduce((p, q) => call(B.min, p, q)), v.reduce((p, q) => call(B.max, p, q))]) })
-const arg = (x, max, name) => { const v = items(x, name); if (!v.length) fail('ArgumentError', 'collection must be non-empty'); if (x.dims?.length > 1) note(`This page models ${name} for vectors only.`); let b = 0; v.forEach((y, i) => { if (i && (max ? less(v[b], y) : less(y, v[b]))) b = i }); return [v[b], BigInt(b + 1)] }
+def('extrema', ([x]) => { const v = items(x, 'extrema'); if (!v.length && x instanceof Rng) fail('ArgumentError', 'range must be non-empty'); if (!v.length) fail('ArgumentError', EMPTY); return new Tup([v.reduce((p, q) => call(B.min, p, q)), v.reduce((p, q) => call(B.max, p, q))]) })
+const arg = (x, max, name) => { if (typeof x === 'string') note(`This page doesn’t model ${name} on text.`); const v = items(x, name); if (!v.length) fail('ArgumentError', x instanceof Rng ? 'range must be non-empty' : EMPTY); if (x.dims?.length > 1) note(`This page models ${name} for vectors only.`); let b = 0; v.forEach((y, i) => { if (i && (max ? less(v[b], y) : isNaNv(y) ? !isNaNv(v[b]) : !isNaNv(v[b]) && less(y, v[b]))) b = i }); return [v[b], BigInt(b + 1)] }
 def('argmax', ([x]) => arg(x, true, 'argmax')[1]); def('argmin', ([x]) => arg(x, false, 'argmin')[1])
 def('findmax', ([x]) => new Tup(arg(x, true, 'findmax'))); def('findmin', ([x]) => new Tup(arg(x, false, 'findmin')))
 def('findall', (a) => { const x = a.at(-1), g = a.length === 2 ? a[0] : null; noGpu('findall', x); if (x.dims?.length > 1) note('This page models findall for vectors only.'); const o = []; [...iterate(x)].forEach((v, i) => { if (truthy(g ? call(g, v) : v)) o.push(BigInt(i + 1)) }); return new Arr(INT, [o.length], o) })
-def('findfirst', (a) => { const x = a.at(-1), g = a.length === 2 ? a[0] : null; noGpu('findfirst', x); let i = 1n; for (const v of iterate(x)) { if (truthy(g ? call(g, v) : v)) return i; i++ } return null })
+def('findfirst', (a) => { const x = a.at(-1), g = a.length === 2 ? a[0] : null; noGpu('findfirst', x); if (x.dims?.length > 1) note('This page models findfirst for vectors only.'); let i = 1n; for (const v of iterate(x)) { if (truthy(g ? call(g, v) : v)) return i; i++ } return null })
 def('in', ([x, c]) => contains(x, c))
 def('error', (a) => { throw new JErr('ErrorException', a.map(str).join('')) })
 def('throw', ([e]) => { if (e instanceof ErrVal) throw new JErr(e.type, e.msg); return note('This page throws exceptions made with ArgumentError, DomainError or ErrorException.') })
@@ -2423,13 +2506,13 @@ OPS['//'].native = () => note('This page doesn’t model fractions such as 1//2.
 OPS['=>'].native = () => note('This page doesn’t model pairs or dictionaries.')
 const bits = { '&': (x, y) => x & y, '|': (x, y) => x | y, '⊻': (x, y) => x ^ y, '<<': (x, y) => x << y, '>>': (x, y) => x >> y }
 for (const o of Object.keys(bits)) OPS[o].native = (a) => { const [x, y] = a; if (typeof x === 'boolean' && typeof y === 'boolean' && o.length === 1) return o === '&' ? x && y : o === '|' ? x || y : x !== y; return isInt(x) && isInt(y) ? (x instanceof I32 && y instanceof I32 ? note('This page doesn’t model bit operations on Int32.') : wrap(bits[o](big(x), big(y)))) : methodErr(o, a) }
-const unaryMinus = (v) => { if (v instanceof Irr) return -v.v; if (typeof v === 'number') return -v; if (typeof v === 'bigint') return wrap(-v); if (v instanceof F32) return new F32(-v.v); if (v instanceof I32) return new I32(-v.v | 0); if (typeof v === 'boolean') return -big(v); if (OPS['-'].methods.length) { const m = find(OPS['-'], [v]); if (m) return m.call([v], {}) } if (v instanceof Arr || v instanceof Rng) return v instanceof Rng ? new Rng(-v.a, -v.s, v.n, false) : broadcast([v], ([x]) => unaryMinus(x)); return methodErr('-', [v]) }
+const unaryMinus = (v) => { if (v instanceof Irr) return -v.v; if (typeof v === 'number') return -v; if (typeof v === 'bigint') return wrap(-v); if (v instanceof F32) return new F32(-v.v); if (v instanceof I32) return new I32((-v.v) | 0); if (typeof v === 'boolean') return -big(v); if (OPS['-'].methods.length) { const m = find(OPS['-'], [v]); if (m) return m.call([v], {}) } if (v instanceof Arr || v instanceof Rng) return v instanceof Rng ? new Rng(-v.a, -v.s, v.n, false) : broadcast([v], ([x]) => unaryMinus(x)); return methodErr('-', [v]) }
 OPS['-'].native = (a) => a.length === 1 ? unaryMinus(a[0]) : a.length === 2 ? arith('-', a[0], a[1]) : methodErr('-', a)
 for (const o of ['+', '*']) OPS[o].native = (a) => a.length === 1 ? a[0] : a.length ? a.reduce((x, y) => arith(o, x, y)) : methodErr(o, a)
 for (const o of ['/', '÷', '%', '^']) OPS[o].native = (a) => a.length === 2 ? arith(o, a[0], a[1]) : methodErr(o, a)
-for (const o of ['<', '<=', '>', '>=', '==', '!=', '===', '!==', '∈', '∉', '<:', '>:']) OPS[o].native = (a) => a.length === 2 ? cmp(o, a[0], a[1]) : a.length === 1 && !['===', '!==', '<:', '>:'].includes(o) ? nat(([x]) => cmp(o, x, a[0])) : methodErr(o, a)
-function mkRange(a, s, b) {
-  if (![a, s, b].every((x) => typeof x === 'bigint')) { if ([a, s, b].every(isNum)) note('This page models ranges of whole numbers only. Julia also has ranges such as 0.0:0.5:2.0.'); methodErr(':', [a, b]) }
+for (const o of ['<', '<=', '>', '>=', '==', '!=', '===', '!==', '≈', '≉', '∈', '∉', '<:', '>:']) OPS[o].native = (a) => a.length === 2 ? cmp(o, a[0], a[1]) : a.length === 1 && !['===', '!==', '<:', '>:'].includes(o) ? nat(([x]) => cmp(o, x, a[0])) : methodErr(o, a)
+function mkRange(a, s, b, three = false) {
+  if (![a, s, b].every((x) => typeof x === 'bigint')) { if ([a, s, b].every(isNum)) note('This page models ranges of whole numbers only. Julia also has ranges such as 0.0:0.5:2.0.'); methodErr('(::Colon)', s === 1n && !three ? [a, b] : [a, s, b]) }
   if (s === 0n) fail('ArgumentError', 'step cannot be zero')
   const n = s > 0n ? (b - a) / s + 1n : (a - b) / -s + 1n
   return new Rng(a, s, (s > 0n ? b < a : b > a) ? 0 : Number(n), s === 1n && mkRange.unit)
@@ -2439,12 +2522,12 @@ const KA = {}, CL = {}
 const ext = (T, n, f) => { const F = new Fn(n); F.native = f; T[n] = F }
 ext(KA, 'get_backend', (a) => a[0] instanceof Arr ? a[0].gpu ? new Backend() : note('get_backend of a CPU array gives Julia’s CPU backend. This page emulates a GPU only.') : methodErr('get_backend', a))
 ext(KA, 'synchronize', (a) => a[0] instanceof Backend ? null : methodErr('synchronize', a))
-const devArr = (v) => ([b, ...r]) => { const t = isType(r[0]) ? r.shift() : F3, d = sizeArgs(r), n = d.reduce((p, q) => p * q, 1); return new Arr(t, d, new Array(n).fill(v === undefined ? undefined : convert(v, t)), true) }
+const devArr = (v) => ([b, ...r]) => { alloc(); const t = isType(r[0]) ? r.shift() : F3, d = sizeArgs(r), n = d.reduce((p, q) => p * q, 1); return new Arr(t, d, new Array(n).fill(v === undefined ? undefined : convert(v, t)), true) }
 const KAQ = { zeros: nat(devArr(0n)), ones: nat(devArr(1n)), allocate: nat(devArr()) }
-const CLQ = { zeros: nat((a) => devArr(0n)([null, ...a])), ones: nat((a) => devArr(1n)([null, ...a])), fill: nat(([v, ...d]) => { const s = sizeArgs(d); return new Arr(typeOf(v), s, new Array(s.reduce((p, q) => p * q, 1)).fill(v), true) }) }
+const CLQ = { zeros: nat((a) => devArr(0n)([null, ...a])), ones: nat((a) => devArr(1n)([null, ...a])), fill: nat(([v, ...d]) => { alloc(); const s = sizeArgs(d); return new Arr(typeOf(v), s, new Array(s.reduce((p, q) => p * q, 1)).fill(v), true) }) }
 
 // ================================================================ reading the source
-const BINOPS = ['===', '!==', '<<=', '>>=', '...', '==', '!=', '<=', '>=', '&&', '||', '|>', '->', '=>', '::', '<:', '>:', '+=', '-=', '*=', '/=', '÷=', '^=', '%=', '//', '<<', '>>', '≤', '≥', '≠', '∈', '∉', '⊻', '∘', '+', '-', '*', '/', '÷', '%', '^', '<', '>', '=', '!', '&', '|', '?', ':', ',', ';', '(', ')', '[', ']', '{', '}', '$', '~', '√', '⋅', '×', '\\']
+const BINOPS = ['===', '!==', '<<=', '>>=', '...', '==', '!=', '<=', '>=', '&&', '||', '|>', '->', '=>', '::', '<:', '>:', '+=', '-=', '*=', '/=', '÷=', '^=', '%=', '//', '<<', '>>', '≤', '≥', '≠', '≈', '≉', '∈', '∉', '⊻', '∘', '+', '-', '*', '/', '÷', '%', '^', '<', '>', '=', '!', '&', '|', '?', ':', ',', ';', '(', ')', '[', ']', '{', '}', '$', '~', '√', '⋅', '×', '\\']
 const ALIAS = { '≤': '<=', '≥': '>=', '≠': '!=' }
 const KEYWORDS = new Set(['function', 'end', 'if', 'elseif', 'else', 'for', 'while', 'return', 'break', 'continue', 'begin', 'let', 'struct', 'mutable', 'abstract', 'const', 'global', 'local', 'true', 'false', 'using', 'import', 'do', 'try', 'catch', 'finally', 'module', 'export', 'macro', 'quote', 'where', 'in', 'isa', 'primitive'])
 const syntax = (msg, line) => { const e = new JErr('ParseError', `ParseError:\n${msg}`); e.line = line; throw e }
@@ -2542,7 +2625,7 @@ function lex(src, line0 = 1) {
       push('id', v); i += v.length; continue
     }
     if (c === '.' && src[i + 1] !== '.') {
-      const o = BINOPS.find((o) => src.startsWith(o, i + 1) && /^[=!<>+\-*\/÷%^&|≤≥≠∈∉√]/.test(o) && !['=>', '->'].includes(o))
+      const o = BINOPS.find((o) => src.startsWith(o, i + 1) && /^[=!<>+\-*\/÷%^&|≤≥≠≈≉∈∉√]/.test(o) && !['=>', '->'].includes(o))
       if (o && toks.length) { push('op', ALIAS[o] ?? o, { dot: true }); i += 1 + o.length; continue }
       push('op', '.'); i++; continue
     }
@@ -2556,7 +2639,7 @@ function lex(src, line0 = 1) {
   return toks
 }
 const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '÷=', '^=', '%='])
-const COMPARE = new Set(['<', '<=', '>', '>=', '==', '!=', '===', '!==', '∈', '∉', '<:', '>:'])
+const COMPARE = new Set(['≈', '≉', '<', '<=', '>', '>=', '==', '!=', '===', '!==', '∈', '∉', '<:', '>:'])
 class Parser {
   constructor(toks) { this.T = toks; this.i = 0; this.nl = false; this.ws = false; this.noEnd = true; this.noIn = false }
   get p() { if (this.nl) while (this.T[this.i].t === 'nl') this.i++; return this.T[this.i] }
@@ -2659,7 +2742,7 @@ class Parser {
       const n = this.T[this.i + 1]
       if (n.t === 'op' && [')', ']', ','].includes(n.v)) return a
       const line = this.next().line, b = this.sum()
-      if (this.is(':')) { this.i++; return { k: 'range', a, s: b, b: this.sum(), line } }
+      if (this.is(':')) { this.i++; const c = this.sum(); if (this.is(':') && !this.noColon) note('This page doesn’t model a range made from another range. Put brackets around each range.'); return { k: 'range', a, s: b, b: c, line } }
       return { k: 'range', a, b, line }
     }
     return a
@@ -2699,7 +2782,7 @@ class Parser {
       if (t.v === '~') note('This page doesn’t model ~.')
       // A minus sign belongs to the number, except in front of a power: -2^2 is -4.
       const num = this.T[this.i]
-      if (t.v === '-' && !t.dot && num.t === 'num' && !num.sp) { const after = this.T[this.i + 1]; if (!(after.t === 'op' && after.v === '^')) { num.v = unaryMinus(num.v); num.raw = '-' + num.raw; return this.power() } }
+      if (t.v === '-' && !t.dot && num.t === 'num' && !num.sp) { const after = this.T[this.i + 1]; if (!(after.t === 'op' && after.v === '^')) { this.i++; return this.power(this.suffix({ k: 'num', v: unaryMinus(num.v), raw: '-' + num.raw, line: num.line })) } }
       const e = this.unary()
       if (t.v === '√') return { k: 'call', f: { k: 'id', n: 'sqrt' }, args: [e], dot: !!t.dot, line: t.line }
       return { k: 'un', o: t.v, dot: !!t.dot, e, line: t.line }
@@ -3119,7 +3202,12 @@ function opFn(o) {
   return (a, b) => callFn(OPS[o], [a, b], {})
 }
 function litPow(a, b) { // x^2 and x^-1 with the exponent written out
-  return (env) => { const x = a(env); if (b < 0n && !isNum(x)) note('This page models a negative power of a number only.'); return b < 0n && isNum(x) ? arith('^', rank(x) < 3 ? num(x) : x, b) : arith('^', x, b) }
+  return (env) => { const x = a(env); if (b < 0n && !isNum(x)) note('This page models a negative power of a number only.'); return powLit(x, b) }
+}
+function powLit(x, b) {
+  if (b >= 0n || !(isNum(x) || x instanceof Irr)) return arith('^', x, b)
+  if (isInt(x) || typeof x === 'boolean') return arith('^', num(x), b)
+  const i = arith('/', 1n, x); return b === -1n ? i : arith('^', i, -b)
 }
 function getGlobal(n) {
   const c = cell(n)
@@ -3147,7 +3235,7 @@ function fuse(e, sc, leaves) {
   const leaf = (x) => { const i = leaves.length; leaves.push(C(x, sc)); return (v) => v[i] }
   const part = (x) => isDotted(x) ? fuse(x, sc, leaves) : leaf(x)
   if (e.k === 'bin') {
-    if (e.o === '^' && e.b.k === 'num' && typeof e.b.v === 'bigint') { const a = part(e.a), b = e.b.v; return (v) => { const x = a(v); return b < 0n && isNum(x) ? arith('^', rank(x) < 3 ? num(x) : x, b) : arith('^', x, b) } }
+    if (e.o === '^' && e.b.k === 'num' && typeof e.b.v === 'bigint') { const a = part(e.a), b = e.b.v; return (v) => { return powLit(a(v), b) } }
     const a = part(e.a), b = part(e.b), f = opFn(e.o); return (v) => f(a(v), b(v))
   }
   if (e.k === 'un') { const a = part(e.e), f = e.o === '-' ? unaryMinus : e.o === '+' ? (x) => x : (x) => callFn(OPS['!'], [x], {}); return (v) => f(a(v)) }
@@ -3301,7 +3389,7 @@ function C(e, sc) {
     }
     case 'range': {
       const a = C(e.a, sc), b = C(e.b, sc)
-      if (e.s) { const s = C(e.s, sc); return (env) => { const x = a(env), y = s(env), z = b(env); const r = mkRange(x, y, z); r.unit = false; return r } }
+      if (e.s) { const s = C(e.s, sc); return (env) => { const x = a(env), y = s(env), z = b(env); const r = mkRange(x, y, z, true); r.unit = false; return r } }
       return (env) => { const x = a(env), y = b(env); if (typeof x === 'bigint' && typeof y === 'bigint') return new Rng(x, 1n, y < x ? 0 : Number(y - x) + 1, true); return mkRange(x, 1n, y) }
     }
     case 'bin': {
@@ -3491,7 +3579,7 @@ function C(e, sc) {
         if (!K) note('@localmem works only inside a kernel.')
         if (!K.localWant) note('Choose a group size when you create the kernel, such as total!(backend, 4). Then you know how much local memory to ask for.')
         let m = K.shared.get(key)
-        if (!m) { const s = sizeArgs([d(env)]), n = s.reduce((p, q) => p * q, 1); m = new Arr(typeOfExpr(e.t, sc, null, env), s, new Array(n).fill(undefined)); m.local = true; m.tr = { wi: new Int32Array(n), wp: new Int32Array(n), wa: new Uint8Array(n), r1: new Int32Array(n), p1: new Int32Array(n), r2: new Int32Array(n), p2: new Int32Array(n), pi: new Int32Array(n), pv: new Array(n), list: [] }; K.shared.set(key, m) }
+        if (!m) { const s = sizeArgs([d(env)]), n = s.reduce((p, q) => p * q, 1); m = new Arr(typeOfExpr(e.t, sc, null, env), s, new Array(n).fill(undefined)); m.local = true; m.tr = tracker(n); K.shared.set(key, m) }
         return m
       }
     }
@@ -3630,6 +3718,7 @@ function runJulia(src, write, file = 'main.jl') {
   }
 }
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
+  onProgress = (log) => self.postMessage({ log })
   self.onmessage = ({ data }) => { const r = runJulia(data.code, (text, err) => self.postMessage({ text, err: !!err }), data.file); delete r.stack; self.postMessage({ done: r }) }
 }
 </script>
@@ -3687,14 +3776,14 @@ function makeEditor(code, onRun, label) {
 // ================================================================ the worker
 const ENGINE_URL = URL.createObjectURL(new Blob([document.getElementById('julia').textContent], { type: 'text/javascript' }))
 // Resolves with what the interpreter returned, or { timeout }, { crash } or { stopped }.
-function runJulia(code, file, output, signal) {
+function runJulia(code, file, output, progress, signal) {
   return new Promise((resolve) => {
     const w = new Worker(ENGINE_URL)
     const finish = (r) => { clearTimeout(timer); w.terminate(); signal.removeEventListener('abort', stop); resolve(r) }
     const stop = () => finish({ stopped: true })
     const timer = setTimeout(() => finish({ timeout: true }), RUN_LIMIT_S * 1000)
     signal.addEventListener('abort', stop)
-    w.onmessage = ({ data }) => data.done ? finish(data.done) : output(data.text, data.err)
+    w.onmessage = ({ data }) => data.done ? finish(data.done) : data.log ? progress(data.log) : output(data.text, data.err)
     w.onerror = (e) => { e.preventDefault(); finish({ crash: e.message || 'unknown error' }) }
     w.postMessage({ code, file })
   })
@@ -3793,6 +3882,7 @@ function mountCmp(root) {
     c.ctl = null
     ctl.abort()
     say(c, text)
+    c.log.replaceChildren(...report({ log: c.seen }))
     sync()
   }
 
@@ -3801,6 +3891,7 @@ function mountCmp(root) {
     const ctl = c.ctl = new AbortController(), live = () => c.ctl === ctl
     c.out.replaceChildren(el('div', 'ln ln-cmd', `$ julia ${c.file}`))
     c.log.replaceChildren()
+    c.seen = null
     say(c, 'Running…')
     sync()
     // Text arrives in pieces. A line stays open until its newline.
@@ -3823,19 +3914,19 @@ function mountCmp(root) {
         if (chars > CHAR_LIMIT) full(`${CHAR_LIMIT.toLocaleString('en')} characters`)
       })
     }
-    const r = await runJulia(c.editor.value, c.file, output, ctl.signal)
+    const r = await runJulia(c.editor.value, c.file, output, (log) => { if (live()) c.seen = log }, ctl.signal)
     if (!live()) return
     c.ctl = null
     if (r.timeout) say(c, `Stopped after ${RUN_LIMIT_S} s: the program was still running.`)
     else if (r.crash || r.bug) say(c, 'The interpreter on this page failed on this program. That’s a mistake in the page, not in your code.', true)
     else if (r.note) say(c, `Line ${r.line}: ${r.note}`)
     else say(c, r.ok ? (lines ? '' : 'The program finished without printing anything.') : 'Julia stopped with an error.')
-    c.log.replaceChildren(...report(r))
+    c.log.replaceChildren(...report(r.timeout ? { log: c.seen } : r))
     sync()
   }
   runAll.onclick = () => cols.some((c) => c.ctl) ? cols.forEach((c) => stop(c)) : cols.forEach(run)
   resetCode.onclick = () => {
-    for (const c of cols) { stop(c); c.editor.set(c.original); say(c); c.out.replaceChildren(); c.log.replaceChildren() }
+    for (const c of cols) { stop(c); c.seen = null; c.editor.set(c.original); say(c); c.out.replaceChildren(); c.log.replaceChildren() }
   }
   sync()
 }
