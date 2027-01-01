@@ -4,7 +4,7 @@ Programming languages, developer tools and a little number theory explained thro
 
 Each guide opens with a small interactive model. Change an input or choose the next step to see how the result changes. Each lesson then lets you predict a result or switch between three worked examples. You can change your answer or go straight to the explanation. These activities run locally without downloading any tools. With JavaScript off, you can still open the explanations and read all three examples together.
 
-Open a playground to edit and run an example. Where comparing approaches helps, you can run them side by side. The index says where each example runs.
+Open a playground to edit and run an example. Where comparing approaches helps, you can run them side by side. The Blood guide is the exception: you pick an edit and read the recorded output. The index says where each example runs.
 
 **Live site:** https://alimohammed1624.github.io/explainers/
 
@@ -26,6 +26,7 @@ Open a playground to edit and run an example. Where comparing approaches helps, 
 | [Nix](https://alimohammed1624.github.io/explainers/nix.html) | How can two projects use different versions of the same program? |
 | [psychoscript](https://alimohammed1624.github.io/explainers/psychoscript.html) | How can a program stop halfway and carry on after a restart? |
 | [Modular arithmetic and RSA](https://alimohammed1624.github.io/explainers/modular-arithmetic.html) | How can anyone lock a message that only you can unlock? |
+| [Blood](https://alimohammed1624.github.io/explainers/blood.html) | A test fails with 535 books. How does Blood find out that one book is enough? |
 
 ## What runs where
 
@@ -36,6 +37,7 @@ There is no build step and no server code of our own. The index lists the runtim
 - **Simulated:** Terraform, Alchemy, the Cloudflare API, Docker, Compose, kubectl, Git, jj, DeltaDB, Express, Node's HTTP server and `fetch`, and the gRPC transport are simulated in JavaScript. They were checked against the real tools, except DeltaDB: it is closed source, so its column illustrates Zed's published design rather than reproducing DeltaDB itself. When you type a command or option a simulator doesn't model, it says so instead of guessing.
 - **psychoscript, with simulated files:** the psychoscript page runs the published npm package. The host programs around it are written for Node, so the page supplies `readFile` and `writeFile` from `node:fs/promises` over files kept in memory. Each run gets its own Web Worker. The starting examples were compared with Node 26.15.1.
 - **Nix, simulated:** the Nix page runs a small Nix evaluator written in JavaScript, and simulated versions of the `nix` command (profiles, `nix shell`, `nix run`, `nix eval`, `nix build`, `nix develop` and flakes), apt, pip, venv and Docker builds. Store paths are computed the way Nix computes them, and packages use real versions and store paths from two revisions of nixpkgs; the few paths that depend on parts of nixpkgs the page doesn't have are made up and marked with a dotted underline. During development its output was compared with real Nix 2.36, Debian 13's apt and pip, and Docker 29: the lesson scripts and their "Try it" edits, other edits and error cases, and 338 Nix expressions covering the language, its error messages and syntax errors. Those scripts aren't included in this repository. Anything outside what it models stops with a note.
+- **Blood, recorded:** no Blood compiler runs in a browser, so nothing is compiled on the Blood page. Each playground offers a few versions of a program with the complete output of Blood 0.0.30 on x86-64 Linux, recorded on 1 January 2027. The script that recorded it isn’t included in this repository, but you can copy a version into a new project and run the command shown above its output.
 - **TLC, simulated:** the TLA+ page runs a small model checker written in JavaScript for a subset of TLA+, in place of TLC. During development it was compared with real TLC 2.19 in 4,394 runs: the page's specs, its "Try it" edits and other edits, reviewers' cases, small specs written to probe it, and random operator combinations. In those runs, none that finished gave a different verdict, error runs showed the same trace states, and 2,713 printed exactly what TLC prints after removing its banner, timestamp and progress lines. That comparison corpus and the scripts that ran it aren't included in this repository, so the result can't be replayed from here. Specs outside the subset stop with a note instead of a guessed result.
 - **System call traces, simulated:** the system calls page shows `strace` output from a JavaScript model of what Linux, glibc and CPython do for its kind of program, checked against real `strace` runs. Code it doesn't model stops with a note instead of a made-up trace. If the program doesn't build, or the simulated output differs from what the program really printed, no trace is shown.
 
