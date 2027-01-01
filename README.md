@@ -1,6 +1,6 @@
 # Explainers
 
-Programming languages, developer tools and a little number theory explained through worked examples. Follow a request, trace a changing value or test a claim. The lessons assume basic programming knowledge. You can read them without knowing a second language or tool.
+Programming languages, developer tools, a little number theory and some music theory explained through worked examples. Follow a request, trace a changing value or test a claim. The lessons assume basic programming knowledge, except the music guide, which assumes none. You can read them without knowing a second language or tool.
 
 Each guide opens with a small interactive model. Change an input or choose the next step to see how the result changes. Each lesson then lets you predict a result or switch between three worked examples. You can change your answer or go straight to the explanation. These activities run locally without downloading any tools. With JavaScript off, you can still open the explanations and read all three examples together.
 
@@ -26,12 +26,14 @@ Open a playground to edit and run an example. Where comparing approaches helps, 
 | [Nix](https://alimohammed1624.github.io/explainers/nix.html) | How can two projects use different versions of the same program? |
 | [psychoscript](https://alimohammed1624.github.io/explainers/psychoscript.html) | How can a program stop halfway and carry on after a restart? |
 | [Modular arithmetic and RSA](https://alimohammed1624.github.io/explainers/modular-arithmetic.html) | How can anyone lock a message that only you can unlock? |
+| [Music theory with TOOL](https://alimohammed1624.github.io/explainers/music-theory.html) | How do you count a riff that won’t fit in four? |
 
 ## What runs where
 
 There is no build step and no server code of our own. The index lists the runtime for each guide.
 
 - **In your browser:** real tools loaded from a CDN. Most pages download them when you first press Run. The guides to Effect, TypeScript and RPC can start loading tools when you point at a Run button or editor, or move keyboard focus there. Reading the instructions or output alone doesn’t start those downloads. Effect, Python (Pyodide), the TypeScript type checker, tRPC, zod and protobufjs, GHC compiled to WebAssembly for Haskell, Clang (YoWASP) for C and C++, and psychoscript.
+- **Music, in your browser:** the music theory page makes its own sounds with the Web Audio API and downloads nothing. Its patterns were written for the page. You can also choose your own recordings of the songs: the page reads them in your browser, loops the passage a lesson talks about and counts along. It doesn’t upload them, and this repository contains no recordings. The passage times were measured from the album versions.
 - **On Compiler Explorer:** the Rust page sends its C and Rust code to the [Compiler Explorer](https://godbolt.org) API, which compiles and runs it. The Lean page checks its Lean code (definitions, proofs and `#eval`) with Lean on Compiler Explorer the same way; its Python runs in your browser.
 - **Simulated:** Terraform, Alchemy, the Cloudflare API, Docker, Compose, kubectl, Git, jj, DeltaDB, Express, Node's HTTP server and `fetch`, and the gRPC transport are simulated in JavaScript. They were checked against the real tools, except DeltaDB: it is closed source, so its column illustrates Zed's published design rather than reproducing DeltaDB itself. When you type a command or option a simulator doesn't model, it says so instead of guessing.
 - **psychoscript, with simulated files:** the psychoscript page runs the published npm package. The host programs around it are written for Node, so the page supplies `readFile` and `writeFile` from `node:fs/promises` over files kept in memory. Each run gets its own Web Worker. The starting examples were compared with Node 26.15.1.

@@ -1,0 +1,1990 @@
+<!doctype html>
+<html lang="en" class="ex">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1a20">
+<title>Music theory with TOOL · Explainers</title>
+<meta name="description" content="How do you count a riff that won’t fit in four? Learn beats, time signatures, grooves, scales, chords and melodies from TOOL songs, with patterns you can play and change.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="base.css">
+<style>
+:root{--odd:var(--ex-violet); --even:var(--ex-muted); --other:var(--ex-pink);}
+.sig{--need:var(--ex-text)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--code);padding:.08em .35em;border-radius:4px}
+.wrap{max-width:1224px;margin:0 auto;padding:0 32px}
+h1,h2,h3{line-height:1.15}
+
+/* ---------- header ---------- */
+.sig{margin:0;padding:0}
+.sig-line{font-family:var(--mono);font-size:clamp(17px,2.5vw,30px);line-height:1.3;display:flex;flex-wrap:wrap;align-items:flex-start}
+.sig-line.after{padding-bottom:40px}
+.sig-line .g{white-space:nowrap}
+.sig-line .p{position:relative;display:inline-block}
+.sig-line .p b{font-weight:600;color:var(--c);border-bottom:2px solid var(--c);padding-bottom:4px}
+.sig-line .p span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);font:500 14px/1.3 var(--sans);color:var(--c);white-space:nowrap}
+.sig-line .p.a{--c:var(--ex-violet)} .sig-line .p.e{--c:var(--ex-pink)}
+.sig figcaption{margin-top:28px;color:var(--muted);max-width:64ch}
+.sig-legend{display:none;list-style:none;margin:6px 0 0;padding:0;font-size:15px}
+.sig-legend li{margin:2px 0}.sig-legend b{font-family:var(--mono);font-weight:600}
+.sig-legend .a b{color:var(--ex-violet)} .sig-legend .e b{color:var(--ex-pink)}
+
+/* ---------- lessons ---------- */
+.part{border-top:1px solid var(--rule)}
+.part > .wrap > h2{font:600 clamp(30px,3.6vw,40px)/1.13 var(--display);letter-spacing:-.04em;margin:0 0 16px}
+.takeaways{max-width:72ch;padding-left:20px;margin:22px 0 0}
+.takeaways li{margin:6px 0}
+
+/* ---------- comparison grid ---------- */
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 12px}
+.ex :where(button){font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+/* Leave enough room for both labels when Run changes to Stop. */
+.btn.primary{min-width:7.25em}
+.btn[aria-disabled="true"],.col-head .run[aria-disabled="true"]{opacity:.6;cursor:progress}
+
+.cmp{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows),auto);overflow:hidden}
+.col{display:grid;grid-row:span var(--rows);grid-template-rows:subgrid;border-left:1px solid var(--rule);min-width:0}
+.col:first-child{border-left:0}
+.col > *{min-width:0}
+.col-head{display:flex;align-items:center;gap:10px}
+.col-head .name{font-weight:600}
+.col-head .run{margin-left:auto;min-width:4em}
+/* the page's own notes about a run (loading, stopped, failed): one per line, under the editor */
+.statusline{border-top:1px solid var(--rule);padding:6px 16px;font:13px/1.45 var(--sans);color:var(--muted)}
+.statusline:empty{padding:0;border:0}
+.statusline > div{margin:2px 0}
+.statusline .st-bad{color:var(--bad)}
+kbd{font:500 .85em var(--mono);border-bottom-width:2px;padding:0 .3em}
+.col-head .file{font-weight:400;color:var(--muted);margin-left:4px;white-space:nowrap}
+.editor{background:var(--code);overflow-x:auto;border-top:1px solid var(--rule)}
+.ed-inner{display:grid;min-width:100%;width:max-content}
+.ed-inner > *{grid-area:1/1}
+.editor pre,.editor textarea{margin:0;border:0;padding:14px 16px;font:12.5px/1.6 var(--mono);letter-spacing:0;tab-size:4;white-space:pre;font-variant-ligatures:none}
+.editor pre{color:var(--code-ink);pointer-events:none}
+.editor textarea{display:block;width:100%;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--ink);overflow:hidden}
+.editor textarea::selection{background:var(--sel);color:transparent}
+.editor:focus-within{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+.t-com{color:var(--hl-com)} .t-str{color:var(--hl-str)} .t-kw{color:var(--hl-kw)} .t-lit,.t-num{color:var(--hl-lit)}
+.t-type{color:var(--hl-type)} .t-fn{color:var(--hl-fn)}
+.out{border-top:1px solid var(--rule);padding:10px 0;font:12.5px/1.6 var(--mono);min-height:52px;max-height:520px;overflow:auto}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:20px 0}
+.tablewrap:focus-visible,.out:focus-visible{outline:2px solid var(--need);outline-offset:2px}
+.sum{border-collapse:collapse;width:100%;max-width:1100px;font-size:15.5px}
+.sum th,.sum td{padding:9px 18px 9px 0;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+.sum th{font-weight:600}
+
+footer{border-top:1px solid var(--rule);margin-top:64px;padding:28px 0 64px;color:var(--muted);font-size:14.5px}
+
+@media (max-width:640px){
+  /* every column stays visible: the table wraps instead of scrolling */
+  .sum{table-layout:fixed;font-size:14px}
+  .sum th,.sum td{padding:8px 8px 8px 0;overflow-wrap:anywhere}
+  .sum th:first-child,.sum td:first-child{width:30%}
+  /* code editors wrap long lines instead of scrolling sideways; the highlighted copy
+     underneath wraps the same way because it has the same width, font and padding */
+  .editor{overflow-x:visible}
+  .ed-inner{width:100%}
+  .editor pre,.editor textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+@media (max-width:1020px){
+  .sig-line.after{padding-bottom:0;row-gap:14px}
+  .sig-line .p span{display:none}
+  .sig-legend{display:block}
+}
+@media (max-width:980px){
+  .wrap{padding:0 18px}
+  .cmp{grid-template-columns:1fr;grid-template-rows:none}
+  .col{grid-row:auto;grid-template-rows:none;display:block;border-left:0;border-top:1px solid var(--rule)}
+  .col:first-child{border-top:0}
+}
+@media (forced-colors: active){[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}}
+.skip{position:absolute;left:8px;top:-60px;z-index:1000;padding:8px 14px;font:500 15px/1.4 var(--sans,system-ui,sans-serif);text-decoration:none}
+.skip:focus{top:8px;outline:2px solid currentColor;outline-offset:2px}
+main:focus{outline:none}
+@media (forced-colors: active){
+  .editor:focus-within{outline:2px solid Highlight;outline-offset:-2px}
+  button:focus-visible,.out:focus-visible,.tablewrap:focus-visible,a:focus-visible{outline:2px solid Highlight}
+}
+
+/* Worked examples and optional playgrounds */
+@media(scripting:none){
+  .practice .cmp,.practice .col{display:block;border:0}
+  .practice .col{margin-left:var(--reading-inset,0);max-width:760px}
+  .practice .col::before{content:attr(data-label);display:block;margin-top:14px;font-weight:800}
+  .practice .col script{display:block;overflow-x:auto;padding:0 18px 14px;background:var(--ex-surface);font:13px/1.6 var(--mono);white-space:pre;tab-size:4}
+}
+.prose,.takeaways,.try,.sig figcaption{overflow-wrap:anywhere}
+.extra > summary,.practice > summary,.question > summary{width:fit-content;max-width:100%;cursor:pointer;color:var(--need);font-weight:500;padding:6px 0;overflow-wrap:anywhere}
+.extra > summary:hover,.practice > summary:hover,.question > summary:hover{text-decoration:underline;text-underline-offset:3px}
+.practice > summary span{display:inline-block;color:var(--muted);font-size:14px;font-weight:400;margin-inline-start:.6em}
+.practice[open] > summary{margin-bottom:12px}
+.question{margin:16px 0;padding:4px 16px}
+.question > summary{color:var(--ink)}
+.question p{margin:4px 0}
+.walk{display:grid;grid-template-columns:fit-content(34%) minmax(0,1fr);gap:10px 22px;border-block:1px solid var(--rule);padding:16px 0;margin:20px 0;overflow-wrap:anywhere}
+.walk dt{font-weight:600}
+.walk dd{margin:0}
+@media(max-width:600px){
+  .walk{display:block}
+  .walk dt:not(:first-child){margin-top:12px}
+  .practice > summary span{display:block;margin:3px 0 0 1.2em}
+}
+
+/* Paper, ink and masthead */
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:24px 20px}
+.mast a,.brand{display:inline-flex;align-items:center;gap:9px;color:var(--ink);font:500 14px/1.35 var(--sans);text-decoration:none;min-height:32px}
+.mast a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast .brand{gap:12px}
+.logo{width:31px;height:26px;flex:none}
+@media(max-width:600px){
+  .mast{padding-block:14px 12px}
+  .mast .brand{font-size:16px;gap:8px}
+  .logo{width:25px;height:21px}
+}
+@media(forced-colors:active){.illustration{display:none}}
+/* Guide cover and reading layout */
+.top{font-family:var(--sans);padding-bottom:36px}
+.cover{display:grid;grid-template-columns:1fr 22%;align-items:center;gap:6%;padding:60px 0 44px}
+.cover > div{min-width:0}
+.cover h1{margin:0 0 20px -.05em;font:700 clamp(48px,7.5vw,100px)/1.02 var(--display);overflow-wrap:anywhere;text-wrap:balance}
+.illustration{display:block;width:100%;max-width:250px;justify-self:end;overflow:visible}
+.lede{font-size:clamp(19px,1.75vw,23px);letter-spacing:-.02em;line-height:1.45;max-width:60ch;margin:0;text-wrap:pretty}
+.sig figcaption{max-width:70ch}
+.toc{display:block;padding-top:18px;margin-top:40px}
+.toc h2{margin:0 0 12px}
+.toc ol{margin:0;padding:0 0 0 26px;columns:3 275px;column-gap:48px}
+.toc li{font-size:16px;break-inside:avoid;margin:0}
+.toc .reference{list-style-type:square}
+.toc li::marker{color:var(--faint);font:13px var(--mono)}
+.toc a{display:inline-block;line-height:1.4;font-size:inherit;text-decoration:none;padding:5px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--need);text-decoration:underline}
+.part{padding-block:48px 12px}
+/* Keep the linked heading in view when the preceding section reflows as fonts load. */
+header:has(+ main:target),.top:has(~ .part:target),
+.part:has(+ .part:target){overflow-anchor:none}
+.lesson{padding-top:48px;padding-bottom:20px}
+.lesson:has(>.practice) + .lesson{border-top:1px solid var(--rule);margin-top:28px}
+.lesson > h2,.lesson > h3{max-width:38ch;margin:0 0 18px;font:600 clamp(26px,2.5vw,34px)/1.15 var(--display);letter-spacing:-.04em;text-wrap:balance}
+.ordinal{color:var(--need);font:500 .6em var(--mono);letter-spacing:0;vertical-align:.17em;margin-right:.35em}
+.lesson > .prose{font-size:18px}
+.static-code{max-width:68ch;margin-block:14px;font-size:15px}
+p code,li code,td code,.btn,.col-head .run,.cmp,.example{border-radius:2px}
+.walk{padding-block:18px;border-color:var(--rule)}
+.tablewrap th[scope="row"]{font-weight:inherit}
+.example{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.question{padding:10px 18px;margin:24px 0 18px}
+.question > summary::marker,.extra > summary::marker{color:var(--need)}
+.practice > summary{font-weight:600;line-height:1.45;padding-block:9px}
+.practice > summary span{font-size:14px;letter-spacing:0}
+.extra > summary{color:var(--muted);font-size:16px}
+footer{padding:26px 0 54px}
+@media(min-width:1120px){
+  .lesson{--reading-inset:10%}
+  .lesson > :is(.prose,h2,h3,.walk),.practice > :is(summary,.prose,.try,.extra,.takeaways,.static-code),
+  .practice > noscript > p{margin-left:var(--reading-inset)}
+  .lesson > :is(h2,h3){position:relative}
+  .ordinal{position:absolute;right:100%;top:.22em;margin-right:1.2em}
+}
+@media(min-width:1260px){
+  /* Widen the editors while keeping instructions and notes in the reading column. */
+  .practice[open]{margin-inline:max(calc(50% - 710px),calc(50% - 50vw + 48px));--reading-inset:calc(50% - 464px)}
+}
+@media(max-width:720px){
+  .cover{grid-template-columns:minmax(0,1fr) 20%;gap:18px 4%;padding:34px 0}
+  .cover > div{display:contents}
+  .cover h1{font-size:clamp(32px,8.7vw,56px);margin-bottom:0}
+  .illustration{grid-area:1/2}
+  .lede{grid-column:1/-1}
+  .lede,.lesson > .prose{font-size:17px}
+  .toc{margin-top:30px}
+  .part{padding-top:34px}
+  .lesson{padding-top:34px}
+  .example{font:14px/1.55 var(--mono)}
+  .example code{font:inherit}
+  /* Keep wrapped lines two spaces deeper than the source line. */
+  .example code > span{display:inline-block;vertical-align:top;width:100%;padding-left:var(--hang,2ch);text-indent:calc(-1 * var(--hang,2ch))}
+  .question{padding:8px 14px}
+  .folio{letter-spacing:.04em}
+}
+
+/* Use the full row for the topic on small screens. */
+@media(max-width:540px){
+  .comparison table,.comparison tbody{display:block}
+  .comparison tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .comparison tr:first-child{padding-block:0 10px}
+  .comparison tr > :is(th,td){padding:0;border:none;overflow-wrap:anywhere;font-size:13.5px;line-height:1.5;hyphens:manual}
+  .comparison tr > :first-child{width:auto;grid-column:1/-1;grid-row:1;font-weight:600}
+  .comparison tr > :first-child:not(:empty){padding-bottom:6px}
+  .comparison tr > :not(:first-child){grid-row:2}
+  .comparison td code{hyphens:none}
+}
+@media(max-width:760px){
+  .comparison{overflow:visible}
+  .comparison tr:first-child{position:sticky;top:0;z-index:1;background:var(--paper);box-shadow:0 1px var(--rule)}
+}
+
+/* The small experiment runs locally, independently of the full editors. */
+.experiment:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 5%;padding:22px 0 26px;margin:0 0 34px}
+.experiment,.predict,.explore{overflow-wrap:anywhere}
+.experiment h2{font:600 clamp(22px,2.2vw,29px)/1.12 var(--display);letter-spacing:-.035em;margin:0}
+.experiment p{font-size:16px;line-height:1.45;margin:9px 0 0}
+.experiment .eyeline{display:flex;align-items:center;gap:clamp(9px,1.25vw,14px);margin:-5px 0 10px}
+.eyeline b{color:var(--need)}
+.eyeline a,.eyeline button{display:inline-flex;align-items:center;min-height:32px;padding:0;font:500 14px/1.25 var(--sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.eyeline a:first-of-type{margin-left:auto}
+.settings,.choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.settings :is(button,select),.choices button{font:500 15px/1.3 var(--sans);cursor:pointer;min-height:42px;max-width:100%}
+.settings button[aria-disabled=true]{color:var(--muted);cursor:default}
+.settings label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.settings input{cursor:pointer;margin:0}
+.settings input[type=checkbox]{width:19px;height:19px;flex:none}
+.settings select{cursor:pointer}
+.result{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:22px 24px}
+.result strong{font:600 21px/1.24 var(--display)}
+.result p{margin-top:6px}
+.predict,.explore{padding:16px 18px;margin:24px 0 18px}
+.predict > p,.explore > p{margin:0;font-weight:500}
+.predict .choices,.explore .choices{margin-top:12px}
+.predict .question{padding:0;margin:6px 0 0;background:none}
+.predict .question > summary{font-size:15px}
+.predict .question > p{margin:7px 0 0;font-size:16px}
+.predict [role=status]{font-size:15px;font-weight:600}
+.predict [role=status]:not(:empty){margin-top:8px}
+.explore [role=status]{margin-top:12px;font-size:16px}
+.explore .walk{margin:12px 0 0;padding:10px 0 0;border-bottom:0}
+@media(max-width:760px){
+  .experiment:not([hidden]){grid-template-columns:1fr;gap:16px;padding:16px 0 20px;margin-bottom:26px}
+  .result,.predict,.explore{padding:14px}
+  .eyeline b{font-size:11px}
+  .track{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .track .active,.choices [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .settings button[aria-disabled=true]{color:GrayText;border-color:GrayText}
+}
+
+/* The playground clips what sticks out, so its outlines go inside. */
+.out:focus-visible{outline-offset:-3px}
+@media(min-width:981px){.col:first-child .out{border-bottom-left-radius:20px}.col:last-child .out{border-bottom-right-radius:20px}}
+@media(max-width:980px){.col:last-child .out{border-radius:0 0 20px 20px}}
+@media(max-width:360px){
+  .ex .editor :is(pre,textarea){font-size:11.5px;padding-inline:10px}
+  .example{font-size:12px}
+}/* Patterns drawn as a grid, one column for each step */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nb{white-space:nowrap}
+.grid{display:grid;gap:5px;min-width:max-content;font:500 12px/1 var(--mono)}
+.g-row{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:8px}
+.g-name{color:var(--muted);font:500 13px/1.2 var(--sans)}
+.g-strip{display:grid;grid-template-columns:repeat(var(--steps),minmax(max(20px,calc(var(--letters) * 1ch + 5px)),1fr));max-width:calc(var(--steps) * 46px)}
+.g-strip > *{grid-row:1;display:grid;place-content:center;gap:4px;min-height:26px;margin:0 1.5px;border-radius:6px;text-align:center}
+.g-rest{background:var(--cell,var(--ex-canvas))}
+.g-num{color:var(--muted);min-height:20px}
+.g-one{color:var(--ex-pink);font-weight:800}
+.g-hit{background:var(--ex-violet);color:var(--ex-on-color);padding:5px 0}
+.g-accent{background:var(--ex-pink)}
+.g-quiet{background:none;box-shadow:inset 0 0 0 2px var(--ex-violet)}
+.g-start::before{content:none}
+.g-loop:not(.g-num){box-shadow:-3px 0 0 -1px var(--ex-pink)}
+.g-strip > .now{outline:2px solid var(--ex-text);outline-offset:0}
+.g-num.now{color:var(--ex-text);outline:0;text-decoration:underline 2px;text-underline-offset:4px}
+.g-scroll{overflow-x:auto;padding:4px 2px}
+.listen{margin:22px 0;padding:16px 18px;border-radius:var(--ex-radius);background:var(--ex-surface)}
+.l-head{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.l-head .btn{flex:none}
+.l-name{font-weight:500;line-height:1.35}
+.explore .listen{margin:14px 0 0;padding:0}
+.explore .e-box{margin-top:14px}
+.practice .out{min-height:0;max-height:none;padding:14px 16px;font-size:inherit;--cell:var(--ex-surface)}
+.hear{border-left:3px solid var(--ex-pink);padding-left:16px}
+.hear strong{color:var(--ex-pink)}
+@media(max-width:640px){
+  .g-row{grid-template-columns:minmax(0,1fr);gap:3px}
+  .g-strip{grid-template-columns:repeat(var(--steps),minmax(calc(var(--letters) * 1ch + 4px),1fr))}
+  .g-strip > *{margin:0 1px;border-radius:4px}
+  .grid{font-size:10px;gap:8px}
+  .listen{padding:14px}
+}
+@media(scripting:none){
+  .listen::before{content:attr(data-label);font-weight:800}
+  .listen script{display:block;overflow-x:auto;font:13px/1.6 var(--mono);white-space:pre}
+}
+/* The counting circle */
+.ring{width:100%;max-width:250px;margin:0 auto 12px}
+.ring .line{fill:none;stroke:var(--ex-line);stroke-width:1.5}
+.ring .shape{fill:var(--ex-selected);stroke:var(--ex-violet);stroke-width:2;stroke-linejoin:round}
+.ring circle.dot{fill:var(--ex-canvas);stroke:var(--ex-line);stroke-width:1.5}
+.ring .one circle.dot{fill:var(--ex-violet);stroke:var(--ex-violet)}
+.ring text{fill:var(--ex-muted);font:500 12px var(--mono);text-anchor:middle;dominant-baseline:central}
+.ring .one text{fill:var(--ex-on-color)}
+.ring .now circle.dot{stroke:var(--ex-text);stroke-width:3}
+/* The twelve notes, and the tap button */
+.notes{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;margin:12px 0 0;padding:0;list-style:none;font:500 13px/1.2 var(--mono);text-align:center}
+.notes li{margin:0;padding:10px 0;border-radius:6px;background:var(--ex-canvas);color:var(--muted)}
+.notes .in{background:var(--ex-violet);color:var(--ex-on-color)}
+.notes .home{background:var(--ex-pink);color:var(--ex-on-color)}
+@media(max-width:480px){.notes{gap:2px;font-size:11px}}
+.tap .btn{min-width:9em;min-height:56px;margin-top:12px;touch-action:manipulation}
+@media(forced-colors:active){
+  .g-hit,.g-rest,.notes li,.listen{border:1px solid CanvasText}
+  .g-hit,.notes .in,.notes .home{forced-color-adjust:none;background:Highlight;color:HighlightText}
+  .ring .shape{stroke:CanvasText}.ring text{fill:CanvasText}
+}
+/* The reader's own recordings */
+.song{margin:22px 0;padding:16px 18px;border:1px solid var(--ex-pink);border-radius:var(--ex-radius)}
+.song .l-head{margin-bottom:10px}
+.s-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.s-controls [hidden]{display:none}
+.s-speed{display:flex;align-items:center;gap:8px;font-size:15px}
+.s-speed select{border:0;border-radius:var(--ex-control-radius);background:var(--ex-surface);padding:8px 12px;cursor:pointer}
+.ex .s-status{margin:10px 0 0;font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.ex .s-status:empty{display:none}
+.ex .s-status.st-bad{color:var(--bad)}
+.song .g-scroll{margin-top:12px;--cell:var(--ex-surface)}
+@media(scripting:none){.song,#library{display:none}}
+.track{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.track span{min-width:2.4em;padding:6px 10px;font:500 14px/1.4 var(--mono);text-align:center}
+/* Loudness bars */
+.loud{margin:26px 0;max-width:560px}
+.loud table{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:15px}
+.loud caption{text-align:left;padding-bottom:8px;font-weight:500;line-height:1.4}
+.loud th{font-weight:500;text-align:left;color:var(--muted)}
+.loud th:first-child{width:4.5em}
+.loud td{padding:0}
+.loud td span{display:flex;align-items:center;gap:8px;height:20px}
+.loud td span::before{content:"";width:calc(var(--v) / 16.1 * (100% - 48px));min-width:2px;height:16px;border-radius:0 4px 4px 0;background:var(--ex-violet)}
+.loud figcaption{margin-top:8px;font-size:15px;color:var(--muted)}
+@media(forced-colors:active){.loud td span::before{background:CanvasText;forced-color-adjust:none}}
+</style>
+<link rel="stylesheet" href="explainers.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap">
+  <div class="mast">
+    <a href="./" class="brand"><svg class="logo" aria-hidden="true" focusable="false" viewBox="0 0 38 32" fill="currentColor"><path d="M6 23h25l-5 8H1z"/><path d="M9 12h25l-5 8H4z"/><path d="M12 1h25l-5 8H7z" fill="var(--red)"/></svg>All explainers</a>
+    <span class="folio">Guide 17 / 17</span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="top wrap">
+  <div class="cover">
+    <div>
+      <h1>Music theory with TOOL</h1>
+      <p class="lede">Why do some riffs make you lose count? TOOL songs are full of them, so they’re a good way to learn how music works. Start with a beat you can tap, pick up one idea at a time, and finish by writing a small piece of your own.</p>
+    </div>
+    <svg class="illustration" aria-hidden="true" focusable="false" viewBox="0 0 240 240" fill="currentColor"><g fill="none" stroke="currentColor" stroke-width="1.15">
+      <circle cx="120" cy="120" r="116"/><circle cx="120" cy="120" r="80"/>
+      <path d="M120 4V40M178 19.5L160 50.7M220.5 62L189.3 80M236 120H200M220.5 178L189.3 160M178 220.5L160 189.3M120 236V200M62 220.5L80 189.3M19.5 178L50.7 160M4 120H40M19.5 62L50.7 80M62 19.5L80 50.7"/>
+      <path d="M120.0 4.0L170.3 224.5L29.3 47.7L233.1 145.8L6.9 145.8L210.7 47.7L69.7 224.5Z"/>
+    </g><g transform="translate(60 62) scale(2.5)" fill="var(--red)"><path d="M15 6 45 1V35A8.5 7.5 0 1 1 38 27.7V12L22 14.700V40A8.500 7.500 0 1 1 15 32.700Z"/>
+    </g></svg>
+  </div>
+
+  <section class="experiment" id="experiment" aria-labelledby="experiment-title" hidden>
+    <div>
+      <div class="eyeline">
+        <b>Try it</b>
+        <a href="#contents">Contents</a>
+        <a href="#p3">Lesson 3 ↓</a>
+        <button type="button" class="restart" aria-label="Reset experiment">Reset</button>
+      </div>
+      <h2 id="experiment-title">Where does the count start over?</h2>
+      <p>A riff goes round in a circle. Press Play and count each group from 1. Then add a steady drum and hear whether it fits.</p>
+      <form class="settings" aria-labelledby="experiment-title">
+        <label>Count like <select name="song"><option value="schism" selected>Schism</option><option value="vicarious">Vicarious</option><option value="lateralus">Lateralus</option><option value="tempest">7empest</option><option value="jambi">Jambi</option><option value="right">Right in Two</option><option value="stinkfist">Stinkfist</option></select></label>
+        <label>Steady drum <select name="every"><option value="0" selected>off</option><option value="2">every 2 steps</option><option value="3">every 3 steps</option><option value="4">every 4 steps</option></select></label>
+        <button type="button" class="ring-play btn primary">Play</button>
+      </form>
+    </div>
+    <div class="result">
+      <svg class="ring" viewBox="0 0 260 260" aria-hidden="true" focusable="false"></svg>
+      <div role="status" aria-atomic="true">
+        <strong></strong>
+        <p class="why"></p>
+      </div>
+    </div>
+  </section>
+
+  <figure class="sig">
+    <div class="sig-line after"><span class="g"><span class="p a"><b>5</b><span>five steps</span></span>&nbsp;/&nbsp;8</span>&nbsp;&nbsp;+&nbsp;&nbsp;<span class="g"><span class="p a"><b>7</b><span>seven steps</span></span>&nbsp;/&nbsp;<span class="p e"><b>8</b><span>of an eighth note</span></span></span></div>
+    <ul class="sig-legend"><li class="a"><b>5</b> and <b>7</b>: how many steps</li><li class="e"><b>8</b>: each step is an eighth note</li></ul>
+    <figcaption>This is one way to write the main riff of Schism. Every two bars have twelve steps, but they don’t split in the middle. Lesson 2 explains the numbers and lesson 3 shows you how to feel them.</figcaption>
+  </figure>
+
+  <nav class="toc" id="contents" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#p1">Find the beat</a></li>
+      <li><a href="#p2">Read a time signature</a></li>
+      <li><a href="#p3">Build odd bars from small groups</a></li>
+      <li><a href="#p4">Follow a longer pattern</a></li>
+      <li><a href="#p5">Make it groove</a></li>
+      <li><a href="#p6">Play two rhythms at once</a></li>
+      <li><a href="#p7">Turn a vibration into a note</a></li>
+      <li><a href="#p8">Choose a home and a scale</a></li>
+      <li><a href="#p9">Stack notes into a chord</a></li>
+      <li><a href="#p10">Move between chords</a></li>
+      <li><a href="#p11">Shape a melody</a></li>
+      <li><a href="#p12">Build a whole song</a></li>
+      <li class="reference"><a href="#summary">Summary</a></li>
+    </ol>
+  </nav>
+</div>
+
+<section class="part" id="lessons"><div class="wrap">
+  <h2>Rhythm first, then notes</h2>
+  <p class="prose">You don’t need to read music or play an instrument. Each lesson has short patterns you can play right away. They were written for this page and your browser makes the sound. They aren’t transcriptions of the songs.</p>
+  <div class="prose" id="library">
+    <p><strong>Hear the real songs too.</strong> If you own the recordings, choose your files here. Each lesson can then loop the passage it talks about and count along with it. Your files stay on your device. Choose them again if you reload the page.</p>
+    <p>You can use ten TOOL songs, Pink Floyd’s Money and Comfortably Numb, King Crimson’s Frame by Frame and Plini’s Electric Sunrise. Pick the album versions, because other versions have other timings. No files? Play the songs anywhere you like and jump to the times shown.</p>
+  </div>
+  <details class="extra prose" id="format">
+    <summary>How the editable patterns are written</summary>
+    <dl class="walk">
+      <dt><code>tempo 120</code></dt><dd>Quarter notes per minute.</dd>
+      <dt><code>step 1/8</code></dt><dd>How long one step lasts. Here it’s an eighth note.</dd>
+      <dt><code>count 5 7</code></dt><dd>Numbers the steps in each group: 1 to 5, then 1 to 7. It makes no sound.</dd>
+      <dt><code>beats 2 2 2 2</code></dt><dd>Numbers the groups instead: beat 1, beat 2 and so on.</dd>
+      <dt><code>kick x..X</code></dt><dd><code>x</code> is a hit, <code>X</code> a loud one, <code>o</code> a quiet one and a dot is silence. The other drums are <code>snare</code>, <code>hat</code>, <code>tom</code> and <code>click</code>.</dd>
+      <dt><code>bass D2 - . F2</code></dt><dd>Play D2, hold it for one more step, rest, then play F2. You can also use <code>guitar</code>, <code>keys</code> and <code>voice</code>.</dd>
+      <dt><code>keys D3+F3+A3</code></dt><dd>Three notes together.</dd>
+    </dl>
+    <p>Each line repeats on its own, so lines of different lengths drift apart and meet again. Spaces and <code>|</code> between drum hits are only there to help you read.</p>
+  </details>
+  <noscript><p class="prose">Playing the patterns needs JavaScript. Everything else can be read without it.</p></noscript>
+
+  <section class="lesson" id="p1">
+    <h3><span class="ordinal">1.</span> Find the beat</h3>
+    <div class="prose">
+      <p>Put on a song and your foot starts tapping. Those even taps are the <em>beat</em>. The speed of the beat is the <em>tempo</em>, measured in beats per minute, or BPM. At 60 BPM you tap once a second.</p>
+      <p>Beats come in small groups called <em>bars</em>. In most rock and pop a bar has four. Count “1, 2, 3, 4” and start again. The drums usually tell you where you are: a low kick near 1 and 3, and a sharp snare on 2 and 4. That snare is called the <em>backbeat</em>.</p>
+      <div class="listen" data-label="A bar of four, with the snare on 2 and 4"><script type="text/plain">
+tempo 86
+step 1/8
+beats 2 2 2 2
+hat   xx xx xx xx
+snare .. X. .. X.
+kick  xx .. xx ..
+</script></div>
+      <p>The “+” between two numbers is said “and”. It marks the halfway point between beats: “1 and 2 and 3 and 4 and”.</p>
+      <p>TOOL is famous for odd rhythms, but plenty of its music works like this. From 0:38, Stinkfist has a plain backbeat at about 86 BPM.</p>
+      <div class="song" data-passage="stinkfist"></div>
+      <div class="explore tap" id="tap" hidden>
+        <p>Play either one and tap along. How fast is it?</p>
+        <button type="button" class="btn primary">Tap the beat</button>
+        <p role="status"></p>
+      </div>
+      <details class="question" data-choices="Half a second|One second|Two seconds" data-answer="1">
+        <summary>A song runs at 120 BPM. How long is one beat?</summary>
+        <p>Half a second. A minute has 60 seconds, and 60 ÷ 120 = 0.5.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Move the snare <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">Both patterns have the same tempo. Play one, then the other. Which feels slower? Then move the snare hits in the first pattern to beats 1 and 3.</p>
+    <div class="cmp">
+      <div class="col" data-label="Backbeat" data-color="odd"><script type="text/plain">
+tempo 120
+step 1/8
+beats 2 2 2 2
+hat   x x x x x x x x
+snare . . X . . . X .
+kick  x . . . x . . .
+</script></div>
+      <div class="col" data-label="Half-time" data-color="other"><script type="text/plain">
+tempo 120
+step 1/8
+beats 2 2 2 2
+hat   x x x x x x x x
+snare . . . . X . . .
+kick  x . . . . . . .
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The second pattern has one snare hit in each bar instead of two, so it feels half as fast. Drummers call this <em>half-time</em>.</li>
+      <li>With the snare on 1 and 3, the bar feels turned around, because we expect it on 2 and 4.</li>
+      <li>Two people can tap the same song at 60 and 120 BPM and both be right. They picked different layers of it.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p2">
+    <h3><span class="ordinal">2.</span> Read a time signature</h3>
+    <div class="prose">
+      <p>A <em>time signature</em> describes one bar with two numbers. The top one says how many notes fit in the bar. The bottom one says which kind: 4 for quarter notes, 8 for eighth notes, which are half as long, and 16 for sixteenths.</p>
+      <pre class="example"><code>4/4   four quarter notes
+7/4   seven quarter notes
+7/8   seven eighth notes</code></pre>
+      <p>It looks like a fraction, and the length works like one: 7/8 is one eighth note shorter than 4/4, which equals 8/8.</p>
+      <p>The riff in Pink Floyd’s Money has seven beats in a bar. (A <em>riff</em> is a short figure that repeats.) Count to seven, and hear the snare on 2, 4 and 6. Since 7 is odd, there are two beats without a snare between the last snare of one bar and the first of the next.</p>
+      <div class="song" data-passage="money-riff"></div>
+      <p>The guitar solo switches to four beats in a bar and gets faster. It feels like running downhill. At 5:05 the riff in seven comes back.</p>
+      <div class="song" data-passage="money-solo"></div>
+      <div class="listen" data-label="Seven beats, with the snare on 2, 4 and 6"><script type="text/plain">
+tempo 119
+step 1/4
+count 7
+hat   x x x x x x x
+snare . X . X . X .
+kick  x . x . x . x
+</script></div>
+      <p>A recording can’t tell you the bottom number. TOOL’s Ticks &amp; Leeches opens with a seven that you could write as 7/4 at about 152 BPM or as 7/8 at 76. Both last 2.8 seconds and sound the same. The writer picks whichever is easier to read.</p>
+      <details class="question" data-choices="3.5 seconds|4 seconds|7 seconds" data-answer="1">
+        <summary>How long is a bar of 7/4 at 120 BPM?</summary>
+        <p>3.5 seconds. Each beat lasts half a second, and there are seven.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Take a beat away <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">Play both. Then make the first pattern 5/4: change <code>count 4</code> to <code>count 5</code> and add one step to each line.</p>
+    <div class="cmp">
+      <div class="col" data-label="4/4" data-color="even"><script type="text/plain">
+tempo 126
+step 1/4
+count 4
+snare . X . X
+kick  x . x .
+bass  D2 F2 G2 A2
+</script></div>
+      <div class="col" data-label="7/4" data-color="odd"><script type="text/plain">
+tempo 126
+step 1/4
+count 7
+snare . X . X . X .
+kick  x . x . x . x
+bass  D2 F2 G2 A2 D2 F2 G2
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Two bars of 4/4 have eight beats. Take one away and you get 7/4. The next bar arrives a beat early, and that pushes the music forward.</li>
+      <li>If you leave a line one step short, it slips against the others. Lesson 6 does that on purpose.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p3">
+    <h3><span class="ordinal">3.</span> Build odd bars from small groups</h3>
+    <div class="prose">
+      <p>Nobody feels twelve separate notes. You hear groups, usually of two, three or four, and longer ones are built from those. Where each group starts matters more than the total.</p>
+      <p>The main riff of Schism lasts twelve eighth notes. It could have been four even groups of three. Instead, it splits into 5 and 7.</p>
+      <div class="explore">
+        <p>Twelve steps, three ways. What changes?</p>
+        <dl class="walk">
+          <dt>3 + 3 + 3 + 3</dt><dd>Even and rolling. Each beat divides into three, as in 12/8.
+            <div class="listen" data-label="Twelve steps as 3 + 3 + 3 + 3"><script type="text/plain">
+tempo 108
+step 1/8
+count 3 3 3 3
+click xxx xxx xxx xxx
+kick  X.. x.. x.. x..
+bass  D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2
+</script></div></dd>
+          <dt>4 + 4 + 4</dt><dd>Also even, but each group divides into two and two. Three groups make it feel like a slow waltz.
+            <div class="listen" data-label="Twelve steps as 4 + 4 + 4"><script type="text/plain">
+tempo 108
+step 1/8
+count 4 4 4
+click xxxx xxxx xxxx
+kick  X... x... x...
+bass  D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2
+</script></div></dd>
+          <dt>5 + 7</dt><dd>Lopsided. The second group starts early and then takes longer to finish. This is how Schism counts.
+            <div class="listen" data-label="Twelve steps as 5 + 7"><script type="text/plain">
+tempo 108
+step 1/8
+count 5 7
+click xxxxx xxxxxxx
+kick  X.... x......
+bass  D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2 D2
+</script></div></dd>
+        </dl>
+      </div>
+      <p>So Schism is often written as a bar of 5/8 followed by a bar of 7/8. In the recording, three quick notes start each group, on step 1 and again on step 6. Use them to keep your place.</p>
+      <div class="song" data-passage="schism"></div>
+      <p>An odd number of steps doesn’t have to be lopsided. Jambi’s accented riff has nine, and the low hits split them evenly: 3 + 3 + 3.</p>
+      <div class="song" data-passage="jambi"></div>
+      <details class="question" data-choices="1, 3 and 6|1, 4 and 7|1, 5 and 8" data-answer="2">
+        <summary>Vicarious has ten steps grouped 3 + 3 + 4. On which steps do the groups start?</summary>
+        <p>1, 4 and 7. Add each group’s length to where it started: 1 + 3 = 4, and 4 + 3 = 7. Play the song from 0:01 to check.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Swap the groups <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">Play the first one and count aloud: 1 2 3 4 5, 1 2 3 4 5 6 7. The second splits the same groups further. Then change the count in the first pattern to <code>count 7 5</code> and move the second kick to match.</p>
+    <div class="cmp">
+      <div class="col" data-label="Five and seven" data-color="odd"><script type="text/plain">
+tempo 108
+step 1/8
+count 5 7
+kick  X....  X......
+hat   xxxxx  xxxxxxx
+bass  D2 - F2 D2 C2  D2 - F2 D2 G2 F2 C2
+</script></div>
+      <div class="col" data-label="Smaller groups" data-color="other"><script type="text/plain">
+tempo 108
+step 1/8
+count 3 2 3 2 2
+kick  X.. .. X.. .. ..
+snare ... X. ... X. X.
+hat   xxx xx xxx xx xx
+bass  D2 - F2 D2 C2  D2 - F2 D2 G2 F2 C2
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>With <code>count 7 5</code>, the second kick goes on step 8. The line is still twelve steps long, but it limps in a different place.</li>
+      <li>Counting 3 2 3 2 2 is easier to keep up than counting to seven.</li>
+      <li>Bars built from uneven groups are called <em>additive</em>. They are common in folk dances from the Balkans.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p4">
+    <h3><span class="ordinal">4.</span> Follow a longer pattern</h3>
+    <div class="prose">
+      <p>The time signature can change every bar. The heavy riff in Lateralus goes 9/8, 8/8, 7/8. Each bar is one step shorter than the last, so each new bar comes a little sooner than you expect. Then it starts over.</p>
+      <div class="song" data-passage="lateralus"></div>
+      <p>Together that makes 24 eighth notes, as many as three bars of 4/4. You can tap a steady beat through the whole thing and still land on the first note of the next round.</p>
+      <div class="listen" data-label="9 + 8 + 7 over a steady beat"><script type="text/plain">
+tempo 87
+step 1/8
+count 9 8 7
+guitar D2+A2+D3 - - D2 - D2 - D2 -  D2+A2+D3 - - D2 - D2 - D2  D2+A2+D3 - - D2 - D2 -
+hat    x.
+</script></div>
+      <p>Drummer Danny Carey told Spin that the song was first called <span class="nb">9-8-7</span>, after these bars. Later the band noticed that 987 is a Fibonacci number. Lesson 11 comes back to that.</p>
+      <p>7empest stacks equal groups instead. One passage has 21 sixteenth notes: three sevens, the last with a different ending. Listen for that ending, because it tells you the cycle is over.</p>
+      <div class="song" data-passage="7empest"></div>
+      <details class="question" data-choices="Lateralus|7empest" data-answer="1">
+        <summary>You tap a quarter note, two eighths long, through both riffs. In which one does your tap land on the first note of every round?</summary>
+        <p>Lateralus. Its 24 eighths hold exactly 12 quarter notes. 7empest’s 21 sixteenths hold 5¼, so your tap slides to a new place each time.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Shrink and grow <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">The <code>hat</code> line has only two steps and repeats on its own. Play both. Then turn the first count around: <code>7 8 9</code>. The notes stay where they are, so move them if you want the music to follow.</p>
+    <div class="cmp">
+      <div class="col" data-label="Nine, eight, seven" data-color="odd"><script type="text/plain">
+tempo 87
+step 1/8
+count 9 8 7
+kick  X..x.x.x. X..x.x.x X..x.x.
+hat   x.
+</script></div>
+      <div class="col" data-label="Three sevens" data-color="other"><script type="text/plain">
+tempo 73
+step 1/16
+count 7 7 7
+kick  X..x.x. X..x.x. X..xxxx
+hat   x...
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>In the first pattern the hat meets the start of every round. In the second it takes four rounds, 84 steps.</li>
+      <li>Long patterns need a marker. Here it’s the loud kick at the start of each group, and the run of four kicks at the end of the third seven.</li>
+      <li>TOOL goes further. The riff in Pneuma takes 33 steps to come round.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p5">
+    <h3><span class="ordinal">5.</span> Make it groove</h3>
+    <div class="prose">
+      <p>A beat can be perfectly regular and still be dull. A <em>groove</em> comes from where you put notes against the beat, and how hard you hit them.</p>
+      <p>Divide each beat into four sixteenth notes and say “1 e and a, 2 e and a”. That gives a 4/4 bar 16 places for a note. The numbers are strong places and the others are weak. Putting an accent on a weak place is called <em>syncopation</em>.</p>
+      <p>In Sober the snare stays on 2 and 4 and the cymbals keep an even pulse. The low notes don’t. They hit on “1 e”, then on “and a” of beat 2, just after the snare.</p>
+      <div class="listen" data-label="Low notes where Sober puts them, with other pitches"><script type="text/plain">
+tempo 75
+step 1/16
+beats 4 4 4 4
+hat   x.x. x.x. x.x. x.x.
+snare .... X... .... X...
+kick  Xx.. ..Xx .... ....
+bass  D2 D2 . .  . . F2 D2  - - . .  . . . .
+</script></div>
+      <div class="song" data-passage="sober"></div>
+      <div class="explore">
+        <p>One drum beat, three sets of low notes. Which makes you move?</p>
+        <dl class="walk">
+          <dt>On the beat</dt><dd>Steady, like marching. You always know what comes next.
+            <div class="listen" data-label="Every low note on a beat"><script type="text/plain">
+tempo 90
+step 1/16
+beats 4 4 4 4
+hat   x.x. x.x. x.x. x.x.
+snare .... X... .... X...
+kick  X... x... X... x...
+bass  D2 - - .  D2 - - .  F2 - - .  G2 - - .
+</script></div></dd>
+          <dt>Pushed</dt><dd>Some notes come just before or after the beat. You fill in the missing beat yourself, and that’s the pull.
+            <div class="listen" data-label="Low notes pushed off the beat"><script type="text/plain">
+tempo 90
+step 1/16
+beats 4 4 4 4
+hat   x.x. x.x. x.x. x.x.
+snare .... X... .... X...
+kick  X..x ..x. ..x. ...x
+bass  D2 - . D2  . . F2 -  . . G2 -  . . . C2
+</script></div></dd>
+          <dt>Pushed, with quiet hits</dt><dd>The same notes, plus snare taps you barely hear. Drummers call them <em>ghost notes</em>. They fill the gaps without adding accents.
+            <div class="listen" data-label="Pushed notes with ghost notes"><script type="text/plain">
+tempo 90
+step 1/16
+beats 4 4 4 4
+hat   x.x. x.x. x.x. x.x.
+snare .o.. X..o .o.o X...
+kick  X..x ..x. ..x. ...x
+bass  D2 - . D2  . . F2 -  . . G2 -  . . . C2
+</script></div></dd>
+        </dl>
+      </div>
+      <details class="question" data-choices="Step 5|Step 7|Step 8" data-answer="2">
+        <summary>Number the sixteenths in a bar from 1 to 16. Which one is the “and” of beat 2?</summary>
+        <p>Step 7. Beat 2 starts on step 5, “e” is 6 and “and” is 7.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Write a groove <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">The edits play as you type. Start with the first pattern and move one kick at a time. Then see how much you can take out of the second before it stops feeling like a groove.</p>
+    <div class="cmp">
+      <div class="col" data-label="Too regular" data-color="even"><script type="text/plain">
+tempo 92
+step 1/16
+beats 4 4 4 4
+hat   x.x. x.x. x.x. x.x.
+snare .... X... .... X...
+kick  X... .... X... ....
+</script></div>
+      <div class="col" data-label="In seven" data-color="odd"><script type="text/plain">
+tempo 92
+step 1/16
+beats 4 4 4 2
+hat   x.x. x.x. x.x. x.
+snare .... X..o .... X.
+kick  X..x ..x. .x.. .x
+bass  D2 - . D2  . . F2 -  . G2 - .  . C2
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Try <code>kick  X..x .... ..x. ....</code> in the first pattern. Three hits are enough.</li>
+      <li>The second pattern is in 7/8: three and a half beats, or 14 sixteenths. The snare still comes on 2 and 4, so it feels familiar until the bar ends early.</li>
+      <li>Keep one layer steady. Syncopation only works against something regular.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p6">
+    <h3><span class="ordinal">6.</span> Play two rhythms at once</h3>
+    <div class="prose">
+      <p>Hit one drum every three steps and another every four. They start together, drift apart and meet again after 12 steps, because 12 is the smallest number that both 3 and 4 divide.</p>
+      <div class="listen" data-label="Every three steps against every four"><script type="text/plain">
+tempo 91
+step 1/16
+beats 4 4 4
+hat   X..
+kick  X...
+</script></div>
+      <p>In those 12 steps one drum plays four times and the other three. That is a <em>polyrhythm</em>, here 4 against 3. In the drum break of Eulogy, a bright cymbal plays every third sixteenth while the snare keeps the normal beat.</p>
+      <div class="song" data-passage="eulogy"></div>
+      <p>You can also loop two whole phrases of different lengths. That’s usually called <em>polymeter</em>. In King Crimson’s Frame by Frame, the guitar on the left repeats every 14 sixteenths. The one on the right repeats every 26, in two figures of about 13. Put on headphones. They start together and take 182 sixteenths, about 17 seconds, to line up again. The passage below is exactly one such round, counted in sevens with the left guitar.</p>
+      <div class="song" data-passage="frame"></div>
+      <details class="question" data-choices="9 steps|16 steps|20 steps" data-answer="3">
+        <summary>One drum plays every 4 steps and another every 5. After how many steps do they meet?</summary>
+        <p>20, the least common multiple of 4 and 5. If the two lengths share no divisor except 1, just multiply them. The <a href="modular-arithmetic.html#p2">modular arithmetic guide</a> shows how to work it out for any two numbers.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Let two loops drift <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">The page works out when the lines meet. Change the first hat line to five steps, <code>X....</code>. Then take one more note off the <code>voice</code> line in the second pattern.</p>
+    <div class="cmp">
+      <div class="col" data-label="Four against three" data-color="odd"><script type="text/plain">
+tempo 91
+step 1/16
+beats 4 4 4 4
+hat   X..
+kick  X...
+snare .... X... .... X...
+</script></div>
+      <div class="col" data-label="Fourteen against thirteen" data-color="other"><script type="text/plain">
+tempo 120
+step 1/16
+keys  D4 A4 F4 A4 C5 A4 F4 D4 A4 F4 C5 A4 G4 F4
+voice D4 A4 F4 A4 C5 A4 F4 D4 A4 F4 C5 A4 G4
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The first pattern lines up again after 48 steps, three bars. With a hat every five steps it takes 80.</li>
+      <li>14 and 13 meet after 182 steps. Cut the second line to 12 notes and it’s only 84, because 14 and 12 share the divisor 2.</li>
+      <li>Drifting loops change all the time, though nobody plays anything new.</li>
+    </ul>
+    </details>
+  </section>
+</div></section>
+
+<section class="part" id="pitch"><div class="wrap">
+  <h2>From one note to a whole song</h2>
+
+  <section class="lesson" id="p7">
+    <h3><span class="ordinal">7.</span> Turn a vibration into a note</h3>
+    <div class="prose">
+      <p>A bass string that swings back and forth 73 times a second makes a low D. The number of swings per second is the <em>frequency</em>, in hertz (Hz). Faster swings sound higher.</p>
+      <p>Double the frequency and something odd happens: the note is higher, but it still sounds like the same note. So it gets the same letter. That distance is an <em>octave</em>. D2 is 73 Hz, D3 is 147 Hz and D4 is 294 Hz. The digit says which octave you’re in.</p>
+      <p>Western music divides each octave into 12 equal steps, called <em>semitones</em> or half steps. Equal here means that each step multiplies the frequency by the same number, and twelve of them make 2:</p>
+      <pre class="example"><code>2<sup>1/12</sup> ≈ 1.0595</code></pre>
+      <p>Seven of the 12 notes have plain letters, A to G. The others are written with ♯ (one semitone up) or ♭ (one down). D♯ and E♭ are the same key on a piano.</p>
+      <p>The distance between two notes is an <em>interval</em>. Simple frequency ratios sound smooth, and messy ones sound rough.</p>
+      <div class="explore">
+        <p>Start from D and add a second note. How do they get along?</p>
+        <dl class="walk">
+          <dt>Octave</dt><dd>12 semitones. The ratio is exactly 2 to 1, and the two notes almost melt into one.
+            <div class="listen" data-label="D3 and D4, an octave"><script type="text/plain">
+tempo 80
+step 1/4
+keys D3 D4 D3+D4 -
+</script></div></dd>
+          <dt>Fifth</dt><dd>7 semitones, very close to 3 to 2. Strong and open. Heavy guitar riffs are full of it.
+            <div class="listen" data-label="D3 and A3, a fifth"><script type="text/plain">
+tempo 80
+step 1/4
+keys D3 A3 D3+A3 -
+</script></div></dd>
+          <dt>Minor third</dt><dd>3 semitones, near 6 to 5. Soft and dark.
+            <div class="listen" data-label="D3 and F3, a minor third"><script type="text/plain">
+tempo 80
+step 1/4
+keys D3 F3 D3+F3 -
+</script></div></dd>
+          <dt>One semitone</dt><dd>The closest two notes can get on a piano. They rub against each other. TOOL uses that, as you’ll hear in the next lesson.
+            <div class="listen" data-label="D3 and E♭3, one semitone"><script type="text/plain">
+tempo 80
+step 1/4
+keys D3 Eb3 D3+Eb3 -
+</script></div></dd>
+        </dl>
+      </div>
+      <p>Why does so much TOOL sit on D? A guitar’s lowest string is normally E. Loosen it by two semitones and you have <em>drop D</em> tuning: a deeper lowest note, and a fifth you can play with one finger.</p>
+      <p>If you play along, the songs from Ænima measure about a fifth of a semitone higher than standard tuning. They’ll clash slightly with a tuned guitar and with the patterns on this page.</p>
+      <details class="question" data-choices="660 Hz|880 Hz|1,760 Hz" data-answer="3">
+        <summary>The A that orchestras tune to is 440 Hz. What is the A two octaves higher?</summary>
+        <p>1,760 Hz. Each octave doubles it: 440, 880, 1,760.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Climb in two ways <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">The first pattern plays all 12 notes and the octave. The second climbs in fifths. Then start the first one on <code>E3</code> and raise every note by two semitones. Is it still the same tune?</p>
+    <div class="cmp">
+      <div class="col" data-label="Every semitone" data-color="even"><script type="text/plain">
+tempo 150
+step 1/8
+keys D3 D#3 E3 F3 F#3 G3 G#3 A3 A#3 B3 C4 C#4 D4 - . .
+</script></div>
+      <div class="col" data-label="Every fifth" data-color="odd"><script type="text/plain">
+tempo 150
+step 1/8
+keys D2 A2 E3 B3 F#4 C#5 G#5 - . .
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Moving every note by the same number of semitones keeps the tune. That’s called <em>transposing</em>. Only the distances matter.</li>
+      <li>Keep going up in fifths and you visit all 12 notes before you’re back at D.</li>
+      <li>An equal-tempered fifth is 2<sup>7/12</sup> ≈ 1.498, not quite 1.5. Every interval except the octave is slightly off, and in return you can start on any note.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p8">
+    <h3><span class="ordinal">8.</span> Choose a home and a scale</h3>
+    <div class="prose">
+      <p>Most music doesn’t use all 12 notes equally. One of them feels like home: the tune leaves it, comes back and rests there. In the opening bass riff of Schism that’s D, which makes up about 43% of the pitch energy measured in the recording.</p>
+      <p>A <em>scale</em> is a list of the notes you mainly use, starting from home. What gives it its mood is the pattern of gaps, counted in semitones.</p>
+      <div class="explore">
+        <p>All three start on D. Pink is home, violet is in the scale.</p>
+        <dl class="walk">
+          <dt>D major</dt><dd>Gaps 2 2 1 2 2 2 1. Bright and settled.
+            <ol class="notes" role="list" aria-label="D major: D, E, F sharp, G, A, B, C sharp, D"><li class="home">D</li><li>·</li><li class="in">E</li><li>·</li><li class="in">F♯</li><li class="in">G</li><li>·</li><li class="in">A</li><li>·</li><li class="in">B</li><li>·</li><li class="in">C♯</li><li class="home">D</li></ol>
+            <div class="listen" data-label="D major over a low D"><script type="text/plain">
+tempo 110
+step 1/8
+bass D2 - - - - - - - - - - - - - - -
+keys D3 E3 F#3 G3 A3 B3 C#4 D4 C#4 B3 A3 G3 F#3 E3 D3 -
+</script></div></dd>
+          <dt>D minor</dt><dd>Gaps 2 1 2 2 1 2 2. Darker, because the third note is a semitone lower.
+            <ol class="notes" role="list" aria-label="D minor: D, E, F, G, A, B flat, C, D"><li class="home">D</li><li>·</li><li class="in">E</li><li class="in">F</li><li>·</li><li class="in">G</li><li>·</li><li class="in">A</li><li class="in">B♭</li><li>·</li><li class="in">C</li><li>·</li><li class="home">D</li></ol>
+            <div class="listen" data-label="D minor over a low D"><script type="text/plain">
+tempo 110
+step 1/8
+bass D2 - - - - - - - - - - - - - - -
+keys D3 E3 F3 G3 A3 Bb3 C4 D4 C4 Bb3 A3 G3 F3 E3 D3 -
+</script></div></dd>
+          <dt>D Phrygian</dt><dd>Gaps 1 2 2 2 1 2 2. The second note is only a semitone above home. It sounds tense, as if something is about to happen.
+            <ol class="notes" role="list" aria-label="D Phrygian: D, E flat, F, G, A, B flat, C, D"><li class="home">D</li><li class="in">E♭</li><li>·</li><li class="in">F</li><li>·</li><li class="in">G</li><li>·</li><li class="in">A</li><li class="in">B♭</li><li>·</li><li class="in">C</li><li>·</li><li class="home">D</li></ol>
+            <div class="listen" data-label="D Phrygian over a low D"><script type="text/plain">
+tempo 110
+step 1/8
+bass D2 - - - - - - - - - - - - - - -
+keys D3 Eb3 F3 G3 A3 Bb3 C4 D4 C4 Bb3 A3 G3 F3 Eb3 D3 -
+</script></div></dd>
+        </dl>
+      </div>
+      <p>The bass intro of Forty Six &amp; 2 keeps returning to a low D. Above it you hear C, E♭ and B♭. That E♭, a semitone above home, gives the riff its Phrygian color.</p>
+      <div class="song" data-passage="fortysix"></div>
+      <p>Look at the gaps again. Start the major pattern at its third number, wrap around, and you get 1 2 2 2 1 2 2. That’s Phrygian. Start at the sixth and you get minor. Scales that are rotations of each other like this are called <em>modes</em>. There are seven.</p>
+      <pre class="example"><code>major     2 2 1 2 2 2 1
+Phrygian      1 2 2 2 1 2 2
+minor               2 1 2 2 1 2 2</code></pre>
+      <details class="question" data-choices="F becomes F♯|E becomes E♭|C becomes C♯" data-answer="2">
+        <summary>Which single note turns D minor into D Phrygian?</summary>
+        <p>E becomes E♭. The other six notes are the same.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Change one note <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">Both melodies have the same rhythm and shape. Play them one after the other. Then change the bass in the second pattern from <code>D2</code> to <code>Bb1</code>. Where is home now?</p>
+    <div class="cmp">
+      <div class="col" data-label="D minor" data-color="even"><script type="text/plain">
+tempo 92
+step 1/8
+bass   D2 - - - D2 - - - D2 - - - D2 - - -
+guitar D3 - E3 F3 - E3 D3 -  C3 - D3 E3 - D3 D3 -
+</script></div>
+      <div class="col" data-label="D Phrygian" data-color="odd"><script type="text/plain">
+tempo 92
+step 1/8
+bass   D2 - - - D2 - - - D2 - - - D2 - - -
+guitar D3 - Eb3 F3 - Eb3 D3 -  C3 - D3 Eb3 - D3 D3 -
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>One semitone in one place changes the mood.</li>
+      <li>With B♭ in the bass, the same guitar notes sound much calmer. D Phrygian and B♭ major share all seven notes. Home makes the difference.</li>
+      <li>Songs mix scales. The label describes a passage, not every note the band plays.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p9">
+    <h3><span class="ordinal">9.</span> Stack notes into a chord</h3>
+    <div class="prose">
+      <p>A <em>chord</em> is several notes at once. The usual recipe: take a scale, start anywhere, and use every other note. From D minor, starting at D, that gives D, F and A.</p>
+      <p>The lowest note of that stack names the chord and is called its <em>root</em>. The middle note, the <em>third</em>, sets the mood. Four semitones above the root makes the chord major. Three makes it minor.</p>
+      <div class="explore">
+        <p>Same root, same guitar distortion. What does the middle note do?</p>
+        <dl class="walk">
+          <dt>D minor</dt><dd>D, F, A. The third is 3 semitones above D. With distortion, the chord gets thick and a little muddy.
+            <div class="listen" data-label="D minor chord: D, F, A"><script type="text/plain">
+tempo 90
+step 1/8
+guitar D2+F2+A2 - - - D2+F2+A2 - - .
+</script></div></dd>
+          <dt>D major</dt><dd>D, F♯, A. The third is 4 semitones above D. One semitone, and the mood lifts.
+            <div class="listen" data-label="D major chord: D, F sharp, A"><script type="text/plain">
+tempo 90
+step 1/8
+guitar D2+F#2+A2 - - - D2+F#2+A2 - - .
+</script></div></dd>
+          <dt>Power chord</dt><dd>D, A and another D. No third, so it’s neither major nor minor. It stays clear through heavy distortion.
+            <div class="listen" data-label="D power chord: D, A, D"><script type="text/plain">
+tempo 90
+step 1/8
+guitar D2+A2+D3 - - - D2+A2+D3 - - .
+</script></div></dd>
+        </dl>
+      </div>
+      <p>Distortion adds new tones between the notes you play. With a fifth those tones mostly fit. With a third many of them don’t. That’s one reason heavy bands like TOOL lean on power chords, written D5. In Stinkfist, at 1:11, they climb from C5 to D5 to E5.</p>
+      <p>Clean guitars have room for more notes. Keep taking every other one and you get richer chords. Near the start of Electric Sunrise, Plini holds D♭, F, A♭, C and E♭. That’s D♭maj9, a major chord with two more notes on top.</p>
+      <div class="song" data-passage="electric-major"></div>
+      <p>Eleven seconds later it’s F, A♭, C and E♭, an F minor seventh, or Fm7.</p>
+      <div class="song" data-passage="electric-minor"></div>
+      <details class="question" data-choices="Fm7|D♭ major|Nothing useful" data-answer="1">
+        <summary>Take the lowest note, D♭, out of D♭maj9. What’s left?</summary>
+        <p>F, A♭, C, E♭: exactly Fm7. The two chords share four notes, which is why one leads so smoothly to the other.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Build chords <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">In the first pattern, replace <code>guitar</code> with <code>keys</code> to hear the chords clean. In the second, move one of the three notes and listen for the moment the mood changes.</p>
+    <div class="cmp">
+      <div class="col" data-label="Power chords" data-color="odd"><script type="text/plain">
+tempo 86
+step 1/8
+guitar D2+A2+D3 - - D2+A2+D3 F2+C3+F3 - G2+D3+G3 -
+kick   x..x x.x.
+snare  ..x. ..x.
+</script></div>
+      <div class="col" data-label="Every other note" data-color="other"><script type="text/plain">
+tempo 76
+step 1/4
+keys D3+F3+A3 - D3+F3+A3+C4 - D3+F3+A3+C4+E4 - - .
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The second pattern grows a chord from three notes to five: Dm, Dm7, Dm9.</li>
+      <li>The same notes in another order, or spread over more octaves, still make the same chord.</li>
+      <li>Over a riff, a bass or a voice can supply the third that a power chord leaves out.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p10">
+    <h3><span class="ordinal">10.</span> Move between chords</h3>
+    <div class="prose">
+      <p>Put chords in a row and you have a <em>progression</em>. Musicians number the chords by where their root sits in the scale, with Roman numerals: capitals for major, small letters for minor, and ♭ for a root a semitone below the major scale’s note. Think of them as relative addresses. The same numbers work from any home.</p>
+      <p>The verse of Comfortably Numb is at home in B minor:</p>
+      <pre class="example"><code>Bm   A     G     Em   Bm
+i    ♭VII  ♭VI   iv   i</code></pre>
+      <div class="song" data-passage="numb-verse"></div>
+      <p>The chorus moves home to D major. B minor and D major use the same seven notes, so they are called <em>relative</em> keys. Almost nothing changes except the center, yet it feels like a window opening.</p>
+      <pre class="example"><code>D   A   D   A   C     G    C     G
+I   V   I   V   ♭VII  IV   ♭VII  IV</code></pre>
+      <div class="song" data-passage="numb-chorus"></div>
+      <p>The C chord is a visitor. D major has C♯, not C. Borrowing a chord from outside the key gives a short surprise.</p>
+      <p>Chords also create tension. A major, the V of D, contains C♯, one semitone below home, and it wants to rise to D. Going from V to I is the classic way to say “we’re back”. Much of TOOL works differently: the bass holds one note, and the tension comes from what moves above it.</p>
+      <details class="question" data-choices="C major|D major|E minor" data-answer="2">
+        <summary>In D major, the V chord is A major. What is V in G major?</summary>
+        <p>D major. Count up five letters, including the first: G, A, B, C, D.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Use the same numbers from another home <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">These use the numbers from the verse and the chorus, moved to D minor and G major. Play the first, then end it on C instead of Dm. Does it sound finished?</p>
+    <div class="cmp">
+      <div class="col" data-label="i ♭VII ♭VI iv i in D minor" data-color="even"><script type="text/plain">
+tempo 100
+step 1/4
+count 4
+bass D2 - D2 - C2 - C2 - Bb1 - G1 - D2 - D2 -
+keys D3+F3+A3 - - - C3+E3+G3 - - - Bb2+D3+F3 - G2+Bb2+D3 - D3+F3+A3 - - -
+</script></div>
+      <div class="col" data-label="I V ♭VII IV in G major" data-color="odd"><script type="text/plain">
+tempo 100
+step 1/4
+count 4
+bass G1 - G1 - D2 - D2 - F2 - F2 - C2 - C2 -
+keys G3+B3+D4 - - - F#3+A3+D4 - - - F3+A3+C4 - - - E3+G3+C4 - - -
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Ending on C leaves the first progression hanging. Ending on Dm closes it.</li>
+      <li>In the second pattern the notes of each chord are rearranged so that every hand movement is small. That’s called <em>voice leading</em>.</li>
+      <li>Follow its top three notes: most move by one or two semitones, even where the bass jumps.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p11">
+    <h3><span class="ordinal">11.</span> Shape a melody</h3>
+    <div class="prose">
+      <p>A <em>melody</em> is the line you hum afterwards. It has a rhythm and a contour: where it goes up, where it goes down and how far. Moving to the next note of the scale is a <em>step</em>. Anything farther is a <em>leap</em>. Steps sound smooth, and a leap draws attention.</p>
+      <p>Early in The Pot, the voice is nearly alone. At 0:04 it falls through three notes, E, D and C: two steps down. Half speed helps here.</p>
+      <div class="song" data-passage="pot"></div>
+      <p>Good melodies repeat themselves, but not exactly. Play a short idea, play it again with a new ending, and it sounds like a question and an answer.</p>
+      <div class="listen" data-label="A question that stops on E, then an answer that gets home to D"><script type="text/plain">
+tempo 84
+step 1/8
+count 8
+bass  D2 - - - - - - - D2 - - - - - - -
+voice D4 - F4 E4 A4 - E4 - D4 - F4 E4 C4 - D4 -
+</script></div>
+      <p>The length of each phrase can have a shape too. In the first verse of Lateralus, the published count of syllables goes 1, 1, 2, 3, 5, 8, 5, 3. Each number up to 8 is the sum of the two before it, the start of the Fibonacci sequence. Then it winds back down. From 1:37, watch the phrases grow. The times are approximate.</p>
+      <div class="song" data-passage="lateralus-verse"></div>
+      <details class="question" data-choices="Finished|Unfinished" data-answer="2">
+        <summary>A melody in D minor stops on E. How does it sound?</summary>
+        <p>Unfinished. E sits right next to home, so your ear waits for it to move to D. Writers use that to keep you listening.</p>
+      </details>
+    </div>
+    <details class="practice">
+      <summary>Write a tune over one note <span>(two patterns you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">Both use notes from D minor: D E F G A B♭ C. Play them, then change the last note of each. Try your own line with one leap in it.</p>
+    <div class="cmp">
+      <div class="col" data-label="Mostly steps" data-color="even"><script type="text/plain">
+tempo 90
+step 1/8
+count 5 7
+bass  D2 - - - - D2 - - - - - -
+voice D4 - E4 F4 - G4 - F4 - E4 D4 -
+</script></div>
+      <div class="col" data-label="Mostly leaps" data-color="other"><script type="text/plain">
+tempo 90
+step 1/8
+count 5 7
+bass  D2 - - - - D2 - - - - - -
+voice D4 - A4 F4 - C5 - G4 - Bb4 D4 -
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>The first is easier to sing back. The second is restless.</li>
+      <li>A common recipe is one leap up, then steps back down.</li>
+      <li>Rests matter as well. Replace a <code>-</code> with a dot and give the line room to breathe.</li>
+    </ul>
+    </details>
+  </section>
+
+  <section class="lesson" id="p12">
+    <h3><span class="ordinal">12.</span> Build a whole song</h3>
+    <div class="prose">
+      <p>A song needs a reason to keep going. <em>Form</em> is the order of its sections, such as verse, chorus and bridge. <em>Dynamics</em> are how loud and soft it gets. TOOL often stretches one idea over many minutes by adding layers.</p>
+      <p>Right in Two starts with a clean guitar in 11/8, counted 3 + 3 + 3 + 2. Its lowest notes go D, B♭, G, C. Nearly six minutes later, the whole band is playing at full force.</p>
+      <div class="song" data-passage="right-quiet"></div>
+      <div class="song" data-passage="right-loud"></div>
+      <figure class="loud">
+        <table>
+          <caption>How much louder than the opening? Nine 15-second samples of Right in Two, in decibels</caption>
+          <thead><tr><th scope="col">From</th><th scope="col">Louder by</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">0:00</th><td style="--v:0"><span>0</span></td></tr>
+            <tr><th scope="row">1:00</th><td style="--v:6"><span>6.0</span></td></tr>
+            <tr><th scope="row">2:00</th><td style="--v:9.2"><span>9.2</span></td></tr>
+            <tr><th scope="row">3:00</th><td style="--v:12.5"><span>12.5</span></td></tr>
+            <tr><th scope="row">3:45</th><td style="--v:14.6"><span>14.6</span></td></tr>
+            <tr><th scope="row">4:30</th><td style="--v:4.4"><span>4.4</span></td></tr>
+            <tr><th scope="row">5:15</th><td style="--v:14.2"><span>14.2</span></td></tr>
+            <tr><th scope="row">6:00</th><td style="--v:16.1"><span>16.1</span></td></tr>
+            <tr><th scope="row">8:15</th><td style="--v:3.5"><span>3.5</span></td></tr>
+          </tbody>
+        </table>
+        <figcaption>It climbs for almost four minutes, falls back, climbs higher and fades. The drop at 4:30 makes the second climb count.</figcaption>
+      </figure>
+      <div class="explore">
+        <p>One riff in seven, with more and more around it. When does it turn into a song?</p>
+        <dl class="walk">
+          <dt>Bass alone</dt><dd>Enough to set the home note and the count.
+            <div class="listen" data-label="A riff in seven on bass"><script type="text/plain">
+tempo 100
+step 1/8
+count 4 3
+bass  D2 - F2 D2 Eb2 - C2
+</script></div></dd>
+          <dt>Add drums</dt><dd>The same notes now have a groove, and you can feel where 1 is.
+            <div class="listen" data-label="The riff with drums"><script type="text/plain">
+tempo 100
+step 1/8
+count 4 3
+bass  D2 - F2 D2 Eb2 - C2
+kick  X..x X..
+snare ..X. ..X
+hat   xxxx xxx
+</script></div></dd>
+          <dt>Add guitar and melody</dt><dd>Power chords double the riff, and a slow tune of 14 steps floats over two rounds of it.
+            <div class="listen" data-label="The riff with everything"><script type="text/plain">
+tempo 100
+step 1/8
+count 4 3
+bass   D2 - F2 D2 Eb2 - C2
+guitar D2+A2+D3 - F2+C3+F3 D2+A2+D3 Eb2+Bb2+Eb3 - C2+G2+C3
+kick   X..x X..
+snare  ..X. ..X
+hat    xxxx xxx
+voice  A4 - - - Bb4 - - A4 - - F4 Eb4 - D4
+</script></div></dd>
+        </dl>
+      </div>
+    </div>
+    <details class="practice">
+      <summary>Write your own <span>(two sections you can edit)</span></summary>
+      <noscript><p class="prose">Editing and playing these needs JavaScript. You can still read the patterns below.</p></noscript>
+      <p class="prose">Here are a quiet section and a loud one that belong together. Change the count, the home note or the scale, and keep what they share.</p>
+    <div class="cmp">
+      <div class="col" data-label="Quiet section" data-color="even"><script type="text/plain">
+tempo 104
+step 1/8
+count 5 7
+keys  D3 A3 D4 F4 A3  D3 Bb3 D4 F4 D4 Bb3 A3
+bass  D2 - - - - Bb1 - - - - - -
+hat   o.o.o o.o.o.o
+</script></div>
+      <div class="col" data-label="Loud section" data-color="odd"><script type="text/plain">
+tempo 104
+step 1/8
+count 5 7
+guitar D2+A2+D3 - D2 F2+C3+F3 -  Bb1+F2+Bb2 - Bb1 C2+G2+C3 - Eb2+Bb2+Eb3 -
+bass   D2 - D2 F2 -  Bb1 - Bb1 C2 - Eb2 -
+kick   X.x.. X.x....
+snare  ...X. ...X.X.
+hat    x.x.x x.x.x.x
+voice  A4 - - F4 - D4 - - Eb4 - - -
+</script></div>
+    </div>
+    <ul class="takeaways">
+      <li>Both sections share the count, the tempo, and a move from D to B♭. That’s why they fit.</li>
+      <li>The loud one saves the E♭ for its last notes, where it pulls back to D.</li>
+      <li>To make a section feel bigger, first try making the one before it smaller.</li>
+    </ul>
+    </details>
+  </section>
+</div></section>
+
+<section class="part" id="summary"><div class="wrap">
+  <h2>Summary</h2>
+  <p class="prose">Rhythm says when, pitch says which note, and form says in what order. Find the beat, find where the groups start and find the home note. With those three you can follow almost any song here.</p>
+  <div class="tablewrap comparison" tabindex="0" role="region" aria-label="Each idea and where to hear it"><table class="sum">
+    <tr><td></td><th>What it means</th><th>Where to hear it</th></tr>
+    <tr><th scope="row">Backbeat</th><td>Snare on 2 and 4</td><td>Stinkfist, 0:38</td></tr>
+    <tr><th scope="row">Odd meter</th><td>A bar with uneven groups</td><td>Schism, 0:13: 5 + 7. Money, 0:15: 7</td></tr>
+    <tr><th scope="row">Changing meter</th><td>Bars of different lengths in turn</td><td>Lateralus, 1:13: 9 + 8 + 7</td></tr>
+    <tr><th scope="row">Syncopation</th><td>Accents on weak places</td><td>Sober, 0:40</td></tr>
+    <tr><th scope="row">Polyrhythm and polymeter</th><td>Two patterns that drift and meet again</td><td>Eulogy, 6:35. Frame by Frame, 1:10</td></tr>
+    <tr><th scope="row">Mode</th><td>A rotation of the major scale’s gaps</td><td>Forty Six &amp; 2, 0:00: Phrygian color</td></tr>
+    <tr><th scope="row">Chord</th><td>Every other note of a scale, together</td><td>Electric Sunrise, 0:28</td></tr>
+    <tr><th scope="row">Progression</th><td>Chords in a row, numbered from home</td><td>Comfortably Numb, 0:07 and 0:52</td></tr>
+    <tr><th scope="row">Dynamics</th><td>Loud and soft over time</td><td>Right in Two, all of it</td></tr>
+  </table></div>
+  <p class="prose">To go further, <a href="https://runjs.app/blog/music-theory-for-programmers">Music theory for programmers</a> builds notes and chords from sound waves in JavaScript, and <a href="https://viva.pressbooks.pub/openmusictheory/">Open Music Theory</a> is a free textbook. The story behind 9-8-7 is in <a href="https://toolshed.down.net/articles/text/spinmag.jun.2001.html">Spin’s 2001 interview</a>. The syllable counts in Lateralus come from <a href="https://en.wikipedia.org/wiki/Lateralus_(song)">Wikipedia</a>.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap prose">
+  The times, tempos, groups and notes of the songs were measured from the album recordings with audio analysis software, and some were checked against published transcriptions. Other editions can start a little earlier or later. Time signatures, scales and chord names are interpretations, and other musicians may write them differently. The page plays its own patterns with the Web Audio API. Song files you choose are read by your browser and never uploaded. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) plays the pattern you are typing in. This guide isn’t connected to any of the artists.
+</div></footer>
+
+<script type="module">
+// Reads the patterns, draws them and plays them with the Web Audio API. Nothing is downloaded.
+const $$ = (s, root = document) => [...root.querySelectorAll(s)]
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+const dedent = (s) => s.replace(/^\s*\n/, '').replace(/\s+$/, '')
+const gcd = (a, b) => b ? gcd(b, a % b) : a
+const lcm = (a, b) => a / gcd(a, b) * b
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+// ================================================================ the pattern language
+const DRUMS = ['click', 'kick', 'snare', 'hat', 'tom'], PITCHED = ['bass', 'guitar', 'keys', 'voice']
+const STEPS = ['1/4', '1/8', '1/12', '1/16', '1/24', '1/32']
+const MAX_STEPS = 128, MAX_TILED = 48
+const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
+// D2 is 38, as in MIDI. Returns null for anything that isn't a note from C1 to B6.
+function noteNumber(name) {
+  const m = /^([A-G])([#b]?)([1-6])$/.exec(name)
+  return m ? 12 * (Number(m[3]) + 1) + LETTERS[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) : null
+}
+const pretty = (name) => name.replace('b', '♭').replace('#', '♯')
+
+function parse(text) {
+  const p = { tempo: null, step: null, count: null, beats: false, rows: [] }
+  const fail = (line, message) => { throw Object.assign(new Error(`Line ${line}: ${message}`), { pattern: true }) }
+  text.split('\n').forEach((raw, i) => {
+    const n = i + 1, line = raw.replace(/(^|\s)\/\/.*$/, '').trim()
+    if (!line) return
+    const [word, ...rest] = line.split(/\s+/), body = rest.join(' ')
+    if (word === 'tempo') {
+      if (p.tempo) fail(n, 'there’s already a tempo.')
+      const bpm = Number(body)
+      if (!(bpm >= 30 && bpm <= 300)) fail(n, 'the tempo has to be a number from 30 to 300.')
+      p.tempo = bpm
+    } else if (word === 'step') {
+      if (p.step) fail(n, 'there’s already a step.')
+      if (!STEPS.includes(body)) fail(n, `a step can be ${STEPS.slice(0, -1).join(', ')} or ${STEPS.at(-1)}.`)
+      p.step = body
+    } else if (word === 'count' || word === 'beats') {
+      if (p.count) fail(n, 'there’s already a count.')
+      p.beats = word === 'beats'
+      const groups = rest.map(Number)
+      if (!groups.length || groups.some((g) => !Number.isInteger(g) || g < 1 || g > 32)) fail(n, `${word} needs whole numbers from 1 to 32, such as “${word} 4 4”.`)
+      if (groups.reduce((a, b) => a + b) > MAX_STEPS) fail(n, `a count can have at most ${MAX_STEPS} steps.`)
+      p.count = groups
+    } else if (DRUMS.includes(word) || PITCHED.includes(word)) {
+      if (p.rows.some((r) => r.name === word)) fail(n, `there’s already a ${word} line.`)
+      const drum = DRUMS.includes(word), marks = body.replaceAll('|', ' ')
+      const cells = drum ? [...marks.replace(/\s/g, '')] : marks.split(/\s+/).filter(Boolean)
+      if (!cells.length) fail(n, `${word} needs at least one step.`)
+      if (cells.length > MAX_STEPS) fail(n, `a line can have at most ${MAX_STEPS} steps.`)
+      const events = []
+      cells.forEach((cell, at) => {
+        if (cell === '.') return
+        if (drum) {
+          if (!'xXo'.includes(cell)) fail(n, `${word} doesn’t know “${cell}”. Use x, X, o or a dot.`)
+          events.push({ at, length: 1, mark: cell })
+        } else if (cell === '-') {
+          const last = events.at(-1)
+          if (!last || last.at + last.length !== at) fail(n, `step ${at + 1} holds a note, but no note comes before it.`)
+          last.length++
+        } else {
+          const names = cell.split('+'), notes = names.map(noteNumber)
+          const bad = notes.indexOf(null)
+          if (bad >= 0) fail(n, `“${names[bad]}” isn’t a note. Write a letter from A to G, # or b if you need it, and an octave from 1 to 6, such as Eb3.`)
+          if (names.length > 6) fail(n, 'at most six notes can sound together.')
+          events.push({ at, length: 1, names, notes })
+        }
+      })
+      p.rows.push({ name: word, drum, size: cells.length, events })
+    } else fail(n, `“${word}” isn’t a word this page knows. Start with tempo, step, count, beats, ${[...DRUMS, ...PITCHED].join(', ')}.`)
+  })
+  if (!p.rows.length) throw Object.assign(new Error('Add a line that makes a sound, such as “kick x...”.'), { pattern: true })
+  p.tempo ??= 120
+  p.step ??= '1/8'
+  p.seconds = 60 / p.tempo * 4 / Number(p.step.slice(2))
+  p.total = p.rows.map((r) => r.size).concat(p.count ? p.count.reduce((a, b) => a + b) : []).reduce(lcm)
+  return p
+}
+
+// ================================================================ sound
+let audio = null
+function startAudio() {
+  if (!audio) {
+    const ctx = new AudioContext(), out = ctx.createDynamicsCompressor(), volume = ctx.createGain()
+    volume.gain.value = .7
+    out.connect(volume).connect(ctx.destination)
+    const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    // Flattening the tops of the wave is what distortion does.
+    const curve = new Float32Array(1025).map((_, i) => Math.tanh((i / 512 - 1) * 7))
+    audio = { ctx, out, noise, curve }
+  }
+  audio.ctx.resume()
+  return audio
+}
+const LOUD = { X: 1, x: .7, o: .22 }
+function envelope(param, t, peak, attack, decay) {
+  param.setValueAtTime(0, t)
+  param.linearRampToValueAtTime(peak, t + attack)
+  param.exponentialRampToValueAtTime(.0008, t + attack + decay)
+}
+function hit({ ctx, noise }, to, name, mark, t) {
+  const loud = LOUD[mark]
+  const tone = (type, from, end, decay, gain) => {
+    const o = ctx.createOscillator(), g = ctx.createGain()
+    o.type = type
+    o.frequency.setValueAtTime(from, t)
+    o.frequency.exponentialRampToValueAtTime(end, t + decay * .6)
+    envelope(g.gain, t, gain * loud, .002, decay)
+    o.connect(g).connect(to); o.start(t); o.stop(t + decay + .05)
+  }
+  const hiss = (frequency, decay, gain) => {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    s.buffer = noise; f.type = 'highpass'; f.frequency.value = frequency
+    envelope(g.gain, t, gain * loud, .001, decay)
+    s.connect(f).connect(g).connect(to); s.start(t, Math.random() * .5); s.stop(t + decay + .05)
+  }
+  if (name === 'click') tone('square', mark === 'X' ? 1760 : 1175, mark === 'X' ? 1750 : 1170, .045, .22)
+  if (name === 'kick') { tone('sine', 165, 48, .26, 1); hiss(2500, .012, .25) }
+  if (name === 'tom') tone('sine', 210, 105, .24, .75)
+  if (name === 'snare') { tone('triangle', 230, 165, .11, .5); hiss(1600, .16, .55) }
+  if (name === 'hat') hiss(7500, mark === 'X' ? .11 : .045, .32)
+}
+function pluck({ ctx, curve }, to, name, notes, t, length) {
+  const mix = ctx.createGain(), filter = ctx.createBiquadFilter(), g = ctx.createGain(), end = t + length
+  const voices = { bass: [['sawtooth', 0], ['triangle', 0]], guitar: [['sawtooth', -5], ['sawtooth', 5]], keys: [['triangle', 0], ['sine', 1200]], voice: [['sawtooth', 0], ['triangle', 3]] }[name]
+  const loud = { bass: .42, guitar: .17, keys: .34, voice: .26 }[name]
+  const cutoff = { bass: 900, guitar: 2600, keys: 3200, voice: 1500 }[name]
+  filter.type = 'lowpass'
+  filter.frequency.setValueAtTime(cutoff, t)
+  if (name === 'bass') filter.frequency.exponentialRampToValueAtTime(420, t + .35)
+  mix.gain.value = .5 / Math.sqrt(notes.length)
+  for (const n of notes) for (const [type, cents] of voices) {
+    const o = ctx.createOscillator()
+    o.type = type; o.detune.value = cents
+    o.frequency.value = 440 * 2 ** ((n - 69) / 12)
+    o.connect(mix); o.start(t); o.stop(end + .12)
+  }
+  // All the notes of a chord go through one distortion together, as they do in a guitar amp.
+  if (name === 'guitar') { const d = ctx.createWaveShaper(); d.curve = curve; d.oversample = '4x'; mix.connect(d).connect(filter) }
+  else mix.connect(filter)
+  const attack = name === 'voice' ? .03 : .005, sustain = { bass: .45, guitar: .7, keys: .3, voice: .85 }[name]
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(loud, t + attack)
+  g.gain.setTargetAtTime(loud * sustain, t + attack, .25)
+  g.gain.setTargetAtTime(0, Math.max(t + attack, end - .03), .02)
+  filter.connect(g).connect(to)
+}
+
+// Only one pattern plays at a time. Notes are handed to the audio clock a little early, because page timers run late.
+let playing = null
+function stopPlaying() {
+  if (!playing) return
+  const { timer, frame, gain, onstop } = playing
+  playing = null
+  clearInterval(timer); cancelAnimationFrame(frame)
+  gain.gain.setTargetAtTime(0, audio.ctx.currentTime, .012)
+  setTimeout(() => gain.disconnect(), 150)
+  onstop()
+}
+function play(pattern, { onstep, onstop }) {
+  stopPlaying(); stopSong()
+  const a = startAudio(), gain = a.ctx.createGain()
+  gain.connect(a.out)
+  const me = playing = { gain, onstop, pattern }
+  let step = 0, next = a.ctx.currentTime + .1
+  const shown = []
+  const schedule = () => {
+    // A hidden tab only gets a timer about once a second.
+    const until = a.ctx.currentTime + (document.hidden ? 2.2 : .18)
+    while (next < until) {
+      const p = me.pattern
+      if (next >= a.ctx.currentTime - .02) for (const row of p.rows) for (const e of row.events) {
+        if (e.at !== step % row.size) continue
+        if (row.drum) hit(a, gain, row.name, e.mark, next)
+        else pluck(a, gain, row.name, e.notes, next, e.length * p.seconds)
+      }
+      shown.push({ at: next, step })
+      next += p.seconds
+      step++
+    }
+  }
+  const draw = () => {
+    if (playing !== me) return
+    const now = a.ctx.currentTime - (a.ctx.outputLatency || 0)
+    let latest
+    while (shown.length && shown[0].at <= now) latest = shown.shift()
+    if (latest) onstep(latest.step)
+    me.frame = requestAnimationFrame(draw)
+  }
+  schedule()
+  me.timer = setInterval(schedule, 40)
+  me.hidden = schedule
+  me.frame = requestAnimationFrame(draw)
+  return me
+}
+document.addEventListener('visibilitychange', () => playing?.hidden())
+window.addEventListener('pagehide', stopPlaying)
+
+// ================================================================ drawing a pattern
+function spoken(p) {
+  const parts = []
+  if (p.count) parts.push(p.beats ? `${plural(p.count.length, 'beat')} of ${[...new Set(p.count)].join(' and ')} steps` : `Count: ${p.count.join(' plus ')}`)
+  for (const row of p.rows) {
+    const what = row.events.map((e) => row.drum ? `${e.at + 1}${e.mark === 'X' ? ' (accent)' : e.mark === 'o' ? ' (quiet)' : ''}` : `${e.names.join(' with ')} on ${e.at + 1}`)
+    parts.push(`${row.name}, ${plural(row.size, 'step')}: ${what.join(', ') || 'silent'}`)
+  }
+  return parts.join('. ') + '.'
+}
+// Returns the drawing and a function that lights up one step.
+function drawGrid(p) {
+  const box = el('div', 'grid'), cells = []
+  box.setAttribute('role', 'img')
+  box.setAttribute('aria-label', spoken(p))
+  // Short lines are written out until they all meet again. If that takes too long, each line is shown once.
+  const width = p.total <= MAX_TILED ? p.total : null
+  const columns = width || Math.max(...p.rows.map((r) => r.size), p.count ? p.count.reduce((a, b) => a + b) : 0)
+  // Columns are wide enough for the longest note name that has to fit in one.
+  box.style.setProperty('--letters', Math.max(1.5, ...p.rows.flatMap((r) => r.events.map((e) => e.names ? Math.max(...e.names.map((n) => n.length)) / e.length : 0))))
+  box.style.setProperty('--steps', columns)
+  const starts = new Set()
+  if (p.count) { let at = 0; for (let i = 0; at < (width || MAX_STEPS); i++) { starts.add(at); at += p.count[i % p.count.length] } }
+  const add = (name, size, fill) => {
+    const row = el('div', 'g-row'), strip = el('div', 'g-strip'), long = width || size, own = Array.from({ length: size }, () => [])
+    row.append(el('span', 'g-name', name), strip)
+    for (let from = 0; from < long; from += size) fill(strip, from, own)
+    box.append(row)
+    cells.push({ size, long, own, last: null })
+  }
+  const place = (strip, node, at, length = 1) => {
+    node.style.gridColumn = `${at + 1} / span ${length}`
+    if (starts.has(at)) node.classList.add('g-start')
+    strip.append(node)
+  }
+  const number = (g, i) => p.beats ? i ? { 2: ['+'], 4: ['e', '+', 'a'] }[p.count[g] === 2 ? 2 : 4][i - 1] ?? '·' : g + 1 : i + 1
+  if (p.count) add(p.beats ? 'beat' : 'count', p.count.reduce((a, b) => a + b), (strip, from, own) => {
+    let at = 0
+    for (const [g, group] of p.count.entries()) for (let i = 0; i < group; i++, at++) {
+      const c = el('span', i ? 'g-num' : 'g-num g-one', number(g, i))
+      place(strip, c, from + at); own[at].push(c)
+    }
+  })
+  for (const row of p.rows) add(row.name, row.size, (strip, from, own) => {
+    const covered = new Set()
+    for (const e of row.events) {
+      const c = el('span', `g-hit${e.mark === 'X' ? ' g-accent' : e.mark === 'o' ? ' g-quiet' : ''}${from ? ' g-again' : ''}`)
+      if (e.names) c.append(...e.names.toReversed().map((n) => el('span', '', pretty(n))))
+      place(strip, c, from + e.at, e.length)
+      for (let i = 0; i < e.length; i++) { covered.add(e.at + i); own[e.at + i].push(c) }
+    }
+    for (let at = 0; at < row.size; at++) if (!covered.has(at)) {
+      const c = el('span', 'g-rest')
+      place(strip, c, from + at); own[at].push(c)
+    }
+    if (width && row.size < width && row.size > 2) $$(':scope > *', strip).filter((c) => c.style.gridColumnStart === String(from + 1)).forEach((c) => c.classList.add('g-loop'))
+  })
+  const light = (step) => {
+    for (const row of cells) {
+      row.last?.classList.remove('now')
+      if (step == null) { row.last = null; continue }
+      const copies = row.own[step % row.size]
+      row.last = copies[Math.floor(step % row.long / row.size)] || copies[0]
+      row.last.classList.add('now')
+    }
+  }
+  return { box, light }
+}
+function facts(p) {
+  const seconds = (n) => `${(n * p.seconds).toFixed(2)} seconds`
+  const sizes = [...new Set(p.rows.map((r) => r.size))]
+  const lines = []
+  if (p.count) { const n = p.count.reduce((a, b) => a + b); lines.push(`${p.beats ? plural(p.count.length, 'beat') + ', ' : p.count.length > 1 ? p.count.join(' + ') + ' = ' : ''}${plural(n, 'step')} in ${seconds(n)}`) }
+  if (sizes.length > 1) lines.push(`lines of ${sizes.slice(0, -1).join(', ')} and ${sizes.at(-1)} steps, together again after ${p.total} steps (${seconds(p.total)})`)
+  else if (!p.count || sizes[0] !== p.count.reduce((a, b) => a + b)) lines.push(`${plural(sizes[0], 'step')} before it repeats (${seconds(sizes[0])})`)
+  const text = lines.join('; ')
+  return text[0].toUpperCase() + text.slice(1) + '.'
+}
+
+// ================================================================ questions and examples
+// Without JavaScript the questions, answers and examples stay readable as they are in the page.
+$$('details.question[data-choices], .explore:not(.tap)').forEach((block, index) => {
+  const summary = block.querySelector('summary'), panel = el('div'), prompt = el('p'), choices = el('div', 'choices')
+  prompt.id = 'prediction-' + index
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-labelledby', prompt.id)
+  const option = (text, show) => {
+    const button = el('button', '', text)
+    button.type = 'button'
+    button.setAttribute('aria-pressed', 'false')
+    button.onclick = () => {
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b === button))
+      show()
+    }
+    choices.append(button)
+  }
+
+  if (!summary) {
+    panel.className = 'explore'
+    prompt.append(...block.querySelector('p').childNodes)
+    panel.append(prompt, choices)
+    const shown = $$('dt', block).map((term) => {
+      const box = el('div', 'e-box')
+      box.append(...term.nextElementSibling.childNodes)
+      option(term.textContent, () => {
+        // Leaving an example stops its pattern.
+        if (box.hidden) stopPlaying()
+        for (const other of shown) other.hidden = other !== box
+      })
+      return box
+    })
+    panel.append(...shown)
+    shown.forEach((box, i) => { box.hidden = i > 0 })
+    choices.firstElementChild.setAttribute('aria-pressed', 'true')
+    block.replaceWith(panel)
+    return
+  }
+
+  panel.className = 'predict'
+  const feedback = el('div')
+  feedback.setAttribute('role', 'status')
+  prompt.append(...summary.childNodes)
+  panel.append(prompt, choices, feedback)
+  const label = () => {
+    summary.textContent = block.open ? 'Hide explanation' : 'Show explanation'
+    summary.setAttribute('aria-label', summary.textContent + ' for “' + prompt.textContent.trim() + '”')
+  }
+  block.addEventListener('toggle', label)
+  label()
+  const options = block.dataset.choices.split('|'), answer = Number(block.dataset.answer) - 1
+  options.forEach((choice, i) => option(choice, () => {
+    feedback.textContent = i === answer ? 'Correct.' : 'Not quite. The answer is “' + options[answer] + '”.'
+    block.open = true
+  }))
+  block.before(panel)
+  panel.append(block)
+})
+
+// ================================================================ patterns inside a lesson
+function mountListen(root) {
+  const pattern = parse(dedent(root.querySelector('script').textContent))
+  const button = el('button', 'btn primary', 'Play'), name = root.dataset.label
+  button.type = 'button'
+  const { box, light } = drawGrid(pattern)
+  const state = (on) => { button.textContent = on ? 'Stop' : 'Play'; button.setAttribute('aria-label', `${button.textContent} ${name}`) }
+  let on = false
+  button.onclick = () => {
+    if (on) return stopPlaying()
+    play(pattern, { onstep: light, onstop: () => { on = false; light(null); state(false) } })
+    on = true; state(true)
+  }
+  state(false)
+  const head = el('div', 'l-head')
+  head.append(button, el('span', 'l-name', name))
+  const scroll = el('div', 'g-scroll')
+  scroll.tabIndex = 0
+  scroll.setAttribute('role', 'region')
+  scroll.setAttribute('aria-label', `Pattern: ${name}`)
+  scroll.append(box)
+  root.replaceChildren(head, scroll)
+}
+$$('.listen').forEach(mountListen)
+
+// ================================================================ playgrounds
+const RULES = [
+  ['com', /\/\/[^\n]*/y],
+  ['kw', /(?:tempo|step|count|beats|click|kick|snare|hat|tom|bass|guitar|keys|voice)\b/y],
+  ['fn', /[A-G][#b]?[1-6]\b/y],
+  ['num', /\d+(?:\/\d+)?/y],
+]
+function hl(code) {
+  let out = '', i = 0
+  outer: while (i < code.length) {
+    for (const [cls, re] of RULES) {
+      re.lastIndex = i
+      const m = re.exec(code)
+      if (m?.[0]) { out += `<span class="t-${cls}">${esc(m[0])}</span>`; i += m[0].length; continue outer }
+    }
+    out += esc(code[i++])
+  }
+  return out
+}
+function makeEditor(code, onRun, onEdit, label) {
+  const wrap = el('div', 'editor'), inner = el('div', 'ed-inner'), pre = el('pre'), ta = el('textarea')
+  pre.setAttribute('aria-hidden', 'true')
+  ta.value = code; ta.spellcheck = false
+  // Narrow screens wrap long lines, and the highlighted copy wraps the same way (see the CSS).
+  const narrow = matchMedia('(max-width: 640px)')
+  const setWrap = () => { ta.wrap = narrow.matches ? 'soft' : 'off' }
+  setWrap(); narrow.addEventListener('change', setWrap)
+  ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', label)
+  inner.append(pre, ta); wrap.append(inner)
+  const render = () => { pre.innerHTML = hl(ta.value) + '\n' }
+  ta.addEventListener('input', () => { render(); onEdit() })
+  ta.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onRun() }
+  })
+  render()
+  return { wrap, get value() { return ta.value }, set(v) { ta.value = v; render() } }
+}
+function mountCmp(root) {
+  const lesson = root.closest('.lesson').querySelector('h3').textContent.replace(/^\d+\.\s*/, '')
+  const cols = $$(':scope > .col', root).map((node) => ({ label: node.dataset.label, color: node.dataset.color, original: dedent(node.querySelector('script').textContent) }))
+  root.style.setProperty('--rows', 4)
+  root.style.setProperty('--cols', cols.length)
+  const actions = el('div', 'actions'), reset = el('button', 'btn', 'Reset patterns')
+  reset.type = 'button'
+  reset.setAttribute('aria-label', `Reset patterns, lesson: ${lesson}`)
+  actions.append(reset)
+  root.before(actions)
+  root.replaceChildren()
+  for (const c of cols) {
+    const col = el('div', 'col'), head = el('div', 'col-head'), button = el('button', 'run'), status = el('div', 'statusline'), out = el('div', 'out')
+    col.style.setProperty('--c', `var(--${c.color})`)
+    button.type = 'button'
+    let player = null, light = () => {}
+    const state = () => { button.textContent = player ? 'Stop' : 'Play'; button.setAttribute('aria-label', `${button.textContent} ${c.label}, lesson: ${lesson}`) }
+    // Draws what the editor says now. Returns null, with the reason on the page, if it can't be read.
+    const read = () => {
+      try {
+        const pattern = parse(c.editor.value), grid = drawGrid(pattern)
+        light = grid.light
+        out.replaceChildren(grid.box)
+        status.replaceChildren(el('div', '', facts(pattern)))
+        return pattern
+      } catch (e) {
+        if (!e.pattern) throw e
+        status.replaceChildren(el('div', 'st-bad', e.message + (player ? ' The last version that worked is still playing.' : '')))
+        return null
+      }
+    }
+    const start = () => {
+      const pattern = read()
+      if (!pattern) return
+      player = play(pattern, { onstep: (s) => light(s), onstop: () => { player = null; light(null); state() } })
+      state()
+    }
+    button.onclick = () => player ? stopPlaying() : start()
+    head.append(el('span', 'name', c.label), button)
+    c.editor = makeEditor(c.original, start, () => { const p = read(); if (p && player) player.pattern = p }, `${c.label}, pattern, lesson: ${lesson}`)
+    status.setAttribute('role', 'status')
+    for (const [k, v] of Object.entries({ role: 'region', 'aria-label': `${c.label}, drawn as a grid, lesson: ${lesson}`, tabindex: '0' })) out.setAttribute(k, v)
+    col.append(head, c.editor.wrap, status, out)
+    root.append(col)
+    c.reset = () => { if (player) stopPlaying(); c.editor.set(c.original); read() }
+    read(); state()
+  }
+  reset.onclick = () => cols.forEach((c) => c.reset())
+}
+$$('.cmp').forEach(mountCmp)
+
+// ================================================================ the reader's own recordings
+// A chosen file is opened in this tab only. Nothing is uploaded, and nothing is kept after the tab closes.
+const PASSAGES = {
+  "stinkfist": {"song": "Stinkfist", "artist": "TOOL", "section": "plain backbeat", "duration": 312.13, "starts": [38.54, 41.3, 44.07, 46.87, 49.65, 52.45], "groups": [2, 2, 2, 2], "beats": true},
+  "money-riff": {"song": "Money", "artist": "Pink Floyd", "section": "bass riff", "duration": 382.84, "starts": [15.73, 19.28, 22.83, 26.39, 29.89], "groups": [7]},
+  "money-solo": {"song": "Money", "artist": "Pink Floyd", "section": "guitar solo", "duration": 382.84, "starts": [185.54, 187.37, 189.2, 190.96, 192.79, 194.58, 196.36, 198.15], "groups": [4]},
+  "schism": {"song": "Schism", "artist": "TOOL", "section": "main riff", "duration": 403.54, "starts": [13.44, 16.78, 20.11, 23.44, 26.79], "groups": [5, 7]},
+  "jambi": {"song": "Jambi", "artist": "TOOL", "section": "accented riff", "duration": 448.62, "starts": [22.22, 24.66, 27.11, 29.58, 32.03, 34.47, 36.91], "groups": [3, 3, 3]},
+  "lateralus": {"song": "Lateralus", "artist": "TOOL", "section": "heavy riff", "duration": 562.71, "starts": [73.0, 81.33, 89.58], "groups": [9, 8, 7]},
+  "7empest": {"song": "7empest", "artist": "TOOL", "section": "three sevens", "duration": 943.54, "starts": [329.13, 333.45, 337.78, 342.11, 346.45], "groups": [7, 7, 7]},
+  "sober": {"song": "Sober", "artist": "TOOL", "section": "syncopated groove", "duration": 306.86, "starts": [40.07, 43.29, 46.5, 49.7, 52.88, 56.12], "groups": [4, 4, 4, 4], "beats": true},
+  "eulogy": {"song": "Eulogy", "artist": "TOOL", "section": "drum break", "duration": 505.15, "starts": [395.09, 397.74, 400.37, 402.98, 405.59], "groups": [4, 4, 4, 4], "beats": true},
+  "frame": {"song": "Frame by Frame", "artist": "King Crimson", "section": "interlocking guitars", "duration": 307.94, "starts": [70.12, 71.47, 72.79, 74.12, 75.47, 76.78, 78.07, 79.41, 80.72, 82.05, 83.37, 84.7, 86.03, 87.37], "groups": [7]},
+  "fortysix": {"song": "Forty Six & 2", "artist": "TOOL", "section": "bass intro", "duration": 363.07, "starts": [0.2, 3.27, 6.33, 9.38, 12.44], "groups": [4, 4, 4, 4], "beats": true},
+  "electric-major": {"song": "Electric Sunrise", "artist": "Plini", "section": "D♭maj9", "duration": 305.01, "starts": [28.35, 31.18]},
+  "electric-minor": {"song": "Electric Sunrise", "artist": "Plini", "section": "Fm7", "duration": 305.01, "starts": [39.65, 42.48]},
+  "numb-verse": {"song": "Comfortably Numb", "artist": "Pink Floyd", "section": "verse", "duration": 382.3, "starts": [7.55, 11.33, 15.11, 18.89, 22.62], "groups": [4], "labels": [[7.55, "Bm"], [11.33, "A"], [15.11, "G"], [16.98, "Em"], [18.89, "Bm"]]},
+  "numb-chorus": {"song": "Comfortably Numb", "artist": "Pink Floyd", "section": "chorus", "duration": 382.3, "starts": [52.82, 56.61, 60.39, 64.15, 67.93, 71.7, 75.47, 79.25, 83.02], "groups": [4], "labels": [[52.82, "D"], [56.61, "A"], [60.39, "D"], [64.15, "A"], [67.93, "C"], [71.7, "G"], [75.47, "C"], [79.25, "G"]]},
+  "pot": {"song": "The Pot", "artist": "TOOL", "section": "three falling notes", "duration": 381.95, "starts": [4.1, 5.7], "labels": [[4.1, "E"], [4.6, "D"], [5.0, "C"]]},
+  "lateralus-verse": {"song": "Lateralus", "artist": "TOOL", "section": "first verse", "duration": 562.71, "starts": [97.82, 112.5], "labels": [[97.82, "1"], [98.47, "1"], [99.13, "2"], [100.91, "3"], [102.52, "5"], [104.39, "8"], [107.37, "5"], [109.55, "3"]]},
+  "right-quiet": {"song": "Right in Two", "artist": "TOOL", "section": "quiet opening", "duration": 535.81, "starts": [5.7, 11.36, 17.06, 22.71], "groups": [3, 3, 3, 2], "labels": [[5.7, "D"], [7.24, "B♭"], [8.79, "G"], [10.33, "C"], [11.36, "D"], [12.91, "B♭"], [14.47, "G"], [16.02, "C"], [17.06, "D"], [18.6, "B♭"], [20.14, "G"], [21.68, "C"]], "cycle": 4},
+  "right-loud": {"song": "Right in Two", "artist": "TOOL", "section": "loudest part", "duration": 535.81, "starts": [360, 375]},
+}
+const SONGS = [...new Map(Object.values(PASSAGES).map((p) => [p.song, p])).values()]
+const player = new Audio()
+const files = new Map(), blocks = []
+const plain = (s) => s.toLowerCase().replaceAll('æ', 'ae').normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+// Ogg files such as .opus keep their tags near the start, as length-prefixed "NAME=value" text.
+async function titleTag(file) {
+  const bytes = new Uint8Array(await file.slice(0, 65536).arrayBuffer())
+  const magic = [...'OpusTags'].map((c) => c.charCodeAt(0))
+  let at = bytes.findIndex((_, i) => magic.every((c, k) => bytes[i + k] === c))
+  if (at < 0) return null
+  const view = new DataView(bytes.buffer), text = new TextDecoder()
+  const size = () => { const n = view.getUint32(at, true); at += 4; return n }
+  try {
+    at += 8
+    const vendor = size()
+    at += vendor
+    for (let left = size(); left > 0; left--) {
+      const n = size(), entry = text.decode(bytes.subarray(at, at + n))
+      if (/^title=/i.test(entry)) return entry.slice(6)
+      at += n
+    }
+  } catch { /* The tags run past the part that was read. Use the file name. */ }
+  return null
+}
+async function songOf(file) {
+  const tag = await titleTag(file)
+  if (tag) {
+    const t = plain(tag), hit = SONGS.find((s) => t === plain(s.song) || t.startsWith(plain(s.song) + ' '))
+    if (hit) return hit.song
+  }
+  // A name can hold the album too ("Lateralus - Schism"), so the title that comes last wins.
+  const name = ` ${plain(file.name.replace(/\.[^.]+$/, ''))} `
+  const found = SONGS.map((s) => [name.lastIndexOf(` ${plain(s.song)} `), s.song]).filter(([at]) => at >= 0).sort((a, b) => b[0] - a[0])
+  return found[0]?.[1] ?? null
+}
+// `only` is the song whose own button was used. One file chosen there is taken at the reader's word.
+async function takeFiles(list, only) {
+  const unknown = []
+  for (const file of list) {
+    const song = only && list.length === 1 ? only : await songOf(file)
+    if (!song) { unknown.push(file.name); continue }
+    if (songPlaying?.passage.song === song) stopSong()
+    if (files.has(song)) URL.revokeObjectURL(files.get(song).url)
+    files.set(song, { name: file.name, url: URL.createObjectURL(file) })
+  }
+  for (const b of blocks) b.refresh()
+  return unknown
+}
+function chooser(label, done) {
+  const input = el('input'), button = el('button', 'btn', label)
+  input.type = 'file'; input.multiple = true; input.accept = 'audio/*,.opus,.ogg,.flac,.m4a,.mp3,.wav'; input.hidden = true
+  button.type = 'button'
+  button.onclick = () => input.click()
+  input.onchange = () => { const list = [...input.files]; input.value = ''; if (list.length) done(list) }
+  return { input, button }
+}
+
+let songPlaying = null
+function stopSong() {
+  if (!songPlaying) return
+  const block = songPlaying
+  songPlaying = null
+  cancelAnimationFrame(block.frame)
+  player.pause()
+  block.stopped()
+}
+window.addEventListener('pagehide', stopSong)
+
+function mountSong(root) {
+  const passage = PASSAGES[root.dataset.passage], { song, artist, starts, groups, labels, duration } = passage
+  const from = starts[0], to = starts.at(-1), total = groups?.reduce((a, b) => a + b)
+  const where = `${song}, ${passage.section}`
+  const button = el('button', 'btn primary', 'Play'), status = el('p', 's-status'), block = { passage, frame: 0 }
+  button.type = 'button'
+  status.setAttribute('role', 'status')
+  const say = (text, bad) => { status.textContent = text; status.classList.toggle('st-bad', Boolean(bad)) }
+  const pick = chooser('', async (list) => {
+    await takeFiles(list, song)
+    if (!files.has(song)) say(`None of those files looks like ${song}. Choose just one file here to use it anyway.`, true)
+  })
+  const speed = el('select'), speedLabel = el('label', 's-speed', 'Speed')
+  for (const [value, text] of [[1, 'normal'], [.75, 'three quarters'], [.5, 'half']]) { const o = el('option', '', text); o.value = value; speed.append(o) }
+  speedLabel.append(speed)
+  speed.onchange = () => { if (songPlaying === block) player.playbackRate = Number(speed.value) }
+  const grid = groups && drawGrid({ count: groups, beats: passage.beats, rows: [], total })
+  // Chord names, notes or phrase lengths. A cycle shows its labels once and lights them again each round.
+  const track = labels && el('div', 'track'), chips = labels?.slice(0, passage.cycle).map(([, text]) => el('span', '', text))
+  track?.append(...chips)
+  const light = (t) => {
+    if (grid) {
+      let i = starts.length - 2
+      while (i > 0 && starts[i] > t) i--
+      grid.light(t == null ? null : Math.max(0, Math.min(total - 1, Math.floor((t - starts[i]) / (starts[i + 1] - starts[i]) * total))))
+    }
+    if (labels) {
+      const now = t == null ? -1 : labels.findLastIndex(([at]) => at <= t + .01)
+      chips.forEach((chip, i) => chip.classList.toggle('active', now >= 0 && now % chips.length === i))
+    }
+  }
+  const label = () => {
+    button.textContent = songPlaying === block ? 'Stop' : 'Play'
+    button.setAttribute('aria-label', `${button.textContent} ${where}`)
+  }
+  block.stopped = () => { light(null); label() }
+  block.refresh = () => {
+    const file = files.get(song)
+    button.hidden = speedLabel.hidden = !file
+    pick.button.textContent = file ? 'Change file' : 'Choose file'
+    pick.button.setAttribute('aria-label', `${pick.button.textContent} for ${song}`)
+    say(file ? `Using ${file.name}.` : '')
+    label()
+  }
+  const follow = () => {
+    if (songPlaying !== block) return
+    let t = player.currentTime
+    if (t >= to || player.ended) {
+      player.currentTime = t = from
+      if (player.paused) player.play().catch(stopSong)
+    }
+    light(t)
+    block.frame = requestAnimationFrame(follow)
+  }
+  button.onclick = async () => {
+    if (songPlaying === block) return stopSong()
+    stopSong(); stopPlaying()
+    const file = files.get(song)
+    songPlaying = block
+    label()
+    say(`Using ${file.name}.`)
+    try {
+      if (player.src !== file.url) {
+        player.src = file.url
+        await new Promise((ok, no) => { player.onloadedmetadata = ok; player.onerror = no })
+      }
+      if (songPlaying !== block) return
+      if (player.duration < to) { stopSong(); return say(`${file.name} is too short to contain this passage. Choose the album version.`, true) }
+      if (Math.abs(player.duration - duration) > 2) say(`This file lasts ${clock(player.duration)}. The times come from a version that lasts ${clock(duration)}, so the count may be off.`, true)
+      player.currentTime = from
+      player.playbackRate = Number(speed.value)
+      await player.play()
+      if (songPlaying === block) block.frame = requestAnimationFrame(follow)
+    } catch {
+      if (songPlaying !== block) return
+      stopSong()
+      player.removeAttribute('src')
+      say(`This browser couldn’t play ${file.name}.`, true)
+    }
+  }
+  const head = el('div', 'l-head'), title = el('span', 'l-name')
+  title.append(el('b', '', song), ` · ${artist} · ${passage.section}, ${clock(from)} to ${clock(to)}`)
+  head.append(title)
+  const controls = el('div', 's-controls')
+  controls.append(button, pick.button, pick.input, speedLabel)
+  root.replaceChildren(head, controls, status)
+  if (grid) {
+    const scroll = el('div', 'g-scroll')
+    scroll.tabIndex = 0
+    scroll.setAttribute('role', 'region')
+    scroll.setAttribute('aria-label', `Count for ${where}`)
+    scroll.append(grid.box)
+    root.append(scroll)
+  }
+  if (track) root.append(track)
+  blocks.push(block)
+  block.refresh()
+}
+$$('.song').forEach(mountSong)
+
+// One button for all the songs, before the first lesson.
+{
+  const status = el('p', 's-status')
+  status.setAttribute('role', 'status')
+  const pick = chooser('Choose your song files', async (list) => {
+    const unknown = await takeFiles(list)
+    const have = SONGS.filter((s) => files.has(s.song)), missing = SONGS.filter((s) => !files.has(s.song))
+    status.textContent = [
+      have.length ? `Ready: ${have.map((s) => s.song).join(', ')}.` : 'None of those files matches a song in this guide.',
+      have.length && missing.length ? `Still missing: ${missing.map((s) => s.song).join(', ')}.` : '',
+      have.length && unknown.length ? `Not used: ${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ` and ${unknown.length - 3} more` : ''}.` : '',
+    ].filter(Boolean).join(' ')
+  })
+  pick.button.classList.add('primary')
+  document.getElementById('library').append(pick.button, pick.input, status)
+}
+
+// ================================================================ the tap button
+{
+  const box = document.getElementById('tap'), button = box.querySelector('button'), status = box.querySelector('[role=status]')
+  let taps = []
+  button.onclick = () => {
+    const now = performance.now()
+    if (now - taps.at(-1) > 2500) taps = []
+    taps = [...taps, now].slice(-9)
+    if (taps.length < 4) { status.textContent = `Keep going: ${plural(4 - taps.length, 'more tap')}.`; return }
+    const bpm = Math.round(60000 * (taps.length - 1) / (now - taps[0]))
+    const near = (n) => Math.abs(bpm - n) <= n * .06
+    status.textContent = `About ${bpm} BPM. ` + (near(86) ? 'That’s the beat of Stinkfist and of the pattern above.' : near(172) ? 'You’re tapping twice for each beat. That’s fine: you picked the faster layer.' : near(43) ? 'You’re tapping every second beat. That’s fine: you picked the slower layer.' : 'Stinkfist and the pattern above run at about 86.')
+  }
+  box.hidden = false
+}
+
+// ================================================================ the counting circle on the cover
+{
+  const RHYTHMS = {
+    schism: ['Schism', [5, 7], 108, '1/8'],
+    vicarious: ['Vicarious', [3, 3, 4], 114, '1/8'],
+    lateralus: ['Lateralus', [9, 8, 7], 87, '1/8'],
+    tempest: ['7empest', [7, 7, 7], 73, '1/16'],
+    jambi: ['Jambi', [3, 3, 3], 110, '1/8'],
+    right: ['Right in Two', [3, 3, 3, 2], 116, '1/8'],
+    stinkfist: ['Stinkfist', [2, 2, 2, 2], 86, '1/8'],
+  }
+  const demo = document.getElementById('experiment'), form = demo.querySelector('form'), fields = form.elements
+  const ring = demo.querySelector('.ring'), title = demo.querySelector('strong'), why = demo.querySelector('.why'), button = demo.querySelector('.ring-play')
+  const inputs = () => new URLSearchParams(new FormData(form)).toString()
+  let dots = [], shownInputs, on = false, mine = null
+  const label = () => { button.textContent = on ? 'Stop' : 'Play'; button.setAttribute('aria-label', `${button.textContent} the circle`) }
+  const light = (step) => dots.forEach((d, i) => d.classList.toggle('now', step != null && step % dots.length === i))
+
+  function change() {
+    shownInputs = inputs()
+    const [song, groups, tempo, step] = RHYTHMS[fields.song.value], every = Number(fields.every.value)
+    const size = groups.reduce((a, b) => a + b), starts = groups.map((_, i) => groups.slice(0, i).reduce((a, b) => a + b, 0))
+    const at = (n, r) => { const t = 2 * Math.PI * n / size; return [130 + r * Math.sin(t), 130 - r * Math.cos(t)].map((v) => v.toFixed(1)) }
+    const inGroup = (n) => n - starts.findLast((s) => s <= n) + 1
+    const r = size > 16 ? 11 : 15
+    ring.innerHTML = `<circle class="line" cx="130" cy="130" r="106"/><path class="shape" d="M${starts.map((s) => at(s, 106 - r).join(' ')).join('L')}Z"/>`
+      + Array.from({ length: size }, (_, n) => { const [x, y] = at(n, 106); return `<g class="${starts.includes(n) ? 'one' : ''}"><circle class="dot" cx="${x}" cy="${y}" r="${r}"/><text x="${x}" y="${y}">${inGroup(n)}</text></g>` }).join('')
+    dots = $$('g', ring)
+    const pattern = parse([`tempo ${tempo}`, `step ${step}`, `count ${groups.join(' ')}`,
+      `click ${groups.map((g) => 'X' + 'x'.repeat(g - 1)).join('')}`,
+      `kick ${groups.map((g, i) => (i ? 'x' : 'X') + '.'.repeat(g - 1)).join('')}`,
+      every ? `snare X${'.'.repeat(every - 1)}` : ''].join('\n'))
+    title.textContent = `${size} steps: ${groups.join(' + ')}`
+    const rounds = every && lcm(size, every) / size
+    why.textContent = !every ? `This is how ${song} counts. Each corner of the shape starts a group.`
+      : rounds === 1 ? `${every} divides ${size}, so the steady drum lands on the first step of every round.`
+      : `${every} doesn’t divide ${size}. The steady drum slides around the circle and meets the first step again after ${rounds} rounds.`
+    if (on) mine.pattern = pattern
+    return pattern
+  }
+  button.onclick = () => {
+    if (on) return stopPlaying()
+    mine = play(change(), { onstep: light, onstop: () => { on = false; light(null); label() } })
+    on = true; label()
+  }
+  form.addEventListener('input', change)
+  form.onsubmit = (e) => e.preventDefault()
+  demo.querySelector('.restart').onclick = () => { if (on) stopPlaying(); form.reset(); change() }
+  // Back can restore just the form fields without firing input events.
+  window.addEventListener('pageshow', () => { if (inputs() !== shownInputs) change() })
+  change(); label()
+  demo.hidden = false
+}
+</script>
+</body>
+</html>
