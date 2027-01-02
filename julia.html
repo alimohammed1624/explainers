@@ -415,7 +415,7 @@ footer{padding:26px 0 54px}
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The full Julia is a very large download for a web page, so this page has its own small Julia interpreter, with a GPU that is emulated in JavaScript. It covers the parts of Julia used here and some more. If you type something it doesn’t know, it says so instead of guessing.</p>
-    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 3,402 programs, 2,827 gave exactly the same output and 489 stopped with a note. Most of the other 86 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 70,057 single expressions, 58,260 matched, 11,395 stopped with a note and 402 differed, mainly in a last digit or the wording of an error.</p>
+    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 3,669 programs, 3,058 gave exactly the same output and 520 stopped with a note. Most of the other 91 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 77,264 single expressions, 66,001 matched, 11,041 stopped with a note and 222 differed, mainly in a last digit or the wording of an error.</p>
     <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here.</p>
   </div>
   </details>
@@ -894,7 +894,7 @@ synchronize(backend)
 println(Array(counts), " counted: ", sum(counts))</pre></div>
     </div>
     <ul class="takeaways">
-      <li>The emulator has 16 groups. Within a group, everyone reads the same old count, so each group adds only 1 to each counter.</li>
+      <li><code>lost.jl</code> counts 64 readings and misses 936. The emulator has 16 groups. Within a group, everyone reads the same old count, so each group adds only 1 to each counter.</li>
       <li>The emulator is unkind on purpose. In our check with OpenCL.jl on an ordinary processor, <code>lost.jl</code> counted all 1,000. A race that hides in a test is hard to find later.</li>
       <li>The order of atomic updates is still open. That’s fine for <code>+</code>, as you saw in lesson 4.</li>
     </ul>
@@ -912,7 +912,7 @@ println(Array(counts), " counted: ", sum(counts))</pre></div>
         <li>Everyone waits at <code>@synchronize</code> until the whole group is there.</li>
         <li>Member 1 adds up the board and writes one total to main memory.</li>
       </ol>
-      <p>A point where everyone waits is called a <em>barrier</em>. It works within one group only. Groups may run at any time and in any order, so a kernel can’t make them wait for each other. For that, end the kernel and start another one.</p>
+      <p>A point where everyone waits is called a <em>barrier</em>. It works within one group only. Don’t confuse it with <code>synchronize(backend)</code> from lesson 6, with which your program waits for the whole GPU. Groups may run at any time and in any order, so a kernel can’t make them wait for each other. For that, end the kernel and start another one.</p>
       <details class="question" data-choices="Some numbers may be missing from the total|The groups mix up their numbers|Nothing, it is only slower" data-answer="1">
         <summary>What can go wrong without <code>@synchronize</code>?</summary>
         <p>Member 1 may start adding before the others have written anything. It then adds whatever was in that memory before. The groups can’t mix, because each has its own board.</p>
@@ -962,7 +962,7 @@ println(Array(sums), " total: ", sum(sums))</pre></div>
     <div class="prose">
       <p>Now put it together. A metal plate is a grid of 32 × 32 points. The top edge is kept at 100 degrees and the other edges at 0. At every step, each point inside takes the average of its four neighbors.</p>
       <ul>
-        <li>All numbers are <code>Float32</code> (lesson 1).</li>
+        <li>All temperatures are <code>Float32</code> (lesson 1).</li>
         <li>One kernel handles one point (lesson 6). <code>@index(Global, NTuple)</code> gives it a row and a column.</li>
         <li>It reads from <code>now</code> and writes to <code>next</code>, and then the two swap (lesson 7).</li>
       </ul>
@@ -1387,7 +1387,10 @@ const cpuOnGpu = (a) => fail('ArgumentError', `cannot use a CPU array (${tname(t
 // ================================================================ conversion and arithmetic
 function convert(v, t) {
   if (t.n === 'Any' || v === undefined) return v
+  if (v instanceof Irr && (t.n === 'Int64' || t.n === 'Int32')) return methodErr(t.n, [v], true)
+  if (v instanceof Irr && t.n === 'Bool') return fail('InexactError', `Bool(${v.n})`)
   if (v instanceof Irr && t.n in RANK) return toNum(v.v, RANK[t.n])
+  if (v instanceof Irr && t.n === 'AbstractFloat') return v.v
   const r = RANK[t.n]
   if (r !== undefined && isNum(v)) {
     if (rank(v) === r) return v
@@ -1423,14 +1426,15 @@ function arith(op, a, b) {
   const F = OPS[op]
   if (F.methods.length) { const m = find(F, [a, b]); if (m) return m.call([a, b], {}) }
   if ((a instanceof Irr && !isNum(b) && !(b instanceof Irr || b instanceof Arr || b instanceof Rng)) || (b instanceof Irr && !isNum(a) && !(a instanceof Irr || a instanceof Arr || a instanceof Rng))) return methodErr(op === '%' ? 'rem' : op === '÷' ? 'div' : op, [a, b])
+  if (op === '^' && a === PI && isInt(b) && num(b) < 0) return arith('^', BigInt(2), big(b))
   if (op === '^' && a === EU && isNum(b)) return builtIn('exp', b)
-  if (a instanceof Irr && b instanceof Irr && (op === '÷' || op === '%')) note(`This page doesn’t model ${op} between π and ℯ. Use Float64(π).`)
+  if (a instanceof Irr && b instanceof Irr && (op === '÷' || op === '%')) note(`This page doesn’t model ${op} between ${a.n} and ${b.n}. Use Float64(${a.n}).`)
   if ((a instanceof Irr && !(b instanceof Arr || b instanceof Rng)) || (b instanceof Irr && !(a instanceof Arr || a instanceof Rng))) return arith(op, plainNum(a, b), plainNum(b, a))
   if (isNum(a) && isNum(b)) {
     let r = Math.max(rank(a), rank(b))
     if (op === '/' && r < 3) r = 4
     if (r >= 3) {
-      const x = r === 3 ? fround(a) : num(a), y = r === 3 ? fround(b) : num(b)
+      const x = r === 3 ? fround(a) : num(a), y = r === 3 && !(op === '^' && isInt(b)) ? fround(b) : num(b)
       let z
       switch (op) {
         case '+': z = a === false ? y : b === false ? x : x + y; break
@@ -1443,9 +1447,11 @@ function arith(op, a, b) {
         case '^':
           if (r === 3 && typeof b === 'number') r = 4
           if (!K && !gpuMode && x < 0 && Number.isFinite(y) && !Number.isInteger(y)) fail('DomainError', `with ${r === 3 ? fmtFloat(x, true, 'print') : show(x)}:\nExponentiation yielding a complex result requires a complex argument.\nReplace x^y with (x+0im)^y, Complex(x)^y, or similar.`)
-          z = x === 1 ? 1 : y === 0.5 && x >= 0 && x !== Infinity ? Math.sqrt(x) : y === 2 ? x * x : y === 3 && r === 4 ? x * x * x : x ** y; break
+          z = x === 1 || (x === -1 && Math.abs(y) === Infinity) ? 1 : y === 0.5 && x >= 0 && x !== Infinity ? Math.sqrt(x) : y === 2 ? x * x : y === 3 && r === 4 ? x * x * x : x ** y; break
         default: return methodErr(op, [a, b])
       }
+      // The sign of a negative number to a huge odd power
+      if (op === '^' && x < 0 && typeof b === 'bigint' && (b > 2n ** 53n || b < -(2n ** 53n))) z = Math.abs(z) * (b % 2n ? -1 : 1)
       return r === 4 ? z : new F32(fr(z))
     }
     if (r === 0) {
@@ -1462,14 +1468,15 @@ function arith(op, a, b) {
       case '÷': case '%': if (y === 0n || (op === '÷' && y === -1n && x === (r === 1 ? -(2n ** 31n) : -(2n ** 63n)))) fail('DivideError', 'integer division error'); z = op === '%' ? x % y : x / y; break
       case '^':
         if (typeof a === 'boolean') note('This page doesn’t model powers of a Bool.')
-        if (y < 0n) { if (x === 1n) return 1n; if (x === -1n) return y % 2n ? -1n : 1n; fail('DomainError', `with ${y}:\nCannot raise an integer x to a negative power ${y}.\nMake x or ${y} a float by adding a zero decimal (e.g., 2.0^${y} or 2^${y}.0 instead of 2^${y}) or write 1/x^${-y}, float(x)^${y}, x^float(${y}) or (x//1)^${y}.`) }
+        if (y < 0n) { const w = (q) => a instanceof I32 ? new I32(q) : BigInt(q); if (x === 1n) return w(1); if (x === -1n) return w(y % 2n ? -1 : 1); fail('DomainError', `with ${y}:\nCannot raise an integer x to a negative power ${y}.\nMake x or ${y} a float by adding a zero decimal (e.g., 2.0^${y} or 2^${y}.0 instead of 2^${y}) or write 1/x^${-y}, float(x)^${y}, x^float(${y}) or (x//1)^${y}.`) }
         z = powInt(x, y); break
       default: return methodErr(op, [a, b])
     }
     return (op === '^' ? rank(a) : r) === 2 ? wrap(z) : new I32(Number(BigInt.asIntN(32, z)))
   }
   if (op === '*' && (typeof a === 'string' || a instanceof Chr) && (typeof b === 'string' || b instanceof Chr)) return onGpu('join text'), str(a) + str(b)
-  if (op === '^' && typeof a === 'string' && typeof b === 'bigint') return repeatText(a, b)
+  if (op === '^' && typeof a === 'string' && (isInt(b) || typeof b === 'boolean')) return repeatText(a, big(b))
+  if (b instanceof Chr && typeof a === 'boolean') note('This page doesn’t model that on a single character.')
   if (a instanceof Chr && (op === '^' || typeof b === 'boolean')) note('This page doesn’t model that on a single character.')
   if (a instanceof Chr && op === '+' && isInt(b)) return new Chr(String.fromCodePoint(a.c.codePointAt(0) + num(b)))
   if (b instanceof Chr && op === '+' && isInt(a)) return new Chr(String.fromCodePoint(b.c.codePointAt(0) + num(a)))
@@ -1500,6 +1507,7 @@ function arith(op, a, b) {
   if (((op === '/' || op === '÷') && B) || (op === '^' && A)) note(`This page doesn’t model ${op} with a whole array on that side. Put a dot in front of ${op} to work on each element.`)
   if (op === '+' && typeof a === 'string' && typeof b === 'string') return fail('MethodError', 'no method matching +(::String, ::String)\nThe function `+` exists, but no method is defined for this combination of argument types.\nString concatenation is performed with * (See also: https://docs.julialang.org/en/v1/manual/strings/#man-concatenation).')
   if ((op === '+' || op === '-') && ((A && isNum(b)) || (B && isNum(a)))) return fail('MethodError', `no method matching ${op}(${sigOf([a, b])})\nFor element-wise ${op === '+' ? 'addition' : 'subtraction'}, use broadcasting with dot syntax: ${A ? 'array' : 'scalar'} .${op} ${A ? 'scalar' : 'array'}\nThe function \`${op}\` exists, but no method is defined for this combination of argument types.`)
+  if (op === '%') return methodErr('rem', [a, b])
   return op === '÷' ? fail('MethodError', `no method matching div(${sigOf([a, b])}, ::RoundingMode{:ToZero})\nThe function \`div\` exists, but no method is defined for this combination of argument types.`) : methodErr(op, [a, b])
 }
 const repeatText = (a, n) => n < 0n ? fail('ArgumentError', `can't repeat a string ${n} times`) : a.repeat(Number(n))
@@ -1583,6 +1591,7 @@ function lt(a, b) {
   if (a instanceof Chr && b instanceof Chr) return a.c < b.c
   if (a instanceof Tup && b instanceof Tup) { for (let i = 0; i < Math.min(a.v.length, b.v.length); i++) { if (!equal(a.v[i], b.v[i])) return lt(a.v[i], b.v[i]) } return a.v.length < b.v.length }
   if ((a instanceof Arr || a instanceof Rng) && (b instanceof Arr || b instanceof Rng)) note('This page doesn’t compare whole arrays with < or >. Put a dot in front to compare each element.')
+  if (a instanceof Sym && b instanceof Sym) return a.n < b.n
   return fail('MethodError', `no method matching isless(${sigOf([a, b])})\nThe function \`isless\` exists, but no method is defined for this combination of argument types.`)
 }
 function le(a, b) {
@@ -1698,7 +1707,7 @@ function getindex(a, idx) {
   }
   if (isType(a)) { const d = idx.map((v) => convert(v, a)); alloc(); return new Arr(a, [d.length], d) }
   if (typeof a === 'string') {
-    if (idx.length !== 1 || idx[0] instanceof Arr || idx[0] === COLON) note('This page indexes text with one position or a range.')
+    if (idx.length !== 1 || idx[0] instanceof Arr || idx[0] === COLON || typeof idx[0] === 'boolean' || isFloat(idx[0])) note('This page indexes text with one position or a range.')
     if (/[^\x00-\x7f]/.test(a)) note('This page doesn’t model indexing into text with accents or other non-ASCII letters.')
     if (idx[0] instanceof Rng) { const r = idx[0]; if (r.n && (r.a < 1n || r.at(r.n - 1) > BigInt(a.length))) boundsErrStr(a, r); return axisIdx(a, r, a.length, idx).map((k) => a[k]).join('') }
     const i = checkIdx(idx[0]) - 1
@@ -1935,7 +1944,9 @@ function resolvePi(f, args) {
 // Built-in functions that see π itself rather than a Float64.
 const KEEPS = new Set(['println', 'print', 'string', 'repr', 'typeof', 'sizeof', 'isbits', 'isa', 'convert', 'identity', 'tuple', 'map', 'foreach', 'join', '-', '+', '*', '/', '^', '÷', '%', '==', '!=', '<', '<=', '>', '>=', '===', '!==', '|>'])
 const CHARS = new Set(['println', 'print', 'string', 'repr', 'join', 'typeof', 'isa', 'convert', 'identity', 'tuple', 'map', 'foreach', 'push!', 'fill', 'fill!', 'in', 'isnothing', 'repeat', 'lpad', 'rpad', 'occursin', 'vcat', 'hcat', 'filter', 'isbits', 'parse', 'throw', 'error', 'ifelse', 'min', 'max'])
+const COUNTS = new Set(['fill', 'ntuple', 'reshape', 'first', 'last'])
 function native(f, args, kw) {
+  if (COUNTS.has(f.name) && B[f.name] === f && args.slice(1).some((a) => !isInt(a) && typeof a !== 'boolean' && a !== COLON && !(a instanceof Tup))) return methodErr(f, args)
   if (B[f.name] === f && !CHARS.has(f.name) && args.some((a) => a instanceof Chr)) note(`This page doesn’t model ${f.name} with a single character.`)
   try { return f.native(args, kw) } catch (e) {
     if (e instanceof TypeError || e instanceof SyntaxError) return note(`This page can’t call ${f.name} with ${args.length ? sigOf(args) : 'no arguments'}. In Julia this may work, or it may be a MethodError.`)
@@ -2021,7 +2032,7 @@ function onDevice(work) {
   const was = gpuMode
   gpuMode = true
   try { return work() } catch (e) {
-    if (e instanceof JErr && ['InexactError', 'DivideError'].includes(e.type)) throw new JErr('KernelException', `KernelException: ${/^InexactError: Bool/.test(e.message) ? 'An InexactError' : 'An exception'} was thrown by work-item 1×1×1 in work-group 1×1×1 on device Emulated GPU\nOn the CPU, Julia would say: ${e.message}`)
+    if (e instanceof JErr && ['InexactError', 'DivideError'].includes(e.type)) throw new JErr('KernelException', `KernelException: ${/^InexactError: (Bool|trunc)/.test(e.message) ? 'An InexactError' : 'An exception'} was thrown by work-item 1×1×1 in work-group 1×1×1 on device Emulated GPU\nOn the CPU, Julia would say: ${e.message}`)
     throw e
   } finally { gpuMode = was }
 }
@@ -2177,7 +2188,7 @@ function launch(ki, args, kw) {
           let r
           try { r = d.phases[ph](envs[k]) } catch (e) {
             if (!(e instanceof JErr) || ['InvalidIRError', 'KernelException', 'StackOverflowError'].includes(e.type)) throw e
-            if (['InexactError', 'DivideError', 'DomainError', 'BoundsError', 'ErrorException'].includes(e.type)) throw new JErr('KernelException', `KernelException: ${e.type === 'BoundsError' ? 'A bounds error' : /^InexactError: Bool/.test(e.message) ? 'An InexactError' : 'An exception'} was thrown by work-item ${ctx.local} in work-group ${ctx.groupAt} on device Emulated GPU\nOn the CPU, Julia would say: ${e.message}`)
+            if (['InexactError', 'DivideError', 'DomainError', 'BoundsError', 'ErrorException'].includes(e.type)) throw new JErr('KernelException', `KernelException: ${e.type === 'BoundsError' ? 'A bounds error' : /^InexactError: (Bool|trunc)/.test(e.message) ? 'An InexactError' : 'An exception'} was thrown by work-item ${ctx.local} in work-group ${ctx.groupAt} on device Emulated GPU\nOn the CPU, Julia would say: ${e.message}`)
             throw new JErr('InvalidIRError', `InvalidIRError: compiling gpu_${kern.name} for the GPU resulted in invalid LLVM IR\nReason: unsupported call. On the CPU, Julia would say:\n${e.message}`)
           }
           if (r === RET || r === BRK || r === CNT) note('This page doesn’t model return inside a kernel.')
@@ -2211,7 +2222,7 @@ const B = {}
 const builtIn = (n, ...args) => callFn(B[n], args, {})
 const def = (names, f) => { for (const n of names.split(' ')) { const F = new Fn(n); F.native = f; B[n] = F } }
 const call = (f, ...args) => callFn(f, args, {})
-const needColl = (f, args, x) => x instanceof Arr || x instanceof Rng || x instanceof Tup || x instanceof Iter || isNum(x) ? x : methodErr(f, args)
+const needColl = (f, args, x) => (x === null || isType(x)) && args.length === 1 ? methodErr('iterate', [x]) : x instanceof Arr || x instanceof Rng || x instanceof Tup || x instanceof Iter || isNum(x) ? x : methodErr(f, args)
 const isFnLike = (f) => f instanceof Fn || isType(f) || f instanceof Obj
 let out = null, print = (s) => out(s)
 def('println', (a) => { onGpu('print text'); print(a.map(str).join('') + '\n'); return null })
@@ -2223,7 +2234,7 @@ def('typeof', ([x]) => x?.adj ? note('In Julia, a matrix followed by ’ has a t
 def('length', ([x]) => BigInt(len(x)))
 def('ndims', ([x]) => !isNum(x) && !(x instanceof Arr) && !(x instanceof Rng) ? methodErr('ndims', [x]) : BigInt(isNum(x) ? 0 : dimsOf(x).length))
 def('size', (a) => { const [x, k] = a; if (k !== undefined && x instanceof Arr && isInt(k) && num(k) < 1) fail('BoundsError', `attempt to access ${tname(typeOf(tup(x.dims)))} at index [${show(k)}]`); if (!(x instanceof Arr || x instanceof Rng)) { if (x instanceof Tup && k !== undefined) note('This page models size for arrays. For a tuple, use length.'); return isNum(x) ? k === undefined ? new Tup([]) : isInt(k) && num(k) > 0 ? 1n : methodErr('size', a) : methodErr('size', a) } const d = dimsOf(x); return k === undefined ? tup(d) : BigInt(d[checkIdx(k) - 1] ?? 1) })
-def('eltype', ([x]) => abstractNum(x) ? x : isType(x) ? x.p?.[0] ?? (x.n in RANK ? x : ANY) : x instanceof Arr ? x.et : x instanceof Rng ? INT : isNum(x) ? typeOf(x) : typeof x === 'string' ? CHR : x instanceof Tup ? (x.v.length ? joinAll(x.v) : { u: [] }) : ANY)
+def('eltype', ([x]) => x?.n === 'String' && isType(x) ? CHR : abstractNum(x) ? x : isType(x) ? x.p?.[0] ?? (x.n in RANK ? x : ANY) : x instanceof Arr ? x.et : x instanceof Rng ? INT : isNum(x) ? typeOf(x) : typeof x === 'string' ? CHR : x instanceof Tup ? (x.v.length ? joinAll(x.v) : { u: [] }) : ANY)
 def('isempty', ([x]) => len(x) === 0)
 def('isnothing', ([x]) => x === null)
 def('step', ([x]) => x instanceof Rng ? x.s : methodErr('step', [x]))
@@ -2234,7 +2245,7 @@ def('isbits', ([x]) => x instanceof Irr || isbitsT(typeOf(x)))
 def('supertype', ([t]) => !isType(t) ? methodErr('supertype', [t]) : t.n === 'Any' ? ANY : supOf(t))
 def('fieldnames', ([t]) => new Tup((t.def ?? note('This page models fieldnames for your own types only.')).fields.map((f) => new Sym(f))))
 def('sizeof', ([x]) => { if (x instanceof Rng || x instanceof Irr && false) note('This page doesn’t model the size of a range in memory.'); if (isType(x) && !isbitsT(x)) note('This type has no fixed size in memory, or this page doesn’t know it.'); if (x instanceof Irr) return 0n; const t = isType(x) ? x : null; if (!t && x instanceof Arr) return BigInt(x.data.length * bytesOf(x.et)); if (!t && typeof x === 'string') return BigInt(new TextEncoder().encode(x).length); const u = t ?? typeOf(x); if (u.def && new Set(fieldTypes(u).map(bytesOf)).size > 1) note('This page doesn’t model the padding between fields of different sizes.'); return BigInt(bytesOf(u)) })
-def('convert', ([t, x]) => convert(x, t))
+def('convert', ([t, x]) => !isType(t) ? fail('MethodError', `First argument to \`convert\` must be a Type, got ${show(t)}`) : convert(x, t))
 def('promote', (a) => { const t = promoteT(a.map(typeOf)); return t ? new Tup(a.map((x) => convert(x, t))) : a.every((x) => same(typeOf(x), typeOf(a[0]))) ? new Tup(a) : note('This page promotes numbers only.') })
 def('promote_type', (a) => a.some((t) => !isType(t)) ? methodErr('promote_type', a.slice(0, 2)) : a.some((t) => !t.n || !(t.n in RANK || ['String', 'Any'].includes(t.n))) && !a.every((t) => same(t, a[0])) ? note('This page models promote_type for number types only.') : promoteT(a) ?? (a.every((t) => same(t, a[0])) ? a[0] : ANY))
 def('parse', ([t, s]) => {
@@ -2289,7 +2300,7 @@ def('zero', (a) => { if (abstractNum(a[0]) || a[0] instanceof Rng) note('This pa
 def('one oneunit', (a) => { if (typeof a[0] === 'string' || a[0]?.n === 'String') note('This page models one for number types.'); if (abstractNum(a[0]) || a[0] instanceof Arr) note('This page models one for concrete number types.'); const t = isType(a[0]) ? a[0] : typeOf(a[0]); return t.n in RANK ? convert(1n, t) : methodErr('one', a) })
 const typeArg = (g) => ([t]) => g([isType(t) || t === null || !isNum(t) ? t : typeOf(t)])
 def('typemax', ([t]) => t.n === 'Int64' ? 2n ** 63n - 1n : t.n === 'Int32' ? new I32(2147483647) : t.n in RANK && t.n !== 'Bool' ? convert(Infinity, t) : t.n === 'Bool' ? true : methodErr('typemax', [t]))
-def('typemin', ([t]) => t.n === 'Int64' ? -(2n ** 63n) : t.n === 'Int32' ? new I32(-2147483648) : t.n in RANK && t.n !== 'Bool' ? convert(-Infinity, t) : t.n === 'Bool' ? false : methodErr('typemin', [t]))
+def('typemin', ([t]) => typeof t === 'string' || t?.n === 'String' ? note('This page models typemin for number types.') : t.n === 'Int64' ? -(2n ** 63n) : t.n === 'Int32' ? new I32(-2147483648) : t.n in RANK && t.n !== 'Bool' ? convert(-Infinity, t) : t.n === 'Bool' ? false : methodErr('typemin', [t]))
 for (const n of ['typemax', 'typemin']) B[n].native = typeArg(B[n].native)
 def('eps', ([t = F64]) => t.n === 'Float32' ? new F32(2 ** -23) : t.n === 'Float64' ? 2 ** -52 : note('This page models eps(Float32) and eps(Float64) only.'))
 def('isnan', (a) => isNum(a[0]) ? isNaNv(a[0]) : methodErr('isnan', a))
@@ -2304,6 +2315,7 @@ const floorInt = (x, y) => { if (y === 0n) fail('DivideError', 'integer division
 const int2 = (name, fi, ff) => def(name, (a) => {
   const [x, y] = a
   if (name === 'gcd' && (a.length !== 2 || !a.every(isInt))) note('This page models gcd for two whole numbers.')
+  if (a.length === 2 && (name === 'fld' || name === 'cld') && !(isNum(x) && isNum(y))) return fail('MethodError', `no method matching div(${sigOf(a)}, ::RoundingMode{:${name === 'fld' ? 'Down' : 'Up'}})\nThe function \`div\` exists, but no method is defined for this combination of argument types.`)
   if (a.length !== 2 || !isNum(x) || !isNum(y)) return methodErr(name, a)
   const r = Math.max(rank(x), rank(y))
   if (r === 0) note(`This page doesn’t model ${name} on two Bool values.`)
@@ -2326,7 +2338,7 @@ def('ifelse', ([c, a, b]) => typeof c !== 'boolean' ? methodErr('ifelse', [c, a,
 const rounder = (name, f) => def(name, (a, kw) => {
   let [t, x] = a
   if (!isType(t)) { if (a.length > 1) return methodErr(name, a); x = t; t = null } else if (a.length < 2) return methodErr(name, a)
-  if (!isNum(x)) return methodErr(name, a)
+  if (!isNum(x)) return !t && a.length === 1 && !isType(x) ? fail('MethodError', `no method matching round(${sigOf(a)}, ::RoundingMode{:${{ round: 'Nearest', floor: 'Down', ceil: 'Up', trunc: 'ToZero' }[name]}})\nThe function \`round\` exists, but no method is defined for this combination of argument types.`) : methodErr(name, a)
   if (kw.digits !== undefined && !isInt(kw.digits)) fail('TypeError', `in keyword argument digits, expected Union{Nothing, Integer}, got a value of type ${tname(typeOf(kw.digits))}`)
   if (kw.sigdigits !== undefined) note('This page models digits, but not sigdigits.')
   if (t && (t.n === 'Int64' || t.n === 'Int32') && isFloat(x) && !Number.isFinite(num(x))) fail('InexactError', name === 'trunc' ? `round(${t.n}, ${show(x)}, RoundingMode{:ToZero}())` : `${t.n}(${show(x)})`)
@@ -2388,11 +2400,11 @@ def('collect', (a) => {
 })
 def('eachindex', ([x]) => typeof x === 'string' ? note('This page doesn’t model eachindex on text.') : x instanceof Rng && !x.n ? new Rng(1n, 1n, 0, true) : oneTo(len(x)))
 def('firstindex', ([x]) => x instanceof Arr || x instanceof Rng || x instanceof Tup || typeof x === 'string' ? 1n : note('This page models firstindex for arrays, tuples and text.'))
-def('lastindex', ([x, k]) => typeof x === 'string' && k !== undefined ? note('This page models lastindex(text) without a dimension.') : BigInt(k === undefined ? len(x) : dimsOf(x)[checkIdx(k) - 1] ?? 1))
+def('lastindex', ([x, k]) => !(x instanceof Arr || x instanceof Rng || x instanceof Tup || typeof x === 'string' || isNum(x)) ? methodErr(k === undefined ? 'lastindex' : 'axes', k === undefined ? [x] : [x, k]) : x instanceof Tup && k !== undefined ? methodErr('axes', [x, k]) : typeof x === 'string' && k !== undefined ? note('This page models lastindex(text) without a dimension.') : BigInt(k === undefined ? len(x) : dimsOf(x)[checkIdx(k) - 1] ?? 1))
 def('axes', ([x, k]) => { if (!(x instanceof Arr || x instanceof Rng)) note('This page models axes for arrays only.'); if (k === undefined) note('This page models axes(array, dimension). For all dimensions, use size.'); return oneTo(dimsOf(x)[checkIdx(k) - 1] ?? 1) })
 def('first', ([x, n]) => n !== undefined && !(x instanceof Arr || x instanceof Rng || typeof x === 'string') ? note('This page models first(x, n) for arrays and text.') : x instanceof Rng && n === undefined ? x.a : n === undefined ? len(x) ? getindex(x, [1n]) : boundsErr(x, [1n]) : getindex(x, [new Rng(1n, 1n, Math.min(checkIdx(n), len(x)), true)]))
 def('last', ([x, n]) => { if (n !== undefined && !(x instanceof Arr || x instanceof Rng || typeof x === 'string')) note('This page models last(x, n) for arrays and text.'); if (x instanceof Rng && n === undefined) return x.end; const l = len(x); return n === undefined ? l ? getindex(x, [BigInt(l)]) : boundsErr(x, [0n]) : getindex(x, [new Rng(BigInt(Math.max(1, l - checkIdx(n) + 1)), 1n, Math.min(checkIdx(n), l), true)]) })
-def('range', (a, kw) => { if (a.length === 1 && !Object.keys(kw).length) note(`To count from 1 to ${show(a[0])}, write 1:${show(a[0])}.`); const [s, e] = [a[0] ?? 1n, a[1] ?? kw.stop]; if (!isInt(s) || (e !== undefined && !isInt(e)) || kw.length !== undefined && e !== undefined) note('This page models ranges of whole numbers only, such as 1:10 or 1:2:9.'); const st = kw.step ?? 1n; return e !== undefined ? mkRange(s, st, e) : new Rng(s, st, checkIdx(kw.length), kw.step === undefined) })
+def('range', (a, kw) => { if (a.length === 1 && !Object.keys(kw).length) note(`To count from 1 to ${show(a[0])}, write 1:${show(a[0])}.`); const [s, e] = [a[0] ?? 1n, a[1] ?? kw.stop]; if (!isInt(s) || (e !== undefined && !isInt(e)) || kw.length !== undefined && e !== undefined) note('This page models ranges of whole numbers only, such as 1:10 or 1:2:9.'); const st = kw.step ?? 1n; return e !== undefined ? kw.step === undefined && typeof s === 'bigint' && typeof e === 'bigint' ? new Rng(s, 1n, e < s ? 0 : Number(e - s) + 1, true) : mkRange(s, st, e) : new Rng(s, st, checkIdx(kw.length), kw.step === undefined) })
 def('reshape', (a) => {
   if (!(a[0] instanceof Arr || a[0] instanceof Rng)) note('This page reshapes arrays only.')
   const [x, ...r] = a, n = len(x), q = r.length === 1 && r[0] instanceof Tup ? r[0].v : r
@@ -2438,7 +2450,7 @@ function hcat(parts) {
   alloc()
   const et = collEt(parts), rows = (x) => x instanceof Arr || x instanceof Rng ? dimsOf(x)[0] : 1
   const r = rows(parts[0])
-  if (parts.some((x) => rows(x) !== r)) fail('DimensionMismatch', `number of rows of each array must match (got ${show(tup(parts.map(rows)))})`)
+  if (parts.some((x) => rows(x) !== r)) fail('DimensionMismatch', parts.every((q) => q instanceof Arr && q.dims.length === 1) ? 'vectors must have same lengths' : `mismatch in dimension 1 (expected ${r} got ${parts.map(rows).find((q) => q !== r)})`)
   const o = parts.flatMap((x) => x instanceof Arr || x instanceof Rng ? [...iterate(x)] : [x]).map((v) => convert(v, et))
   return new Arr(et, [r, o.length / r], o)
 }
@@ -2555,10 +2567,12 @@ function alongDims(name, x, f, op, k, init, g0, f0) {
     if (way < 1) fail('ArgumentError', `region dimension(s) must be ≥ 1, got ${way}`)
     if (d.length > 2 || way > 2) note('This page models dims for vectors and matrices.')
     const [r, c = 1] = d, t = typeOf(init), v = x.data
+    // sum and prod add up small whole numbers as Int64.
+    if (name === 'sum' || name === 'prod') { const g = f; f = (y) => { const z = g(y); return z instanceof I32 || (typeof z === 'boolean' && name === 'sum') ? big(z) : z } }
     if (x.gpu) {
       items(x, name, whole ? undefined : 'one value for each row or column')
       // The GPU works out each total first and stores it once.
-      const lane = (w) => onDevice(() => { const q = w.map((y) => f(y)); return convert(q.length ? op(init, strided(q, op, 0, 1)) : init, t) })
+      const lane = (w) => onDevice(() => { let q = w.map((y) => f(y)); const p = q.length ? promoteT([t, joinAll(q)]) : null; if (p) q = q.map((y) => convert(y, p)); return convert(q.length ? op(init, strided(q, op, 0, 1)) : init, t) })
       if (whole) return new Arr(t, d.map(() => 1), [lane(v)], true)
       const o = way === 1 ? Array.from({ length: c }, (_, j) => lane(v.slice(j * r, (j + 1) * r))) : Array.from({ length: r }, (_, i) => lane(Array.from({ length: c }, (_, j) => v[i + j * r])))
       return new Arr(t, d.length === 1 ? (way === 1 ? [1] : [r]) : way === 1 ? [1, c] : [r, 1], o, true)
@@ -2612,11 +2626,11 @@ def('any all count', () => null)
 const logical = (name, f0) => def(name, (a, kw) => { const g = a.length === 2 ? a[0] : null; if (typeof a.at(-1) === 'string') note(`This page doesn’t model ${name} on text.`); if (!g && a.at(-1)?.gpu && a.at(-1).et.n !== 'Bool') SCALAR('getindex'); const x = needColl(name, a, a.at(-1)); const v = items(x, name); const t = (y) => truthy(g ? call(g, y) : y); const run = () => f0(v, t); return x.gpu ? onDevice(run) : run() })
 logical('any', (v, t) => v.some(t)); logical('all', (v, t) => v.every(t)); logical('count', (v, t) => BigInt(v.filter(t).length))
 def('extrema', ([x]) => { const v = items(x, 'extrema'); if (!v.length && x instanceof Rng) fail('ArgumentError', 'range must be non-empty'); if (!v.length) fail('ArgumentError', EMPTY); return new Tup([v.reduce((p, q) => call(B.min, p, q)), v.reduce((p, q) => call(B.max, p, q))]) })
-const arg = (x, max, name) => { if (typeof x === 'string') note(`This page doesn’t model ${name} on text.`); const v = items(x, name); if (!v.length) fail('ArgumentError', x instanceof Rng ? 'range must be non-empty' : EMPTY); if (x.dims?.length > 1) note(`This page models ${name} for vectors only.`); let b = 0; v.forEach((y, i) => { if (i && (max ? less(v[b], y) : isNaNv(y) ? !isNaNv(v[b]) : !isNaNv(v[b]) && less(y, v[b]))) b = i }); return [v[b], BigInt(b + 1)] }
+const arg = (x, max, name) => { if (typeof x === 'string') note(`This page doesn’t model ${name} on text.`); const v = items(x, name); if (!v.length) fail('ArgumentError', x instanceof Rng && name.startsWith('arg') ? 'range must be non-empty' : EMPTY); if (x.dims?.length > 1) note(`This page models ${name} for vectors only.`); let b = 0; v.forEach((y, i) => { if (i && (max ? less(v[b], y) : isNaNv(y) ? !isNaNv(v[b]) : !isNaNv(v[b]) && less(y, v[b]))) b = i }); return [v[b], BigInt(b + 1)] }
 def('argmax', ([x]) => arg(x, true, 'argmax')[1]); def('argmin', ([x]) => arg(x, false, 'argmin')[1])
 def('findmax', ([x]) => new Tup(arg(x, true, 'findmax'))); def('findmin', ([x]) => new Tup(arg(x, false, 'findmin')))
-def('findall', (a) => { if (a.some((q) => typeof q === 'string')) note('This page doesn’t model findall on text.'); const x = a.at(-1), g = a.length === 2 ? a[0] : null; noGpu('findall', x); if (x.dims?.length > 1) note('This page models findall for vectors only.'); const o = []; [...iterate(x)].forEach((v, i) => { if (truthy(g ? call(g, v) : v)) o.push(BigInt(i + 1)) }); return new Arr(INT, [o.length], o) })
-def('findfirst', (a) => { if (a.some((q) => typeof q === 'string')) note('This page doesn’t model findfirst on text.'); const x = a.at(-1), g = a.length === 2 ? a[0] : null; noGpu('findfirst', x); if (x.dims?.length > 1) note('This page models findfirst for vectors only.'); let i = 1n; for (const v of iterate(x)) { if (truthy(g ? call(g, v) : v)) return i; i++ } return null })
+def('findall', (a) => { if (a.length === 2 && (!isFnLike(a[0]) || isType(a[0]))) return methodErr('findall', a); if (a.some((q) => typeof q === 'string')) note('This page doesn’t model findall on text.'); const x = a.at(-1), g = a.length === 2 ? a[0] : null; noGpu('findall', x); if (x.dims?.length > 1) note('This page models findall for vectors only.'); const o = []; [...iterate(x)].forEach((v, i) => { if (truthy(g ? call(g, v) : v)) o.push(BigInt(i + 1)) }); return new Arr(INT, [o.length], o) })
+def('findfirst', (a) => { if (a.length === 2 && (!isFnLike(a[0]) || isType(a[0]))) return methodErr('findfirst', a); if (a.some((q) => typeof q === 'string')) note('This page doesn’t model findfirst on text.'); const x = a.at(-1), g = a.length === 2 ? a[0] : null; noGpu('findfirst', x); if (x.dims?.length > 1) note('This page models findfirst for vectors only.'); let i = 1n; for (const v of iterate(x)) { if (truthy(g ? call(g, v) : v)) return i; i++ } return null })
 def('in', ([x, c]) => typeof x === 'string' && typeof c === 'string' ? (() => { throw new JErr('ErrorException', 'use occursin(needle, haystack) for string containment') })() : contains(x, c))
 def('error', (a) => { throw new JErr('ErrorException', a.map(str).join('')) })
 def('throw', ([e]) => { if (e instanceof ErrVal) throw new JErr(e.type, e.msg); return note('This page throws exceptions made with ArgumentError, DomainError or ErrorException.') })
@@ -2944,7 +2958,7 @@ class Parser {
       const b = this.power()
       return { k: 'bin', o: '*', a, b, line: n.line, jux: true }
     }
-    if (a.par && !n.sp && n.t === 'id' && !KEYWORDS.has(n.v)) { const b = this.power(); return { k: 'bin', o: '*', a, b, line: n.line, jux: true } }
+    if ((a.par || (a.k === 'call' && a.f?.adj)) && !n.sp && n.t === 'id' && !KEYWORDS.has(n.v)) { const b = this.power(); return { k: 'bin', o: '*', a, b, line: n.line, jux: true } }
     if (n.t === 'op' && n.v === '^') { this.i++; this.nls(); const b = this.unary(); return { k: 'bin', o: '^', dot: !!n.dot, a, b, line: n.line } }
     return a
   }
@@ -3551,7 +3565,7 @@ function compile(e, sc) {
         const v = rows.map((r) => r.map((f) => f(env)))
         if (v.every((r) => r.length === 1)) return vcat(v.map((r) => r[0]))
         if (v.length === 1) return hcat(v[0])
-        if (v.some((r) => r.length !== v[0].length)) { const n = v.flat().length; if (n === v.length * v[0].length) note('This page needs rows of the same length.'); fail('ArgumentError', `argument count does not match specified shape (expected ${v.length * v[0].length}, got ${n})`) }
+        if (v.some((r) => r.length !== v[0].length) && !v.flat().some((q) => q instanceof Arr || q instanceof Rng)) { const n = v.flat().length; if (n === v.length * v[0].length) note('This page needs rows of the same length.'); fail('ArgumentError', `argument count does not match specified shape (expected ${v.length * v[0].length}, got ${n})`) }
         return vcat(v.map((r) => hcat(r)))
       }
     }
