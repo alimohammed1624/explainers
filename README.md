@@ -1,6 +1,6 @@
 # Explainers
 
-Programming languages, developer tools and a little number theory explained through worked examples. Follow a request, trace a changing value or test a claim. The lessons assume basic programming knowledge. You can read them without knowing a second language or tool.
+Programming languages, developer tools, a little number theory and some music theory explained through worked examples. Follow a request, trace a changing value or test a claim. The lessons assume basic programming knowledge, except the music guide, which assumes none. You can read them without knowing a second language or tool.
 
 Each guide opens with a small interactive model. Change an input or choose the next step to see how the result changes. Each lesson then lets you predict a result or switch between three worked examples. You can change your answer or go straight to the explanation. These activities run locally without downloading any tools. With JavaScript off, you can still open the explanations and read all three examples together.
 
@@ -27,6 +27,7 @@ Open a playground to edit and run an example. Where comparing approaches helps, 
 | [psychoscript](https://alimohammed1624.github.io/explainers/psychoscript.html) | How can a program stop halfway and carry on after a restart? |
 | [Modular arithmetic and RSA](https://alimohammed1624.github.io/explainers/modular-arithmetic.html) | How can anyone lock a message that only you can unlock? |
 | [Blood](https://alimohammed1624.github.io/explainers/blood.html) | A test fails with 535 books. How does Blood find out that one book is enough? |
+| [Music theory with TOOL](https://alimohammed1624.github.io/explainers/music-theory.html) | Why is it so hard to tap along to some songs? |
 | [Julia and the GPU](https://alimohammed1624.github.io/explainers/julia.html) | How can one short function update a million numbers at once? |
 
 ## What runs where
@@ -34,6 +35,7 @@ Open a playground to edit and run an example. Where comparing approaches helps, 
 There is no build step and no server code of our own. The index lists the runtime for each guide.
 
 - **In your browser:** real tools loaded from a CDN. Most pages download them when you first press Run. The guides to Effect, TypeScript and RPC can start loading tools when you point at a Run button or editor, or move keyboard focus there. Reading the instructions or output alone doesn’t start those downloads. Effect, Python (Pyodide), the TypeScript type checker, tRPC, zod and protobufjs, GHC compiled to WebAssembly for Haskell, Clang (YoWASP) for C and C++, and psychoscript.
+- **Music, in your browser:** the music theory page makes the sound of its own patterns with the Web Audio API. Those were written for the page. Next to them it loops short clips of the songs it explains, 2 to 17 seconds long. Quiet drumsticks mark the count, and rows under it show what the band plays on each step, measured from the recordings. The clips are in `audio/music-theory/` and load when you press Play. The drumsticks, `sticks.opus`, were generated for this page. The music belongs to the artists and their labels.
 - **On Compiler Explorer:** the Rust page sends its C and Rust code to the [Compiler Explorer](https://godbolt.org) API, which compiles and runs it. The Lean page checks its Lean code (definitions, proofs and `#eval`) with Lean on Compiler Explorer the same way; its Python runs in your browser.
 - **Simulated:** Terraform, Alchemy, the Cloudflare API, Docker, Compose, kubectl, Git, jj, DeltaDB, Express, Node's HTTP server and `fetch`, and the gRPC transport are simulated in JavaScript. They were checked against the real tools, except DeltaDB: it is closed source, so its column illustrates Zed's published design rather than reproducing DeltaDB itself. When you type a command or option a simulator doesn't model, it says so instead of guessing.
 - **psychoscript, with simulated files:** the psychoscript page runs the published npm package. The host programs around it are written for Node, so the page supplies `readFile` and `writeFile` from `node:fs/promises` over files kept in memory. Each run gets its own Web Worker. The starting examples were compared with Node 26.15.1.
@@ -73,7 +75,7 @@ The pages share a dark look and have no light theme. Each page loads two stylesh
 - `base.css` loads first. It has the colors, the type and the base components.
 - `explainers.css` loads after a page’s own `<style>` and styles the parts the guides share. Change the look of every guide here. The page’s own styles keep the layout and set the color of each language.
 
-`fonts/` holds DM Sans and IBM Plex Mono with their licenses.
+`fonts/` holds DM Sans and IBM Plex Mono with their licenses. `audio/` holds the song clips of the music guide.
 
 `effect-terraform-alchemy.html` sits at an old URL and links to the two pages that replaced it.
 
