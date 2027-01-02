@@ -415,8 +415,8 @@ footer{padding:26px 0 54px}
     <summary>How the playgrounds work</summary>
   <div class="prose">
     <p>The full Julia is a very large download for a web page, so this page has its own small Julia interpreter, with a GPU that is emulated in JavaScript. It covers the parts of Julia used here and some more. If you type something it doesn’t know, it says so instead of guessing.</p>
-    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 3,669 programs, 3,058 gave exactly the same output and 520 stopped with a note. Most of the other 91 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 77,264 single expressions, 66,001 matched, 11,041 stopped with a note and 222 differed, mainly in a last digit or the wording of an error.</p>
-    <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here.</p>
+    <p>During development its output was compared with Julia 1.13.6, running OpenCL.jl on an OpenCL driver for ordinary processors. Of 3,875 programs, 3,216 gave exactly the same output and 560 stopped with a note. Most of the other 99 contain a data race, depend on the group size, or read outside an array without the driver noticing. Of 77,264 single expressions, 66,001 matched, 11,041 stopped with a note and 222 differed, mainly in a last digit or the wording of an error.</p>
+    <p>An emulator can show you which work happens where, and it can catch mistakes that a real GPU would hide. It can’t show you speed. That’s why no times appear here. It also finishes each kernel before your program goes on, so an error inside a kernel can show up earlier than in Julia.</p>
   </div>
   </details>
   <noscript><p class="prose">Running the playgrounds here needs JavaScript. Everything else, including the programs, can be read without it.</p></noscript>
@@ -587,6 +587,7 @@ println(convert_all(celsius))</pre></div>
       <li>Without the dot, Julia looks for a way to add a list and a number, and there isn’t one.</li>
       <li><code>fahrenheit .&gt; 60</code> gives one true or false per element, printed as <code>1</code> and <code>0</code>. Used as an index, it keeps the elements where it is true.</li>
       <li>Julia counts from 1. <code>eachindex(celsius)</code> goes through all the positions, here 1 to 4.</li>
+      <li><code>similar(celsius)</code> makes a new list with the same size and number type. Try both programs with whole numbers, such as <code>[12, 20, 31, 8]</code>. The dots pick a type that fits the results. The loop stops with an <code>InexactError</code>, because its new list has room for whole numbers only.</li>
       <li>In the loop you picked an order. That promise is hard to take back later.</li>
     </ul>
     </details>
@@ -912,7 +913,7 @@ println(Array(counts), " counted: ", sum(counts))</pre></div>
         <li>Everyone waits at <code>@synchronize</code> until the whole group is there.</li>
         <li>Member 1 adds up the board and writes one total to main memory.</li>
       </ol>
-      <p>A point where everyone waits is called a <em>barrier</em>. It works within one group only. Don’t confuse it with <code>synchronize(backend)</code> from lesson 6, with which your program waits for the whole GPU. Groups may run at any time and in any order, so a kernel can’t make them wait for each other. For that, end the kernel and start another one.</p>
+      <p>A point where everyone waits is called a <em>barrier</em>. It works within one group only. Don’t confuse it with <code>synchronize(backend)</code> from lesson 6, with which your program waits until the GPU has finished the work it was given. Groups may run at any time and in any order, so a kernel can’t make them wait for each other. For that, end the kernel and start another one.</p>
       <details class="question" data-choices="Some numbers may be missing from the total|The groups mix up their numbers|Nothing, it is only slower" data-answer="1">
         <summary>What can go wrong without <code>@synchronize</code>?</summary>
         <p>Member 1 may start adding before the others have written anything. It then adds whatever was in that memory before. The groups can’t mix, because each has its own board.</p>
@@ -1095,7 +1096,7 @@ println("middle: ", round(plate[16, 16]; digits = 1), " °C")</pre></div>
     <tr><th scope="row">Work-items that can wait for each other</th><td>group, <code>@index(Group)</code></td><td>block</td></tr>
     <tr><th scope="row">Fast memory for one group</th><td>local memory, <code>@localmem</code></td><td>shared memory</td></tr>
     <tr><th scope="row">Wait for the group</th><td><code>@synchronize</code></td><td><code>__syncthreads()</code></td></tr>
-    <tr><th scope="row">Wait for the GPU</th><td><code>synchronize(backend)</code></td><td><code>cudaDeviceSynchronize()</code></td></tr>
+    <tr><th scope="row">Wait for the work you started</th><td><code>synchronize(backend)</code></td><td><code>cudaStreamSynchronize()</code></td></tr>
     <tr><th scope="row">All work-items of one start</th><td><code>ndrange</code></td><td>grid, which counts blocks</td></tr>
   </table></div>
   <p class="prose">Read more in the <a href="https://docs.julialang.org/en/v1/">Julia manual</a>, the <a href="https://juliagpu.github.io/KernelAbstractions.jl/stable/">KernelAbstractions documentation</a> and on <a href="https://juliagpu.org">juliagpu.org</a>. This site also has guides to <a href="rust.html">Rust</a>, which prevents data races between threads on the processor, and the <a href="cpp-stl.html">C++ STL</a>.</p>
@@ -1615,7 +1616,7 @@ const fromVals = (vals, dims = [vals.length], gpu = false) => {
 const alloc = () => onGpu('create an array')
 function* iterate(v) {
   if (v instanceof Arr && K) { if (!v.tr) note('This page doesn’t model a kernel that reads an array it wasn’t given as an argument.'); for (let i = 0; i < v.data.length; i++) yield K.read(v, i, [BigInt(i + 1)]) }
-  else if (v instanceof Arr) { if (v.gpu) SCALAR('getindex'); for (let i = 0; i < v.data.length; i++) yield v.data[i] }
+  else if (v instanceof Arr) { if (v.gpu) SCALAR('getindex'); for (let i = 0; i < v.data.length; i++) { if (v.data[i] === undefined) note('This array holds elements that were never set. Julia would use whatever was in memory.'); yield v.data[i] } }
   else if (v instanceof Rng) for (let i = 0; i < v.n; i++) yield v.at(i)
   else if (v instanceof Tup) yield* v.v
   else if (v instanceof Iter) yield* v.items()
@@ -1660,7 +1661,7 @@ function offset(a, idx) {
   return o
 }
 function outOfBounds(a, idx) {
-  if (K) throw new JErr('KernelException', `KernelException: A BoundsError was thrown by work-item ${K.local} in work-group ${K.groupAt} on device Emulated GPU: Out-of-bounds array access`)
+  if (K) throw new JErr('KernelException', `KernelException: A BoundsError was thrown by work-item ${K.local} in work-group ${K.groupAt} on device Emulated GPU: Out-of-bounds array access${K.place}`)
   return boundsErr(a, idx)
 }
 const isSlice = (i) => i === COLON || i instanceof Rng || i instanceof Arr
@@ -1817,7 +1818,7 @@ function broadcast(leavesIn, f, opts = {}) {
     return note(`The result of this broadcast is empty, and this page can’t work out its element type${e ? '' : ''}.`)
   }
   const et = joinAll(out)
-  if (gpu && !isbitsT(et)) fail('ErrorException', 'GPU broadcast resulted in non-concrete element type')
+  if (gpu && !isbitsT(et)) fail('ArgumentError', `Broadcast operation resulting in ${tname(et)} is not GPU compatible`)
   return new Arr(et, dims, out, gpu, !gpu && et.n === 'Bool')
 }
 
@@ -2111,7 +2112,7 @@ function launch(ki, args, kw) {
     names.set(a, d.params[i].name)
     const n = a.data.length
     const had = store.get(a.data), konst = d.params[i].konst
-    if (had && (konst || had.konst)) note(`${konst ? d.params[i].name : had.konst} is marked @Const, but the kernel gets the same storage a second time. Julia doesn’t allow that.`)
+    if (had && (konst || had.konst)) note(`${konst ? d.params[i].name : had.konst} is marked @Const, but the kernel gets the same memory a second time. That breaks the promise @Const makes. Julia may not notice, so this page stops here. Leave out @Const to work in one array.`)
     a.tr = had ?? (konst ? { konst: d.params[i].name } : tracker(n))
     store.set(a.data, a.tr)
   })
@@ -2182,13 +2183,12 @@ function launch(ki, args, kw) {
         for (let k = 0; k < items.length; k++) {
           const it = items[k]
           ctx.item = it.i; ctx.it = it
-          // Without a chosen group size, a grid is reported by row and column.
-          const grid = !it.la && nd.length > 1
-          ctx.local = xyz(it.la ?? (grid ? it.at : [it.l])); ctx.groupAt = xyz(it.ga ?? [grid ? 0 : g])
+          ctx.place = nd.length > 1 ? `\nIn the grid, that is position (${it.at.map((q) => q + 1).join(', ')}).` : ''
+          ctx.local = xyz(it.la ?? [it.l]); ctx.groupAt = xyz(it.ga ?? [g])
           let r
           try { r = d.phases[ph](envs[k]) } catch (e) {
             if (!(e instanceof JErr) || ['InvalidIRError', 'KernelException', 'StackOverflowError'].includes(e.type)) throw e
-            if (['InexactError', 'DivideError', 'DomainError', 'BoundsError', 'ErrorException'].includes(e.type)) throw new JErr('KernelException', `KernelException: ${e.type === 'BoundsError' ? 'A bounds error' : /^InexactError: (Bool|trunc)/.test(e.message) ? 'An InexactError' : 'An exception'} was thrown by work-item ${ctx.local} in work-group ${ctx.groupAt} on device Emulated GPU\nOn the CPU, Julia would say: ${e.message}`)
+            if (['InexactError', 'DivideError', 'DomainError', 'BoundsError', 'ErrorException'].includes(e.type)) throw new JErr('KernelException', `KernelException: ${e.type === 'BoundsError' ? 'A bounds error' : /^InexactError: (Bool|trunc)/.test(e.message) ? 'An InexactError' : 'An exception'} was thrown by work-item ${ctx.local} in work-group ${ctx.groupAt} on device Emulated GPU${ctx.place}\nOn the CPU, Julia would say: ${e.message}`)
             throw new JErr('InvalidIRError', `InvalidIRError: compiling gpu_${kern.name} for the GPU resulted in invalid LLVM IR\nReason: unsupported call. On the CPU, Julia would say:\n${e.message}`)
           }
           if (r === RET || r === BRK || r === CNT) note('This page doesn’t model return inside a kernel.')
@@ -2896,7 +2896,10 @@ class Parser {
     if (chain?.o.some((x) => x[1])) note('This page doesn’t model a chain of dotted comparisons. Join two with .& instead.')
     return a
   }
-  pipe() { let a = this.colon(); while (this.is('|>')) { const line = this.next().line; this.nls(); a = { k: 'bin', o: '|>', a, b: this.colon(), line } } if (this.p.t === 'op' && this.p.v === '|>') note('This page doesn’t model .|>.'); return a }
+  pipe() { let a = this.colon(); while (this.is('|>')) { const line = this.next().line; this.nls(); let b = this.colon()
+      // In x |> y -> y + 1, the arrow belongs to what follows the pipe, and takes in the rest.
+      if (this.is('->')) { const at = this.next().line; this.nls(); b = mkFn({ k: 'lam', a: b }, this.with({ nl: this.nl, ws: false }, () => this.expr()), at) }
+      a = { k: 'bin', o: '|>', a, b, line } } if (this.p.t === 'op' && this.p.v === '|>') note('This page doesn’t model .|>.'); return a }
   colon() {
     const a = this.sum()
     if (this.is(':') && !this.noColon && !(this.ws && this.p.sp && !this.T[this.i + 1].sp)) {
@@ -3523,6 +3526,8 @@ const sigSame = (a, b) => a.params.length === b.params.length && a.va === b.va &
 function addMethod(F, m) { const i = F.methods.findIndex((o) => sigSame(o, m)); if (i >= 0) F.methods[i] = m; else F.methods.push(m) }
 
 const onLine = (f, line) => line == null ? f : (env) => { const was = curLine; curLine = line; const r = f(env); curLine = was; return r }
+let held = false, beats = 0, release = () => {}
+const beat = () => { if (held && !(++beats & 255)) release() }
 let loops = 0
 const inLoop = (f) => { loops++; try { return f() } finally { loops-- } }
 function C(e, sc) {
@@ -3653,7 +3658,7 @@ function compile(e, sc) {
     case 'break': case 'continue': { if (!loops) throw new JErr('ErrorException', 'syntax: break or continue outside loop'); const v = e.k === 'break' ? BRK : CNT; return () => v }
     case 'while': {
       const s = enter(sc, 'soft', e.body), c = C(e.c, sc), b = inLoop(() => C(e.body, s))
-      return (env) => { while (truthy(c(env))) { const r = b(newEnv(s, env)); if (r === BRK) break; if (r === RET) return RET } return null }
+      return (env) => { while (truthy(c(env))) { beat(); const r = b(newEnv(s, env)); if (r === BRK) break; if (r === RET) return RET } return null }
     }
     case 'for': {
       // for i in a, j in b: one scope for each loop
@@ -3665,8 +3670,8 @@ function compile(e, sc) {
         const one = it.v.k === 'id' ? s.names.get(it.v.n) : 0
         return (env) => {
           const c = src(env)
-          if (c instanceof Rng && one) { for (let i = 0; i < c.n; i++) { const q = newEnv(s, env); q[one] = c.at(i); const r = b(q); if (r === BRK) return last && k ? BRK : null; if (r === RET) return RET } return null }
-          for (const v of iterate(c)) { const q = newEnv(s, env); t(q, v); const r = b(q); if (r === BRK) return last && k ? BRK : null; if (r === RET) return RET }
+          if (c instanceof Rng && one) { for (let i = 0; i < c.n; i++) { beat(); const q = newEnv(s, env); q[one] = c.at(i); const r = b(q); if (r === BRK) return last && k ? BRK : null; if (r === RET) return RET } return null }
+          for (const v of iterate(c)) { beat(); const q = newEnv(s, env); t(q, v); const r = b(q); if (r === BRK) return last && k ? BRK : null; if (r === RET) return RET }
           return null
         }
       }
@@ -3874,8 +3879,9 @@ function runJulia(src, write, file = 'main.jl') {
   reset()
   let printed = '', line = 1, sent = 0
   // Text goes out at once, so a program that never ends still shows what it printed. Floods are bundled.
-  out = (s) => { printed += s; if (++sent < 5000 || printed.length > 4096) { write(printed); printed = '' } }
-  const flush = () => { if (printed) write(printed); printed = '' }
+  out = (s) => { printed += s; held = true; if (++sent < 5000 || printed.length > 4096) { write(printed); printed = '' } }
+  const flush = () => { if (printed) write(printed); printed = ''; held = false }
+  release = flush
   const extra = () => ({
     log: [...events.values()],
     versions: [...versions].filter(([f]) => !f.anon && f.name !== '#').map(([f, s]) => ({ name: f.name, sigs: [...s] })),
